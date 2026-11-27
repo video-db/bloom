@@ -3,7 +3,10 @@
 // dist/release/ then holds exactly what goes to artifacts.videodb.io/bloom/, laid out as the
 // host keeps it: v<version>/ with both DMGs, both update zips and a .sha256 beside each;
 // and, at the top, latest-mac.json (the update feed, signed with the release key from
-// build/update-key.js) and latest-version.txt (what the install script reads). Publish it
+// build/update-key.js) and latest-version.txt (what the install script reads). When the Linux
+// package built on Ubuntu (build/linux.cjs) is in dist/, it goes in v<version>/ too, with its own
+// signed feed, latest-linux.json. A release carries every platform that is live; `--only linux`
+// makes a Linux-only folder for testing an update, never for publishing. Publish it
 // through binary-publish (docs/runbook.md, "Publish an update"), which writes the checksums
 // and latest-version.txt itself and moves the pointers last.
 const crypto = require('node:crypto');
@@ -44,10 +47,34 @@ function checksum(file) {
   return sha;
 }
 
+const ONLY = process.argv.includes('--only')
+  ? process.argv[process.argv.indexOf('--only') + 1]
+  : null;
+const key = crypto.createPrivateKey(fs.readFileSync(KEY_FILE));
+// Signs a feed's payload and checks that the app accepts it with the key it ships with.
+function writeFeed(name, platform, files) {
+  const payload = JSON.stringify({
+    version,
+    platform,
+    releasedAt: new Date().toISOString(),
+    files,
+  });
+  const feed = {
+    payload,
+    signature: crypto
+      .sign(null, Buffer.from(payload, 'utf8'), key)
+      .toString('base64'),
+  };
+  if (!verifiedPayload(feed, undefined, platform))
+    throw new Error('The feed does not verify with src/main/update-key.js.');
+  fs.writeFileSync(path.join(RELEASE, name), JSON.stringify(feed, null, 2) + '\n');
+}
+
 fs.rmSync(RELEASE, { recursive: true, force: true });
 fs.mkdirSync(FOLDER, { recursive: true });
+const shipped = [];
 const files = {};
-for (const [arch, folder] of Object.entries(BUILDS)) {
+for (const [arch, folder] of ONLY === 'linux' ? [] : Object.entries(BUILDS)) {
   const app = path.join(DIST, folder, 'Bloom.app');
   const dmg = path.join(DIST, `bloom-${version}-mac-${arch}.dmg`);
   for (const needed of [app, dmg])
@@ -76,26 +103,31 @@ for (const [arch, folder] of Object.entries(BUILDS)) {
   };
 }
 
-const payload = JSON.stringify({
-  version,
-  releasedAt: new Date().toISOString(),
-  files,
-});
-const key = crypto.createPrivateKey(fs.readFileSync(KEY_FILE));
-const feed = {
-  payload,
-  signature: crypto
-    .sign(null, Buffer.from(payload, 'utf8'), key)
-    .toString('base64'),
-};
-// The app must accept what was just signed, with the public key it ships with.
-if (!verifiedPayload(feed))
-  throw new Error('The feed does not verify with src/main/update-key.js.');
-fs.writeFileSync(
-  path.join(RELEASE, 'latest-mac.json'),
-  JSON.stringify(feed, null, 2) + '\n',
-);
+if (ONLY !== 'linux') {
+  writeFeed('latest-mac.json', 'darwin', files);
+  shipped.push('latest-mac.json');
+}
+
+// Linux: the package itself is the update; the helper checks it again before apt installs it.
+const deb = path.join(DIST, `bloom-${version}-linux-x64.deb`);
+if (fs.existsSync(deb)) {
+  const shippedDeb = path.join(FOLDER, path.basename(deb));
+  fs.copyFileSync(deb, shippedDeb);
+  writeFeed('latest-linux.json', 'linux', {
+    x64: {
+      url: `${HOST}/v${version}/${path.basename(deb)}`,
+      sha256: checksum(shippedDeb),
+      size: fs.statSync(shippedDeb).size,
+    },
+  });
+  shipped.push('latest-linux.json');
+} else if (ONLY === 'linux') {
+  throw new Error(`No Linux package at ${deb}; build it on Ubuntu with build/linux.cjs.`);
+}
+
 fs.writeFileSync(path.join(RELEASE, 'latest-version.txt'), `${version}\n`);
+const count = fs.readdirSync(FOLDER).length;
 console.log(
-  `Release ${version} ready in ${RELEASE}. In binary-publish, publish ${version} with the four files in v${version}/ and latest-mac.json.`,
+  `Release ${version} ready in ${RELEASE}. In binary-publish, publish ${version} with the ${count} files in v${version}/ and ${shipped.join(', ')}.` +
+    (ONLY ? ' This is a test folder for one platform: never publish it.' : ''),
 );

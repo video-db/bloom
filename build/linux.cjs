@@ -1,4 +1,9 @@
-// Build an internal Debian package without modifying the checkout's SDK or lockfile.
+// Builds Bloom for Ubuntu x64 as a Debian package, bloom-<version>-linux-x64.deb, on Ubuntu 22.04
+// (so it also installs on newer Ubuntu), without modifying the checkout's SDK or lockfile:
+//   node build/linux.cjs /path/to/capture-linux-x64.tar.gz
+// The package holds the update helper in resources/install-update (root's once installed) and the
+// password prompt's policy. Copy the .deb into dist/ on the release Mac; build/publish-update.js
+// signs the Linux feed with the release key.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -11,10 +16,10 @@ const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
 async function build() {
   if (process.platform !== 'linux' || process.arch !== 'x64' || process.argv.length !== 3)
-    throw Error('Usage on Ubuntu x64: node build/linux-preview.cjs capture-linux-x64.tar.gz');
+    throw Error('Usage on Ubuntu x64: node build/linux.cjs capture-linux-x64.tar.gz');
   const native = fs.readFileSync(process.argv[2]);
   if (sha256(native) !== recorderHash)
-    throw Error('Linux preview input checksum mismatch');
+    throw Error('The capture archive does not match the checksum SDK 0.4.3 pins');
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bloom-linux-build-'));
   const write = (file, value) => fs.writeFileSync(path.join(dir, file), value);
@@ -26,13 +31,20 @@ async function build() {
     const pkg = require(path.join(root, 'package.json'));
     const lock = require(path.join(root, 'package-lock.json'));
     json('package-lock.json', lock);
-    pkg.version += '-linux.preview.3';
-    pkg.bloomLinuxPreview = true;
+    // A test copy for trying an update gets its own version; it is never published.
+    if (process.env.BLOOM_TEST_VERSION) {
+      if (!/^\d+\.\d+\.\d+$/.test(process.env.BLOOM_TEST_VERSION)) throw Error('BLOOM_TEST_VERSION must be x.y.z');
+      pkg.version = process.env.BLOOM_TEST_VERSION;
+    }
     pkg.homepage = 'https://github.com/video-db/bloom';
-    pkg.build.extraResources = [{ from: 'build/install-linux', to: 'install-linux' }];
+    pkg.build.extraResources = [{ from: 'build/linux/install-update', to: 'install-update' }];
     pkg.build.linux = {
       target: ['deb'], category: 'AudioVideo', maintainer: 'VideoDB',
-      icon: 'icon.png', artifactName: 'bloom-${version}-${arch}.${ext}',
+      icon: 'icon.png', artifactName: 'bloom-${version}-linux-x64.${ext}',
+    };
+    // The password prompt names Bloom when the updater runs its helper through pkexec.
+    pkg.build.deb = {
+      fpm: [`${path.join(dir, 'build/linux/io.videodb.bloom.update.policy')}=/usr/share/polkit-1/actions/io.videodb.bloom.update.policy`],
     };
     // The checked-in Windows icon contains the approved mark as a single 256px PNG.
     const ico = fs.readFileSync(path.join(root, 'build/icon.ico'));
@@ -49,7 +61,7 @@ async function build() {
     installer.downloadFile = async (_url, destination) => fs.writeFileSync(destination, native);
     await installer.install({ force: true });
     run('npm', ['run', 'dist', '--', '--linux', 'deb', '--x64', '--publish', 'never']);
-    const artifact = 'bloom-' + pkg.version + '-amd64.deb';
+    const artifact = 'bloom-' + pkg.version + '-linux-x64.deb';
     fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
     fs.copyFileSync(path.join(dir, 'dist', artifact), path.join(root, 'dist', artifact));
     console.log(path.join(root, 'dist', artifact));

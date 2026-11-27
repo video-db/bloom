@@ -25,6 +25,12 @@ module.exports = async function afterPack(context) {
   console.log('afterPack:', appOutDir);
   console.log('Platform:', platform);
 
+  // Linux: the update helper must stay executable; dpkg makes it root's when installed.
+  if (platform === 'linux') {
+    const helper = path.join(appOutDir, 'resources', 'install-update');
+    if (fs.existsSync(helper)) fs.chmodSync(helper, 0o755);
+    return;
+  }
   if (platform !== 'mac') return;
 
   const appName = context.packager.appInfo.productFilename;

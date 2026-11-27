@@ -430,3 +430,103 @@ signedAppTest('Check for updates reports up to date, a failed check, and a Bloom
   await fromDisk.checkNow();
   assert.equal(fromDisk.shown().state, 'unavailable');
 });
+
+// Linux: the feed names the Debian package itself; the package's root-owned helper installs it
+// through pkexec once Bloom has quit. Stand-ins play pkexec, dpkg-deb and Bloom.
+async function linuxSetup(t, { fields = 'Package: bloom\nVersion: 2.4.1\nArchitecture: amd64', helperMode = 0o755 } = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bloom-linux-update-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const appPath = path.join(root, 'opt', 'Bloom');
+  fs.mkdirSync(path.join(appPath, 'resources'), { recursive: true });
+  fs.writeFileSync(path.join(appPath, 'resources', 'install-update'), '#!/bin/sh\n', { mode: helperMode });
+  fs.chmodSync(path.join(appPath, 'resources', 'install-update'), helperMode);
+  const calls = path.join(root, 'calls');
+  const pkexec = path.join(root, 'pkexec');
+  fs.writeFileSync(pkexec, `#!/bin/sh\necho "pkexec $*" >> "${calls}"\n`, { mode: 0o755 });
+  const bloom = path.join(root, 'bloom');
+  fs.writeFileSync(bloom, `#!/bin/sh\necho "reopened" >> "${calls}"\n`, { mode: 0o755 });
+  const deb = Buffer.from('a stand-in Debian package');
+  const sha = crypto.createHash('sha256').update(deb).digest('hex');
+  const feed = (payload) => JSON.stringify(sign(payload));
+  const base = await serve(t, {
+    '/bloom-2.4.1-linux-x64.deb': deb,
+    get '/latest-linux.json'() {
+      return feed({
+        version: '2.4.1',
+        platform: 'linux',
+        files: { x64: { url: `${base}/bloom-2.4.1-linux-x64.deb`, sha256: sha, size: deb.length } },
+      });
+    },
+    get '/mac-feed.json'() {
+      return feed({ version: '2.4.1', files: { x64: { url: `${base}/bloom-2.4.1-linux-x64.deb`, sha256: sha, size: deb.length } } });
+    },
+  });
+  const updater = (extra = {}) =>
+    createUpdater({
+      version: '2.4.0',
+      platform: 'linux',
+      arch: 'x64',
+      appPath,
+      updatesDir: path.join(root, 'updates'),
+      getState: () => ({ phase: 'idle', pending: [], recordings: [] }),
+      feedUrl: `${base}/latest-linux.json`,
+      publicKey,
+      pkexecPath: pkexec,
+      execPath: bloom,
+      rootUid: process.getuid(),
+      debFields: async () => fields,
+      ...extra,
+    });
+  return { root, appPath, calls, sha, base, updater };
+}
+
+test('Linux: a signed package goes in through the helper and pkexec once Bloom has quit, then Bloom reopens', async (t) => {
+  const s = await linuxSetup(t);
+  // Bloom has already exited when the script looks.
+  const gone = spawn(process.execPath, ['-e', '']);
+  await new Promise((r) => gone.on('exit', r));
+  const updater = s.updater({ pid: gone.pid });
+  await updater.check({ manual: true });
+  assert.deepEqual(updater.shown(), { state: 'ready', version: '2.4.1' });
+  assert.equal(await updater.applyOnQuit({ reopen: true }), true);
+  const result = path.join(s.root, 'updates', '2.4.1', 'result');
+  await waitFor(() => fs.existsSync(result) && fs.existsSync(s.calls) && fs.readFileSync(s.calls, 'utf8').includes('reopened'));
+  assert.equal(fs.readFileSync(result, 'utf8').trim(), 'installed');
+  const [pk] = fs.readFileSync(s.calls, 'utf8').trim().split('\n');
+  assert.equal(
+    pk,
+    `pkexec ${path.join(s.appPath, 'resources', 'install-update')} ${path.join(s.root, 'updates', '2.4.1', 'update.deb')} 2.4.1 ${s.sha}`,
+  );
+});
+
+test('Linux: no update without a safe helper, and never a package that is not this Bloom', async (t) => {
+  const open = await linuxSetup(t, { helperMode: 0o775 });
+  const writable = open.updater();
+  await writable.check({ manual: true });
+  assert.equal(writable.shown().state, 'unavailable', 'a helper others can write is not run as root');
+
+  for (const fields of [
+    'Package: call-md\nVersion: 2.4.1\nArchitecture: amd64',
+    'Package: bloom\nVersion: 2.4.2\nArchitecture: amd64',
+    'Package: bloom\nVersion: 2.4.1\nArchitecture: arm64',
+  ]) {
+    const s = await linuxSetup(t, { fields });
+    const updater = s.updater();
+    await updater.check({ manual: true });
+    assert.equal(updater.shown().state, 'failed', fields);
+  }
+  // A feed without platform: linux is the Mac's, and Linux does not take it.
+  const s = await linuxSetup(t);
+  const macFeed = s.updater({ feedUrl: `${s.base}/mac-feed.json` });
+  await macFeed.check({ manual: true });
+  assert.equal(macFeed.shown().state, 'failed');
+});
+
+test('a feed names its platform, and the Mac still takes its feed without one', () => {
+  const payload = { version: '2.4.1', files: { arm64: file() } };
+  assert.ok(verifiedPayload(sign(payload), publicKey));
+  assert.ok(verifiedPayload(sign({ ...payload, platform: 'darwin' }), publicKey));
+  assert.equal(verifiedPayload(sign({ ...payload, platform: 'linux' }), publicKey), null);
+  assert.ok(verifiedPayload(sign({ ...payload, platform: 'linux' }), publicKey, 'linux'));
+  assert.equal(verifiedPayload(sign(payload), publicKey, 'linux'), null);
+});

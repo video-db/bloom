@@ -17,7 +17,6 @@ const flags = require('./flags');
 const { createPrefs } = require('./prefs');
 const { afterUpdate } = require('./after-update');
 const { createUpdater } = require('./updater');
-const { createLinuxUpdater } = require('./linux-updater');
 const { createKeepAwake } = require('./keep-awake');
 const path = require('node:path');
 const { createTheme } = require('./theme');
@@ -85,12 +84,6 @@ let quitting = false,
   shutdownPending = false,
   reopen = false; // Bloom was asked to reopen once it has quit
 
-// The internal Linux build authenticates recordings against the development service.
-const linuxPreview = process.platform === 'linux' && require('../../package.json').bloomLinuxPreview === true;
-if (linuxPreview) {
-  process.env.VIDEODB_INTERNAL_DEV = '1';
-}
-
 function start() {
   prefs = createPrefs(flags.prefsFile());
   // After an update Screen Recording may need turning on again; setup will say so.
@@ -111,7 +104,7 @@ function start() {
       mode: 'videodb',
       dataDir: app.getPath('userData'),
       apiUrl:
-        !linuxPreview && (flags.flag('production') || app.isPackaged)
+        flags.flag('production') || app.isPackaged
           ? 'https://api.videodb.io'
           : 'https://api.dev.videodb.io',
       permissionStatus: (kind) =>
@@ -279,12 +272,19 @@ function start() {
   shortcuts.register();
   // A newer Bloom is downloaded in the background and goes in only when Bloom is not in
   // use, or when the person next quits. Never from source or in automated runs.
-  if (app.isPackaged && (process.platform === 'darwin' || linuxPreview) && !flags.automated()) {
-    const makeUpdater = linuxPreview ? createLinuxUpdater : createUpdater;
-    updater = makeUpdater({
-      relaunch: () => app.relaunch(),
+  if (
+    app.isPackaged &&
+    ['darwin', 'linux'].includes(process.platform) &&
+    !flags.automated()
+  ) {
+    updater = createUpdater({
       version: app.getVersion(),
-      appPath: path.resolve(app.getPath('exe'), '..', '..', '..'),
+      // The Mac's Bloom.app, or on Linux the folder the package installs (/opt/Bloom).
+      appPath:
+        process.platform === 'linux'
+          ? path.dirname(app.getPath('exe'))
+          : path.resolve(app.getPath('exe'), '..', '..', '..'),
+      execPath: app.getPath('exe'),
       updatesDir: path.join(app.getPath('userData'), 'updates'),
       getState: () => engine.getState(),
       windowsOpen: () => windows.anyVisible() || floating.cameraShowing(),

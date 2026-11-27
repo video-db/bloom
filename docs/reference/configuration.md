@@ -22,9 +22,9 @@ A recording's media is the recorder's: it keeps it until VideoDB confirms the re
 
 The packaged macOS app reads its update feed from `https://artifacts.videodb.io/bloom/latest-mac.json`; `BLOOM_UPDATE_FEED` points it elsewhere, for testing a release. The feed must still be signed with the release key.
 
-The Ubuntu internal build reads its update pointer and signed package checksums from the internal Linux channel on the Bloom artifact host. See the [Linux build and update instructions](../runbook.md#build-and-install-locally).
+The Linux package reads `https://artifacts.videodb.io/bloom/latest-linux.json`, signed with the same release key. See the [Linux build and update instructions](../runbook.md#build-and-install-locally).
 
-Release packages use `https://api.videodb.io`. The internal Linux preview built with `build/linux-preview.cjs` and the default source launch use `https://api.dev.videodb.io`.
+Release packages (macOS and Linux) use `https://api.videodb.io`. A launch from source uses `https://api.dev.videodb.io` unless `--production` is passed.
 
 | Flag | Effect |
 |---|---|

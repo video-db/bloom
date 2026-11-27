@@ -17,7 +17,12 @@ const { execFile, spawn } = require('node:child_process');
 const { Readable } = require('node:stream');
 const { PUBLIC_KEY } = require('./update-key');
 
-const FEED_URL = 'https://artifacts.videodb.io/bloom/latest-mac.json';
+const FEED_BASE = 'https://artifacts.videodb.io/bloom';
+const FEED_URL = `${FEED_BASE}/latest-mac.json`;
+const LINUX_FEED_URL = `${FEED_BASE}/latest-linux.json`;
+// Linux: the package's root-owned helper (build/linux/install-update), in /opt/Bloom/resources.
+const LINUX_HELPER = path.join('resources', 'install-update');
+const LINUX_PACKAGE = 'bloom';
 const BUNDLE_ID = 'com.videodb.bloom';
 const FIRST_CHECK_MS = 3 * 60 * 1000;
 const CHECK_EVERY_MS = 4 * 60 * 60 * 1000;
@@ -42,6 +47,27 @@ if ! mv "$NEW" "$APP"; then
 fi
 echo "installed" > "$RESULT"
 reopen
+exit 0
+`;
+
+// Linux, ported from Call.md 2.0: once Bloom has exited, pkexec runs the package's helper as root
+// (the system asks for the password); Bloom opens again when asked, the new version or, when the
+// install did not happen, the old one.
+const LINUX_INSTALL_SCRIPT = `#!/bin/sh
+PID="$1"; PKEXEC="$2"; HELPER="$3"; DEB="$4"; VERSION="$5"; SHA="$6"; APP="$7"; RELAUNCH="$8"; RESULT="$9"
+i=0
+while kill -0 "$PID" 2>/dev/null; do
+  sleep 0.5; i=$((i + 1))
+  if [ "$i" -gt 600 ]; then echo "timeout" > "$RESULT"; exit 1; fi
+done
+"$PKEXEC" "$HELPER" "$DEB" "$VERSION" "$SHA"
+code=$?
+case "$code" in
+  0) echo "installed" > "$RESULT" ;;
+  126|127) echo "cancelled" > "$RESULT" ;;
+  *) echo "failed-$code" > "$RESULT" ;;
+esac
+if [ "$RELAUNCH" = "1" ]; then nohup "$APP" >/dev/null 2>&1 & fi
 exit 0
 `;
 
@@ -72,7 +98,8 @@ function allowedUrl(value) {
 }
 
 // The feed's payload, only when Bloom's key signed it and it says what an update must.
-function verifiedPayload(feed, publicKey = PUBLIC_KEY) {
+// A feed for another platform is refused; the Mac feed predates the field, so it may leave it out.
+function verifiedPayload(feed, publicKey = PUBLIC_KEY, platform = 'darwin') {
   if (typeof feed?.payload !== 'string' || typeof feed?.signature !== 'string')
     return null;
   try {
@@ -90,6 +117,8 @@ function verifiedPayload(feed, publicKey = PUBLIC_KEY) {
       !files ||
       typeof files !== 'object'
     )
+      return null;
+    if ((payload.platform ?? (platform === 'darwin' ? 'darwin' : null)) !== platform)
       return null;
     for (const file of Object.values(files))
       if (
@@ -147,12 +176,20 @@ function createUpdater({
   quit = () => {},
   fetchImpl = globalThis.fetch,
   arch = process.arch,
-  feedUrl = process.env.BLOOM_UPDATE_FEED || FEED_URL,
+  platform = process.platform,
+  feedUrl = process.env.BLOOM_UPDATE_FEED ||
+    (platform === 'linux' ? LINUX_FEED_URL : FEED_URL),
+  execPath = process.execPath, // Linux: what opens Bloom again after an update
+  pkexecPath = '/usr/bin/pkexec',
+  rootUid = 0,
+  debFields = (deb) =>
+    run('/usr/bin/dpkg-deb', ['-f', deb, 'Package', 'Version', 'Architecture']),
   publicKey = PUBLIC_KEY,
   pid = process.pid,
   bundleId = BUNDLE_ID, // tests use another, so their stand-in apps never pass for Bloom
   log = () => {},
 }) {
+  const LINUX = platform === 'linux';
   let ready = null; // { version, app, dir } once a checked update is waiting
   let busy = null; // the check in progress
   let installing = false;
@@ -175,6 +212,19 @@ function createUpdater({
 
   // Somewhere Bloom can replace itself: not a disk image, not a translocated copy.
   function placeable() {
+    // Linux: the folder the package put Bloom in (/opt/Bloom), with the root-owned helper in it.
+    if (LINUX) {
+      try {
+        const helper = fs.lstatSync(path.join(appPath, LINUX_HELPER));
+        if (!helper.isFile() || helper.uid !== rootUid || (helper.mode & 0o022) !== 0)
+          return false;
+        if (!fs.existsSync(pkexecPath)) return false;
+        fs.mkdirSync(updatesDir, { recursive: true, mode: 0o700 });
+        return true;
+      } catch {
+        return false;
+      }
+    }
     if (!appPath?.endsWith('.app') || appPath.includes('/AppTranslocation/'))
       return false;
     if (appPath.startsWith('/Volumes/')) return false;
@@ -258,13 +308,25 @@ function createUpdater({
   // before is trusted: the folder is Bloom's, but anything running as the person can
   // write to it. Returns the app's path.
   async function unpack(dir, payload, file) {
-    const zip = path.join(dir, 'update.zip');
+    const zip = path.join(dir, LINUX ? 'update.deb' : 'update.zip');
     if (
       !fs.existsSync(zip) ||
       fs.statSync(zip).size !== file.size ||
       (await sha256Of(zip)) !== file.sha256
     )
       throw new Error('the downloaded update does not match the feed');
+    // Linux: the feed names the package itself; it must be Bloom, for amd64, this version.
+    if (LINUX) {
+      if (!fs.lstatSync(zip).isFile()) throw new Error('the update is not a file');
+      const [pkg, ver, archName] = String(await debFields(zip))
+        .split('\n')
+        .map((line) => line.replace(/^[^:]*:\s*/, '').trim());
+      if (pkg !== LINUX_PACKAGE) throw new Error('the update is not Bloom');
+      if (ver !== payload.version)
+        throw new Error('the update is not the version the feed says');
+      if (archName !== 'amd64') throw new Error('the update is not for amd64');
+      return zip;
+    }
     const unpacked = path.join(dir, 'unpacked');
     fs.rmSync(unpacked, { recursive: true, force: true });
     await run('/usr/bin/ditto', ['-x', '-k', zip, unpacked]);
@@ -307,7 +369,7 @@ function createUpdater({
   async function stage(payload, file) {
     const dir = path.join(updatesDir, payload.version);
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-    const zip = path.join(dir, 'update.zip');
+    const zip = path.join(dir, LINUX ? 'update.deb' : 'update.zip');
     let app;
     try {
       app = await unpack(dir, payload, file);
@@ -343,7 +405,7 @@ function createUpdater({
         signal: AbortSignal.timeout(30 * 1000),
       });
       if (!response.ok) throw new Error(`feed answered ${response.status}`);
-      const payload = verifiedPayload(await response.json(), publicKey);
+      const payload = verifiedPayload(await response.json(), publicKey, platform);
       if (!payload) throw new Error('the feed is not signed by Bloom');
       const current = { state: 'current', checkedAt: Date.now() };
       if (!newer(payload.version, version)) return current;
@@ -368,8 +430,32 @@ function createUpdater({
     try {
       const app = await unpack(ready.dir, ready.payload, ready.file);
       const script = path.join(ready.dir, 'install.sh');
-      fs.writeFileSync(script, INSTALL_SCRIPT, { mode: 0o700 });
+      fs.writeFileSync(script, LINUX ? LINUX_INSTALL_SCRIPT : INSTALL_SCRIPT, {
+        mode: 0o700,
+      });
       fs.rmSync(path.join(ready.dir, 'result'), { force: true });
+      if (LINUX) {
+        const child = spawn(
+          '/bin/sh',
+          [
+            script,
+            String(pid),
+            pkexecPath,
+            path.join(appPath, LINUX_HELPER),
+            app,
+            ready.payload.version,
+            ready.file.sha256,
+            execPath,
+            relaunch ? '1' : '0',
+            path.join(ready.dir, 'result'),
+          ],
+          { detached: true, stdio: 'ignore' },
+        );
+        child.on('error', (error) => log(`install script: ${error.message}`));
+        child.unref();
+        log(`installing update ${ready.payload.version}`);
+        return true;
+      }
       const child = spawn(
         '/bin/sh',
         [
@@ -496,5 +582,7 @@ module.exports = {
   newer,
   idle,
   INSTALL_SCRIPT,
+  LINUX_INSTALL_SCRIPT,
   FEED_URL,
+  LINUX_FEED_URL,
 };

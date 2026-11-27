@@ -8,7 +8,7 @@
 
 - Bloom includes the internal Node SDK 0.4.3 with the four recorder 0.3.6 platform pins and instant-start live-session interface. Bloom requests authorized deferred recording with `live: false` and uses the selected channel IDs for pause and resume.
 
-- Internal Ubuntu amd64 preview 3 uses Linux recorder 0.3.6 for single-window capture and switching. Packaged builds check for Bloom updates on the hosted internal Linux channel. GNOME desktops can bind start/stop and mark commands as custom keyboard shortcuts.
+- Bloom for Ubuntu x64 (`bloom-<version>-linux-x64.deb`), built on Ubuntu 22.04 with the Linux recorder 0.3.6: production servers and Sign in with VideoDB, as on the Mac. It updates itself from a signed `latest-linux.json`: the package is downloaded and checked in the background and installed when Bloom quits, after Ubuntu asks for the administrator password. GNOME desktops can bind start/stop and mark commands as custom keyboard shortcuts. The earlier internal Linux preview, on the development servers, is replaced.
 
 ## [2.4.0] - 2026-11-19
 

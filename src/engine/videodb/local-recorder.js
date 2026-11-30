@@ -326,7 +326,10 @@ function createLocalRecorder({
         throw refused(
           refusal.code === 'TARGET_NOT_FOUND'
             ? 'That window or display is no longer available. Choose what to record again.'
-            : process.platform === 'darwin'
+            : // Linux on Wayland: the desktop asks what to share, and nobody answered in time.
+              process.platform === 'linux' && refusal.code === 'NATIVE_START_FAILED'
+              ? 'Recording could not start. When your desktop asks what to share, choose the screen, then try again.'
+              : process.platform === 'darwin'
               ? 'Recording could not start. Check that Bloom may record the screen in System Settings, then try again.'
               : 'Recording could not start. Try again.',
         );

@@ -39,7 +39,9 @@ function createShortcuts({ engine, windows, notifications, prefs }) {
     toggleCapture,
     register() {
       if (!globalShortcut.register('CommandOrControl+Shift+R', toggleCapture))
-        console.warn('[record] the record shortcut is taken by another app');
+        console.warn(
+          '[record] the record shortcut could not be registered (another app has it, or the desktop gives none, as GNOME on Wayland)',
+        );
       globalShortcut.register('CommandOrControl+Shift+M', () =>
         engine.command('mark'),
       );

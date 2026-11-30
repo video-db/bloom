@@ -121,7 +121,8 @@ function start() {
       mode: 'videodb',
       dataDir: app.getPath('userData'),
       apiUrl:
-        flags.flag('production') || app.isPackaged
+        flags.flag('production') ||
+        (app.isPackaged && require('../../package.json').bloomServers !== 'dev')
           ? 'https://api.videodb.io'
           : 'https://api.dev.videodb.io',
       permissionStatus: (kind) =>

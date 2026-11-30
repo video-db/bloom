@@ -35,7 +35,11 @@ async function build() {
     if (process.env.BLOOM_TEST_VERSION) {
       if (!/^\d+\.\d+\.\d+$/.test(process.env.BLOOM_TEST_VERSION)) throw Error('BLOOM_TEST_VERSION must be x.y.z');
       pkg.version = process.env.BLOOM_TEST_VERSION;
+      // A test copy may use VideoDB's development servers; a release never can.
+      if (process.env.BLOOM_TEST_SERVERS === 'dev') pkg.bloomServers = 'dev';
     }
+    if (process.env.BLOOM_TEST_SERVERS && !process.env.BLOOM_TEST_VERSION)
+      throw Error('BLOOM_TEST_SERVERS is for test copies only: set BLOOM_TEST_VERSION too');
     pkg.homepage = 'https://github.com/video-db/bloom';
     pkg.build.extraResources = [{ from: 'build/linux/install-update', to: 'install-update' }];
     pkg.build.linux = {

@@ -24,7 +24,9 @@ const KEYCHAIN = path.join(HOME, 'bloom-signing.keychain-db');
 const PASSWORD = path.join(HOME, 'bloom-signing.password');
 const BACKUP = path.join(HOME, 'bloom-signing.p12');
 const BACKUP_PASSWORD = path.join(HOME, 'bloom-signing.p12.password');
-const NAME = 'Record.md Release Signing';
+// Named before the rename to Record.md (ADR 0012) and kept: only codesign shows it, and a new
+// certificate would mean a new trust step on the release Mac.
+const NAME = 'Bloom Release Signing';
 
 const security = (...args) =>
   execFileSync('/usr/bin/security', args, { stdio: 'pipe' }).toString();

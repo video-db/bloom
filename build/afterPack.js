@@ -112,7 +112,7 @@ module.exports = async function afterPack(context) {
   const identity = signingIdentity();
   console.log(
     identity
-      ? `Signing with Record.md Release Signing (${identity.hash.slice(0, 8)})`
+      ? `Signing with Bloom Release Signing (${identity.hash.slice(0, 8)})`
       : 'No Record.md signing certificate on this Mac: signing ad hoc',
   );
   const sign = () =>

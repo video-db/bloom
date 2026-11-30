@@ -100,7 +100,7 @@ A packaged Record.md checks `https://artifacts.videodb.io/record.md/latest-mac.j
 
 1. Once, on the Mac that builds releases:
    - `node build/update-key.js` creates the key that signs the update feed, and prints the public key, which must match `src/main/update-key.js`.
-   - `node build/signing-identity.js` creates Record.md's own code-signing certificate in a keychain of its own. Then trust it for code signing on that Mac, which asks for the Mac's password once: `security add-trusted-cert -r trustRoot -p codeSign -k ~/Library/Application\ Support/bloom-release/bloom-signing.keychain-db ~/Library/Application\ Support/bloom-release/bloom-signing.cert.pem` (export the certificate first with `security find-certificate -c "Record.md Release Signing" -p <keychain> > <cert.pem>`).
+   - `node build/signing-identity.js` creates Record.md's own code-signing certificate in a keychain of its own. Then trust it for code signing on that Mac, which asks for the Mac's password once: `security add-trusted-cert -r trustRoot -p codeSign -k ~/Library/Application\ Support/bloom-release/bloom-signing.keychain-db ~/Library/Application\ Support/bloom-release/bloom-signing.cert.pem` (export the certificate first with `security find-certificate -c "Bloom Release Signing" -p <keychain> > <cert.pem>`).
    - Both live in `~/Library/Application Support/bloom-release/` with their passwords. Keep a copy of that folder somewhere safe and never commit it. A lost update key means people install the next version by hand; a lost certificate means every Mac grants Record.md's permissions once more.
    - In [binary-publish](https://binary-publish.vercel.app), Record.md's settings declare both macOS DMGs and both macOS update zips as required, and hold the public update key; set these once.
 2. Bump the version and build: `npm run dist`.
@@ -109,7 +109,7 @@ A packaged Record.md checks `https://artifacts.videodb.io/record.md/latest-mac.j
 
 Installed versions before 2.3.10 have no updater: install 2.3.10 by hand once. Record.md does not update itself from source, from a disk image, from a translocated copy (opened straight from Downloads without moving to Applications), or from a folder it cannot write to. Downloaded updates are kept in the `updates` folder of Record.md's data until they are in place.
 
-Builds made on that Mac are signed with Record.md's certificate (the build log says "Signing with Record.md Release Signing"), so macOS keeps Record.md's permissions across updates. A build on a Mac without it is signed ad hoc, and macOS would forget Screen Recording at each update; Record.md then opens setup at the permissions step and says why. Never ship an ad hoc build after a certificate-signed one: the updater refuses it, and people would have to grant permissions again.
+Builds made on that Mac are signed with Record.md's certificate (the build log says "Signing with Bloom Release Signing"), so macOS keeps Record.md's permissions across updates. A build on a Mac without it is signed ad hoc, and macOS would forget Screen Recording at each update; Record.md then opens setup at the permissions step and says why. Never ship an ad hoc build after a certificate-signed one: the updater refuses it, and people would have to grant permissions again.
 
 ## Reset local state
 

@@ -62,7 +62,7 @@ function newRecord({ id, sessionId, title, duration = 0, marks = [] }) {
   };
 }
 
-// A recording Bloom made that VideoDB does not have yet.
+// A recording Record.md made that VideoDB does not have yet.
 const unfinished = (r) => !r.videoId && r.status !== 'ready';
 
 // True when a new recording may start: nothing is being captured, and the last recording's

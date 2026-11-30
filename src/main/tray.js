@@ -61,7 +61,7 @@ function createTray({ assets }) {
       }[state.phase] || '';
     tray.setTitle(title, { fontType: 'monospacedDigit' });
     tray.setToolTip(
-      state.phase === 'recording' ? 'Bloom is recording' : 'Bloom',
+      state.phase === 'recording' ? 'Record.md is recording' : 'Record.md',
     );
   }
 

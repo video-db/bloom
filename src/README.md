@@ -1,6 +1,6 @@
-# Bloom source
+# Record.md source
 
-This folder is the Bloom desktop recorder. `npm start` runs it. See `docs/runbook.md` for flags and checks.
+This folder is the Record.md desktop recorder. `npm start` runs it. See `docs/runbook.md` for flags and checks.
 
 ## How it works
 
@@ -53,7 +53,7 @@ src/
     app.html          the one page; ?surface=panel|workspace|onboarding|control|camera says which window it is
     app.js            state in, markup out: which view shows, redraw, focus kept across redraws
     actions.js        every click, form and key, turned into an engine command or a view change
-    shared/           tokens, base styles, DOM helpers, icons, the Bloom mark
+    shared/           tokens, base styles, DOM helpers, icons, the Record.md mark
     panel/            the tray panel: sources and their choosers, each recording state
     workspace/        the main window: title bar, sidebar of places (places.js), and one
                       view per page: home, recordings, search, and the recording page
@@ -79,6 +79,6 @@ src/
 - A release build has no sample data, no "preview" wording and no control that does nothing. Features that are not built are hidden through the engine's capabilities, not left as dead buttons.
 - The interface follows the approved designs. Record a change to what a person sees in the [interface change log](https://github.com/Spext/architectures/blob/main/Products/Bloom/docs/trackers/ui-change-log.md) before making it, and never redesign a surface while wiring it to real data.
 - Behaviour changes come with a test. Run the unit tests and the walkthroughs in both themes, then look at the screens.
-- A refactor that must not change how anything looks is checked, not eyeballed: run the walkthroughs with `BLOOM_STYLE_SNAPSHOT=1` before and after and compare with `src/tests/helpers/compare-styles.cjs`.
+- A refactor that must not change how anything looks is checked, not eyeballed: run the walkthroughs with `RECORD_MD_STYLE_SNAPSHOT=1` before and after and compare with `src/tests/helpers/compare-styles.cjs`.
 
 The real integration uses the public Node SDK, pinned in `package.json` to one commit on its release-0.3.3 branch. Read [the boundary reference](../docs/reference/videodb-integration.md) before changing the SDK adapter or recovery state. Test fixtures never run in a packaged app.

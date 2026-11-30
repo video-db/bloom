@@ -33,7 +33,7 @@ function createUnderstand({ account, read }) {
       if (!scope.collection)
         throw new ServiceError(
           'collection-missing',
-          'Create your Bloom collection before recording.',
+          'Create your Record.md collection before recording.',
         );
       const lines = paragraphs
         .map((p) => `[${Math.round(p.at)}] ${p.text}`)

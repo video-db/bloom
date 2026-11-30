@@ -123,12 +123,12 @@ test('Sign in with VideoDB returns the console token and its user, with PKCE and
   assert.equal(fake.seen.registered, 0);
   assert.equal(fake.seen.tokens[0].client_id, 'vdba_issuedforbloom');
   await fake.seen.done;
-  assert.match(fake.seen.page, /You’re signed in to Bloom/);
+  assert.match(fake.seen.page, /You’re signed in to Record.md/);
   assert.doesNotMatch(fake.seen.page, /<script/i);
 });
 
-test('without an issued client ID Bloom registers itself once per console', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bloom-signin-'));
+test('without an issued client ID Record.md registers itself once per console', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-signin-'));
   try {
     const registrationFile = path.join(dir, 'sign-in-client.json');
     const fake = consoleFake();
@@ -196,7 +196,7 @@ test('only https pages, or plain http on this computer, are opened', () => {
 });
 
 test('the credentials file keeps a browser sign-in as version 2 and still reads a pasted key', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bloom-cred2-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-cred2-'));
   try {
     const file = path.join(dir, 'credentials.json');
     const store = createCredentialStore({ file });
@@ -220,7 +220,7 @@ test('the credentials file keeps a browser sign-in as version 2 and still reads 
 });
 
 function serviceWith(store) {
-  const conn = { getCollections: async () => [{ id: 'c1', name: 'Bloom Recordings' }] };
+  const conn = { getCollections: async () => [{ id: 'c1', name: 'Record.md Recordings' }] };
   const used = [];
   const service = createVideoDBService({
     connect: ({ apiKey }) => {
@@ -233,7 +233,7 @@ function serviceWith(store) {
 }
 
 test('a browser sign-in is known by its VideoDB user, so a new token keeps the same recordings', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bloom-scope-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-scope-'));
   try {
     const store = createCredentialStore({ file: path.join(dir, 'credentials.json') });
     const { service, used } = serviceWith(store);
@@ -261,7 +261,7 @@ test('a browser sign-in is known by its VideoDB user, so a new token keeps the s
 });
 
 test('a saved browser sign-in that ran out asks to sign in again without calling VideoDB', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bloom-expired-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-expired-'));
   try {
     const store = createCredentialStore({ file: path.join(dir, 'credentials.json') });
     store.writeToken({ token: 'old-token', userId: 'u-1', expiresAt: Date.now() - 1 });

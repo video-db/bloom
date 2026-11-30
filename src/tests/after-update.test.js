@@ -1,4 +1,4 @@
-// Starting after an update: Bloom clears its own stale Screen Recording entry only when it
+// Starting after an update: Record.md clears its own stale Screen Recording entry only when it
 // was updated, is installed, and can no longer record the screen; setup then says why.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -86,7 +86,7 @@ test('setup says why the permission is needed again, until it is on', async () =
     livePreviews: false,
     ...extra,
   });
-  const notice = /Bloom has been updated\. Turn on Screen Recording again/;
+  const notice = /Record.md has been updated\. Turn on Screen Recording again/;
   assert.match(permissions(state({ updated: true }), flow), notice);
   assert.doesNotMatch(permissions(state({ updated: false }), flow), notice);
   assert.doesNotMatch(

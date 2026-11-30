@@ -11,12 +11,12 @@ const { listLogFiles } = require('./log-files');
 const REPORT_DAYS = 7;
 const REPORT_MAX_LOG_BYTES = 20 * 1024 * 1024; // the most log text a report carries, newest first
 
-/** A short id a person can read out or paste: BL-YYMMDD-XXXX. */
+/** A short id a person can read out or paste: RM-YYMMDD-XXXX. */
 function newReportId(now = new Date()) {
   const alphabet = 'ABCDEFGHJKMNPQRSTVWXYZ23456789';
   const suffix = Array.from(crypto.randomBytes(4), (b) => alphabet[b % alphabet.length]).join('');
   const pad = (n) => String(n).padStart(2, '0');
-  return `BL-${String(now.getFullYear()).slice(2)}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${suffix}`;
+  return `RM-${String(now.getFullYear()).slice(2)}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${suffix}`;
 }
 
 const SECRET_KEYS = 'api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|session[_-]?token|upload[_-]?token|id[_-]?token|token|password|passwd|secret|client[_-]?secret|authorization|cookie|code[_-]?verifier';
@@ -53,16 +53,16 @@ function tailWithin(text, maxBytes) {
   return `[earlier lines left out]\n${firstBreak >= 0 ? tail.slice(firstBreak + 1) : tail}`;
 }
 
-const README = `Bloom diagnostics report
+const README = `Record.md diagnostics report
 
-This file helps the Bloom team understand a problem you had. Nothing here was sent
+This file helps the Record.md team understand a problem you had. Nothing here was sent
 anywhere; share it only if you choose to.
 
 What is inside
-- report.json: Bloom, Electron and system versions, your computer's chip, permission
+- report.json: Record.md, Electron and system versions, your computer's chip, permission
   states, your settings (choices only), whether you are signed in (never how), and the
   state of your recent recordings (ids, dates, lengths and stages, no titles).
-- logs/: Bloom's logs from the last ${REPORT_DAYS} days, with what the recorder said about
+- logs/: Record.md's logs from the last ${REPORT_DAYS} days, with what the recorder said about
   itself.
 
 What is never included
@@ -75,7 +75,7 @@ are saved here, and your home folder is shown as ~. You can open every file and 
 
 /**
  * The report's files, keyed by their path in the zip. facts: what main knows (app, system,
- * permissions, account, settings, recordings). logDir: the folder of bloom*.log files;
+ * permissions, account, settings, recordings). logDir: the folder of record.md*.log files;
  * extraLogs: other single files.
  */
 function collectReport(reportId, { facts = {}, logDir = null, extraLogs = [], now = new Date(), home = os.homedir() } = {}) {

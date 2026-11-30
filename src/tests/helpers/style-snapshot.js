@@ -1,4 +1,4 @@
-// A guard for refactors that must not change how anything looks. With BLOOM_STYLE_SNAPSHOT=1
+// A guard for refactors that must not change how anything looks. With RECORD_MD_STYLE_SNAPSHOT=1
 // every walkthrough screenshot also saves the computed style and box of each element beside
 // it; compare two runs with `node src/tests/helpers/compare-styles.cjs <before> <after>`.
 const fs = require('node:fs');
@@ -54,7 +54,7 @@ function collect() {
 // Makes page.screenshot({ path }) also write `<path>.styles.json`. Safe to call twice.
 const watched = new WeakSet();
 function watch(page) {
-  if (process.env.BLOOM_STYLE_SNAPSHOT !== '1' || watched.has(page)) return;
+  if (process.env.RECORD_MD_STYLE_SNAPSHOT !== '1' || watched.has(page)) return;
   watched.add(page);
   const screenshot = page.screenshot.bind(page);
   page.screenshot = async (options = {}) => {

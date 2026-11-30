@@ -1,8 +1,8 @@
-// Where Bloom's floating windows may sit so that they are not in the recording. macOS gives
+// Where Record.md's floating windows may sit so that they are not in the recording. macOS gives
 // an app no way to keep a window out of another process's screen capture, and the recorder
 // leaves nothing out of a display recording, so the only safe places are: anywhere while a
 // single window is being recorded, or a display other than the one being recorded.
-// (See "Keeping Bloom's own floating windows out of a display recording" in the gaps page.)
+// (See "Keeping Record.md's own floating windows out of a display recording" in the gaps page.)
 
 // displays: [{ id, workArea }] as Electron's screen module gives them. Returns the display
 // to use, or null when there is nowhere the window would stay out of the recording.

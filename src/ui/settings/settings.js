@@ -72,7 +72,7 @@ const notifications = (s) =>
     <div class="card">
       ${row(
         'Link ready',
-        'Only when Bloom is out of sight.',
+        'Only when Record.md is out of sight.',
         toggle(s, 'notifyLinkReady', 'Link ready notifications'),
       )}
       ${row(
@@ -127,13 +127,13 @@ function account(s) {
     </div>`;
 }
 
-// The version and, in an installed Bloom, its updates: Check for updates, then Restart to
-// update once a newer Bloom is downloaded and checked. Updates still install by themselves.
+// The version and, in an installed Record.md, its updates: Check for updates, then Restart to
+// update once a newer Record.md is downloaded and checked. Updates still install by themselves.
 function version(s) {
   const u = s.update;
-  const current = `Bloom ${esc(s.version)}`;
+  const current = `Record.md ${esc(s.version)}`;
   if (!u) return row('Version', '', `<span class="soft">${current}</span>`);
-  const next = u.version ? `Bloom ${esc(u.version)}` : 'A new Bloom';
+  const next = u.version ? `Record.md ${esc(u.version)}` : 'A new Record.md';
   const at = u.checkedAt
     ? new Date(u.checkedAt).toLocaleTimeString([], {
         hour: 'numeric',
@@ -157,7 +157,7 @@ function version(s) {
       `<button class="btn sm pri" data-ui="install-update" ${recording || processing ? 'disabled' : ''}>Restart to update</button>`,
     ],
     failed: [`${current} · Couldn’t check`, check()],
-    unavailable: [`${current} · Move Bloom to Applications to update`, ''],
+    unavailable: [`${current} · Move Record.md to Applications to update`, ''],
   }[u.state] || [current, check()];
   return row('Version', hint, control);
 }
@@ -175,10 +175,10 @@ const general = (s) =>
         ]),
       )}
       ${row(
-        'Open Bloom when I log in',
+        'Open Record.md when I log in',
         s.loginSupported ? '' : 'Available in the installed app.',
         s.loginSupported
-          ? toggle(s, 'openAtLogin', 'Open Bloom when I log in')
+          ? toggle(s, 'openAtLogin', 'Open Record.md when I log in')
           : '<span class="soft">Not available</span>',
       )}
       ${s.version ? version(s) : ''}

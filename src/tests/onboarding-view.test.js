@@ -9,7 +9,7 @@ test('setup shows the actionable sign-in failure instead of assuming a network o
       'credential-storage',
       'Your API key could not be saved. Check disk space and file permissions, then try again.',
     ],
-    ['collection-ambiguous', 'More than one Bloom collection exists.'],
+    ['collection-ambiguous', 'More than one Record.md collection exists.'],
     ['timeout', 'The request took too long. Try again when connected.'],
   ]) {
     const html = connect(

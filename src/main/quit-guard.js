@@ -1,21 +1,21 @@
 const { canStart } = require('../engine/videodb/model');
 
-// True when Bloom can quit or restart without asking: nothing is being captured and the last
+// True when Record.md can quit or restart without asking: nothing is being captured and the last
 // recording's file is on this Mac. Processing continues on the next launch (ADR 0004).
 const quitsQuietly = (state) => canStart(state);
 
-// The question asked before quitting while Bloom is capturing or still writing the file:
+// The question asked before quitting while Record.md is capturing or still writing the file:
 // that is the only time quitting can cost someone their recording.
 function recordingQuitPrompt(state) {
   if (quitsQuietly(state)) return null;
   return {
     type: 'warning',
-    buttons: ['Keep Bloom Open', 'Stop and Quit'],
+    buttons: ['Keep Record.md Open', 'Stop and Quit'],
     defaultId: 0,
     cancelId: 0,
     message: 'A recording is still in progress',
     detail:
-      'Bloom will stop recording and finish it before it quits. The recording is processed the next time you open Bloom. Quitting before it has finished may lose it.',
+      'Record.md will stop recording and finish it before it quits. The recording is processed the next time you open Record.md. Quitting before it has finished may lose it.',
   };
 }
 
@@ -54,12 +54,12 @@ function createQuitGuard({ engine, ask }) {
       confirmed =
         ask({
           type: 'warning',
-          buttons: ['Keep Bloom Open', 'Quit Anyway'],
+          buttons: ['Keep Record.md Open', 'Quit Anyway'],
           defaultId: 0,
           cancelId: 0,
-          message: 'Bloom is still processing a recording',
+          message: 'Record.md is still processing a recording',
           detail:
-            'If you quit now, processing continues the next time you open Bloom.',
+            'If you quit now, processing continues the next time you open Record.md.',
         }) === 1;
       return confirmed;
     },

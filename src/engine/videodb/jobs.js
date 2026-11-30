@@ -25,7 +25,7 @@ function createJobs(
   const later = new Map(); // record id -> { timer, attempt } for the next try
   let poll = null;
   let disposed = false;
-  let leaving = false; // Bloom is quitting or signing out: waits end, nothing has failed
+  let leaving = false; // Record.md is quitting or signing out: waits end, nothing has failed
 
   function tryLater(id) {
     // A failure is often heard twice (the event and the wait); one next try is enough.
@@ -49,7 +49,7 @@ function createJobs(
     later.delete(id);
   }
   // The connection let a recording down: it waits for a better one, and nothing blocks.
-  // `recorderRetrying`: the recorder is trying again by itself, so Bloom only shows it.
+  // `recorderRetrying`: the recorder is trying again by itself, so Record.md only shows it.
   function waitForConnection(identity, { recorderRetrying = false } = {}) {
     const record = forJob(identity);
     if (!record || record.paused) return;
@@ -70,7 +70,7 @@ function createJobs(
   function forSession(sessionId) {
     return ctx.get().recordings.find((r) => r.sessionId === sessionId);
   }
-  // The recorder names a recording by its id; Bloom's own session id is known only to the
+  // The recorder names a recording by its id; Record.md's own session id is known only to the
   // run that started it.
   const forJob = ({ recordingId, sessionId } = {}) =>
     (recordingId &&
@@ -271,12 +271,12 @@ function createJobs(
         !record.videoId &&
         String(record.sessionId).startsWith('recovered-')
       ) {
-        // One an earlier Bloom recovered before this rule: it goes.
+        // One an earlier Record.md recovered before this rule: it goes.
         ctx.records(ctx.get().recordings.filter((r) => r.id !== record.id));
         continue;
       }
       if (!record) {
-        // Already in VideoDB, where the library finds it; Bloom may have deleted it since.
+        // Already in VideoDB, where the library finds it; Record.md may have deleted it since.
         if (job.stage === 'complete') continue;
         if (capturedNothing) continue;
         // The recorder lists only this account's recordings; one with no record is recovered.
@@ -394,7 +394,7 @@ function createJobs(
     recover,
     retry,
     continueSetAside,
-    // Bloom is about to stop the recorder: the waits that end are not failures.
+    // Record.md is about to stop the recorder: the waits that end are not failures.
     leave() {
       leaving = true;
       for (const id of [...later.keys()]) settled(id);

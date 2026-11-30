@@ -4,11 +4,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { _electron } = require(
-  process.env.BLOOM_PLAYWRIGHT_MODULE || 'playwright',
+  process.env.RECORD_MD_PLAYWRIGHT_MODULE || 'playwright',
 );
 const root = path.resolve(__dirname, '../..');
 const evidence = path.resolve(
-  process.env.BLOOM_UI_EVIDENCE || path.join(root, '.context/onboarding-ui'),
+  process.env.RECORD_MD_UI_EVIDENCE || path.join(root, '.context/onboarding-ui'),
 );
 fs.mkdirSync(evidence, { recursive: true });
 
@@ -80,7 +80,7 @@ fs.mkdirSync(evidence, { recursive: true });
       const fixture = global.__bloom.getFixture();
       global.__asked = { opened: [], relaunched: 0 };
       shell.openExternal = async (url) => void global.__asked.opened.push(url);
-      // Bloom reopens only as part of a quit that goes through, so the stand-in for
+      // Record.md reopens only as part of a quit that goes through, so the stand-in for
       // quitting is where a reopen is counted; then the run carries on.
       global.__quit = electron.quit;
       electron.quit = () => {
@@ -226,9 +226,9 @@ fs.mkdirSync(evidence, { recursive: true });
     );
     await shot(page, '2-permissions-waiting');
     await comeBack();
-    await button('Reopen Bloom').waitFor();
+    await button('Reopen Record.md').waitFor();
     await shot(page, '2-permissions-reopen');
-    await button('Reopen Bloom').click();
+    await button('Reopen Record.md').click();
     assert.equal(await main(() => global.__asked.relaunched), 1);
     await main(() => {
       global.__bloom.getFixture().recorder.permission.screen = true;
@@ -236,7 +236,7 @@ fs.mkdirSync(evidence, { recursive: true });
     await comeBack();
     await page.locator('.setup-row.on').first().waitFor();
     assert.equal(
-      await page.getByText('This is what Bloom can see').count(),
+      await page.getByText('This is what Record.md can see').count(),
       0,
       'no live view is promised when none can be shown',
     );
@@ -282,7 +282,7 @@ fs.mkdirSync(evidence, { recursive: true });
     await button('Continue').click();
     await Promise.all([
       page.waitForEvent('close'),
-      button('Open Bloom').click(),
+      button('Open Record.md').click(),
     ]);
     assert.equal(await main(() => global.__bloom.hasTray()), true);
     assert.equal(

@@ -172,7 +172,7 @@ test('quitting is questioned only while a recording is being saved or uploaded, 
   assert.equal(asked.length, 0);
 
   state = { phase: 'saving', pending: [] };
-  assert.equal(guard.allows(), false, 'Keep Bloom Open cancels the quit');
+  assert.equal(guard.allows(), false, 'Keep Record.md Open cancels the quit');
   state = { phase: 'idle', pending: [{ status: 'uploading' }] };
   assert.equal(guard.allows(), false);
   assert.equal(asked.length, 2);

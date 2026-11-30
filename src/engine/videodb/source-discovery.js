@@ -27,7 +27,7 @@ function createSourceDiscovery(ctx, recorder) {
           const missing =
             recorder.permissions().screen && !channels.displays.length;
           const message =
-            'No displays are available. Quit and reopen Bloom after allowing screen recording.';
+            'No displays are available. Quit and reopen Record.md after allowing screen recording.';
           ctx.set({
             channels,
             permissions: recorder.permissions(),

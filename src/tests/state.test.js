@@ -7,7 +7,7 @@ const { createPrefs } = require('../main/prefs');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 test('preferences persist, reject invalid values, and do not claim a failed save', () => {
   const dir = fs.mkdtempSync(
-    path.join(require('node:os').tmpdir(), 'bloom-prefs-test-'),
+    path.join(require('node:os').tmpdir(), 'record-md-prefs-test-'),
   );
   try {
     const file = path.join(dir, 'prefs.json');
@@ -416,7 +416,7 @@ test('a window may ask only for what it needs; the floating control may only do 
     assert.equal(await asked(panel.webContents, 'media'), false);
     assert.equal(f.permissions.check(panel.webContents, 'media'), false);
     assert.equal(await asked(panel.webContents, 'geolocation'), false);
-    // A page that is not one of Bloom's windows gets nothing.
+    // A page that is not one of Record.md's windows gets nothing.
     assert.equal(await asked({}, 'media'), false);
     assert.equal(await asked(null, 'clipboard-sanitized-write'), false);
   } finally {

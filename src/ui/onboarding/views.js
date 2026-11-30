@@ -22,7 +22,7 @@ function shell(step, body) {
   return /* HTML */ `<main class="setup">
     <div class="setup-titlebar drag" aria-hidden="true"></div>
     <header class="setup-header drag">
-      <div class="brandname">${logo} Bloom</div>
+      <div class="brandname">${logo} Record.md</div>
       <div
         class="setup-progress"
         role="progressbar"
@@ -218,7 +218,7 @@ function keyForm(s, flow) {
 
 export function screenStatus(s, flow) {
   if (s.permissions.screen) return 'on';
-  // Back from System Settings and still off: macOS may be waiting for Bloom to reopen.
+  // Back from System Settings and still off: macOS may be waiting for Record.md to reopen.
   if (flow.screenReturned) return 'returned';
   return flow.screenAsked ? 'waiting' : 'ask';
 }
@@ -236,12 +236,12 @@ const screenRow = {
     `<button class="btn setup-small" data-act="screen">Open Settings</button>`,
   ],
   waiting: [
-    'Turn on Bloom under Screen &amp; System Audio Recording.',
+    'Turn on Record.md under Screen &amp; System Audio Recording.',
     `<span class="setup-waiting"><i class="setup-spinner dark"></i>Waiting…</span>`,
   ],
   returned: [
-    '<span class="warn">Turned it on? macOS needs Bloom to reopen to finish.</span>',
-    `<span class="setup-stack"><button class="btn pri setup-small" data-ui="relaunch">Reopen Bloom</button><button class="setup-link" data-act="screen">Open Settings</button></span>`,
+    '<span class="warn">Turned it on? macOS needs Record.md to reopen to finish.</span>',
+    `<span class="setup-stack"><button class="btn pri setup-small" data-ui="relaunch">Reopen Record.md</button><button class="setup-link" data-act="screen">Open Settings</button></span>`,
   ],
   on: [
     'On.',
@@ -288,7 +288,7 @@ export function permissions(s, flow) {
         <p class="setup-lede">Nothing records until you press Start.</p>
         ${
           s.updated && screen !== 'on'
-            ? `<p class="setup-notice" role="status">${icons.warning}<span>Bloom has been updated. Turn on Screen Recording again to keep recording.</span></p>`
+            ? `<p class="setup-notice" role="status">${icons.warning}<span>Record.md has been updated. Turn on Screen Recording again to keep recording.</span></p>`
             : ''
         }
         <div class="setup-rows">
@@ -299,7 +299,7 @@ export function permissions(s, flow) {
             // Only promise a live view when this build can show one.
             hint:
               screen === 'on' && s.livePreviews
-                ? 'On. This is what Bloom can see.'
+                ? 'On. This is what Record.md can see.'
                 : screenRow[screen][0],
             control: screenRow[screen][1],
           })}
@@ -317,7 +317,7 @@ export function permissions(s, flow) {
         </div>
         ${
           failed
-            ? `<p class="setup-message warn" role="alert">${icons.warning}<span>${esc(s.recorder.message || 'Bloom’s recorder didn’t start.')} <button class="setup-link" data-command="prepareRecorder">Try again</button></span></p>`
+            ? `<p class="setup-message warn" role="alert">${icons.warning}<span>${esc(s.recorder.message || 'Record.md’s recorder didn’t start.')} <button class="setup-link" data-command="prepareRecorder">Try again</button></span></p>`
             : ''
         }
       </section>
@@ -341,13 +341,13 @@ export function ready(s) {
     2,
     /* HTML */ `<section class="setup-content" aria-labelledby="setup-title">
         <h1 id="setup-title">A click away.</h1>
-        <p class="setup-lede">Bloom lives in your menu bar.</p>
+        <p class="setup-lede">Record.md lives in your menu bar.</p>
         <div class="setup-menubar" aria-hidden="true">
           <span>Wi-Fi</span><span>100%</span
           ><span class="setup-menubar-mark">${logo}</span><span>14:02</span>
         </div>
         <p class="setup-pointer" aria-hidden="true">
-          ${icons.up} Click the Bloom icon to record
+          ${icons.up} Click the Record.md icon to record
         </p>
         <div class="setup-rows">
           <div class="setup-line">
@@ -356,7 +356,7 @@ export function ready(s) {
           ${
             s.loginSupported
               ? /* HTML */ `<label class="setup-line"
-                  ><span>Open Bloom at login</span
+                  ><span>Open Record.md at login</span
                   ><input
                     type="checkbox"
                     class="setup-switch"
@@ -374,7 +374,7 @@ export function ready(s) {
       </section>
       <footer class="setup-foot">
         <button class="btn quiet" data-act="back">Back</button>
-        <button class="btn pri" data-ui="onboarding-done">Open Bloom</button>
+        <button class="btn pri" data-ui="onboarding-done">Open Record.md</button>
       </footer>`,
   );
 }

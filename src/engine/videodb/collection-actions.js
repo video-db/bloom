@@ -9,7 +9,7 @@ function createCollectionActions({ account, read, operations }) {
     if (id === scope.collection?.id)
       throw new ServiceError(
         'protected',
-        'Bloom Recordings is the recording destination and cannot be renamed or deleted.',
+        'Record.md Recordings is the recording destination and cannot be renamed or deleted.',
       );
     return scope;
   }
@@ -20,11 +20,11 @@ function createCollectionActions({ account, read, operations }) {
         typeof title !== 'string' ||
         !title.trim() ||
         title.length > 120 ||
-        title.trim() === 'Bloom Recordings'
+        title.trim() === 'Record.md Recordings'
       )
         throw new ServiceError(
           'invalid-input',
-          'Use a collection name of 1–120 characters other than Bloom Recordings.',
+          'Use a collection name of 1–120 characters other than Record.md Recordings.',
         );
       const coll = await read(scope, () => scope.conn.getCollection(id));
       await operations.mutate(

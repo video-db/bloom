@@ -14,7 +14,7 @@ const {
  * electron-builder afterPack hook.
  *
  * 1. Adds the microphone usage description to VideoDBCapture.app Info.plist
- * 2. Signs all nested code and the outer app, binding Bloom's Info.plist and identity.
+ * 2. Signs all nested code and the outer app, binding Record.md's Info.plist and identity.
  *    Signing only the recorder leaves the outer executable identified as Electron;
  *    macOS then attributes capture to an independent executable-path permission.
  */
@@ -65,7 +65,7 @@ module.exports = async function afterPack(context) {
   const librecorderPath = path.join(macosDir, 'librecorder.dylib');
 
   if (!fs.existsSync(capturePath)) {
-    throw new Error('Capture binary missing from packaged Bloom app.');
+    throw new Error('Capture binary missing from packaged Record.md app.');
   }
 
   // --- Log binary info ---
@@ -90,7 +90,7 @@ module.exports = async function afterPack(context) {
         plistContent = plistContent.replace(
           '</dict>',
           '    <key>NSMicrophoneUsageDescription</key>\n' +
-            '    <string>Bloom needs microphone access to record your voice.</string>\n' +
+            '    <string>Record.md needs microphone access to record your voice.</string>\n' +
             '</dict>',
         );
         fs.writeFileSync(infoPlistPath, plistContent);
@@ -102,18 +102,18 @@ module.exports = async function afterPack(context) {
       throw new Error('Failed to patch capture permissions.', { cause: err });
     }
   } else {
-    throw new Error('Capture Info.plist missing from packaged Bloom app.');
+    throw new Error('Capture Info.plist missing from packaged Record.md app.');
   }
 
-  // Signed with Bloom's own certificate when this Mac has it (build/signing-identity.js),
+  // Signed with Record.md's own certificate when this Mac has it (build/signing-identity.js),
   // so every release shares one designated requirement and macOS keeps its permissions
   // across updates. Without it (a contributor's build) the bundle is sealed ad hoc.
   const appPath = path.join(appOutDir, `${appName}.app`);
   const identity = signingIdentity();
   console.log(
     identity
-      ? `Signing with Bloom Release Signing (${identity.hash.slice(0, 8)})`
-      : 'No Bloom signing certificate on this Mac: signing ad hoc',
+      ? `Signing with Record.md Release Signing (${identity.hash.slice(0, 8)})`
+      : 'No Record.md signing certificate on this Mac: signing ad hoc',
   );
   const sign = () =>
     signAsync({
@@ -126,12 +126,12 @@ module.exports = async function afterPack(context) {
       optionsForFile: () => ({
         entitlements: path.join(__dirname, 'entitlements.mac.plist'),
         hardenedRuntime: false,
-        // A secure timestamp is for Apple-issued certificates; with Bloom's own one it
+        // A secure timestamp is for Apple-issued certificates; with Record.md's own one it
         // only adds a network round trip for each of the hundreds of files.
         timestamp: 'none',
       }),
     });
   await (identity ? withSigningKeychain(sign) : sign());
   verifyMacSignature(appPath, context.packager.appInfo.id);
-  console.log('Verified complete Bloom bundle signature.');
+  console.log('Verified complete Record.md bundle signature.');
 };

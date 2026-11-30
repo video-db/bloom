@@ -1,4 +1,4 @@
-// The sidebar: what Bloom offers, as places, then the account's collections. The balance,
+// The sidebar: what Record.md offers, as places, then the account's collections. The balance,
 // Settings and the VideoDB credit sit in its footer.
 import { esc, logo } from '../shared/dom.js';
 import { icon } from '../shared/icons.js';
@@ -17,7 +17,7 @@ const place = (s, current) => (p) => {
   </button>`;
 };
 
-// Collections from VideoDB. Bloom's own is the Recordings place; any other opens read-only.
+// Collections from VideoDB. Record.md's own is the Recordings place; any other opens read-only.
 // A count shows only where the collection's videos have been listed.
 function collections(s, browsing) {
   if (!s.collections.length) return '';
@@ -51,10 +51,10 @@ const balance = (s) =>
       </div>`;
 
 // current: the place that is showing ('settings' lights the gear instead).
-// browsing: true while Recordings is showing a collection other than Bloom's own.
+// browsing: true while Recordings is showing a collection other than Record.md's own.
 export const sidebar = (s, current, browsing) =>
-  /* HTML */ `<nav class="sidebar" aria-label="Bloom">
-    <div class="sidebar-brand">${logo}<span>Bloom</span></div>
+  /* HTML */ `<nav class="sidebar" aria-label="Record.md">
+    <div class="sidebar-brand">${logo}<span>Record.md</span></div>
     ${PLACES.map(place(s, browsing ? '' : current)).join('')}
     ${collections(s, browsing)}
     <footer class="sidebar-footer">

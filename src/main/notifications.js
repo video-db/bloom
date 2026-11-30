@@ -1,4 +1,4 @@
-// Every notification and reminder: sent only when Bloom is out of sight, always with the next action.
+// Every notification and reminder: sent only when Record.md is out of sight, always with the next action.
 const { Notification } = require('electron');
 const { clock } = require('./clock');
 
@@ -119,7 +119,7 @@ function createNotifications({ engine, prefs, windows }) {
             }
           : {
               title: 'Recording needs attention',
-              body: 'Bloom couldn’t confirm the recording stopped. It may still be capturing.',
+              body: 'Record.md couldn’t confirm the recording stopped. It may still be capturing.',
               actions: ['Review'],
               sticky: true,
               onAction: windows.showPanel,
@@ -174,7 +174,7 @@ function createNotifications({ engine, prefs, windows }) {
     });
   }
 
-  // Polled: a reminder can fall due with no engine change, as time passes or Bloom goes out of sight.
+  // Polled: a reminder can fall due with no engine change, as time passes or Record.md goes out of sight.
   const reminderTimer = setInterval(() => {
     nudge(engine.getState());
     if (
@@ -205,8 +205,8 @@ function createNotifications({ engine, prefs, windows }) {
     screenPermissionNeeded() {
       // Held on to: a notification nothing refers to can be cleared away with its buttons.
       permissionNotice = notify({
-        title: 'Bloom can’t see your screen',
-        body: 'Turn on Screen Recording for Bloom to record.',
+        title: 'Record.md can’t see your screen',
+        body: 'Turn on Screen Recording for Record.md to record.',
         actions: ['Review'],
         onAction: windows.showPanel,
       });

@@ -8,7 +8,7 @@ const UI = path.join(ROOT, 'ui');
 const PRELOAD = path.join(ROOT, 'preload.js');
 
 // Flags that exist for the tests. A packaged app ignores them, so nothing in someone's
-// shell or launch arguments can make their Bloom start empty or skip setup.
+// shell or launch arguments can make their Record.md start empty or skip setup.
 const TEST_ONLY = [
   'fresh',
   'fixture',
@@ -17,11 +17,11 @@ const TEST_ONLY = [
   'keep-open',
 ];
 
-// On when passed as --name, or as BLOOM_NAME=1 in the environment.
+// On when passed as --name, or as RECORD_MD_NAME=1 in the environment.
 const flag = (name) =>
   !(app.isPackaged && TEST_ONLY.includes(name)) &&
   (process.argv.includes(`--${name}`) ||
-    process.env[`BLOOM_${name.toUpperCase().replace(/-/g, '_')}`] === '1');
+    process.env[`RECORD_MD_${name.toUpperCase().replace(/-/g, '_')}`] === '1');
 
 // Lets either theme be reviewed on any machine.
 const forcedTheme = () =>
@@ -34,10 +34,10 @@ const automated = () => flag('fresh') || flag('fixture');
 // The folder is not the system default on purpose: the app this one replaced kept its key and
 // database there, and this app never opens them (no legacy-data migration).
 function separateUserData() {
-  app.setName('Bloom');
+  app.setName('Record.md');
   // Automated runs get their own folder: they must not read or write a person's data, and
-  // they must be able to start while that person's Bloom is open (one instance per folder).
-  const folder = automated() ? 'bloom-next-test' : 'bloom-next';
+  // they must be able to start while that person's Record.md is open (one instance per folder).
+  const folder = automated() ? 'Record.md Test' : 'Record.md';
   app.setPath('userData', path.join(app.getPath('appData'), folder));
 }
 

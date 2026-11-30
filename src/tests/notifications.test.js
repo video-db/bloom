@@ -87,7 +87,7 @@ test('the long-recording reminder names the display, not its id', () => {
 test('missing screen permission is said plainly', () => {
   const { notifications } = setup(real());
   notifications.screenPermissionNeeded();
-  assert.equal(shown[0].options.title, 'Bloom can’t see your screen');
+  assert.equal(shown[0].options.title, 'Record.md can’t see your screen');
   assert.doesNotMatch(shown[0].options.body, /preview|simulat/);
   notifications.dispose();
 });

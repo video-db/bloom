@@ -28,7 +28,7 @@ const headers = {
   saving: (s) =>
     `<span class="brandname">${mark('busy')} Processing ${clock(s.elapsed)}</span>`,
 };
-// Once a new recording can start, the header is Bloom's own again.
+// Once a new recording can start, the header is Record.md's own again.
 export const stateHeader = (s) =>
   canStart(s) ? '' : headers[s.phase]?.(s) || '';
 export const attention = (s) => ['paused', 'stopped'].includes(s.phase);
@@ -90,7 +90,7 @@ const paused = (s) =>
     </div>`;
 
 // A recording that is not ready yet: what it is doing and how far along. Nothing to press:
-// Bloom carries on by itself, and tries again when the connection allows.
+// Record.md carries on by itself, and tries again when the connection allows.
 const card = (r) =>
   /* HTML */ `<div class="tray-card">
     <span class="shot"></span>
@@ -108,7 +108,7 @@ const finishing = (s) =>
       duration: s.elapsed,
     })}
     <p class="soft tray-small" role="status">
-      Finishing your recording. Keep Bloom open for a moment.
+      Finishing your recording. Keep Record.md open for a moment.
     </p>`;
 
 const finished = (s) =>
@@ -136,14 +136,14 @@ const finished = (s) =>
 
 const bodies = {
   starting: () =>
-    '<p><b>Not recording yet.</b><br /><span class="soft">Bloom is opening your screen and sound.</span></p>',
+    '<p><b>Not recording yet.</b><br /><span class="soft">Record.md is opening your screen and sound.</span></p>',
   recording,
   paused,
   stopping: () =>
-    '<p><b>Stopping.</b><br /><span class="soft">Waiting for the recorder to confirm. Keep Bloom open.</span></p>',
+    '<p><b>Stopping.</b><br /><span class="soft">Waiting for the recorder to confirm. Keep Record.md open.</span></p>',
   stopped: () =>
     /* HTML */ `<p>
-        <b>Bloom couldn’t confirm the recording stopped.</b><br /><span
+        <b>Record.md couldn’t confirm the recording stopped.</b><br /><span
           class="soft"
           >It may still be capturing. Stop it before starting another.</span
         >

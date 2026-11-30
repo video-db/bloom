@@ -42,7 +42,7 @@ function createFloating({
       ...(process.platform === 'darwin' ? { type: 'panel' } : {}),
     });
     control.setAlwaysOnTop(true, 'floating');
-    // As the tray panel does: over fullscreen apps without hiding Bloom's Dock icon.
+    // As the tray panel does: over fullscreen apps without hiding Record.md's Dock icon.
     control.setVisibleOnAllWorkspaces(true, {
       visibleOnFullScreen: true,
       skipTransformProcessType: true,

@@ -68,7 +68,7 @@ function createVideoDBEngine({
         pending: pending(records),
       });
     },
-    // A record is one of Bloom's own, or one in the collection being browsed.
+    // A record is one of Record.md's own, or one in the collection being browsed.
     find: (id) =>
       state.recordings.find((r) => r.id === id) ||
       state.browsing?.recordings.find((r) => r.id === id),
@@ -234,7 +234,7 @@ function createVideoDBEngine({
         });
       }
     },
-    // The camera is Bloom's own picture on screen, not a recorder source, so it can be
+    // The camera is Record.md's own picture on screen, not a recorder source, so it can be
     // turned on or off at any time, recording or not.
     setCamera({ value }) {
       ctx.set({ sources: { ...state.sources, camera: value } });
@@ -304,17 +304,17 @@ function createVideoDBEngine({
       if (state.phase === 'stopped')
         throw new ServiceError(
           'capture-unknown',
-          'Capture stop could not be confirmed. Keep Bloom open and try Stop again.',
+          'Capture stop could not be confirmed. Keep Record.md open and try Stop again.',
         );
       jobs.leave();
       try {
         await recorder.shutdown({ suspend });
       } finally {
-        // Signing out or a recorder restart keeps Bloom running.
+        // Signing out or a recorder restart keeps Record.md running.
         if (suspend) jobs.stay();
       }
     },
-    // Last resort when quitting: the recorder did not stop in time and must not outlive Bloom.
+    // Last resort when quitting: the recorder did not stop in time and must not outlive Record.md.
     abandon() {
       recorder.abandon?.();
     },

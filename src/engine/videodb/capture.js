@@ -107,7 +107,7 @@ function createCapture(
       let attempted = false,
         started = false;
       try {
-        // Bloom's own id for this recording; the recorder gives it one of its own at start.
+        // Record.md's own id for this recording; the recorder gives it one of its own at start.
         sessionId = `rec-${operationId}`;
         const title = state.purpose || datedTitle(new Date());
         record = newRecord({ id: `local-${operationId}`, sessionId, title });

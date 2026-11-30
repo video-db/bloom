@@ -1,4 +1,4 @@
-# Bloom documentation
+# Record.md documentation
 
 - [Configuration reference](reference/configuration.md)
 - [VideoDB boundary](reference/videodb-integration.md)

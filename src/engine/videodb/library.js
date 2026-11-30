@@ -48,11 +48,11 @@ function createLibrary({ account, read, assertCurrent, operations, journal }) {
     if (!scope.collection)
       throw new ServiceError(
         'collection-missing',
-        'Create your Bloom collection before recording.',
+        'Create your Record.md collection before recording.',
       );
     return scope.collection;
   }
-  // collectionId: a collection other than Bloom's own, for reading a video browsed there.
+  // collectionId: a collection other than Record.md's own, for reading a video browsed there.
   async function video(scope, id, collectionId) {
     const coll =
       collectionId && collectionId !== scope.collection?.id

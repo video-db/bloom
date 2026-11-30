@@ -4,11 +4,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { _electron } = require(
-  process.env.BLOOM_PLAYWRIGHT_MODULE || 'playwright',
+  process.env.RECORD_MD_PLAYWRIGHT_MODULE || 'playwright',
 );
 const root = path.resolve(__dirname, '../..');
 const evidence =
-  process.env.BLOOM_UI_EVIDENCE || path.join(root, '.context/window-ui');
+  process.env.RECORD_MD_UI_EVIDENCE || path.join(root, '.context/window-ui');
 fs.mkdirSync(evidence, { recursive: true });
 
 (async () => {

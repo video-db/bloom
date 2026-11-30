@@ -1,17 +1,17 @@
 // Native macOS Dock regression. Runs isolated windows without accounts or capture.
-// Usage: BLOOM_PLAYWRIGHT_MODULE=/path/to/playwright node src/tests/dock-ui.cjs
+// Usage: RECORD_MD_PLAYWRIGHT_MODULE=/path/to/playwright node src/tests/dock-ui.cjs
 const path = require('node:path');
 
 if (process.versions.electron) {
   const { app } = require('electron');
   const { createWindows } = require('../main/windows');
-  app.setPath('userData', process.env.BLOOM_DOCK_TEST_DIR);
+  app.setPath('userData', process.env.RECORD_MD_DOCK_TEST_DIR);
   app.setActivationPolicy('regular');
   app.on('window-all-closed', () => {});
   app.whenReady().then(() => {
     global.__dockBeforePanel = app.dock.isVisible();
     global.__dockWindows = createWindows({
-      ui: process.env.BLOOM_DOCK_TEST_DIR,
+      ui: process.env.RECORD_MD_DOCK_TEST_DIR,
       preload: path.resolve(__dirname, '../preload.js'),
       keepOpen: true,
       background: true,
@@ -31,24 +31,24 @@ if (process.versions.electron) {
   const fs = require('node:fs');
   const os = require('node:os');
   const { _electron } = require(
-    process.env.BLOOM_PLAYWRIGHT_MODULE || 'playwright',
+    process.env.RECORD_MD_PLAYWRIGHT_MODULE || 'playwright',
   );
   (async () => {
     if (process.platform !== 'darwin')
       return console.log('Dock check requires macOS.');
     const directory = fs.mkdtempSync(
-      path.join(os.tmpdir(), 'bloom-dock-test-'),
+      path.join(os.tmpdir(), 'record-md-dock-test-'),
     );
     fs.writeFileSync(
       path.join(directory, 'app.html'),
-      '<!doctype html><title>Bloom Dock test</title>',
+      '<!doctype html><title>Record.md Dock test</title>',
     );
     let app;
     try {
       app = await _electron.launch({
         executablePath: require('electron'),
         args: [__filename],
-        env: { ...process.env, BLOOM_DOCK_TEST_DIR: directory },
+        env: { ...process.env, RECORD_MD_DOCK_TEST_DIR: directory },
       });
       await app.firstWindow();
       assert.equal(await app.evaluate(() => global.__dockBeforePanel), true);

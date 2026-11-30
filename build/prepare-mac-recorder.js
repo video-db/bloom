@@ -40,7 +40,7 @@ async function prepareMacRecorder(bundle, arch) {
   const archive = Buffer.from(await response.arrayBuffer());
   if (createHash('sha256').update(archive).digest('hex') !== checksum)
     throw new Error(`Recorder checksum mismatch for ${arch}`);
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'bloom-recorder-'));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-recorder-'));
   try {
     const archivePath = path.join(temp, 'capture.tar.gz');
     fs.writeFileSync(archivePath, archive);

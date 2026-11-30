@@ -1,6 +1,6 @@
-// Bloom's log files, ported from Call.md 2.0: one file per day, kept for 7 days and at most
-// 50 MB in all. Today's file is bloom.log; at the first line of a new day it becomes
-// bloom-YYYY-MM-DD.log, and a day past 5 MB goes on in bloom-YYYY-MM-DD-2.log. Every line names
+// Record.md's log files, ported from Call.md 2.0: one file per day, kept for 7 days and at most
+// 50 MB in all. Today's file is record.md.log; at the first line of a new day it becomes
+// record.md-YYYY-MM-DD.log, and a day past 5 MB goes on in record.md-YYYY-MM-DD-2.log. Every line names
 // the version and the launch it came from.
 
 const fs = require('node:fs');
@@ -10,7 +10,7 @@ const crypto = require('node:crypto');
 const LOG_RETENTION_DAYS = 7;
 const LOG_MAX_TOTAL_BYTES = 50 * 1024 * 1024;
 const LOG_MAX_FILE_BYTES = 5 * 1024 * 1024;
-const OLD_LOG = /^bloom-(\d{4}-\d{2}-\d{2})(?:-(\d+))?\.log$/;
+const OLD_LOG = /^record\.md-(\d{4}-\d{2}-\d{2})(?:-(\d+))?\.log$/;
 
 /** The local calendar day, YYYY-MM-DD, that a line written at `date` belongs to. */
 function logDay(date = new Date()) {
@@ -18,8 +18,8 @@ function logDay(date = new Date()) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-/** The log files in a folder, newest first: [{ name, day, part, size }]. Today's bloom.log is the newest. */
-function listLogFiles(dir, { current = 'bloom.log', today = logDay() } = {}) {
+/** The log files in a folder, newest first: [{ name, day, part, size }]. Today's record.md.log is the newest. */
+function listLogFiles(dir, { current = 'record.md.log', today = logDay() } = {}) {
   let names = [];
   try {
     names = fs.readdirSync(dir);
@@ -42,7 +42,7 @@ function listLogFiles(dir, { current = 'bloom.log', today = logDay() } = {}) {
 }
 
 /** The files to delete: older than the retention window, then the oldest until the rest fits the cap. Today's file stays. */
-function filesToPrune(files, today, { days = LOG_RETENTION_DAYS, maxBytes = LOG_MAX_TOTAL_BYTES, current = 'bloom.log' } = {}) {
+function filesToPrune(files, today, { days = LOG_RETENTION_DAYS, maxBytes = LOG_MAX_TOTAL_BYTES, current = 'record.md.log' } = {}) {
   const cutoff = new Date(`${today}T00:00:00`);
   cutoff.setDate(cutoff.getDate() - (days - 1));
   const oldest = logDay(cutoff);
@@ -57,7 +57,7 @@ function filesToPrune(files, today, { days = LOG_RETENTION_DAYS, maxBytes = LOG_
 }
 
 /** Deletes old log files; never throws. */
-function pruneLogs(dir, { today = logDay(), current = 'bloom.log' } = {}) {
+function pruneLogs(dir, { today = logDay(), current = 'record.md.log' } = {}) {
   const prune = filesToPrune(listLogFiles(dir, { current, today }), today, { current });
   for (const name of prune) {
     try {
@@ -69,13 +69,13 @@ function pruneLogs(dir, { today = logDay(), current = 'bloom.log' } = {}) {
   return prune;
 }
 
-/** A free name for a finished day's file: bloom-DAY.log, then -2, -3. */
+/** A free name for a finished day's file: record.md-DAY.log, then -2, -3. */
 function dayFileName(dir, day) {
   for (let n = 1; n < 1000; n += 1) {
-    const name = n === 1 ? `bloom-${day}.log` : `bloom-${day}-${n}.log`;
+    const name = n === 1 ? `record.md-${day}.log` : `record.md-${day}-${n}.log`;
     if (!fs.existsSync(path.join(dir, name))) return name;
   }
-  return `bloom-${day}-${Date.now()}.log`;
+  return `record.md-${day}-${Date.now()}.log`;
 }
 
 /** An id for this launch, so the lines of one run can be told from the next: 8 hex characters. */
@@ -93,7 +93,7 @@ function createLogger(file, { echo = false, fields = {}, now = () => new Date() 
   try {
     fs.mkdirSync(dir, { recursive: true });
   } catch {
-    // logging must never break Bloom
+    // logging must never break Record.md
   }
   let day = null;
   try {
@@ -126,7 +126,7 @@ function createLogger(file, { echo = false, fields = {}, now = () => new Date() 
     try {
       fs.appendFileSync(file, `${line}\n`, { mode: 0o600 });
     } catch {
-      // logging must never break Bloom
+      // logging must never break Record.md
     }
     if (echo) console.log(line);
   };

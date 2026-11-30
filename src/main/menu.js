@@ -15,7 +15,7 @@ const PREVIEW_SCENARIOS = [
 function installMenu({ engine, windows, prefs, exportDiagnostics = null }) {
   const sample = engine.getState().sample;
   app.setAboutPanelOptions({
-    applicationName: sample ? 'Bloom Preview' : 'Bloom',
+    applicationName: sample ? 'Record.md Preview' : 'Record.md',
     applicationVersion: sample ? 'UI preview' : app.getVersion?.(),
     copyright: sample
       ? 'Sample data only. No recording or upload.'
@@ -24,7 +24,7 @@ function installMenu({ engine, windows, prefs, exportDiagnostics = null }) {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       {
-        label: 'Bloom',
+        label: 'Record.md',
         submenu: [
           { role: 'about' },
           { type: 'separator' },
@@ -101,7 +101,7 @@ function installMenu({ engine, windows, prefs, exportDiagnostics = null }) {
               ]
             : []),
           {
-            label: sample ? 'About Bloom Preview' : 'About Bloom',
+            label: sample ? 'About Record.md Preview' : 'About Record.md',
             click: () => app.showAboutPanel(),
           },
           { label: 'Replay Onboarding', click: windows.openOnboarding },

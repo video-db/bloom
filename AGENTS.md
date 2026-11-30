@@ -1,6 +1,6 @@
-# Bloom contributor and agent guide
+# Record.md contributor and agent guide
 
-Bloom is the Electron desktop recorder in `video-db/bloom`. Use `git` locally and `gh` for GitHub. Never include credentials, user recordings, generated installers or local agent context in commits.
+Record.md is the Electron desktop recorder in `video-db/bloom`. Use `git` locally and `gh` for GitHub. Never include credentials, user recordings, generated installers or local agent context in commits.
 
 ## Code and checks
 
@@ -24,7 +24,7 @@ Follow the [documentation standard](https://github.com/Spext/architectures/blob/
 
 Update code-coupled documentation in the code PR. Open a paired architectures PR for knowledge changes and link it from the code PR. Open a decision's architectures PR first. Link to canonical facts rather than copying them. Cross-repository links use full GitHub URLs.
 
-Update the architectures workstream tracker before each step. Decisions are append-only with rejected alternatives; supersede with a new entry. Learnings describe a reusable practice and include evidence and how it was found. Open gaps, risks and proposals belong only in Bloom's gaps-and-optimisations.md. Descriptive pages state what exists. Label source-only verification honestly; do not claim an installed or production check without evidence.
+Update the architectures workstream tracker before each step. Decisions are append-only with rejected alternatives; supersede with a new entry. Learnings describe a reusable practice and include evidence and how it was found. Open gaps, risks and proposals belong only in Record.md's gaps-and-optimisations.md. Descriptive pages state what exists. Label source-only verification honestly; do not claim an installed or production check without evidence.
 
 Write each Markdown prose paragraph on a single source line; let the reader wrap it.
 
@@ -36,4 +36,4 @@ The interface follows the approved designs. Record every change to what a person
 
 ## Branding
 
-Use Bloom in product text and `bloom` in package/artifact names. The app ID is `com.videodb.bloom`; local data lives in the `bloom-next` application-support folder. There is intentionally no legacy-data migration: the app never opens the earlier app's folder. SDK binary names and IPC identifiers are technical contracts, not product branding.
+The product is Record.md, renamed from Bloom on 30 Nov 2026 ([ADR 0012](https://github.com/Spext/architectures/blob/main/Products/Bloom/docs/decisions.md)). Use Record.md in product text, `record-md` as the npm and Debian package name, and `record.md-<version>-<os>-<arch>` for release files; the update feed is `https://artifacts.videodb.io/record.md/`. The app ID is `io.videodb.recordmd`; local data lives in the `Record.md` application-support folder, and the app never opens Bloom's earlier folders. A signed-in account's "Bloom Recordings" collection is renamed "Record.md Recordings" on first sign-in. Kept on purpose: the recorder's owner name `bloom-…` (so Record.md finishes recordings Bloom left unsent), the renderer bridge `window.bloom` and `bloom:` IPC channels, the release Mac's signing folder, and the architectures docs path `Products/Bloom`. SDK binary names and IPC identifiers are technical contracts, not product branding.

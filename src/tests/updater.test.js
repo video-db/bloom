@@ -1,5 +1,5 @@
-// Bloom's self-update: a signed feed, a checked download, and a swap that happens only when
-// Bloom is idle. The swap runs for real on folders in a temporary directory; nothing is
+// Record.md's self-update: a signed feed, a checked download, and a swap that happens only when
+// Record.md is idle. The swap runs for real on folders in a temporary directory; nothing is
 // installed on this Mac and no app is opened.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -17,9 +17,9 @@ const {
 } = require('../main/updater');
 
 const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519'); // a test key only
-// Stand-in apps never carry Bloom's own identity: macOS registers any app it finds, and a
-// registered copy with Bloom's id can take the permissions meant for the real one.
-const TEST_ID = 'com.videodb.bloom.updater-test';
+// Stand-in apps never carry Record.md's own identity: macOS registers any app it finds, and a
+// registered copy with Record.md's id can take the permissions meant for the real one.
+const TEST_ID = 'io.videodb.recordmd.updater-test';
 const sign = (payload, key = privateKey) => {
   const text = JSON.stringify(payload);
   return {
@@ -41,7 +41,7 @@ test('versions are compared as numbers', () => {
   assert.equal(newer('2.3.8', '2.3.9'), false);
 });
 
-test('only a feed signed with Bloom’s key, saying what an update must, is believed', () => {
+test('only a feed signed with Record.md’s key, saying what an update must, is believed', () => {
   const good = { version: '2.3.10', files: { arm64: file() } };
   assert.deepEqual(verifiedPayload(sign(good), publicKey), good);
   // Changed after signing, or signed with another key: nothing.
@@ -85,7 +85,7 @@ test('only a feed signed with Bloom’s key, saying what an update must, is beli
   assert.equal(verifiedPayload(null, publicKey), null);
 });
 
-test('an update goes in only when Bloom is not in use', () => {
+test('an update goes in only when Record.md is not in use', () => {
   const state = (extra) => ({
     phase: 'idle',
     pending: [],
@@ -136,20 +136,20 @@ test('an update goes in only when Bloom is not in use', () => {
   assert.equal(away(3600, false, state({ phase: 'processing-error' })), true);
 });
 
-// A stand-in Bloom.app: right bundle id and version, signed ad hoc as Bloom's builds are.
+// A stand-in Record.md.app: right bundle id and version, signed ad hoc as Record.md's builds are.
 function fakeApp(where, version, marker) {
-  const app = path.join(where, 'Bloom.app');
+  const app = path.join(where, 'Record.md.app');
   fs.mkdirSync(path.join(app, 'Contents', 'MacOS'), { recursive: true });
   fs.writeFileSync(
     path.join(app, 'Contents', 'Info.plist'),
     `<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>${TEST_ID}</string>
 <key>CFBundleShortVersionString</key><string>${version}</string>
-<key>CFBundleExecutable</key><string>Bloom</string>
+<key>CFBundleExecutable</key><string>Record.md</string>
 <key>CFBundlePackageType</key><string>APPL</string></dict></plist>`,
   );
   fs.writeFileSync(
-    path.join(app, 'Contents', 'MacOS', 'Bloom'),
+    path.join(app, 'Contents', 'MacOS', 'Record.md'),
     '#!/bin/sh\nexit 0\n',
     { mode: 0o755 },
   );
@@ -175,7 +175,7 @@ async function serve(t, routes) {
 }
 
 async function setup(t, { tamper = false } = {}) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bloom-update-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-update-'));
   t.after(() => {
     fs.chmodSync(path.join(root, 'Applications'), 0o755); // a failed test may leave it locked
     fs.rmSync(root, { recursive: true, force: true });
@@ -241,7 +241,7 @@ const waitFor = async (check, ms = 15000) => {
 // These fixtures build and sign a macOS .app with the system codesign tool.
 const signedAppTest = process.platform === 'darwin' ? test : test.skip;
 
-signedAppTest('a newer version is downloaded and checked; Bloom is asked to quit only when idle', async (t) => {
+signedAppTest('a newer version is downloaded and checked; Record.md is asked to quit only when idle', async (t) => {
   const s = await setup(t);
   let quits = 0;
   const away = { seconds: 0 };
@@ -262,17 +262,17 @@ signedAppTest('a newer version is downloaded and checked; Bloom is asked to quit
   assert.equal(
     updater.status().installing,
     false,
-    'nothing is started until Bloom quits',
+    'nothing is started until Record.md quits',
   );
 });
 
-signedAppTest('as Bloom quits the update is checked again, then swapped in once Bloom has exited', async (t) => {
+signedAppTest('as Record.md quits the update is checked again, then swapped in once Record.md has exited', async (t) => {
   const s = await setup(t);
-  const bloom = spawn('/bin/sleep', ['30']); // stands in for the running Bloom
+  const bloom = spawn('/bin/sleep', ['30']); // stands in for the running Record.md
   t.after(() => bloom.kill());
   const updater = make(s, { pid: bloom.pid });
   await updater.check();
-  // An ordinary quit, not to reopen: the swap starts, and waits for Bloom to have gone.
+  // An ordinary quit, not to reopen: the swap starts, and waits for Record.md to have gone.
   assert.equal(await updater.applyOnQuit({ reopen: false }), false);
   assert.equal(updater.hasUpdate(), false);
   const dir = path.join(s.root, 'updates', '2.3.11');
@@ -280,7 +280,7 @@ signedAppTest('as Bloom quits the update is checked again, then swapped in once 
   assert.equal(
     fs.existsSync(path.join(dir, 'result')),
     false,
-    'not while Bloom runs',
+    'not while Record.md runs',
   );
   bloom.kill();
   await waitFor(() => fs.existsSync(path.join(dir, 'result')));
@@ -335,11 +335,11 @@ signedAppTest('a download that does not match the feed is never installed', asyn
   );
 });
 
-signedAppTest('nothing is done from a disk image, a folder Bloom cannot write to, or for an older version', async (t) => {
+signedAppTest('nothing is done from a disk image, a folder Record.md cannot write to, or for an older version', async (t) => {
   const s = await setup(t);
   for (const appPath of [
-    '/Volumes/Bloom/Bloom.app',
-    '/private/var/folders/x/AppTranslocation/y/Bloom.app',
+    '/Volumes/Bloom/Record.md.app',
+    '/private/var/folders/x/AppTranslocation/y/Record.md.app',
   ]) {
     const updater = make(s, { appPath });
     await updater.check();
@@ -349,7 +349,7 @@ signedAppTest('nothing is done from a disk image, a folder Bloom cannot write to
   try {
     const locked = make(s);
     await locked.check();
-    assert.equal(locked.status().ready, null, 'cannot write where Bloom is');
+    assert.equal(locked.status().ready, null, 'cannot write where Record.md is');
   } finally {
     fs.chmodSync(path.dirname(s.appPath), 0o755);
   }
@@ -366,12 +366,12 @@ signedAppTest('a version that fails to go in twice is left alone, and the old ap
     const updater = make(s, { pid: 999999 }); // an exited process: the swap starts at once
     await updater.check();
     assert.ok(updater.status().ready, `attempt ${attempt}`);
-    // Bloom's folder cannot be written to at the moment of the swap.
+    // Record.md's folder cannot be written to at the moment of the swap.
     fs.chmodSync(path.dirname(s.appPath), 0o555);
     assert.equal(
       await updater.applyOnQuit({ reopen: false }),
       false,
-      'Bloom does not reopen',
+      'Record.md does not reopen',
     );
     await waitFor(() => fs.existsSync(path.join(dir, 'result')));
     fs.chmodSync(path.dirname(s.appPath), 0o755);
@@ -407,11 +407,11 @@ signedAppTest('Check for updates says how it went, and Restart to update install
   state = { phase: 'idle', pending: [{ status: 'connection' }], recordings: [] };
   assert.equal(updater.installNow(), true);
   assert.equal(quits, 1);
-  // Bloom reopens after the swap.
+  // Record.md reopens after the swap.
   t.after(() => fs.rmSync(path.join(s.root, 'updates'), { recursive: true, force: true }));
 });
 
-signedAppTest('Check for updates reports up to date, a failed check, and a Bloom that cannot update itself', async (t) => {
+signedAppTest('Check for updates reports up to date, a failed check, and a Record.md that cannot update itself', async (t) => {
   const s = await setup(t);
   const current = make(s, { version: '2.3.11' });
   await current.checkNow();
@@ -426,17 +426,17 @@ signedAppTest('Check for updates reports up to date, a failed check, and a Bloom
   await quiet.check();
   assert.equal(quiet.shown().state, 'idle');
 
-  const fromDisk = make(s, { appPath: '/Volumes/Bloom/Bloom.app' });
+  const fromDisk = make(s, { appPath: '/Volumes/Bloom/Record.md.app' });
   await fromDisk.checkNow();
   assert.equal(fromDisk.shown().state, 'unavailable');
 });
 
 // Linux: the feed names the Debian package itself; the package's root-owned helper installs it
-// through pkexec once Bloom has quit. Stand-ins play pkexec, dpkg-deb and Bloom.
-async function linuxSetup(t, { fields = 'Package: bloom\nVersion: 2.4.1\nArchitecture: amd64', helperMode = 0o755 } = {}) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bloom-linux-update-'));
+// through pkexec once Record.md has quit. Stand-ins play pkexec, dpkg-deb and Record.md.
+async function linuxSetup(t, { fields = 'Package: record-md\nVersion: 2.4.1\nArchitecture: amd64', helperMode = 0o755 } = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-linux-update-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const appPath = path.join(root, 'opt', 'Bloom');
+  const appPath = path.join(root, 'opt', 'Record.md');
   fs.mkdirSync(path.join(appPath, 'resources'), { recursive: true });
   fs.writeFileSync(path.join(appPath, 'resources', 'install-update'), '#!/bin/sh\n', { mode: helperMode });
   fs.chmodSync(path.join(appPath, 'resources', 'install-update'), helperMode);
@@ -449,16 +449,16 @@ async function linuxSetup(t, { fields = 'Package: bloom\nVersion: 2.4.1\nArchite
   const sha = crypto.createHash('sha256').update(deb).digest('hex');
   const feed = (payload) => JSON.stringify(sign(payload));
   const base = await serve(t, {
-    '/bloom-2.4.1-linux-x64.deb': deb,
+    '/record.md-2.4.1-linux-x64.deb': deb,
     get '/latest-linux.json'() {
       return feed({
         version: '2.4.1',
         platform: 'linux',
-        files: { x64: { url: `${base}/bloom-2.4.1-linux-x64.deb`, sha256: sha, size: deb.length } },
+        files: { x64: { url: `${base}/record.md-2.4.1-linux-x64.deb`, sha256: sha, size: deb.length } },
       });
     },
     get '/mac-feed.json'() {
-      return feed({ version: '2.4.1', files: { x64: { url: `${base}/bloom-2.4.1-linux-x64.deb`, sha256: sha, size: deb.length } } });
+      return feed({ version: '2.4.1', files: { x64: { url: `${base}/record.md-2.4.1-linux-x64.deb`, sha256: sha, size: deb.length } } });
     },
   });
   const updater = (extra = {}) =>
@@ -480,9 +480,9 @@ async function linuxSetup(t, { fields = 'Package: bloom\nVersion: 2.4.1\nArchite
   return { root, appPath, calls, sha, base, updater };
 }
 
-test('Linux: a signed package goes in through the helper and pkexec once Bloom has quit, then Bloom reopens', async (t) => {
+test('Linux: a signed package goes in through the helper and pkexec once Record.md has quit, then Record.md reopens', async (t) => {
   const s = await linuxSetup(t);
-  // Bloom has already exited when the script looks.
+  // Record.md has already exited when the script looks.
   const gone = spawn(process.execPath, ['-e', '']);
   await new Promise((r) => gone.on('exit', r));
   const updater = s.updater({ pid: gone.pid });
@@ -499,7 +499,7 @@ test('Linux: a signed package goes in through the helper and pkexec once Bloom h
   );
 });
 
-test('Linux: no update without a safe helper, and never a package that is not this Bloom', async (t) => {
+test('Linux: no update without a safe helper, and never a package that is not this Record.md', async (t) => {
   const open = await linuxSetup(t, { helperMode: 0o775 });
   const writable = open.updater();
   await writable.check({ manual: true });
@@ -507,8 +507,8 @@ test('Linux: no update without a safe helper, and never a package that is not th
 
   for (const fields of [
     'Package: call-md\nVersion: 2.4.1\nArchitecture: amd64',
-    'Package: bloom\nVersion: 2.4.2\nArchitecture: amd64',
-    'Package: bloom\nVersion: 2.4.1\nArchitecture: arm64',
+    'Package: record-md\nVersion: 2.4.2\nArchitecture: amd64',
+    'Package: record-md\nVersion: 2.4.1\nArchitecture: arm64',
   ]) {
     const s = await linuxSetup(t, { fields });
     const updater = s.updater();
@@ -531,20 +531,20 @@ test('a feed names its platform, and the Mac still takes its feed without one', 
   assert.equal(verifiedPayload(sign(payload), publicKey, 'linux'), null);
 });
 
-test('Windows: the signed installer is downloaded and checked, only for Bloom installed by its installer', async (t) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bloom-win-update-'));
+test('Windows: the signed installer is downloaded and checked, only for Record.md installed by its installer', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-win-update-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const appPath = path.join(root, 'Programs', 'Bloom');
+  const appPath = path.join(root, 'Programs', 'Record.md');
   fs.mkdirSync(appPath, { recursive: true });
   const exe = Buffer.from('a stand-in installer');
   const base = await serve(t, {
-    '/bloom-2.4.91-win-x64.exe': exe,
+    '/record.md-2.4.91-win-x64.exe': exe,
     get '/latest-win.json'() {
       return JSON.stringify(
         sign({
           version: '2.4.91',
           platform: 'win32',
-          files: { x64: { url: `${base}/bloom-2.4.91-win-x64.exe`, sha256: crypto.createHash('sha256').update(exe).digest('hex'), size: exe.length } },
+          files: { x64: { url: `${base}/record.md-2.4.91-win-x64.exe`, sha256: crypto.createHash('sha256').update(exe).digest('hex'), size: exe.length } },
         }),
       );
     },
@@ -564,7 +564,7 @@ test('Windows: the signed installer is downloaded and checked, only for Bloom in
   const loose = updater();
   await loose.check({ manual: true });
   assert.equal(loose.shown().state, 'unavailable');
-  fs.writeFileSync(path.join(appPath, 'Uninstall Bloom.exe'), '');
+  fs.writeFileSync(path.join(appPath, 'Uninstall Record.md.exe'), '');
   const installed = updater();
   await installed.check({ manual: true });
   assert.deepEqual(installed.shown(), { state: 'ready', version: '2.4.91' });

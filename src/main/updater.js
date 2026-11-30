@@ -1,5 +1,5 @@
-// Bloom updates itself. It reads a signed feed, downloads and checks a newer version in the
-// background, and puts it in place only when Bloom is not in use, or when the person next
+// Record.md updates itself. It reads a signed feed, downloads and checks a newer version in the
+// background, and puts it in place only when Record.md is not in use, or when the person next
 // quits. Nothing is shown and nothing waits on it; anything that goes wrong is tried again
 // later. Apple's updater is not used: it refuses builds that are not signed by Apple.
 const crypto = require('node:crypto');
@@ -17,23 +17,23 @@ const { execFile, spawn } = require('node:child_process');
 const { Readable } = require('node:stream');
 const { PUBLIC_KEY } = require('./update-key');
 
-const FEED_BASE = 'https://artifacts.videodb.io/bloom';
+const FEED_BASE = 'https://artifacts.videodb.io/record.md';
 const FEED_URL = `${FEED_BASE}/latest-mac.json`;
 const LINUX_FEED_URL = `${FEED_BASE}/latest-linux.json`;
 const WIN_FEED_URL = `${FEED_BASE}/latest-win.json`;
-// Beside Bloom.exe when the per-user installer put Bloom there (not a copy run from elsewhere).
-const WIN_UNINSTALLER = 'Uninstall Bloom.exe';
-// Linux: the package's root-owned helper (build/linux/install-update), in /opt/Bloom/resources.
+// Beside Record.md.exe when the per-user installer put Record.md there (not a copy run from elsewhere).
+const WIN_UNINSTALLER = 'Uninstall Record.md.exe';
+// Linux: the package's root-owned helper (build/linux/install-update), in /opt/Record.md/resources.
 const LINUX_HELPER = path.join('resources', 'install-update');
-const LINUX_PACKAGE = 'bloom';
-const BUNDLE_ID = 'com.videodb.bloom';
+const LINUX_PACKAGE = 'record-md';
+const BUNDLE_ID = 'io.videodb.recordmd';
 const FIRST_CHECK_MS = 3 * 60 * 1000;
 const CHECK_EVERY_MS = 4 * 60 * 60 * 1000;
 const IDLE_POLL_MS = 60 * 1000;
 const MAX_FAILURES = 2; // a version that fails to go in this often is left for a newer one
 const MAX_SIZE = 800 * 1024 * 1024;
 
-// Swaps the new app in once Bloom has exited, keeping the old one until that has worked
+// Swaps the new app in once Record.md has exited, keeping the old one until that has worked
 // and putting it back if it has not. Paths arrive as arguments, never inside the script.
 const INSTALL_SCRIPT = `#!/bin/sh
 PID="$1"; APP="$2"; NEW="$3"; OLD="$4"; RELAUNCH="$5"; RESULT="$6"
@@ -53,8 +53,8 @@ reopen
 exit 0
 `;
 
-// Linux, ported from Call.md 2.0: once Bloom has exited, pkexec runs the package's helper as root
-// (the system asks for the password); Bloom opens again when asked, the new version or, when the
+// Linux, ported from Call.md 2.0: once Record.md has exited, pkexec runs the package's helper as root
+// (the system asks for the password); Record.md opens again when asked, the new version or, when the
 // install did not happen, the old one.
 const LINUX_INSTALL_SCRIPT = `#!/bin/sh
 PID="$1"; PKEXEC="$2"; HELPER="$3"; DEB="$4"; VERSION="$5"; SHA="$6"; APP="$7"; RELAUNCH="$8"; RESULT="$9"
@@ -100,7 +100,7 @@ function allowedUrl(value) {
   }
 }
 
-// The feed's payload, only when Bloom's key signed it and it says what an update must.
+// The feed's payload, only when Record.md's key signed it and it says what an update must.
 // A feed for another platform is refused; the Mac feed predates the field, so it may leave it out.
 function verifiedPayload(feed, publicKey = PUBLIC_KEY, platform = 'darwin') {
   if (typeof feed?.payload !== 'string' || typeof feed?.signature !== 'string')
@@ -139,7 +139,7 @@ function verifiedPayload(feed, publicKey = PUBLIC_KEY, platform = 'darwin') {
 }
 
 // When an update can go in without anyone noticing. Nothing being recorded, written, sent
-// or made into a version; and either no Bloom window open and a minute without use, or
+// or made into a version; and either no Record.md window open and a minute without use, or
 // half an hour away from the Mac with a window left open.
 function idle({ state, windowsOpen, systemIdleSeconds }) {
   const quiet =
@@ -171,7 +171,7 @@ const run = (file, args, timeout = 5 * 60 * 1000) =>
 function createUpdater({
   enabled = true,
   version,
-  appPath, // the installed Bloom.app
+  appPath, // the installed Record.md.app
   updatesDir,
   getState,
   windowsOpen = () => false,
@@ -180,20 +180,20 @@ function createUpdater({
   fetchImpl = globalThis.fetch,
   arch = process.arch,
   platform = process.platform,
-  feedUrl = process.env.BLOOM_UPDATE_FEED ||
+  feedUrl = process.env.RECORD_MD_UPDATE_FEED ||
     (platform === 'linux'
       ? LINUX_FEED_URL
       : platform === 'win32'
         ? WIN_FEED_URL
         : FEED_URL),
-  execPath = process.execPath, // Linux: what opens Bloom again after an update
+  execPath = process.execPath, // Linux: what opens Record.md again after an update
   pkexecPath = '/usr/bin/pkexec',
   rootUid = 0,
   debFields = (deb) =>
     run('/usr/bin/dpkg-deb', ['-f', deb, 'Package', 'Version', 'Architecture']),
   publicKey = PUBLIC_KEY,
   pid = process.pid,
-  bundleId = BUNDLE_ID, // tests use another, so their stand-in apps never pass for Bloom
+  bundleId = BUNDLE_ID, // tests use another, so their stand-in apps never pass for Record.md
   log = () => {},
 }) {
   const LINUX = platform === 'linux';
@@ -220,9 +220,9 @@ function createUpdater({
     }
   };
 
-  // Somewhere Bloom can replace itself: not a disk image, not a translocated copy.
+  // Somewhere Record.md can replace itself: not a disk image, not a translocated copy.
   function placeable() {
-    // Windows: the folder the per-user installer put Bloom in, with its uninstaller.
+    // Windows: the folder the per-user installer put Record.md in, with its uninstaller.
     if (WIN) {
       try {
         if (!appPath || !fs.existsSync(path.join(appPath, WIN_UNINSTALLER)))
@@ -233,7 +233,7 @@ function createUpdater({
         return false;
       }
     }
-    // Linux: the folder the package put Bloom in (/opt/Bloom), with the root-owned helper in it.
+    // Linux: the folder the package put Record.md in (/opt/Record.md), with the root-owned helper in it.
     if (LINUX) {
       try {
         const helper = fs.lstatSync(path.join(appPath, LINUX_HELPER));
@@ -338,7 +338,7 @@ function createUpdater({
     });
 
   // Unpacks the checked zip afresh and checks the app in it. Nothing left on disk from
-  // before is trusted: the folder is Bloom's, but anything running as the person can
+  // before is trusted: the folder is Record.md's, but anything running as the person can
   // write to it. Returns the app's path.
   async function unpack(dir, payload, file) {
     const zip = path.join(dir, updateFile);
@@ -354,13 +354,13 @@ function createUpdater({
       if (!fs.lstatSync(zip).isFile()) throw new Error('the update is not a file');
       return zip;
     }
-    // Linux: the feed names the package itself; it must be Bloom, for amd64, this version.
+    // Linux: the feed names the package itself; it must be Record.md, for amd64, this version.
     if (LINUX) {
       if (!fs.lstatSync(zip).isFile()) throw new Error('the update is not a file');
       const [pkg, ver, archName] = String(await debFields(zip))
         .split('\n')
         .map((line) => line.replace(/^[^:]*:\s*/, '').trim());
-      if (pkg !== LINUX_PACKAGE) throw new Error('the update is not Bloom');
+      if (pkg !== LINUX_PACKAGE) throw new Error('the update is not Record.md');
       if (ver !== payload.version)
         throw new Error('the update is not the version the feed says');
       if (archName !== 'amd64') throw new Error('the update is not for amd64');
@@ -369,28 +369,28 @@ function createUpdater({
     const unpacked = path.join(dir, 'unpacked');
     fs.rmSync(unpacked, { recursive: true, force: true });
     await run('/usr/bin/ditto', ['-x', '-k', zip, unpacked]);
-    const app = path.join(unpacked, 'Bloom.app');
+    const app = path.join(unpacked, 'Record.md.app');
     const entries = fs.readdirSync(unpacked);
-    // Exactly Bloom.app, a real folder, not a link to somewhere else.
+    // Exactly Record.md.app, a real folder, not a link to somewhere else.
     if (
       entries.length !== 1 ||
-      entries[0] !== 'Bloom.app' ||
+      entries[0] !== 'Record.md.app' ||
       !fs.lstatSync(app).isDirectory()
     )
-      throw new Error('the update holds no single Bloom.app');
+      throw new Error('the update holds no single Record.md.app');
     const plist = path.join(app, 'Contents', 'Info.plist');
     if (!fs.lstatSync(plist).isFile())
       throw new Error('the update has no Info.plist');
     const read = (key) =>
       run('/usr/bin/plutil', ['-extract', key, 'raw', '-o', '-', plist]);
     if ((await read('CFBundleIdentifier')) !== bundleId)
-      throw new Error('the update is not Bloom');
+      throw new Error('the update is not Record.md');
     if ((await read('CFBundleShortVersionString')) !== payload.version)
       throw new Error('the update is not the version the feed says');
     await run('/usr/bin/codesign', ['--verify', '--deep', '--strict', app]);
-    // Once Bloom is signed with its own certificate, an update must be signed with the same
+    // Once Record.md is signed with its own certificate, an update must be signed with the same
     // one: the running app's requirement names it ("certificate root" for a self-signed
-    // one). An ad hoc Bloom names only its own build's hash.
+    // one). An ad hoc Record.md names only its own build's hash.
     const required = await requirementOf(appPath);
     if (/certificate (leaf|root)/.test(required || ''))
       await run('/usr/bin/codesign', [
@@ -422,7 +422,7 @@ function createUpdater({
     return ready;
   }
 
-  // Looks for a newer Bloom and downloads it. A check someone asked for says how it went;
+  // Looks for a newer Record.md and downloads it. A check someone asked for says how it went;
   // a background one changes what is shown only when it finds something.
   function check({ manual = false } = {}) {
     if (installing) return Promise.resolve();
@@ -445,7 +445,7 @@ function createUpdater({
       });
       if (!response.ok) throw new Error(`feed answered ${response.status}`);
       const payload = verifiedPayload(await response.json(), publicKey, platform);
-      if (!payload) throw new Error('the feed is not signed by Bloom');
+      if (!payload) throw new Error('the feed is not signed by Record.md');
       const current = { state: 'current', checkedAt: Date.now() };
       if (!newer(payload.version, version)) return current;
       if ((failures()[payload.version] || 0) >= MAX_FAILURES) return current;
@@ -460,8 +460,8 @@ function createUpdater({
     }
   }
 
-  // Swaps the update in once Bloom has exited, reopening it to the tray when asked. Runs
-  // as Bloom quits, never before: a quit that is called off leaves nothing behind. The app
+  // Swaps the update in once Record.md has exited, reopening it to the tray when asked. Runs
+  // as Record.md quits, never before: a quit that is called off leaves nothing behind. The app
   // is checked again first. True when the script was started.
   async function install({ relaunch }) {
     if (!ready || installing) return false;
@@ -469,7 +469,7 @@ function createUpdater({
     try {
       const app = await unpack(ready.dir, ready.payload, ready.file);
       if (WIN) {
-        // The installer waits for Bloom to close and runs silently; --force-run opens Bloom after.
+        // The installer waits for Record.md to close and runs silently; --force-run opens Record.md after.
         const child = spawn(
           app,
           ['--updated', '/S', ...(relaunch ? ['--force-run'] : [])],
@@ -532,13 +532,13 @@ function createUpdater({
     }
   }
 
-  // Idle: Bloom is asked to quit, and the update goes in as it does (applyOnQuit). If the
+  // Idle: Record.md is asked to quit, and the update goes in as it does (applyOnQuit). If the
   // quit is called off, nothing has been started, and the next idle moment tries again.
   let quitAskedAt = 0;
   async function whenIdle() {
     if (!ready || installing) return;
     // Asked to quit a while ago and still running: the quit was called off. Start over,
-    // and do not reopen Bloom at some later quit the person makes themselves.
+    // and do not reopen Record.md at some later quit the person makes themselves.
     if (quitAskedAt && Date.now() - quitAskedAt >= 2 * 60 * 1000) {
       quitAskedAt = 0;
       relaunchAfter = false;
@@ -553,7 +553,7 @@ function createUpdater({
     ) {
       quitAskedAt = Date.now();
       relaunchAfter = true;
-      // The update is checked again before Bloom is asked to quit, so a bad one never
+      // The update is checked again before Record.md is asked to quit, so a bad one never
       // costs a restart.
       try {
         await unpack(ready.dir, ready.payload, ready.file);
@@ -566,7 +566,7 @@ function createUpdater({
       quit();
     }
   }
-  let relaunchAfter = false; // set when Bloom quits for the update and should come back
+  let relaunchAfter = false; // set when Record.md quits for the update and should come back
 
   return {
     start() {
@@ -582,8 +582,8 @@ function createUpdater({
       timers.push(setInterval(whenIdle, IDLE_POLL_MS));
       for (const timer of timers) timer.unref?.();
     },
-    // Bloom is quitting: a waiting update goes in now. The script is started from here
-    // only. Returns a promise of true when the update will also reopen Bloom.
+    // Record.md is quitting: a waiting update goes in now. The script is started from here
+    // only. Returns a promise of true when the update will also reopen Record.md.
     applyOnQuit({ reopen = false } = {}) {
       const relaunch = reopen || relaunchAfter;
       relaunchAfter = false;

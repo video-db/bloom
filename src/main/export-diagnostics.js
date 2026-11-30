@@ -29,7 +29,7 @@ function sdkFacts() {
 // Everything here is a version, a state or a choice: never a key, a title or a window name.
 function reportFacts({ state = {}, prefs = {}, version = '' }) {
   return {
-    app: { name: 'Bloom', version, ...sdkFacts() },
+    app: { name: 'Record.md', version, ...sdkFacts() },
     system: {
       platform: process.platform,
       release: os.release(),
@@ -77,7 +77,7 @@ async function exportDiagnostics({ dialog, shell, window, logDir, state, prefs, 
   const day = new Date().toISOString().slice(0, 10);
   const choice = await dialog.showSaveDialog(window, {
     title: 'Export Diagnostics',
-    defaultPath: path.join(os.homedir(), 'Desktop', `Bloom diagnostics ${day}.zip`),
+    defaultPath: path.join(os.homedir(), 'Desktop', `Record.md diagnostics ${day}.zip`),
     filters: [{ name: 'Zip archive', extensions: ['zip'] }],
   });
   if (choice.canceled || !choice.filePath) return null;

@@ -1,7 +1,7 @@
 const { execFileSync } = require('node:child_process');
 
 // A valid nested helper alone is insufficient: TCC must identify the outer app too.
-function verifyMacSignature(appPath, expectedId = 'com.videodb.bloom') {
+function verifyMacSignature(appPath, expectedId = 'io.videodb.recordmd') {
   execFileSync('codesign', ['--verify', '--deep', '--strict', appPath]);
   const { spawnSync } = require('node:child_process');
   const result = spawnSync('codesign', ['--display', '--verbose=2', appPath], {
@@ -16,7 +16,7 @@ function verifyMacSignature(appPath, expectedId = 'com.videodb.bloom') {
     !/^Sealed Resources version=/m.test(details)
   ) {
     throw new Error(
-      'Packaged app signature must bind Bloom’s identifier, Info.plist and resources.',
+      'Packaged app signature must bind Record.md’s identifier, Info.plist and resources.',
     );
   }
 }

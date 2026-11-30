@@ -1,5 +1,5 @@
 @import url('tokens.css');
-/* Shared by every window: fonts, page defaults, buttons, fields, the Bloom mark, thumbnails
+/* Shared by every window: fonts, page defaults, buttons, fields, the Record.md mark, thumbnails
    and the Start button. Surface styles live beside their views. */
 @font-face {
   font-family: 'Geist';
@@ -207,7 +207,7 @@ kbd {
 input[type='checkbox'] {
   accent-color: var(--ev);
 }
-/* the Bloom mark doubles as the status indicator */
+/* the Record.md mark doubles as the status indicator */
 .bl {
   width: 1.2em;
   height: 1.2em;

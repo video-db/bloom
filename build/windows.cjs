@@ -1,12 +1,12 @@
-// Builds Bloom for Windows on a Mac, as Call.md 2.0 does: a per-user installer,
-// bloom-<version>-win-x64.exe, into dist/. Run from the checkout:
+// Builds Record.md for Windows on a Mac, as Call.md 2.0 does: a per-user installer,
+// record.md-<version>-win-x64.exe, into dist/. Run from the checkout:
 //   node build/windows.cjs
 // A temporary copy of the checkout gets its packages (install scripts off: the Mac's capture
 // program is not wanted), then the SDK's Windows capture program from the address and checksum
 // the SDK pins, then electron-builder packs Electron for Windows and makes a one-click installer
-// into %LOCALAPPDATA%\Programs\Bloom that needs no administrator. The installer is not
+// into %LOCALAPPDATA%\Programs\Record.md that needs no administrator. The installer is not
 // code-signed (there is no Windows certificate yet), so SmartScreen warns the first time.
-// BLOOM_TEST_VERSION=x.y.z gives a test copy its own version for trying an update; never publish one.
+// RECORD_MD_TEST_VERSION=x.y.z gives a test copy its own version for trying an update; never publish one.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -17,7 +17,7 @@ const root = path.resolve(__dirname, '..');
 async function build() {
   if (process.platform !== 'darwin')
     throw Error('The Windows installer is built on the release Mac.');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bloom-windows-build-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-windows-build-'));
   const run = (cmd, args, env = process.env) =>
     execFileSync(cmd, args, { cwd: dir, stdio: 'inherit', env });
   try {
@@ -25,20 +25,20 @@ async function build() {
       fs.cpSync(path.join(root, folder), path.join(dir, folder), { recursive: true });
     fs.copyFileSync(path.join(root, 'package-lock.json'), path.join(dir, 'package-lock.json'));
     const pkg = require(path.join(root, 'package.json'));
-    if (process.env.BLOOM_TEST_VERSION) {
-      if (!/^\d+\.\d+\.\d+$/.test(process.env.BLOOM_TEST_VERSION))
-        throw Error('BLOOM_TEST_VERSION must be x.y.z');
-      pkg.version = process.env.BLOOM_TEST_VERSION;
+    if (process.env.RECORD_MD_TEST_VERSION) {
+      if (!/^\d+\.\d+\.\d+$/.test(process.env.RECORD_MD_TEST_VERSION))
+        throw Error('RECORD_MD_TEST_VERSION must be x.y.z');
+      pkg.version = process.env.RECORD_MD_TEST_VERSION;
       // A test copy may use VideoDB's development servers; a release never can.
-      if (process.env.BLOOM_TEST_SERVERS === 'dev') pkg.bloomServers = 'dev';
+      if (process.env.RECORD_MD_TEST_SERVERS === 'dev') pkg.recordMdServers = 'dev';
     }
-    if (process.env.BLOOM_TEST_SERVERS && !process.env.BLOOM_TEST_VERSION)
-      throw Error('BLOOM_TEST_SERVERS is for test copies only: set BLOOM_TEST_VERSION too');
-    const name = `bloom-${pkg.version}-win-x64.exe`;
+    if (process.env.RECORD_MD_TEST_SERVERS && !process.env.RECORD_MD_TEST_VERSION)
+      throw Error('RECORD_MD_TEST_SERVERS is for test copies only: set RECORD_MD_TEST_VERSION too');
+    const name = `record.md-${pkg.version}-win-x64.exe`;
     pkg.build.win = {
       target: [{ target: 'nsis', arch: ['x64'] }],
       icon: 'build/icon.ico',
-      executableName: 'Bloom',
+      executableName: 'Record.md',
       artifactName: name,
     };
     pkg.build.nsis = {
@@ -48,7 +48,7 @@ async function build() {
       runAfterFinish: true,
       createDesktopShortcut: false,
       createStartMenuShortcut: true,
-      shortcutName: 'Bloom',
+      shortcutName: 'Record.md',
       // The person's recordings and sign-in stay unless they remove them.
       deleteAppDataOnUninstall: false,
       artifactName: name,

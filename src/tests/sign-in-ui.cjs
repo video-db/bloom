@@ -1,15 +1,15 @@
 // Sign in with VideoDB on the Connect step, with a stand-in browser: every state, in one theme.
-// node src/tests/sign-in-ui.cjs light|dark   (BLOOM_PLAYWRIGHT_MODULE as for the other walkthroughs)
+// node src/tests/sign-in-ui.cjs light|dark   (RECORD_MD_PLAYWRIGHT_MODULE as for the other walkthroughs)
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { _electron } = require(
-  process.env.BLOOM_PLAYWRIGHT_MODULE || 'playwright',
+  process.env.RECORD_MD_PLAYWRIGHT_MODULE || 'playwright',
 );
 
 const root = path.join(__dirname, '../..');
 const evidence =
-  process.env.BLOOM_UI_EVIDENCE || path.join(root, '.context/sign-in-ui');
+  process.env.RECORD_MD_UI_EVIDENCE || path.join(root, '.context/sign-in-ui');
 fs.mkdirSync(evidence, { recursive: true });
 
 (async () => {

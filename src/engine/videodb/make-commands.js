@@ -41,7 +41,7 @@ function createMakeCommands(ctx, service) {
       ctx.update(id, { making: { status: 'error', message } });
     if ((record.versions || []).length >= MAX_VERSIONS)
       return fail(
-        'This recording has as many versions as Bloom keeps. Remove one first.',
+        'This recording has as many versions as Record.md keeps. Remove one first.',
       );
     // Silences and subtitles both come from what was said.
     if ((silences || subtitles) && !record.transcript)
@@ -75,7 +75,7 @@ function createMakeCommands(ctx, service) {
       if (scope === ctx.scope())
         fail(
           error?.uncertain || error?.code === 'timeout'
-            ? 'VideoDB did not answer in time, so Bloom has no video to show. This recording is unchanged; try again.'
+            ? 'VideoDB did not answer in time, so Record.md has no video to show. This recording is unchanged; try again.'
             : 'The video could not be made. This recording is unchanged; try again.',
         );
       return;

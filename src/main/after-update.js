@@ -1,10 +1,10 @@
 // Starting after an update. Builds are not yet signed with a stable certificate, so macOS
 // ties Screen Recording to each build's own signature and forgets it at every update, while
-// System Settings goes on showing Bloom ticked. Bloom clears its own stale entry so the
+// System Settings goes on showing Record.md ticked. Record.md clears its own stale entry so the
 // permissions step can ask afresh, and setup says why. Remove once builds keep one signature.
 const { execFile } = require('node:child_process');
 
-const BUNDLE_ID = 'com.videodb.bloom';
+const BUNDLE_ID = 'io.videodb.recordmd';
 
 // True when this launch follows an update and Screen Recording no longer works, after
 // clearing the stale entry. The version run last is noted either way.
@@ -24,7 +24,7 @@ function afterUpdate({
   return true;
 }
 
-// Only Bloom's own entry, and only Screen Recording. Needs no administrator rights.
+// Only Record.md's own entry, and only Screen Recording. Needs no administrator rights.
 function resetScreen() {
   execFile('/usr/bin/tccutil', ['reset', 'ScreenCapture', BUNDLE_ID], () => {});
 }

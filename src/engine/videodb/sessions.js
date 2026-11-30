@@ -23,7 +23,7 @@ function createSessions({ account, read, mutate, operations }) {
       if (!scope.collection)
         throw new ServiceError(
           'collection-missing',
-          'Create the Bloom collection first.',
+          'Create the Record.md collection first.',
         );
       return mutate(
         scope,
@@ -31,8 +31,8 @@ function createSessions({ account, read, mutate, operations }) {
         { kind: 'session', operationId },
         async () => {
           const session = await scope.collection.createCaptureSession({
-            endUserId: `bloom-${scope.id.slice(0, 24)}`,
-            metadata: { app: 'bloom', operationId },
+            endUserId: `record.md-${scope.id.slice(0, 24)}`,
+            metadata: { app: 'record-md', operationId },
           });
           return { id: session.id, endUserId: session.endUserId };
         },

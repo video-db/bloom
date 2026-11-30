@@ -11,7 +11,7 @@ const { CARD_SECONDS } = require('./make');
 const TITLE_SECONDS = 2.5; // a title over the first seconds of the recording
 const THIRD_SECONDS = 4; // a small label in the corner
 const INK = '#17171C'; // what a card's words sit on
-const MAX_RANGES = 400; // more cuts than this is not a recording Bloom should be editing
+const MAX_RANGES = 400; // more cuts than this is not a recording Record.md should be editing
 
 function createEditing({ account, assertCurrent, editor }) {
   return {

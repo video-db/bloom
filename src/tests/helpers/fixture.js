@@ -64,7 +64,7 @@ function createFixture({
   }));
   let collections = [
     { id: 'collection-2', name: 'Product reviews', bloom: false },
-    { id: 'collection-1', name: 'Bloom Recordings', bloom: true },
+    { id: 'collection-1', name: 'Record.md Recordings', bloom: true },
     ...Array.from({ length: 30 }, (_, index) => ({
       id: `collection-x${index}`,
       name: `Team archive ${String(index + 1).padStart(2, '0')}`,

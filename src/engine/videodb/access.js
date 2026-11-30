@@ -115,7 +115,7 @@ function createAccess(
     async signIn({ key }) {
       return signInWith(() => service.signIn(key));
     },
-    // Sign in with VideoDB: the console's page opens in the browser and Bloom waits for it.
+    // Sign in with VideoDB: the console's page opens in the browser and Record.md waits for it.
     async signInWithBrowser() {
       if (!browserSignIn?.available())
         throw new ServiceError(

@@ -1,5 +1,5 @@
 // The managed recorder adapter against a fake SDK client and a fake service: VideoDB
-// authorises a recording before capture, the recorder sends it after Stop, and Bloom only
+// authorises a recording before capture, the recorder sends it after Stop, and Record.md only
 // ever deals in recording ids (ADR 0007).
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -70,9 +70,9 @@ function fixture({ managed = true, jobs = [] } = {}) {
           },
           {
             channelId: 'window:3',
-            appName: 'Bloom',
-            title: 'Bloom',
-            bundleId: 'com.videodb.bloom',
+            appName: 'Record.md',
+            title: 'Record.md',
+            bundleId: 'io.videodb.recordmd',
             width: 1180,
             height: 760,
             isOnScreen: true,
@@ -257,7 +257,7 @@ test('a Start that cannot be authorised, or that the recorder refuses, is a plai
   );
 });
 
-test('after Stop the recorder sends the recording; Bloom only waits for the video', async () => {
+test('after Stop the recorder sends the recording; Record.md only waits for the video', async () => {
   const f = fixture();
   await f.recorder.start({ sessionId: 'rec-a', channels, title: 'Demo' });
   await f.recorder.stop();
@@ -286,7 +286,7 @@ test('after Stop the recorder sends the recording; Bloom only waits for the vide
       result: { videoId: 'video-rec-1' },
     },
   ]);
-  assert.equal(f.named('relay').length, 0, 'Bloom sends nothing itself');
+  assert.equal(f.named('relay').length, 0, 'Record.md sends nothing itself');
   assert.equal(
     JSON.stringify(f.events).includes('/'),
     false,
@@ -445,7 +445,7 @@ test('a capture that could not be finished ends Stop; one that may still run kee
   await unsure.recorder.start({ sessionId: 'rec-a', channels, title: 'Demo' });
   unsure.failStop(new Error('socket closed'));
   await assert.rejects(unsure.recorder.stop());
-  // The recorder says nothing is being recorded, and Bloom knew of nothing either.
+  // The recorder says nothing is being recorded, and Record.md knew of nothing either.
   const idle = fixture();
   idle.failStop(new Error('No managed recording is active'));
   assert.deepEqual(await idle.recorder.stop(), { nothing: true });
@@ -464,7 +464,7 @@ test('quitting finishes a capture first and never waits for a recording to reach
   assert.deepEqual(f.named('shutdown')[0][1], { waitForProcessing: false });
 });
 
-test("only windows that can be recorded are offered: on screen, and not Bloom's own", async () => {
+test("only windows that can be recorded are offered: on screen, and not Record.md's own", async () => {
   const f = fixture();
   assert.deepEqual(await f.recorder.windows(), {
     supported: true,
@@ -474,7 +474,7 @@ test("only windows that can be recorded are offered: on screen, and not Bloom's 
   });
 });
 
-test('the microphone is asked for by Bloom itself, and its answer is the status', async () => {
+test('the microphone is asked for by Record.md itself, and its answer is the status', async () => {
   const { createLocalRecorder } = require('../engine/videodb/local-recorder');
   const asked = [];
   const make = (answer) =>
@@ -513,7 +513,7 @@ test('the microphone is asked for by Bloom itself, and its answer is the status'
   assert.deepEqual(asked.at(-1), ['recorder', 'screen-capture']);
 });
 
-test('the recorder’s progress reaches the engine, and a reopened Bloom sees it in the list', async () => {
+test('the recorder’s progress reaches the engine, and a reopened Record.md sees it in the list', async () => {
   const f = fixture();
   await f.recorder.start({ sessionId: 'rec-a', channels, title: 'Demo' });
   await f.recorder.stop();
@@ -565,7 +565,7 @@ test('only a delivery the recorder says it cannot retry is final', async () => {
   ]);
 });
 
-test('a delivery the recorder is still retrying waits for a connection without Bloom stepping in', async () => {
+test('a delivery the recorder is still retrying waits for a connection without Record.md stepping in', async () => {
   const f = fixture();
   await f.recorder.start({ sessionId: 'rec-a', channels, title: 'Demo' });
   await f.recorder.stop();

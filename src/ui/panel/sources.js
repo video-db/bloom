@@ -109,7 +109,7 @@ function microphone(s, locked) {
   </span>`;
 }
 
-// The camera is Bloom's own round picture on screen rather than a recorder source, so it
+// The camera is Record.md's own round picture on screen rather than a recorder source, so it
 // can be turned on or off at any time, during a recording too.
 function camera(s) {
   const on = s.sources.camera;

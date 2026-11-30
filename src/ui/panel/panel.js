@@ -98,7 +98,7 @@ export function panel(s) {
         s.account.status === 'checking'
           ? 'Checking your connection…'
           : unreachable
-            ? 'Bloom can’t reach VideoDB. Check your connection.'
+            ? 'Record.md can’t reach VideoDB. Check your connection.'
             : 'Finish setup to start recording.'
       }
     </p>
@@ -112,12 +112,12 @@ export function panel(s) {
   const between = canStart(s);
   return /* HTML */ `<section class="panel">
     <header class="ph ${attention(s) ? 'warn' : ''}">
-      ${stateHeader(s) || `<span class="brandname">${logo} Bloom</span>`}<button
+      ${stateHeader(s) || `<span class="brandname">${logo} Record.md</span>`}<button
         class="panel-open"
         data-ui="open-main"
         data-view="home"
-        aria-label="Open Bloom"
-        title="Open Bloom"
+        aria-label="Open Record.md"
+        title="Open Record.md"
         ${s.account.status !== 'signed-in' ? 'disabled' : ''}
       >
         ${icon('window')}

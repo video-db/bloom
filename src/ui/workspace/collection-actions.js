@@ -58,9 +58,9 @@ function confirmCollectionAction(action, collection, go) {
   modal.querySelector('form').addEventListener('submit', (event) => {
     if (event.submitter?.value !== 'confirm' || !rename) return;
     const input = modal.querySelector('input');
-    if (!input.value.trim() || input.value.trim() === 'Bloom Recordings') {
+    if (!input.value.trim() || input.value.trim() === 'Record.md Recordings') {
       event.preventDefault();
-      input.setCustomValidity('Choose a name other than Bloom Recordings.');
+      input.setCustomValidity('Choose a name other than Record.md Recordings.');
       input.reportValidity();
     }
   });

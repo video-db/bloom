@@ -1,11 +1,11 @@
 // The real recorder, checked on this Mac: what tests with a fake recorder cannot show.
 //
-//   node src/tests/recorder-check.cjs            window recordings of Bloom's own test windows
+//   node src/tests/recorder-check.cjs            window recordings of Record.md's own test windows
 //   node src/tests/recorder-check.cjs --display  also 3 s of the main display (everything on it)
 //   node src/tests/recorder-check.cjs --keep     keep the recorded files to look at
 //
 // It needs the Mac unlocked, Screen Recording allowed for the program running it (the
-// terminal), Bloom quit (one recorder at a time), and ffmpeg. Nothing leaves the Mac and
+// terminal), Record.md quit (one recorder at a time), and ffmpeg. Nothing leaves the Mac and
 // the recordings are deleted at the end. The test windows show the time as coloured
 // columns (helpers/clock-windows.cjs), which is how a frame says when it was taken.
 const assert = require('node:assert/strict');
@@ -39,7 +39,7 @@ function preconditions() {
     );
   if (spawnSync('pgrep', ['-f', 'VideoDBCapture.app']).status === 0)
     throw new Error(
-      'A recorder is already running (Bloom is open). Quit Bloom and run again.',
+      'A recorder is already running (Record.md is open). Quit Record.md and run again.',
     );
   for (const tool of ['ffmpeg', 'ffprobe'])
     if (spawnSync(tool, ['-version']).status !== 0)
@@ -183,7 +183,7 @@ async function main() {
   );
   const made = [];
   const helper = spawn(
-    process.env.BLOOM_ELECTRON_PATH || require('electron'),
+    process.env.RECORD_MD_ELECTRON_PATH || require('electron'),
     [path.join(__dirname, 'helpers/clock-windows.cjs')],
     { stdio: ['ignore', 'pipe', 'ignore'] },
   );
@@ -254,7 +254,7 @@ async function main() {
     // 3. The window list.
     const listed = await client.getWindows();
     const find = (label) =>
-      listed.windows.find((w) => w.title === `Bloom Check ${label}`);
+      listed.windows.find((w) => w.title === `Record.md Check ${label}`);
     const [a, b] = [find('A'), find('B')];
     say(
       'Window list: supported, with both test windows',
@@ -335,13 +335,13 @@ async function main() {
       how !== 'not paused at all' ? 'PASS' : 'FAIL',
       `paused ${pausedFor} ms at ${((second.paused - second.returned) / 1000).toFixed(1)} s: ${how}. File ${two.seconds.toFixed(2)} s for ${walled.toFixed(2)} s on the clock; biggest step ${jump?.shown} ms of shown time over ${Math.round(jump?.file)} ms of file at ${jump?.at.toFixed(2)} s; longest held picture ${Math.round(still.ms)} ms`,
     );
-    // Bloom keeps where each pause was as seconds on the clock since Start. That is only
+    // Record.md keeps where each pause was as seconds on the clock since Start. That is only
     // where the pause is in the file when the paused time stays in the file.
     say(
-      'Pause positions Bloom stores match the file',
+      'Pause positions Record.md stores match the file',
       kept && how === 'kept in the file as one held picture' ? 'PASS' : 'FAIL',
       kept
-        ? 'the file is as long as the clock, so a pause is where Bloom says it is'
+        ? 'the file is as long as the clock, so a pause is where Record.md says it is'
         : 'the file is shorter than the clock: stored pause positions must be shifted by the pauses before them',
     );
 

@@ -2,11 +2,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { _electron } = require(
-  process.env.BLOOM_PLAYWRIGHT_MODULE || 'playwright',
+  process.env.RECORD_MD_PLAYWRIGHT_MODULE || 'playwright',
 );
 const root = path.resolve(__dirname, '../..');
 const evidence =
-  process.env.BLOOM_UI_EVIDENCE || path.join(root, '.context/app-ui');
+  process.env.RECORD_MD_UI_EVIDENCE || path.join(root, '.context/app-ui');
 fs.mkdirSync(evidence, { recursive: true });
 
 (async () => {
@@ -176,7 +176,7 @@ fs.mkdirSync(evidence, { recursive: true });
       .getByRole('button', { name: 'Continue', exact: true })
       .click();
     await onboarding
-      .getByRole('button', { name: 'Open Bloom', exact: true })
+      .getByRole('button', { name: 'Open Record.md', exact: true })
       .click();
     assert.equal(await app.evaluate(() => global.__bloom.hasTray()), true);
     const recorder = await windowFor('panel');
@@ -189,7 +189,7 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.equal(await recorder.getByText('Refresh connection').count(), 0);
     assert.equal(await recorder.getByText('Recording title').count(), 0);
     assert.equal(
-      await recorder.getByRole('button', { name: 'Open Bloom' }).count(),
+      await recorder.getByRole('button', { name: 'Open Record.md' }).count(),
       1,
     );
     assert.equal(
@@ -259,7 +259,7 @@ fs.mkdirSync(evidence, { recursive: true });
     await recorder.screenshot({
       path: path.join(evidence, `${theme}-tray-window-chosen.png`),
     });
-    // If that window closes, Bloom says so and asks again; it never records the display instead.
+    // If that window closes, Record.md says so and asks again; it never records the display instead.
     await app.evaluate(() => {
       const fake = global.__bloom.getFixture().recorder;
       fake.openWindows = fake.openWindows.filter((w) => w.id !== 'window:c');
@@ -400,7 +400,7 @@ fs.mkdirSync(evidence, { recursive: true });
     await recorder.screenshot({
       path: path.join(evidence, `${theme}-tray-waiting.png`),
     });
-    // Bloom's own next try (here at once rather than after a minute).
+    // Record.md's own next try (here at once rather than after a minute).
     await app.evaluate(() => {
       const engine = global.__bloom.getEngine();
       const id = engine.getState().recordings[0].id;
@@ -722,7 +722,7 @@ fs.mkdirSync(evidence, { recursive: true });
       .locator('.collection > span:first-child')
       .allInnerTexts();
     assert.deepEqual(collections.slice(0, 2), [
-      'Bloom Recordings',
+      'Record.md Recordings',
       'Product reviews',
     ]);
     assert.equal(collections.length, 32);

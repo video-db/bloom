@@ -1,6 +1,6 @@
 // Makes a release ready to upload, from what `npm run dist` just built:
 //   node build/publish-update.js
-// dist/release/ then holds exactly what goes to artifacts.videodb.io/bloom/, laid out as the
+// dist/release/ then holds exactly what goes to artifacts.videodb.io/record.md/, laid out as the
 // host keeps it: v<version>/ with both DMGs, both update zips and a .sha256 beside each;
 // and, at the top, latest-mac.json (the update feed, signed with the release key from
 // build/update-key.js) and latest-version.txt (what the install script reads). When the Linux
@@ -19,12 +19,12 @@ const { verifiedPayload } = require('../src/main/updater');
 const ROOT = path.join(__dirname, '..');
 const DIST = path.join(ROOT, 'dist');
 const HOST =
-  process.env.BLOOM_UPDATE_BASE || 'https://artifacts.videodb.io/bloom';
-// A test feed (`--only <platform>`) may name a test copy's version (BLOOM_TEST_VERSION); a release
+  process.env.RECORD_MD_UPDATE_BASE || 'https://artifacts.videodb.io/record.md';
+// A test feed (`--only <platform>`) may name a test copy's version (RECORD_MD_TEST_VERSION); a release
 // always uses package.json's.
 const version =
-  process.argv.includes('--only') && process.env.BLOOM_TEST_VERSION
-    ? process.env.BLOOM_TEST_VERSION
+  process.argv.includes('--only') && process.env.RECORD_MD_TEST_VERSION
+    ? process.env.RECORD_MD_TEST_VERSION
     : require('../package.json').version;
 const BUILDS = { arm64: 'mac-arm64', x64: 'mac' };
 const RELEASE = path.join(DIST, 'release');
@@ -80,8 +80,8 @@ fs.mkdirSync(FOLDER, { recursive: true });
 const shipped = [];
 const files = {};
 for (const [arch, folder] of ONLY ? [] : Object.entries(BUILDS)) {
-  const app = path.join(DIST, folder, 'Bloom.app');
-  const dmg = path.join(DIST, `bloom-${version}-mac-${arch}.dmg`);
+  const app = path.join(DIST, folder, 'Record.md.app');
+  const dmg = path.join(DIST, `record.md-${version}-mac-${arch}.dmg`);
   for (const needed of [app, dmg])
     if (!fs.existsSync(needed))
       throw new Error(`No ${arch} build at ${needed}; run npm run dist first.`);
@@ -91,7 +91,7 @@ for (const [arch, folder] of ONLY ? [] : Object.entries(BUILDS)) {
   fs.copyFileSync(dmg, shippedDmg);
   checksum(shippedDmg);
   // ditto keeps the app's signature, links and permissions as a Mac copy would.
-  const name = `bloom-${version}-mac-${arch}.zip`;
+  const name = `record.md-${version}-mac-${arch}.zip`;
   const zip = path.join(FOLDER, name);
   execFileSync('/usr/bin/ditto', [
     '-c',
@@ -114,7 +114,7 @@ if (!ONLY) {
 }
 
 // Linux: the package itself is the update; the helper checks it again before apt installs it.
-const deb = path.join(DIST, `bloom-${version}-linux-x64.deb`);
+const deb = path.join(DIST, `record.md-${version}-linux-x64.deb`);
 if ((!ONLY || ONLY === 'linux') && fs.existsSync(deb)) {
   const shippedDeb = path.join(FOLDER, path.basename(deb));
   fs.copyFileSync(deb, shippedDeb);
@@ -130,8 +130,8 @@ if ((!ONLY || ONLY === 'linux') && fs.existsSync(deb)) {
   throw new Error(`No Linux package at ${deb}; build it on Ubuntu with build/linux.cjs.`);
 }
 
-// Windows: the installer itself is the update; it runs silently over the installed Bloom on quit.
-const exe = path.join(DIST, `bloom-${version}-win-x64.exe`);
+// Windows: the installer itself is the update; it runs silently over the installed Record.md on quit.
+const exe = path.join(DIST, `record.md-${version}-win-x64.exe`);
 if ((!ONLY || ONLY === 'win32') && fs.existsSync(exe)) {
   const shippedExe = path.join(FOLDER, path.basename(exe));
   fs.copyFileSync(exe, shippedExe);

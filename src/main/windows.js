@@ -277,7 +277,7 @@ function createWindows({
     return null;
   }
 
-  // True when the user cannot currently see Bloom, so a notification is worth sending.
+  // True when the user cannot currently see Record.md, so a notification is worth sending.
   const outOfSight = () =>
     !(alive(panel) && panel.isVisible()) &&
     !(alive(mainWindow) && mainWindow.isFocused()) &&
@@ -307,7 +307,7 @@ function createWindows({
       onboardingSession = sessionId;
     },
     roleOf,
-    // Whether any of Bloom's own windows is showing: the update waits while one is.
+    // Whether any of Record.md's own windows is showing: the update waits while one is.
     anyVisible: () => open().some((window) => window.isVisible()),
     // Another window of the app, with the same isolation and navigation rules.
     surface(name, options, loadOptions = {}) {

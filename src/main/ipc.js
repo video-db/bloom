@@ -25,7 +25,7 @@ const CONTROL_COMMANDS = [
   'setWindowHidden',
 ];
 
-// One of Bloom's own recordings, or one in the collection being browsed.
+// One of Record.md's own recordings, or one in the collection being browsed.
 const findRecord = (state, id) =>
   state.recordings.find((r) => r.id === id) ||
   state.browsing?.recordings?.find((r) => r.id === id);
@@ -42,7 +42,7 @@ function registerIpc({
   restart,
   updates = { check() {}, install() {} },
 }) {
-  // Which of Bloom's windows a message came from, floating ones included.
+  // Which of Record.md's windows a message came from, floating ones included.
   const roleOf = (window) =>
     windows.roleOf(window) || floating?.roleOf(window) || null;
   const download = createDownloads({ engine, dialog });

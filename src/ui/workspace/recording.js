@@ -26,7 +26,7 @@ const tabs = (current) =>
     ).join('')}
   </div>`;
 
-// Watch or Make. Only Bloom's own recordings can be made into something.
+// Watch or Make. Only Record.md's own recordings can be made into something.
 const modes = (page) =>
   /* HTML */ `<span class="seg" role="group" aria-label="Watch or make">
     ${['watch', 'make']

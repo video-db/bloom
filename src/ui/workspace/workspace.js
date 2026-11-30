@@ -15,7 +15,7 @@ export function workspace(s, route, browse, tab, page) {
   if (s.account.status === 'checking')
     return '<main class="page-empty"><h1 role="status">Connecting…</h1></main>';
   if (s.account.status === 'offline')
-    return '<main class="page-empty"><h1>Bloom can’t reach VideoDB</h1><p>Check your connection.</p><button class="btn" data-command="checkConnection">Try again</button></main>';
+    return '<main class="page-empty"><h1>Record.md can’t reach VideoDB</h1><p>Check your connection.</p><button class="btn" data-command="checkConnection">Try again</button></main>';
   if (s.account.status !== 'signed-in')
     return '<main class="page-empty"><h1>Sign in to continue</h1><button class="btn" data-ui="open-onboarding">Open setup</button></main>';
   const content =
@@ -30,7 +30,7 @@ export function workspace(s, route, browse, tab, page) {
   // An open recording belongs to Recordings.
   const current = route.place === 'recording' ? 'recordings' : route.place;
   const known = PLACES.some((p) => p.id === current) || current === 'settings';
-  // A collection other than Bloom's own is showing in Recordings (or one of its videos is open).
+  // A collection other than Record.md's own is showing in Recordings (or one of its videos is open).
   const browsing = !!s.browsing && current === 'recordings';
   return /* HTML */ `<div class="app">
     ${titleBar(s)}

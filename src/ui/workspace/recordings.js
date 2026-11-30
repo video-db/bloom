@@ -86,7 +86,7 @@ function options(filter, order) {
 }
 
 // browse: { filter, order } — how this window is looking at its recordings.
-// When another collection is being browsed, its videos show here instead of Bloom's own.
+// When another collection is being browsed, its videos show here instead of Record.md's own.
 export function recordings(s, browse) {
   const [filter, , keep] = pick(FILTERS, browse.filter);
   const [order, , compare, byDate] = pick(ORDERS, browse.order);

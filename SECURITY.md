@@ -22,4 +22,4 @@ We will acknowledge your report within 48 hours and work with you to understand 
 
 ## Scope
 
-This policy covers the Bloom application source code in this repository. It does not cover the VideoDB cloud infrastructure or API — for those, contact **contact@videodb.io** directly.
+This policy covers the Record.md application source code in this repository. It does not cover the VideoDB cloud infrastructure or API — for those, contact **contact@videodb.io** directly.

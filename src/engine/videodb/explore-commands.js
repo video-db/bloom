@@ -40,7 +40,7 @@ function createExploreCommands(ctx, service) {
     ctx.set({
       ...(collections.status === 'fulfilled'
         ? {
-            // Bloom's own collection first, then by name.
+            // Record.md's own collection first, then by name.
             collections: collections.value
               .map((c) => ({
                 ...c,
@@ -110,7 +110,7 @@ function createExploreCommands(ctx, service) {
       change('reconcileCollectionAction', id),
     async openCollection({ id }) {
       const target = ctx.get().collections.find((c) => c.id === id);
-      // Bloom's own collection is the Recordings place itself.
+      // Record.md's own collection is the Recordings place itself.
       if (!target || target.bloom) return ctx.set({ browsing: null });
       const base = { id, name: target.name, recordings: [] };
       ctx.set({ browsing: { ...base, status: 'loading' } });

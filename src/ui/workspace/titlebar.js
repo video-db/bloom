@@ -1,4 +1,4 @@
-// The title bar: what Bloom is capturing right now, and the way to start a recording.
+// The title bar: what Record.md is capturing right now, and the way to start a recording.
 // Working in the app never hides that the screen is being captured.
 import { clock, logo } from '../shared/dom.js';
 

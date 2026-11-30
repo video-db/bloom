@@ -271,7 +271,7 @@ test('restart discovers the retained job with no media path in renderer state', 
 });
 
 test('cache saves marks but excludes signed URLs and preserves corrupt bytes for recovery', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bloom-cache-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-cache-'));
   try {
     const file = path.join(dir, 'library.json');
     const cache = createRecordingCache(file);
@@ -333,7 +333,7 @@ test('shutdown waits for Stop confirmation before requesting suspended upload re
 });
 
 test('installed SDK composes a signed-out real engine without native capture or credentials', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bloom-sdk-engine-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-sdk-engine-'));
   let engine;
   try {
     engine = require('../engine').createEngine({
@@ -426,8 +426,8 @@ test('the account overview, a browsed collection and search are read-only views'
   assert.equal(s.credits, 316.28);
   assert.deepEqual(
     s.collections.slice(0, 2).map((c) => c.name),
-    ['Bloom Recordings', 'Product reviews'],
-    'Bloom’s own collection comes first, the rest by name',
+    ['Record.md Recordings', 'Product reviews'],
+    'Record.md’s own collection comes first, the rest by name',
   );
 
   await command('openCollection', { id: 'collection-2' });
@@ -440,7 +440,7 @@ test('the account overview, a browsed collection and search are read-only views'
       ['Sprint demo', true, 'collection-2'],
     ],
   );
-  assert.equal(s.recordings.length, 1, 'Bloom’s own recordings are untouched');
+  assert.equal(s.recordings.length, 1, 'Record.md’s own recordings are untouched');
 
   // A browsed video can be opened and read, never renamed or deleted.
   await command('openRecording', { id: 'shelf-1' });
@@ -456,7 +456,7 @@ test('the account overview, a browsed collection and search are read-only views'
   );
   assert.equal(engine.getState().browsing.recordings.length, 2);
 
-  // Bloom's own collection is the Recordings place, not a browsed one.
+  // Record.md's own collection is the Recordings place, not a browsed one.
   await command('openCollection', { id: 'collection-1' });
   assert.equal(engine.getState().browsing, null);
 
@@ -728,7 +728,7 @@ test('after a restart a capture cut short is found by its id; one the recorder n
   const cache = createRecordingCache();
   const base = { title: 'Recording', marks: [], createdAt: 1 };
   cache.save('a'.repeat(64), [
-    // Bloom closed while this was being captured: the recorder has it, as needing recovery.
+    // Record.md closed while this was being captured: the recorder has it, as needing recovery.
     {
       ...base,
       id: 'local-cut',
@@ -737,7 +737,7 @@ test('after a restart a capture cut short is found by its id; one the recorder n
       status: 'processing',
       jobStage: 'recording',
     },
-    // Sent by Bloom itself before 2.3.13; the recorder never had it.
+    // Sent by Record.md itself before 2.3.13; the recorder never had it.
     {
       ...base,
       id: 'local-old',
@@ -768,7 +768,7 @@ test('after a restart a capture cut short is found by its id; one the recorder n
   );
 });
 
-test('a recording already in VideoDB that Bloom does not know is left to the library', async (t) => {
+test('a recording already in VideoDB that Record.md does not know is left to the library', async (t) => {
   const f = createFixture();
   t.after(() => f.engine.dispose());
   f.recorder.jobs = [
@@ -1017,7 +1017,7 @@ test('the progress and the wait for a better connection survive the background p
   );
 });
 
-test('a Bloom reopened while the recorder delivers shows the progress at once', async (t) => {
+test('a Record.md reopened while the recorder delivers shows the progress at once', async (t) => {
   const f = await setup(t);
   await f.command('start');
   await f.command('stop');
@@ -1056,7 +1056,7 @@ test('quitting during delivery is not a failure, and the recorder’s progress w
   assert.equal(f.engine.getState().recordings[0].progress, 0.3);
 });
 
-test('while the recorder retries a delivery itself, Bloom only shows it waiting', async (t) => {
+test('while the recorder retries a delivery itself, Record.md only shows it waiting', async (t) => {
   const f = await setup(t, { retryDelay: () => 5 });
   await f.command('start');
   await f.command('stop');

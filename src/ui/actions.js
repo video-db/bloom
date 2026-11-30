@@ -130,7 +130,7 @@ export function bindActions(
         });
     }
     if (target.dataset.place) {
-      // Every place in the sidebar is Bloom's own; a collection being browsed is left.
+      // Every place in the sidebar is Record.md's own; a collection being browsed is left.
       if (state()?.browsing) window.bloom.command('closeCollection');
       go(target.dataset.place);
     }

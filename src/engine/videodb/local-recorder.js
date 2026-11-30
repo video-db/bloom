@@ -1,6 +1,6 @@
 // The recorder, in the SDK's managed mode (ADR 0007): VideoDB authorises a recording before
 // capture begins, and once it is stopped the recorder itself sends it to VideoDB and clears
-// what it kept. Bloom only ever deals in recording ids; it never sees a file or a path.
+// what it kept. Record.md only ever deals in recording ids; it never sees a file or a path.
 // All SDK recorder calls and native event names are confined to this file (ADR 0005).
 const { EventEmitter } = require('node:events');
 const { ServiceError, request, safeError } = require('./errors');
@@ -31,10 +31,10 @@ function createLocalRecorder({
   service,
   permissionStatus,
   permissionDecided = () => true,
-  askMicrophone = null, // Bloom's own process asks for the microphone, when it can
+  askMicrophone = null, // Record.md's own process asks for the microphone, when it can
 }) {
   const events = new EventEmitter();
-  const sessions = new Map(); // recordingId -> Bloom's session id, for this run
+  const sessions = new Map(); // recordingId -> Record.md's session id, for this run
   const delivering = new Set(); // recordings the recorder is sending in this run
   const retrying = new Set(); // deliveries the recorder is waiting to try again
   let startedAt = 0; // when the current capture began, for Stop's budget
@@ -55,11 +55,13 @@ function createLocalRecorder({
       camera: false,
     };
   }
-  let micAllowed = false; // the person said yes to Bloom's own microphone question
+  let micAllowed = false; // the person said yes to Record.md's own microphone question
 
   // The recorder keeps each account's recordings apart by this key; it is not a credential.
   const owner = () => {
     const scopeId = service.cachedIdentity?.()?.scopeId;
+    // Named `bloom-` since before the rename (ADR 0012): the recorder keeps this owner on each
+    // recording, so Record.md finishes sending what Bloom left for the same account.
     return scopeId ? `bloom-${scopeId.slice(0, 24)}` : null;
   };
   const tell = (name, recordingId, extra = {}) =>
@@ -142,7 +144,7 @@ function createLocalRecorder({
     if (!managedDeferredRecording)
       throw new ServiceError(
         'recorder-outdated',
-        'Recording needs a newer recorder. Update Bloom and try again.',
+        'Recording needs a newer recorder. Update Record.md and try again.',
       );
   }
   async function list() {
@@ -219,7 +221,7 @@ function createLocalRecorder({
           : [],
       };
     },
-    // The windows that can be recorded right now. Bloom's own are left out, and so are
+    // The windows that can be recorded right now. Record.md's own are left out, and so are
     // windows that are not on screen, which cannot be captured.
     async windows() {
       const found = await request(() => ensure().getWindows());
@@ -229,8 +231,8 @@ function createLocalRecorder({
           .filter(
             (w) =>
               w.isOnScreen &&
-              w.bundleId !== 'com.videodb.bloom' &&
-              w.appName !== 'Bloom',
+              w.bundleId !== 'io.videodb.recordmd' &&
+              w.appName !== 'Record.md',
           )
           .map((w) => ({
             id: w.channelId,
@@ -330,7 +332,7 @@ function createLocalRecorder({
               process.platform === 'linux' && refusal.code === 'NATIVE_START_FAILED'
               ? 'Recording could not start. When your desktop asks what to share, choose the screen, then try again.'
               : process.platform === 'darwin'
-              ? 'Recording could not start. Check that Bloom may record the screen in System Settings, then try again.'
+              ? 'Recording could not start. Check that Record.md may record the screen in System Settings, then try again.'
               : 'Recording could not start. Try again.',
         );
       }
@@ -369,7 +371,7 @@ function createLocalRecorder({
           { timeoutMs: stopBudget((Date.now() - startedAt) / 1000), mutation: true },
         );
       } catch (error) {
-        // The recorder says nothing is being recorded, and Bloom knew of nothing either.
+        // The recorder says nothing is being recorded, and Record.md knew of nothing either.
         if (ended && !recordingId) return { nothing: true };
         if (!ended) throw error;
         // It could not be finished: the engine learns so when it waits for it.
@@ -456,7 +458,7 @@ function createLocalRecorder({
       }
     },
     // Quitting with a recorder that has not answered its shutdown: end its process so it
-    // cannot keep running without Bloom. The SDK has no public call for this, so this is the
+    // cannot keep running without Record.md. The SDK has no public call for this, so this is the
     // one place that reaches past it. What the recorder keeps is untouched.
     abandon() {
       try {

@@ -9,7 +9,7 @@
 <!-- PROJECT LOGO -->
 <br />
 <p align="center">
-  <a href="https://videodb.io/"><img src="assets/Colour_Black Wordmark.png" alt="Bloom" height="72"></a>
+  <a href="https://videodb.io/"><img src="assets/Colour_Black Wordmark.png" alt="Record.md" height="72"></a>
 </p>
 
 <h3 align="center">An open source, agentic Loom alternative.</h3>
@@ -33,9 +33,9 @@
 
 ---
 
-## What is Bloom?
+## What is Record.md?
 
-Bloom is a desktop screen recorder built for agentic workflows. It lives in the menu bar, records locally and saves every recording to your VideoDB account.
+Record.md is a desktop screen recorder built for agentic workflows. It lives in the menu bar, records locally and saves every recording to your VideoDB account.
 
 - **Capture from your desktop** — Screen, microphone and system audio
 - **Saved to VideoDB** — Each recording is processed in your account, with a transcript, a summary and chapters.
@@ -58,20 +58,20 @@ https://github.com/user-attachments/assets/bf075217-b256-43b7-9369-b5d172bfc6b2
 To install the published build, run:
 
 ```bash
-curl -fsSL https://artifacts.videodb.io/bloom/install | bash
+curl -fsSL https://artifacts.videodb.io/record.md/install | bash
 ```
 
-This detects your Mac architecture, checks the download's SHA-256 and installs the latest published build to `/Applications`. Bloom then updates itself. For the version in this checkout, follow the [local build and installation runbook](docs/runbook.md#build-and-install-locally).
+This detects your Mac architecture, checks the download's SHA-256 and installs the latest published build to `/Applications`. Record.md then updates itself. For the version in this checkout, follow the [local build and installation runbook](docs/runbook.md#build-and-install-locally).
 
 <details>
 <summary>Manual install</summary>
 
-1. Read the latest version from [latest-version.txt](https://artifacts.videodb.io/bloom/latest-version.txt).
-2. Download `https://artifacts.videodb.io/bloom/v<version>/bloom-<version>-mac-arm64.dmg` (Apple Silicon) or `…-mac-x64.dmg` (Intel). A `.sha256` file sits beside each.
-3. Mount the DMG and drag Bloom to Applications.
-4. Bloom is not notarised, so macOS blocks a downloaded copy the first time: run `xattr -cr /Applications/Bloom.app`, or choose Open Anyway in System Settings → Privacy & Security. Then launch it.
+1. Read the latest version from [latest-version.txt](https://artifacts.videodb.io/record.md/latest-version.txt).
+2. Download `https://artifacts.videodb.io/record.md/v<version>/record.md-<version>-mac-arm64.dmg` (Apple Silicon) or `…-mac-x64.dmg` (Intel). A `.sha256` file sits beside each.
+3. Mount the DMG and drag Record.md to Applications.
+4. Record.md is not notarised, so macOS blocks a downloaded copy the first time: run `xattr -cr /Applications/Record.md.app`, or choose Open Anyway in System Settings → Privacy & Security. Then launch it.
 
-Bloom is macOS only.
+Record.md is macOS only.
 
 </details>
 
@@ -98,7 +98,7 @@ Bloom is macOS only.
 | **Make** | Turn a recording into a tighter version: silences cut, subtitles, a title in three styles, an end card |
 | **Transcription and summary** | Prepared after each recording (a setting); key points, action items and chapters with their times |
 | **Share** | One-click shareable link for any recording |
-| **Updates itself** | Downloads a new version in the background and installs it only when Bloom is idle; Check for updates in Settings |
+| **Updates itself** | Downloads a new version in the background and installs it only when Record.md is idle; Check for updates in Settings |
 | **Keyboard shortcuts** | `Cmd+Shift+R` to start or stop recording from anywhere, `Cmd+Shift+M` to mark a moment |
 | **Open source** | Fully customizable UI layer |
 
@@ -118,7 +118,7 @@ The UI layer is fully open source.
 - **Extend it** — Add new features and workflows
 - **Plug it in** — Integrate with your own systems
 
-Bloom is not just a tool. It's a foundation for building agentic systems on top of recordings.
+Record.md is not just a tool. It's a foundation for building agentic systems on top of recordings.
 
 ---
 
@@ -132,7 +132,7 @@ It should:
 - **Enable intelligence** — AI-ready from day one
 - **Power your agents** — APIs and integrations built-in
 
-Bloom is built for that future.
+Record.md is built for that future.
 
 ---
 

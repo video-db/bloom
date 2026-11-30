@@ -12,7 +12,9 @@ const { createSessions } = require('./sessions');
 const DEV_API = 'https://api.dev.videodb.io';
 const PROD_API = 'https://api.videodb.io';
 const SDK_BRANCH = 'release-0.3.3';
-const COLLECTION_NAME = 'Bloom Recordings';
+const COLLECTION_NAME = 'Record.md Recordings';
+// Before the rename (ADR 0012) the collection was Bloom's; it is renamed on first sign-in.
+const EARLIER_COLLECTION_NAME = 'Bloom Recordings';
 
 // Main-process boundary only. The SDK and credential store are injected for offline verification.
 function createVideoDBService({
@@ -87,13 +89,32 @@ function createVideoDBService({
           'invalid-response',
           'VideoDB returned an unreadable library. Try again.',
         );
-      const matches = collections.filter(
+      let matches = collections.filter(
         (item) => item?.name === COLLECTION_NAME,
       );
+      const earlier = collections.filter(
+        (item) => item?.name === EARLIER_COLLECTION_NAME,
+      );
+      // An account that recorded with Bloom keeps its recordings: the one Bloom collection is
+      // renamed. If renaming fails, it is used as it is and renamed at a later sign-in.
+      if (!matches.length && earlier.length === 1) {
+        try {
+          const renamed = await call(() =>
+            conn.updateCollection(
+              earlier[0].id,
+              COLLECTION_NAME,
+              'Recordings created with Record.md',
+            ),
+          );
+          matches = [renamed?.id ? renamed : { ...earlier[0], name: COLLECTION_NAME }];
+        } catch {
+          matches = earlier;
+        }
+      }
       if (matches.length > 1)
         throw new ServiceError(
           'collection-ambiguous',
-          'More than one Bloom collection exists. The intended collection must be identified before continuing.',
+          'More than one Record.md collection exists. The intended collection must be identified before continuing.',
         );
       if (attempt !== generation)
         throw new ServiceError(
@@ -198,7 +219,7 @@ function createVideoDBService({
       return mutate(scope, 'collection', { kind: 'collection' }, async () => {
         const coll = await scope.conn.createCollection(
           COLLECTION_NAME,
-          'Recordings created with Bloom',
+          'Recordings created with Record.md',
           false,
         );
         assertCurrent(scope);
@@ -206,7 +227,7 @@ function createVideoDBService({
         return coll.id;
       });
     },
-    // A fresh recorder token, bound to the Bloom collection (or the one a recording was
+    // A fresh recorder token, bound to the Record.md collection (or the one a recording was
     // authorised for), for the recorder's own use: it sends the recording with it. Never cached.
     async recorderAuthorization({ owner, collectionId } = {}) {
       const scope = account();

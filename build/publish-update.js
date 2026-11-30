@@ -20,7 +20,12 @@ const ROOT = path.join(__dirname, '..');
 const DIST = path.join(ROOT, 'dist');
 const HOST =
   process.env.BLOOM_UPDATE_BASE || 'https://artifacts.videodb.io/bloom';
-const { version } = require('../package.json');
+// A test feed (`--only <platform>`) may name a test copy's version (BLOOM_TEST_VERSION); a release
+// always uses package.json's.
+const version =
+  process.argv.includes('--only') && process.env.BLOOM_TEST_VERSION
+    ? process.env.BLOOM_TEST_VERSION
+    : require('../package.json').version;
 const BUILDS = { arm64: 'mac-arm64', x64: 'mac' };
 const RELEASE = path.join(DIST, 'release');
 const FOLDER = path.join(RELEASE, `v${version}`);
@@ -74,7 +79,7 @@ fs.rmSync(RELEASE, { recursive: true, force: true });
 fs.mkdirSync(FOLDER, { recursive: true });
 const shipped = [];
 const files = {};
-for (const [arch, folder] of ONLY === 'linux' ? [] : Object.entries(BUILDS)) {
+for (const [arch, folder] of ONLY ? [] : Object.entries(BUILDS)) {
   const app = path.join(DIST, folder, 'Bloom.app');
   const dmg = path.join(DIST, `bloom-${version}-mac-${arch}.dmg`);
   for (const needed of [app, dmg])
@@ -103,14 +108,14 @@ for (const [arch, folder] of ONLY === 'linux' ? [] : Object.entries(BUILDS)) {
   };
 }
 
-if (ONLY !== 'linux') {
+if (!ONLY) {
   writeFeed('latest-mac.json', 'darwin', files);
   shipped.push('latest-mac.json');
 }
 
 // Linux: the package itself is the update; the helper checks it again before apt installs it.
 const deb = path.join(DIST, `bloom-${version}-linux-x64.deb`);
-if (fs.existsSync(deb)) {
+if ((!ONLY || ONLY === 'linux') && fs.existsSync(deb)) {
   const shippedDeb = path.join(FOLDER, path.basename(deb));
   fs.copyFileSync(deb, shippedDeb);
   writeFeed('latest-linux.json', 'linux', {
@@ -123,6 +128,23 @@ if (fs.existsSync(deb)) {
   shipped.push('latest-linux.json');
 } else if (ONLY === 'linux') {
   throw new Error(`No Linux package at ${deb}; build it on Ubuntu with build/linux.cjs.`);
+}
+
+// Windows: the installer itself is the update; it runs silently over the installed Bloom on quit.
+const exe = path.join(DIST, `bloom-${version}-win-x64.exe`);
+if ((!ONLY || ONLY === 'win32') && fs.existsSync(exe)) {
+  const shippedExe = path.join(FOLDER, path.basename(exe));
+  fs.copyFileSync(exe, shippedExe);
+  writeFeed('latest-win.json', 'win32', {
+    x64: {
+      url: `${HOST}/v${version}/${path.basename(exe)}`,
+      sha256: checksum(shippedExe),
+      size: fs.statSync(shippedExe).size,
+    },
+  });
+  shipped.push('latest-win.json');
+} else if (ONLY === 'win32') {
+  throw new Error(`No Windows installer at ${exe}; build it with build/windows.cjs.`);
 }
 
 fs.writeFileSync(path.join(RELEASE, 'latest-version.txt'), `${version}\n`);

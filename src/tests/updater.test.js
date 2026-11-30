@@ -530,3 +530,44 @@ test('a feed names its platform, and the Mac still takes its feed without one', 
   assert.ok(verifiedPayload(sign({ ...payload, platform: 'linux' }), publicKey, 'linux'));
   assert.equal(verifiedPayload(sign(payload), publicKey, 'linux'), null);
 });
+
+test('Windows: the signed installer is downloaded and checked, only for Bloom installed by its installer', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bloom-win-update-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const appPath = path.join(root, 'Programs', 'Bloom');
+  fs.mkdirSync(appPath, { recursive: true });
+  const exe = Buffer.from('a stand-in installer');
+  const base = await serve(t, {
+    '/bloom-2.4.91-win-x64.exe': exe,
+    get '/latest-win.json'() {
+      return JSON.stringify(
+        sign({
+          version: '2.4.91',
+          platform: 'win32',
+          files: { x64: { url: `${base}/bloom-2.4.91-win-x64.exe`, sha256: crypto.createHash('sha256').update(exe).digest('hex'), size: exe.length } },
+        }),
+      );
+    },
+  });
+  const updater = () =>
+    createUpdater({
+      version: '2.4.90',
+      platform: 'win32',
+      arch: 'x64',
+      appPath,
+      updatesDir: path.join(root, 'updates'),
+      getState: () => ({ phase: 'idle', pending: [], recordings: [] }),
+      feedUrl: `${base}/latest-win.json`,
+      publicKey,
+    });
+  // A copy run from somewhere else has no uninstaller beside it: it does not update itself.
+  const loose = updater();
+  await loose.check({ manual: true });
+  assert.equal(loose.shown().state, 'unavailable');
+  fs.writeFileSync(path.join(appPath, 'Uninstall Bloom.exe'), '');
+  const installed = updater();
+  await installed.check({ manual: true });
+  assert.deepEqual(installed.shown(), { state: 'ready', version: '2.4.91' });
+  assert.deepEqual(fs.readFileSync(path.join(root, 'updates', '2.4.91', 'update.exe')), exe);
+  assert.equal(installed.hasUpdate(), true);
+});

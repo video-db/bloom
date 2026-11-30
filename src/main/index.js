@@ -42,6 +42,8 @@ if (process.platform === 'linux') {
   app.commandLine.appendSwitch('enable-features', [features, 'GlobalShortcutsPortal'].filter(Boolean).join(','));
 }
 flags.separateUserData();
+// Windows shows Bloom's notifications only under the app ID its Start Menu shortcut carries.
+if (process.platform === 'win32') app.setAppUserModelId('com.videodb.bloom');
 // Automated runs stay out of the Dock and never become the active app, so opening their
 // windows cannot pull the person to another desktop.
 if (flags.automated()) app.setActivationPolicy?.('accessory');
@@ -274,14 +276,15 @@ function start() {
   // use, or when the person next quits. Never from source or in automated runs.
   if (
     app.isPackaged &&
-    ['darwin', 'linux'].includes(process.platform) &&
+    ['darwin', 'linux', 'win32'].includes(process.platform) &&
     !flags.automated()
   ) {
     updater = createUpdater({
       version: app.getVersion(),
-      // The Mac's Bloom.app, or on Linux the folder the package installs (/opt/Bloom).
+      // The Mac's Bloom.app, or on Linux and Windows the folder Bloom is installed in
+      // (/opt/Bloom, %LOCALAPPDATA%\Programs\Bloom).
       appPath:
-        process.platform === 'linux'
+        process.platform !== 'darwin'
           ? path.dirname(app.getPath('exe'))
           : path.resolve(app.getPath('exe'), '..', '..', '..'),
       execPath: app.getPath('exe'),

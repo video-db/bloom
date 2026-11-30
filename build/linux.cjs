@@ -43,6 +43,9 @@ async function build() {
       icon: 'icon.png', artifactName: 'bloom-${version}-linux-x64.${ext}',
     };
     // The password prompt names Bloom when the updater runs its helper through pkexec.
+    // dpkg installs files with the mode they have here; the prompt's policy must not be writable by others.
+    fs.chmodSync(path.join(dir, 'build/linux/io.videodb.bloom.update.policy'), 0o644);
+    fs.chmodSync(path.join(dir, 'build/linux/install-update'), 0o755);
     pkg.build.deb = {
       fpm: [`${path.join(dir, 'build/linux/io.videodb.bloom.update.policy')}=/usr/share/polkit-1/actions/io.videodb.bloom.update.policy`],
     };

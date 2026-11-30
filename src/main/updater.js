@@ -20,6 +20,9 @@ const { PUBLIC_KEY } = require('./update-key');
 const FEED_BASE = 'https://artifacts.videodb.io/bloom';
 const FEED_URL = `${FEED_BASE}/latest-mac.json`;
 const LINUX_FEED_URL = `${FEED_BASE}/latest-linux.json`;
+const WIN_FEED_URL = `${FEED_BASE}/latest-win.json`;
+// Beside Bloom.exe when the per-user installer put Bloom there (not a copy run from elsewhere).
+const WIN_UNINSTALLER = 'Uninstall Bloom.exe';
 // Linux: the package's root-owned helper (build/linux/install-update), in /opt/Bloom/resources.
 const LINUX_HELPER = path.join('resources', 'install-update');
 const LINUX_PACKAGE = 'bloom';
@@ -178,7 +181,11 @@ function createUpdater({
   arch = process.arch,
   platform = process.platform,
   feedUrl = process.env.BLOOM_UPDATE_FEED ||
-    (platform === 'linux' ? LINUX_FEED_URL : FEED_URL),
+    (platform === 'linux'
+      ? LINUX_FEED_URL
+      : platform === 'win32'
+        ? WIN_FEED_URL
+        : FEED_URL),
   execPath = process.execPath, // Linux: what opens Bloom again after an update
   pkexecPath = '/usr/bin/pkexec',
   rootUid = 0,
@@ -190,6 +197,9 @@ function createUpdater({
   log = () => {},
 }) {
   const LINUX = platform === 'linux';
+  const WIN = platform === 'win32';
+  // The file the feed names: the Mac's update zip, the Linux package or the Windows installer.
+  const updateFile = LINUX ? 'update.deb' : WIN ? 'update.exe' : 'update.zip';
   let ready = null; // { version, app, dir } once a checked update is waiting
   let busy = null; // the check in progress
   let installing = false;
@@ -212,6 +222,17 @@ function createUpdater({
 
   // Somewhere Bloom can replace itself: not a disk image, not a translocated copy.
   function placeable() {
+    // Windows: the folder the per-user installer put Bloom in, with its uninstaller.
+    if (WIN) {
+      try {
+        if (!appPath || !fs.existsSync(path.join(appPath, WIN_UNINSTALLER)))
+          return false;
+        fs.mkdirSync(updatesDir, { recursive: true, mode: 0o700 });
+        return true;
+      } catch {
+        return false;
+      }
+    }
     // Linux: the folder the package put Bloom in (/opt/Bloom), with the root-owned helper in it.
     if (LINUX) {
       try {
@@ -308,13 +329,19 @@ function createUpdater({
   // before is trusted: the folder is Bloom's, but anything running as the person can
   // write to it. Returns the app's path.
   async function unpack(dir, payload, file) {
-    const zip = path.join(dir, LINUX ? 'update.deb' : 'update.zip');
+    const zip = path.join(dir, updateFile);
     if (
       !fs.existsSync(zip) ||
       fs.statSync(zip).size !== file.size ||
       (await sha256Of(zip)) !== file.sha256
     )
       throw new Error('the downloaded update does not match the feed');
+    // Windows: the feed names the installer itself. There is no Windows certificate yet, so the
+    // signed feed and its SHA-256, checked again just now, are what is trusted.
+    if (WIN) {
+      if (!fs.lstatSync(zip).isFile()) throw new Error('the update is not a file');
+      return zip;
+    }
     // Linux: the feed names the package itself; it must be Bloom, for amd64, this version.
     if (LINUX) {
       if (!fs.lstatSync(zip).isFile()) throw new Error('the update is not a file');
@@ -369,7 +396,7 @@ function createUpdater({
   async function stage(payload, file) {
     const dir = path.join(updatesDir, payload.version);
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-    const zip = path.join(dir, LINUX ? 'update.deb' : 'update.zip');
+    const zip = path.join(dir, updateFile);
     let app;
     try {
       app = await unpack(dir, payload, file);
@@ -429,6 +456,18 @@ function createUpdater({
     installing = true;
     try {
       const app = await unpack(ready.dir, ready.payload, ready.file);
+      if (WIN) {
+        // The installer waits for Bloom to close and runs silently; --force-run opens Bloom after.
+        const child = spawn(
+          app,
+          ['--updated', '/S', ...(relaunch ? ['--force-run'] : [])],
+          { detached: true, stdio: 'ignore', windowsHide: true },
+        );
+        child.on('error', (error) => log(`installer: ${error.message}`));
+        child.unref();
+        log(`installing update ${ready.payload.version}`);
+        return true;
+      }
       const script = path.join(ready.dir, 'install.sh');
       fs.writeFileSync(script, LINUX ? LINUX_INSTALL_SCRIPT : INSTALL_SCRIPT, {
         mode: 0o700,
@@ -585,4 +624,5 @@ module.exports = {
   LINUX_INSTALL_SCRIPT,
   FEED_URL,
   LINUX_FEED_URL,
+  WIN_FEED_URL,
 };

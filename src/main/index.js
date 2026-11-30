@@ -37,6 +37,21 @@ const {
 const { createScreenPreview } = require('./screen-preview');
 const { openFirstWindow } = require('./first-window');
 
+// A Linux machine with no GPU render node (a cloud VM, some remote desktops) cannot start
+// Chromium's GPU process, and Bloom's windows then never draw: draw in software instead.
+if (
+  process.platform === 'linux' &&
+  !(() => {
+    try {
+      return require('node:fs')
+        .readdirSync('/dev/dri')
+        .some((name) => name.startsWith('renderD'));
+    } catch {
+      return false;
+    }
+  })()
+)
+  app.disableHardwareAcceleration();
 if (process.platform === 'linux') {
   const features = app.commandLine.getSwitchValue('enable-features');
   app.commandLine.appendSwitch('enable-features', [features, 'GlobalShortcutsPortal'].filter(Boolean).join(','));

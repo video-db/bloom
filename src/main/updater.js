@@ -270,29 +270,38 @@ function createUpdater({
     for (const name of fs.readdirSync(updatesDir)) {
       const dir = path.join(updatesDir, name);
       if (!/^\d+\.\d+\.\d+$/.test(name)) continue;
-      let result = '';
       try {
-        result = fs.readFileSync(path.join(dir, 'result'), 'utf8').trim();
-      } catch {
-        /* not tried yet */
+        tidyOne(name, dir, counts);
+      } catch (error) {
+        // Windows: the installer that just ran may still hold its file. Tried again next launch.
+        log(`update tidy ${name}: ${error.code || error.message}`);
       }
-      if (result && result !== 'installed') {
-        // A wait that ran out, or a password prompt the person cancelled (Linux), is not a
-        // failed install: the update is offered again at the next quit.
-        if (!['timeout', 'cancelled'].includes(result))
-          counts[name] = (counts[name] || 0) + 1;
-        log(`update ${name} did not go in: ${result}`);
-        fs.rmSync(path.join(dir, 'result'), { force: true });
-      }
-      // Installed, older, or given up on: the folder (with the previous app) goes.
-      if (
-        !newer(name, version) ||
-        (counts[name] || 0) >= MAX_FAILURES ||
-        result === 'installed'
-      )
-        fs.rmSync(dir, { recursive: true, force: true });
     }
     fs.writeFileSync(failuresFile, JSON.stringify(counts));
+  }
+  // What an earlier install of one version did, and whether its folder is still needed.
+  function tidyOne(name, dir, counts) {
+    let result = '';
+    try {
+      result = fs.readFileSync(path.join(dir, 'result'), 'utf8').trim();
+    } catch {
+      /* not tried yet */
+    }
+    if (result && result !== 'installed') {
+      // A wait that ran out, or a password prompt the person cancelled (Linux), is not a
+      // failed install: the update is offered again at the next quit.
+      if (!['timeout', 'cancelled'].includes(result))
+        counts[name] = (counts[name] || 0) + 1;
+      log(`update ${name} did not go in: ${result}`);
+      fs.rmSync(path.join(dir, 'result'), { force: true });
+    }
+    // Installed, older, or given up on: the folder (with the previous app) goes.
+    if (
+      !newer(name, version) ||
+      (counts[name] || 0) >= MAX_FAILURES ||
+      result === 'installed'
+    )
+      fs.rmSync(dir, { recursive: true, force: true });
   }
 
   async function download(file, to) {

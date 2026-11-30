@@ -319,10 +319,16 @@ function createLocalRecorder({
         );
       } catch (error) {
         if (!refusal) throw error; // no answer: capture may or may not have begun
+        // The recorder's own reason, for the log; the person sees the plain sentence below.
+        console.warn(
+          `[record] the recorder refused to start: ${refusal.code || 'no code'} ${String(refusal.message || '').slice(0, 300)}`,
+        );
         throw refused(
           refusal.code === 'TARGET_NOT_FOUND'
             ? 'That window or display is no longer available. Choose what to record again.'
-            : 'Recording could not start. Check that Bloom may record the screen in System Settings, then try again.',
+            : process.platform === 'darwin'
+              ? 'Recording could not start. Check that Bloom may record the screen in System Settings, then try again.'
+              : 'Recording could not start. Try again.',
         );
       }
       sessions.set(started.recordingId, sessionId);

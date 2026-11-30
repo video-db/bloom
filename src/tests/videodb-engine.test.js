@@ -1072,3 +1072,34 @@ test('while the recorder retries a delivery itself, Bloom only shows it waiting'
     'the recorder is already trying again',
   );
 });
+
+test('a failed recorder job that captured nothing is not shown as a recording, and one shown before goes', async (t) => {
+  const cache = createRecordingCache();
+  cache.save('a'.repeat(64), [
+    {
+      id: 'local-earlier',
+      title: 'Recovered recording',
+      sessionId: 'recovered-job-refused-before',
+      recordingId: 'job-refused-before',
+      status: 'error',
+      jobStage: 'failed',
+      createdAt: 1,
+    },
+  ]);
+  const f = createFixture({ cache });
+  t.after(() => f.engine.dispose());
+  f.recorder.jobs = [
+    { recordingId: 'job-refused', stage: 'failed' },
+    { recordingId: 'job-refused-before', stage: 'failed', metadata: { duration_seconds: 0 } },
+    { recordingId: 'job-cut-short', stage: 'failed', metadata: { duration_seconds: 12 } },
+  ];
+  await f.command('signIn', { key: 'synthetic-key' });
+  await flush();
+  const recordings = f.engine.getState().recordings;
+  assert.deepEqual(
+    recordings.map((r) => r.recordingId),
+    ['job-cut-short'],
+    'only the job that captured something is recovered',
+  );
+  assert.equal(recordings[0].status, 'error');
+});

@@ -258,9 +258,27 @@ function createJobs(
     for (const job of jobs) {
       if (scope !== ctx.scope() || disposed) return;
       let record = forJob(job);
+      // A start the recorder refused, or one that never captured (the desktop's share question
+      // went unanswered), leaves a failed job with nothing in it: not a recording to show.
+      const capturedNothing =
+        job.stage === 'failed' &&
+        !(
+          Number(job.metadata?.duration_seconds ?? job.metadata?.durationSeconds) > 0
+        );
+      if (
+        capturedNothing &&
+        record &&
+        !record.videoId &&
+        String(record.sessionId).startsWith('recovered-')
+      ) {
+        // One an earlier Bloom recovered before this rule: it goes.
+        ctx.records(ctx.get().recordings.filter((r) => r.id !== record.id));
+        continue;
+      }
       if (!record) {
         // Already in VideoDB, where the library finds it; Bloom may have deleted it since.
         if (job.stage === 'complete') continue;
+        if (capturedNothing) continue;
         // The recorder lists only this account's recordings; one with no record is recovered.
         record = newRecord({
           id: `local-${randomUUID()}`,

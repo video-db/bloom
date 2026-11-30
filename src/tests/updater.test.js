@@ -571,3 +571,24 @@ test('Windows: the signed installer is downloaded and checked, only for Bloom in
   assert.deepEqual(fs.readFileSync(path.join(root, 'updates', '2.4.91', 'update.exe')), exe);
   assert.equal(installed.hasUpdate(), true);
 });
+
+test('Linux: a cancelled password prompt is not a failure; the update is offered again, and two real failures still skip it', async (t) => {
+  const s = await linuxSetup(t);
+  const dir = path.join(s.root, 'updates', '2.4.1');
+  const relaunch = async (result) => {
+    fs.mkdirSync(dir, { recursive: true });
+    if (result) fs.writeFileSync(path.join(dir, 'result'), `${result}\n`);
+    const updater = s.updater();
+    updater.tidy();
+    await updater.check({ manual: true });
+    return updater.shown().state;
+  };
+  for (let i = 0; i < 3; i++) assert.equal(await relaunch('cancelled'), 'ready', `cancel ${i + 1}`);
+  const counts = () => JSON.parse(fs.readFileSync(path.join(s.root, 'updates', 'failures.json'), 'utf8'));
+  assert.equal(counts()['2.4.1'] || 0, 0);
+  assert.equal(await relaunch('failed-1'), 'ready');
+  assert.equal(counts()['2.4.1'], 1);
+  // The second real failure: the version is left for a newer one.
+  assert.equal(await relaunch('failed-1'), 'current');
+  assert.equal(counts()['2.4.1'], 2);
+});

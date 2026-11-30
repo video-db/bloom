@@ -277,7 +277,10 @@ function createUpdater({
         /* not tried yet */
       }
       if (result && result !== 'installed') {
-        if (result !== 'timeout') counts[name] = (counts[name] || 0) + 1;
+        // A wait that ran out, or a password prompt the person cancelled (Linux), is not a
+        // failed install: the update is offered again at the next quit.
+        if (!['timeout', 'cancelled'].includes(result))
+          counts[name] = (counts[name] || 0) + 1;
         log(`update ${name} did not go in: ${result}`);
         fs.rmSync(path.join(dir, 'result'), { force: true });
       }

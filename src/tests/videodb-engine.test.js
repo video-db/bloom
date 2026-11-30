@@ -154,6 +154,22 @@ test('Stop and relay acceptance do not imply playback; completion makes the same
   assert.equal(ready.summaryStatus, 'ready');
 });
 
+test('a slow automatic transcript request is not shown as a problem with the recording', async (t) => {
+  const f = await setup(t);
+  const { ServiceError } = require('../engine/videodb/errors');
+  f.service.requestTranscript = async () => {
+    throw new ServiceError('timeout', 'The response was delayed. Check the result before trying again.', { uncertain: true });
+  };
+  await f.command('start');
+  await f.command('stop');
+  f.recorder.finish();
+  await flush();
+  await f.engine.whenIdle();
+  await flush();
+  assert.equal(f.engine.getState().phase, 'finished');
+  assert.equal(f.engine.getState().problem, null);
+});
+
 test('with automatic transcription off, a new recording is left untranscribed', async (t) => {
   const f = await setup(t);
   await f.command('configure', { sources: {}, autoTranscribe: false });

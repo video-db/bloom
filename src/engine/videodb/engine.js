@@ -117,7 +117,15 @@ function createVideoDBEngine({
     ...(retryDelay ? { retryDelay } : {}),
     // A new recording is ready to play: transcribe and summarise it if the person wants that.
     onReady: (id) => {
-      if (autoTranscribe) ctx.run(() => commands.requestTranscript({ id }));
+      // Background work: a request that is slow or refused goes to the log, never to the person as
+      // a problem with a recording that is fine. The transcript shows when VideoDB has it.
+      if (autoTranscribe)
+        ctx.run(() =>
+          commands.requestTranscript({ id }).catch((error) => {
+            const safe = safeError(error);
+            console.warn(`[transcript] the automatic request did not finish: ${safe.code}`);
+          }),
+        );
     },
   });
   const explore = createExploreCommands(ctx, service);

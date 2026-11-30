@@ -326,7 +326,7 @@ app
   .then(async () => {
     if (!primaryInstance) return;
     start();
-    if (await linuxShortcut(process.argv)) return;
+    if (await commandLineToggle(process.argv)) return;
     return openFirstWindow({ engine, prefs, windows, flag: flags.flag });
   })
   .catch((error) => {
@@ -408,8 +408,11 @@ app.on('before-quit', (event) => {
 app.on('activate', () => windows?.showPanel());
 // GNOME desktops without the GlobalShortcuts portal can run these commands
 // from their own keyboard settings while another application has focus.
-async function linuxShortcut(argv) {
-  if (process.platform !== 'linux' || !engine || !shortcuts) return false;
+// `bloom --toggle-recording` and `--mark-recording`: on Linux what a desktop's custom keyboard
+// shortcut runs (GNOME on Wayland gives global shortcuts to no app); on every platform, a way for
+// a launcher or a test to start and stop a recording.
+async function commandLineToggle(argv) {
+  if (!engine || !shortcuts) return false;
   const toggle = argv.includes('--toggle-recording');
   if (!toggle && !argv.includes('--mark-recording')) return false;
   await engine.ready;
@@ -418,7 +421,7 @@ async function linuxShortcut(argv) {
   return true;
 }
 app.on('second-instance', async (_event, argv) => {
-  if (!(await linuxShortcut(argv))) windows?.showPanel();
+  if (!(await commandLineToggle(argv))) windows?.showPanel();
 });
 app.on('window-all-closed', () => {}); // a tray app keeps running with no windows
 app.on('will-quit', (event) => {

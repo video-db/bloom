@@ -4,33 +4,42 @@ const { setupReady } = require('./access');
 
 function createShortcuts({ engine, windows, notifications, prefs }) {
   // From anywhere: stop a running capture, start one if nothing is in the way, otherwise show why not.
+  // Each outcome goes to the log, so a shortcut that seemed to do nothing can be explained.
   function toggleCapture() {
     const state = engine.getState();
     const { phase, permissions } = state;
     if (['recording', 'paused'].includes(phase)) {
+      console.log('[record] toggle: stop');
       engine.command('stop');
       return;
     }
     if (!['idle', 'finished'].includes(phase)) {
+      console.log(`[record] toggle: busy (${phase})`);
       windows.showPanel();
       return;
     }
     if (!setupReady(state, prefs.all())) {
+      console.log(
+        `[record] toggle: setup not ready (account ${state.account?.status}, recorder ${state.recorder?.status})`,
+      );
       windows.openOnboarding();
       return;
     }
     if (!permissions.screen) {
+      console.log('[record] toggle: no screen permission');
       windows.showPanel();
       notifications.screenPermissionNeeded();
       return;
     }
+    console.log('[record] toggle: start');
     engine.command('start');
   }
 
   return {
     toggleCapture,
     register() {
-      globalShortcut.register('CommandOrControl+Shift+R', toggleCapture);
+      if (!globalShortcut.register('CommandOrControl+Shift+R', toggleCapture))
+        console.warn('[record] the record shortcut is taken by another app');
       globalShortcut.register('CommandOrControl+Shift+M', () =>
         engine.command('mark'),
       );

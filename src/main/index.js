@@ -1,4 +1,4 @@
-// Entry point of Bloom: lifecycle and wiring only. Capture is supplied by src/engine.
+// Entry point of Record.md: lifecycle and wiring only. Capture is supplied by src/engine.
 const {
   app,
   screen,
@@ -38,7 +38,7 @@ const { createScreenPreview } = require('./screen-preview');
 const { openFirstWindow } = require('./first-window');
 
 // A Linux machine with no GPU render node (a cloud VM, some remote desktops) cannot start
-// Chromium's GPU process, and Bloom's windows then never draw: draw in software instead.
+// Chromium's GPU process, and Record.md's windows then never draw: draw in software instead.
 if (
   process.platform === 'linux' &&
   !(() => {
@@ -57,20 +57,20 @@ if (process.platform === 'linux') {
   app.commandLine.appendSwitch('enable-features', [features, 'GlobalShortcutsPortal'].filter(Boolean).join(','));
 }
 flags.separateUserData();
-// Windows shows Bloom's notifications only under the app ID its Start Menu shortcut carries.
-if (process.platform === 'win32') app.setAppUserModelId('com.videodb.bloom');
+// Windows shows Record.md's notifications only under the app ID its Start Menu shortcut carries.
+if (process.platform === 'win32') app.setAppUserModelId('io.videodb.recordmd');
 // Automated runs stay out of the Dock and never become the active app, so opening their
 // windows cannot pull the person to another desktop.
 if (flags.automated()) app.setActivationPolicy?.('accessory');
 const primaryInstance =
   !app.requestSingleInstanceLock || app.requestSingleInstanceLock();
 if (!primaryInstance) app.quit();
-// Bloom's log: one file a day under the data folder, with everything main prints copied in.
+// Record.md's log: one file a day under the data folder, with everything main prints copied in.
 const LOG_DIR = path.join(app.getPath('userData'), 'logs');
 const log = primaryInstance
-  ? require('./log-files').createLogger(path.join(LOG_DIR, 'bloom.log'), {
+  ? require('./log-files').createLogger(path.join(LOG_DIR, 'record.md.log'), {
       fields: {
-        // Bloom's own version: an unpackaged run would report Electron's.
+        // Record.md's own version: an unpackaged run would report Electron's.
         v: require('../../package.json').version,
         run: require('./log-files').newRunId(),
       },
@@ -78,7 +78,7 @@ const log = primaryInstance
   : () => {};
 if (primaryInstance) {
   require('./console-log').hookConsole(log);
-  log('info', 'bloom started', {
+  log('info', 'record.md started', {
     platform: process.platform,
     arch: process.arch,
     packaged: !!app.isPackaged,
@@ -99,7 +99,7 @@ let engine,
   updater;
 let quitting = false,
   shutdownPending = false,
-  reopen = false; // Bloom was asked to reopen once it has quit
+  reopen = false; // Record.md was asked to reopen once it has quit
 
 function start() {
   prefs = createPrefs(flags.prefsFile());
@@ -122,7 +122,7 @@ function start() {
       dataDir: app.getPath('userData'),
       apiUrl:
         flags.flag('production') ||
-        (app.isPackaged && require('../../package.json').bloomServers !== 'dev')
+        (app.isPackaged && require('../../package.json').recordMdServers !== 'dev')
           ? 'https://api.videodb.io'
           : 'https://api.dev.videodb.io',
       permissionStatus: (kind) =>
@@ -130,7 +130,7 @@ function start() {
       // False while macOS is still asking the person, so setup does not call that "off".
       permissionDecided: (kind) =>
         systemPreferences.getMediaAccessStatus?.(kind) !== 'not-determined',
-      // The microphone question is asked by Bloom itself: the answer is the result, and
+      // The microphone question is asked by Record.md itself: the answer is the result, and
       // this process then reads the permission correctly. Asked by the recorder, a separate
       // process, the answer reached macOS but this process went on reading "not asked".
       askMicrophone: process.platform === 'darwin'
@@ -182,7 +182,7 @@ function start() {
     cameraRefused() {
       engine.command('setCamera', { value: false });
       engine.notice?.(
-        'Bloom cannot use the camera. Allow it in System Settings, under Privacy & Security, Camera.',
+        'Record.md cannot use the camera. Allow it in System Settings, under Privacy & Security, Camera.',
       );
     },
   });
@@ -207,7 +207,7 @@ function start() {
         .catch((error) => {
           log('error', 'diagnostics export failed', { error: String(error?.message || error) });
           dialog.showErrorBox(
-            'Bloom couldn’t export diagnostics',
+            'Record.md couldn’t export diagnostics',
             'Choose another folder and try again.',
           );
         }),
@@ -227,7 +227,7 @@ function start() {
     livePreviews: real,
   });
 
-  // Once Bloom is on its way out, nothing new starts: a recording begun in the moment
+  // Once Record.md is on its way out, nothing new starts: a recording begun in the moment
   // before it closes would be lost without a word.
   const command = engine.command.bind(engine);
   engine.command = (name, args) =>
@@ -235,7 +235,7 @@ function start() {
       ? false
       : command(name, args);
 
-  // Each of Bloom's windows may ask for only what it needs. Electron otherwise grants
+  // Each of Record.md's windows may ask for only what it needs. Electron otherwise grants
   // every permission to every page: the camera to the camera picture, the microphone to
   // setup's voice check, full screen to the player, and copying where there is a Copy.
   const MAY = {
@@ -288,7 +288,7 @@ function start() {
     },
   });
   shortcuts.register();
-  // A newer Bloom is downloaded in the background and goes in only when Bloom is not in
+  // A newer Record.md is downloaded in the background and goes in only when Record.md is not in
   // use, or when the person next quits. Never from source or in automated runs.
   if (
     app.isPackaged &&
@@ -297,8 +297,8 @@ function start() {
   ) {
     updater = createUpdater({
       version: app.getVersion(),
-      // The Mac's Bloom.app, or on Linux and Windows the folder Bloom is installed in
-      // (/opt/Bloom, %LOCALAPPDATA%\Programs\Bloom).
+      // The Mac's Record.md.app, or on Linux and Windows the folder Record.md is installed in
+      // (/opt/Record.md, %LOCALAPPDATA%\Programs\Record.md).
       appPath:
         process.platform !== 'darwin'
           ? path.dirname(app.getPath('exe'))
@@ -332,17 +332,17 @@ app
   })
   .catch((error) => {
     // To the log only: what went wrong is for whoever is looking into it.
-    console.error('Bloom could not open:', error);
+    console.error('Record.md could not open:', error);
     dialog.showErrorBox(
-      'Bloom could not open',
-      'Local state could not be opened safely. Existing files have been retained. Check available disk space and restart Bloom; do not delete pending recording data.',
+      'Record.md could not open',
+      'Local state could not be opened safely. Existing files have been retained. Check available disk space and restart Record.md; do not delete pending recording data.',
     );
     quitting = true;
     app.quit();
   });
 
 // Quit with nothing being captured: the recorder gets a moment to stop, and is ended if it
-// has not, so it never outlives Bloom. Recordings on this Mac are picked up on the next launch.
+// has not, so it never outlives Record.md. Recordings on this Mac are picked up on the next launch.
 function quitQuietly() {
   shutdownPending = true;
   let stopped = false;
@@ -357,7 +357,7 @@ function quitQuietly() {
   });
 }
 
-// Setup asks Bloom to reopen so macOS applies a newly granted permission.
+// Setup asks Record.md to reopen so macOS applies a newly granted permission.
 function restartForPermission() {
   reopen = true; // acted on only if this quit goes through
   if (!engine || !quitsQuietly(engine.getState())) return app.quit();
@@ -387,9 +387,9 @@ app.on('before-quit', (event) => {
         reopen = false;
         dialog.showMessageBox({
           type: 'error',
-          message: 'Bloom could not finish stopping safely',
+          message: 'Record.md could not finish stopping safely',
           detail:
-            'Keep Bloom open and check the recording status. Try Stop again before quitting.',
+            'Keep Record.md open and check the recording status. Try Stop again before quitting.',
         });
       });
     return;
@@ -409,11 +409,11 @@ app.on('before-quit', (event) => {
 app.on('activate', () => windows?.showPanel());
 // GNOME desktops without the GlobalShortcuts portal can run these commands
 // from their own keyboard settings while another application has focus.
-// `bloom --toggle-recording` and `--mark-recording`: on Linux what a desktop's custom keyboard
+// `--toggle-recording` and `--mark-recording` (`record-md` on Linux, `Record.md.exe` on Windows): on Linux what a desktop's custom keyboard
 // shortcut runs (GNOME on Wayland gives global shortcuts to no app); on every platform, a way for
 // a launcher or a test to start and stop a recording.
-async function commandLineToggle(argv) {
-  if (!engine || !shortcuts) return false;
+async function commandLineToggle(argv = []) {
+  if (!engine || !shortcuts || !Array.isArray(argv)) return false;
   const toggle = argv.includes('--toggle-recording');
   if (!toggle && !argv.includes('--mark-recording')) return false;
   await engine.ready;
@@ -426,8 +426,8 @@ app.on('second-instance', async (_event, argv) => {
 });
 app.on('window-all-closed', () => {}); // a tray app keeps running with no windows
 app.on('will-quit', (event) => {
-  // A downloaded update goes in as Bloom quits: quitting waits the few seconds it takes to
-  // check it again and start the swap, then carries on. If Bloom was to reopen, the update
+  // A downloaded update goes in as Record.md quits: quitting waits the few seconds it takes to
+  // check it again and start the swap, then carries on. If Record.md was to reopen, the update
   // does it.
   if (updater?.hasUpdate()) {
     event.preventDefault();

@@ -217,25 +217,28 @@ input[type='checkbox'] {
 }
 .bl path {
   fill: currentColor;
-  transform-box: view-box;
+}
+.bl .bl-dot {
+  fill: var(--rec);
+  transform-box: fill-box;
   transform-origin: 50% 50%;
 }
 .bl.rec {
   color: var(--rec);
 }
-.bl.rec path {
-  animation: petal 1.6s ease-in-out infinite;
-  animation-delay: calc(var(--i) * -0.4s);
+.bl.rec .bl-dot {
+  animation: recdot 1.6s ease-in-out infinite;
 }
 .bl.busy {
   color: var(--mid);
 }
-.bl.busy path {
+.bl.busy .bl-dot {
+  fill: currentColor;
   animation: pfade 1.1s linear infinite;
-  animation-delay: calc(var(--i) * -0.275s);
 }
 @media (prefers-reduced-motion: reduce) {
-  .bl path {
+  .bl path,
+  .bl .bl-dot {
     animation: none !important;
   }
 }
@@ -362,13 +365,13 @@ select {
   width: 15px;
 }
 /* ---- tray panel: the approved icon row, wired to real sources ---- */
-@keyframes petal {
+@keyframes recdot {
   0%,
   100% {
     transform: scale(0.55);
   }
   50% {
-    transform: scale(1);
+    transform: scale(1.15);
   }
 }
 @keyframes pfade {

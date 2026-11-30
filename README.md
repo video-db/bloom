@@ -9,7 +9,7 @@
 <!-- PROJECT LOGO -->
 <br />
 <p align="center">
-  <a href="https://videodb.io/"><img src="assets/Colour_Black Wordmark.png" alt="Record.md" height="72"></a>
+  <a href="https://videodb.io/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/record-md-wordmark-dark.png"><img src="assets/record-md-wordmark-light.png" alt="Record.md" height="72"></picture></a>
 </p>
 
 <h3 align="center">An open source, agentic Loom alternative.</h3>

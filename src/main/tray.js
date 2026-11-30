@@ -8,7 +8,7 @@ function createTray({ assets }) {
     nativeImage.createFromPath(path.join(assets, 'tray', file));
   const frames = (dir, count, suffix) =>
     Array.from({ length: count }, (_, i) =>
-      img(`${dir}/bloom-${dir}-${String(i).padStart(2, '0')}${suffix}.png`),
+      img(`${dir}/record-${dir}-${String(i).padStart(2, '0')}${suffix}.png`),
     );
 
   let tray = null;
@@ -43,14 +43,14 @@ function createTray({ assets }) {
       else if (state.phase === 'starting' || state.phase === 'saving')
         animate(busyFrames, 140);
       else if (state.phase === 'paused')
-        tray.setImage(img('bloom-pausedTemplate.png'));
+        tray.setImage(img('record-pausedTemplate.png'));
       else if (
         state.phase === 'stopped' ||
         state.phase === 'processing-error' ||
         state.problem
       )
-        tray.setImage(img('bloom-warning.png'));
-      else tray.setImage(img('bloomTemplate.png'));
+        tray.setImage(img('record-warning.png'));
+      else tray.setImage(img('recordTemplate.png'));
     }
     const title =
       {
@@ -68,7 +68,7 @@ function createTray({ assets }) {
   return {
     setAvailable(available) {
       if (available && !tray) {
-        tray = new Tray(img('bloomTemplate.png'));
+        tray = new Tray(img('recordTemplate.png'));
         key = '';
         for (const listener of listeners) {
           tray.on('click', listener);

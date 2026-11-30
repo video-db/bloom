@@ -1,3 +1,4 @@
+import { mark } from './mark.js';
 export const esc = (value = '') =>
   String(value).replace(
     /[&<>"']/g,
@@ -8,8 +9,8 @@ export const esc = (value = '') =>
   );
 export const clock = (seconds = 0) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
-export const logo =
-  '<img class="bloom-logo" src="../assets/bloom-mark.svg" alt="">';
+// The Record.md mark, drawn inline so the letter takes the text colour of where it sits.
+export const logo = mark('', 'bloom-logo');
 export const button = (command, label, args = '', disabled = false) =>
   /* HTML */ `<button
     class="btn"

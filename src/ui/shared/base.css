@@ -207,12 +207,13 @@ kbd {
 input[type='checkbox'] {
   accent-color: var(--ev);
 }
-/* the Record.md mark doubles as the status indicator */
+/* the Record.md mark doubles as the status indicator; it is as tall as a capital and sits on
+   the baseline, so mark and word read as one */
 .bl {
-  width: 1.2em;
-  height: 1.2em;
+  height: 0.72em;
+  width: 1.04em;
   flex: none;
-  vertical-align: -0.22em;
+  vertical-align: 0;
   overflow: visible;
 }
 .bl path {
@@ -349,20 +350,16 @@ select {
   border-color: var(--bad);
   color: var(--bad);
 }
-.bloom-logo {
-  height: 24px;
-  width: 24px;
-  vertical-align: middle;
-}
 .brandname {
   display: inline-flex;
-  align-items: center;
-  gap: 8px;
+  align-items: baseline;
+  gap: 0.3em;
 }
 .capture-start .bloom-logo {
-  filter: brightness(0) invert(1);
-  height: 15px;
-  width: 15px;
+  color: #fff;
+}
+.capture-start .bloom-logo .bl-dot {
+  fill: #fff;
 }
 /* ---- tray panel: the approved icon row, wired to real sources ---- */
 @keyframes recdot {

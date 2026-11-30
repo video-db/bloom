@@ -27,9 +27,8 @@
   font-size: var(--t-body);
   border-radius: 7px;
 }
-.bar-record .bloom-logo {
-  height: 13px;
-  width: 13px;
+.bar-record .bloom-logo .bl-dot {
+  fill: currentColor;
 }
 .badge {
   display: inline-flex;
@@ -75,15 +74,11 @@
 .sidebar-brand {
   display: flex;
   flex: none;
-  align-items: center;
-  gap: 7px;
+  align-items: baseline;
+  gap: 0.3em;
   padding: 4px 9px 10px;
   font-size: var(--t-body);
   font-weight: 600;
-}
-.sidebar-brand .bloom-logo {
-  width: 18px;
-  height: 18px;
 }
 .place {
   display: flex;

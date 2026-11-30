@@ -8,7 +8,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { chromium } = require(process.env.RECORD_MD_PLAYWRIGHT_MODULE || 'playwright');
-const { ORANGE, appIcon, glyph } = require('./mark.cjs');
+const { ORANGE, appIcon, glyph, lockupMark } = require('./mark.cjs');
 
 const root = path.join(__dirname, '..');
 const tray = path.join(root, 'src/assets/tray');
@@ -63,7 +63,7 @@ async function main() {
   for (const [name, ink] of [['light', '#17171a'], ['dark', '#f2f2f4']]) {
     await page.setViewportSize({ width: 560, height: 128 });
     await page.setContent(
-      `<style>html,body{margin:0;background:transparent}div{display:flex;align-items:center;gap:20px;height:128px;padding:0 8px;font:600 72px/1 -apple-system,BlinkMacSystemFont,"Inter",sans-serif;color:${ink};letter-spacing:-1.5px}svg{width:92px;height:92px}</style><div>${glyph(ink, ORANGE)}Record.md</div>`,
+      `<style>html,body{margin:0;background:transparent}div{display:inline-flex;align-items:baseline;gap:0.3em;padding:34px 8px 0;height:94px;font:600 72px/1 -apple-system,BlinkMacSystemFont,"Inter",sans-serif;color:${ink};letter-spacing:-1.5px}svg{height:0.72em;width:1.04em}</style><div>${lockupMark(ink, ORANGE)}<span>Record.md</span></div>`,
     );
     const box = await page.locator('div').boundingBox();
     await page.screenshot({ path: path.join(root, `assets/record-md-wordmark-${name}.png`), omitBackground: true, clip: { x: 0, y: 0, width: Math.ceil(box.width), height: 128 } });

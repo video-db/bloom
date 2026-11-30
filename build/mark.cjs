@@ -16,9 +16,9 @@ const DOT = { cx: 410, cy: 150, r: 24 };
 // A square frame around the letter and dot, for icons drawn without the app tile.
 const GLYPH_BOX = '138 92 308 308';
 
-const letter = (fill) =>
-  R_RECTS.map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`).join('') +
-  `<polygon points="${R_LEG}" fill="${fill}"/>`;
+// One outline, the loop cut out (even-odd), so the blocks show no seams at any size.
+const R_PATH = 'M150 158H364V266H306L368 354H310L248 266H204V354H150Z M204 200H310V224H204Z';
+const letter = (fill) => `<path d="${R_PATH}" fill="${fill}" fill-rule="evenodd"/>`;
 const dot = (fill, { scale = 1, opacity = 1 } = {}) =>
   `<circle cx="${DOT.cx}" cy="${DOT.cy}" r="${(DOT.r * scale).toFixed(2)}" fill="${fill}" opacity="${opacity}"/>`;
 
@@ -30,4 +30,10 @@ const appIcon = () =>
 const glyph = (letterFill, dotFill = letterFill, dotStyle) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${GLYPH_BOX}">${letter(letterFill)}${dot(dotFill, dotStyle)}</svg>`;
 
-module.exports = { ORANGE, R_RECTS, R_LEG, DOT, GLYPH_BOX, appIcon, glyph };
+// The mark beside the name, as one lockup: the R is as tall as a capital and sits on the
+// baseline; the dot rises above it.
+const LOCKUP_BOX = '150 158 284 196';
+const lockupMark = (letterFill, dotFill) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${LOCKUP_BOX}" style="overflow:visible">${letter(letterFill)}${dot(dotFill)}</svg>`;
+
+module.exports = { ORANGE, R_PATH, R_RECTS, R_LEG, DOT, GLYPH_BOX, appIcon, glyph, lockupMark };

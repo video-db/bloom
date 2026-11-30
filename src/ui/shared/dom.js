@@ -9,6 +9,12 @@ export const esc = (value = '') =>
   );
 export const clock = (seconds = 0) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+// Shortcut names as this computer writes them: the Mac's symbols, or Ctrl on Windows and Linux.
+const MAC = /Mac/i.test(globalThis.navigator?.platform || '');
+export const keys = MAC
+  ? { record: '⇧⌘R', mark: '⇧⌘M', settings: '⌘,' }
+  : { record: 'Ctrl+Shift+R', mark: 'Ctrl+Shift+M', settings: 'Ctrl+,' };
+
 // The Record.md mark, drawn inline so the letter takes the text colour of where it sits.
 export const logo = mark('', 'bloom-logo');
 export const button = (command, label, args = '', disabled = false) =>

@@ -1,6 +1,6 @@
 // Home: what you have recorded and what is still being prepared.
 import { thumbnail } from '../shared/thumbnail.js';
-import { esc } from '../shared/dom.js';
+import { esc, keys } from '../shared/dom.js';
 import { meta, status, total, newestFirst } from './format.js';
 
 const RECENT = 5;
@@ -47,7 +47,7 @@ export function home(s) {
         recent.map(row).join('') ||
         /* HTML */ `<div class="page-empty">
           <b>No recordings yet</b>
-          <p>Start one from the menu bar, or with ⇧⌘R from anywhere.</p>
+          <p>Start one from the menu bar, or with ${keys.record} from anywhere.</p>
         </div>`
       }
     </section>

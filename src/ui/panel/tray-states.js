@@ -1,7 +1,7 @@
 // The tray panel while a session exists: starting, recording, paused, stopping and the short
 // moment a file is being finished; then the cards for recordings that are being processed or
 // need recovery. The header carries the state; the body holds only what can be done about it.
-import { esc, clock, button } from '../shared/dom.js';
+import { esc, clock, button, keys } from '../shared/dom.js';
 import { icon } from '../shared/icons.js';
 import { mark } from '../shared/mark.js';
 import { sources, windowControls } from './sources.js';
@@ -45,7 +45,7 @@ const marks = (s) =>
             </div>`,
         )
         .join('')
-    : '<span class="soft tray-small">None yet. Press ⇧⌘M or type a note.</span>';
+    : `<span class="soft tray-small">None yet. Press ${keys.mark} or type a note.</span>`;
 
 const recording = (s) =>
   /* HTML */ `${sources(s, { locked: true })}${windowControls(s)}

@@ -2,7 +2,7 @@
 // playbar and a timeline of chapters and marks under it; the summary, transcript and marks
 // are a column beside it, and every time in them jumps the video. Make: the same video and
 // timeline, with lanes showing what would change and a panel of choices beside them.
-import { esc, clock, button } from '../shared/dom.js';
+import { esc, clock, button, keys } from '../shared/dom.js';
 import { icon } from '../shared/icons.js';
 import { meta, status } from './format.js';
 import { stage, progressBar } from '../shared/stage.js';
@@ -125,7 +125,7 @@ function marks(r) {
             </button>`,
         )
         .join('') ||
-      '<p class="reading-empty">No marks. Press ⇧⌘M while recording to save a moment.</p>'
+      `<p class="reading-empty">No marks. Press ${keys.mark} while recording to save a moment.</p>`
     }
   </section>`;
 }

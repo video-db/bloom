@@ -1,4 +1,4 @@
-import { esc, clock, logo, button, problems } from '../shared/dom.js';
+import { esc, clock, logo, button, problems, keys } from '../shared/dom.js';
 import { icon } from '../shared/icons.js';
 import { sources } from './sources.js';
 import {
@@ -61,7 +61,7 @@ function ready(s) {
       data-command="start"
       ${s.account.status !== 'signed-in' || blocked ? 'disabled' : ''}
     >
-      ${logo}<span>Start recording</span><kbd>⇧⌘R</kbd>
+      ${logo}<span>Start recording</span><kbd>${keys.record}</kbd>
     </button>`;
 }
 
@@ -126,7 +126,7 @@ export function panel(s) {
     <div class="pb">
       ${problems(s)}${
         s.hint === 'first-recording' && s.phase === 'idle' && !needsSetup
-          ? '<p class="panel-hint" role="status">Start your first recording here. ⇧⌘R works from anywhere.</p>'
+          ? `<p class="panel-hint" role="status">Start your first recording here. ${keys.record} works from anywhere.</p>`
           : ''
       }${resultCard(s)}${currentCard(s)}${
         needsSetup ? setup : between ? ready(s) : stateBody(s)

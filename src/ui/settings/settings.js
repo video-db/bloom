@@ -1,6 +1,6 @@
 // Settings in the main window: grouped cards of rows, each a name, a one-line hint and its
 // control. Only rows the running app can honour are shown.
-import { esc } from '../shared/dom.js';
+import { esc, keys } from '../shared/dom.js';
 
 const row = (name, hint, control) =>
   /* HTML */ `<div class="srow">
@@ -62,7 +62,7 @@ const recording = (s) =>
       )}
       ${row(
         'Shortcuts',
-        'Start or stop <kbd>⇧⌘R</kbd> · Mark a moment <kbd>⇧⌘M</kbd>',
+        `Start or stop <kbd>${keys.record}</kbd> · Mark a moment <kbd>${keys.mark}</kbd>`,
         '<span class="soft">Fixed for now</span>',
       )}
     </div>`;

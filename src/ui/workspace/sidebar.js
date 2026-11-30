@@ -1,6 +1,6 @@
 // The sidebar: what Record.md offers, as places, then the account's collections. The balance,
 // Settings and the VideoDB credit sit in its footer.
-import { esc, logo } from '../shared/dom.js';
+import { esc, logo, keys } from '../shared/dom.js';
 import { icon } from '../shared/icons.js';
 import { PLACES } from './places.js';
 
@@ -72,7 +72,7 @@ export const sidebar = (s, current, browsing) =>
           class="icon-button ${current === 'settings' ? 'on' : ''}"
           data-view="settings"
           aria-label="Settings"
-          title="Settings (⌘,)"
+          title="Settings (${keys.settings})"
         >
           ${icon('settings')}
         </button>

@@ -1,6 +1,6 @@
 // The three onboarding steps as markup. Pure: each view is a function of the app state and
 // this window's flow state, so every state can be drawn and tested on its own.
-import { esc, logo } from '../shared/dom.js';
+import { esc, logo, keys } from '../shared/dom.js';
 
 const STEPS = ['Connect', 'Permissions', 'Ready'];
 
@@ -351,7 +351,7 @@ export function ready(s) {
         </p>
         <div class="setup-rows">
           <div class="setup-line">
-            <span>Start or stop from anywhere</span><kbd>⇧⌘R</kbd>
+            <span>Start or stop from anywhere</span><kbd>${keys.record}</kbd>
           </div>
           ${
             s.loginSupported

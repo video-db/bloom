@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The panel starts on the display chosen last time, after a restart too, whenever that display is connected; otherwise it starts on the first display as before.
+
 - Bloom is now **Record.md**. Everything is renamed: the app, its installers and update feed (`artifacts.videodb.io/record.md/`), its app ID (`io.videodb.recordmd`) and its data folder. Bloom 2.4.0 does not update itself into Record.md: install Record.md once, allow Screen Recording, Microphone and Camera again, and sign in. Recordings carry over: the account's "Bloom Recordings" collection is renamed "Record.md Recordings" on first sign-in.
 
 - Bloom for Windows (x64): a per-user installer, `bloom-<version>-win-x64.exe`, with the Windows recorder 0.3.6. It updates itself from a signed `latest-win.json`: the installer is downloaded and checked in the background and runs silently when Bloom quits. Not code-signed yet, so Windows warns the first time.

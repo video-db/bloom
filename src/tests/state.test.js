@@ -17,6 +17,9 @@ test('preferences persist, reject invalid values, and do not claim a failed save
     assert.equal(p.set('nudgeMinutes', 12), false);
     assert.equal(createPrefs(file).all().onboardingComplete, true);
     assert.equal(createPrefs(file).all().appearance, 'dark');
+    assert(p.set('lastDisplay', { id: 'display:2', name: 'Studio Display', extra: 1 }));
+    assert.deepEqual(createPrefs(file).all().lastDisplay, { id: 'display:2', name: 'Studio Display' });
+    assert.equal(p.set('lastDisplay', { id: 2, name: 'x' }), false);
     const bad = createPrefs(path.join(file, 'impossible'));
     assert.equal(bad.set('appearance', 'dark'), false);
     assert.equal(bad.all().appearance, 'system');

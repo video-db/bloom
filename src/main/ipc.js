@@ -64,6 +64,17 @@ function registerIpc({
     return appState.withPrefs(engine.getState());
   });
 
+  // A display chosen by hand is the one the next recording starts on, after a restart too.
+  function rememberDisplay(id) {
+    const state = engine.getState();
+    const display = state.channels?.displays?.find((d) => d.id === id);
+    if (!display || state.sources.screen !== id) return;
+    const last = prefs.all().lastDisplay;
+    if (last.id === display.id && last.name === display.name) return;
+    if (prefs.set('lastDisplay', { id: display.id, name: String(display.name || '') }))
+      appState.applyPrefs();
+  }
+
   ipcMain.on('bloom:command', (event, name, args) => {
     const from = BrowserWindow.fromWebContents(event.sender);
     const role = roleOf(from);
@@ -72,6 +83,7 @@ function registerIpc({
     if (role === 'control' && !CONTROL_COMMANDS.includes(name)) return;
     const previousSession = engine.getState().sessionId;
     engine.command(name, args);
+    if (name === 'setSource' && args?.key === 'screen') rememberDisplay(args.value);
     if (
       role === 'onboarding' &&
       name === 'start' &&

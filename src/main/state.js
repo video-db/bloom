@@ -30,6 +30,7 @@ function createAppState({
         camera: p.defaultCamera,
       },
       autoTranscribe: p.autoTranscribe,
+      lastDisplay: p.lastDisplay,
     });
   }
 

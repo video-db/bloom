@@ -39,7 +39,11 @@ const commandArgs = {
         ['mic', 'systemAudio', 'camera'].includes(key) &&
         typeof value === 'boolean',
     ) &&
-    (a.autoTranscribe === undefined || typeof a.autoTranscribe === 'boolean'),
+    (a.autoTranscribe === undefined || typeof a.autoTranscribe === 'boolean') &&
+    (a.lastDisplay === undefined ||
+      (!!a.lastDisplay &&
+        text(a.lastDisplay.id, 180) &&
+        text(a.lastDisplay.name, 200))),
   setPurpose: (a) => text(a.text, 180),
   mark: (a) => a.text === undefined || text(a.text, 500),
   openRecording: (a) => id(a.id),

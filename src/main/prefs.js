@@ -22,6 +22,7 @@ const DEFAULTS = {
   notifyLinkReady: true,
   notifyMeetingEnded: true,
   nudgeMinutes: 45, // 0 turns the long-recording reminder off
+  lastDisplay: { id: '', name: '' }, // the display chosen last, used again when it is connected
 };
 
 const CHOICES = {
@@ -48,6 +49,14 @@ function createPrefs(file) {
     if (CHOICES[key]) return CHOICES[key].includes(value);
     if (key === 'floatAt' || key === 'camAt')
       return !!value && Number.isFinite(value.x) && Number.isFinite(value.y);
+    if (key === 'lastDisplay')
+      return (
+        !!value &&
+        typeof value.id === 'string' &&
+        typeof value.name === 'string' &&
+        value.id.length <= 180 &&
+        value.name.length <= 200
+      );
     return typeof value === typeof DEFAULTS[key];
   }
 
@@ -57,6 +66,7 @@ function createPrefs(file) {
       if (!valid(key, value)) return false;
       if (key === 'floatAt' || key === 'camAt')
         value = { x: value.x, y: value.y };
+      if (key === 'lastDisplay') value = { id: value.id, name: value.name };
       const next = { ...values, [key]: value };
       if (file) {
         try {

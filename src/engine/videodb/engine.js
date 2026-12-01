@@ -34,8 +34,11 @@ function createVideoDBEngine({
   let defaults = { mic: true, systemAudio: false };
   let autoTranscribe = true; // transcribe a new recording once it has been processed
   const sourceOverrides = new Set();
+  let lastDisplay = null; // { id, name } of the display chosen last time, from preferences
   const ctx = {
     get: () => state,
+    // A display chosen by hand this session outranks the remembered one.
+    lastDisplay: () => (sourceOverrides.has('screen') ? null : lastDisplay),
     scope: () => scopeId,
     set(patch) {
       if (disposed) return;
@@ -202,8 +205,10 @@ function createVideoDBEngine({
         },
       });
     },
-    configure({ sources, autoTranscribe: auto }) {
+    configure({ sources, autoTranscribe: auto, lastDisplay: last }) {
       if (auto !== undefined) autoTranscribe = auto;
+      // Used when displays are next found; a choice made this session is left alone.
+      if (last) lastDisplay = { id: last.id, name: last.name };
       defaults = { ...defaults, ...sources };
       if (between())
         ctx.set({

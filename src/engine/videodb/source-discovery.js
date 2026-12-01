@@ -1,5 +1,24 @@
 const { safeError } = require('./errors');
 
+// The display a recording starts on: the one chosen last time when it is connected (same id
+// and name, else the same name, else the same id, since ids may follow the order displays are
+// found in on Windows and Linux), else the current choice, else the first.
+function pickDisplay(displays, current, last) {
+  const one = (test) => {
+    const found = displays.filter(test);
+    return found.length === 1 ? found[0] : null;
+  };
+  const remembered =
+    (last?.id &&
+      (one((d) => d.id === last.id && d.name === last.name) ||
+        (last.name && one((d) => d.name === last.name)) ||
+        one((d) => d.id === last.id))) ||
+    null;
+  if (remembered) return remembered.id;
+  if (displays.some((d) => d.id === current)) return current;
+  return displays[0]?.id || '';
+}
+
 // Device discovery may outlive a tray opening, account switch or recording start.
 // Only update choices while the same account is still between recordings.
 function createSourceDiscovery(ctx, recorder) {
@@ -33,9 +52,11 @@ function createSourceDiscovery(ctx, recorder) {
             permissions: recorder.permissions(),
             sources: {
               ...sources,
-              screen: channels.displays.some((c) => c.id === sources.screen)
-                ? sources.screen
-                : channels.displays[0]?.id || '',
+              screen: pickDisplay(
+                channels.displays,
+                sources.screen,
+                ctx.lastDisplay?.(),
+              ),
               microphone: channels.mics.some((c) => c.id === sources.microphone)
                 ? sources.microphone
                 : channels.mics[0]?.id || '',
@@ -70,4 +91,4 @@ function createSourceDiscovery(ctx, recorder) {
   return { refresh };
 }
 
-module.exports = { createSourceDiscovery };
+module.exports = { createSourceDiscovery, pickDisplay };

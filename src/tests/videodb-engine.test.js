@@ -1119,3 +1119,46 @@ test('a failed recorder job that captured nothing is not shown as a recording, a
   );
   assert.equal(recordings[0].status, 'error');
 });
+
+test('the display chosen last time is chosen again when it is connected, else the first', async (t) => {
+  const f = createFixture();
+  t.after(() => f.engine.dispose());
+  const channels = await f.recorder.channels();
+  channels.displays.push({ id: 'display:2', name: 'Studio Display' });
+  f.recorder.channels = async () => structuredClone(channels);
+  await f.command('configure', {
+    sources: {},
+    lastDisplay: { id: 'display:2', name: 'Studio Display' },
+  });
+  await f.command('signIn', { key: 'synthetic-key' });
+  assert.equal(f.engine.getState().sources.screen, 'display:2');
+  // A choice made by hand stands until the next restart.
+  await f.command('setSource', { key: 'screen', value: 'display:1' });
+  await f.command('refreshSources');
+  assert.equal(f.engine.getState().sources.screen, 'display:1');
+  channels.displays.pop();
+  await f.command('configure', {
+    sources: {},
+    lastDisplay: { id: 'display:2', name: 'Studio Display' },
+  });
+  await f.command('refreshSources');
+  assert.equal(f.engine.getState().sources.screen, 'display:1');
+  assert.equal(f.engine.command('configure', { sources: {}, lastDisplay: { id: 2 } }), false);
+});
+
+test('a remembered display is found by name when its id moved', () => {
+  const { pickDisplay } = require('../engine/videodb/source-discovery');
+  const displays = [
+    { id: 'display:0', name: 'Studio Display' },
+    { id: 'display:1', name: 'Built-in display' },
+  ];
+  assert.equal(pickDisplay(displays, '', { id: 'display:1', name: 'Studio Display' }), 'display:0');
+  assert.equal(pickDisplay(displays, 'display:1', { id: '', name: '' }), 'display:1');
+  assert.equal(pickDisplay(displays, 'gone', null), 'display:0');
+  const twins = [
+    { id: 'display:0', name: 'Monitor' },
+    { id: 'display:1', name: 'Monitor' },
+  ];
+  assert.equal(pickDisplay(twins, '', { id: 'display:1', name: 'Monitor' }), 'display:1');
+  assert.equal(pickDisplay([], '', { id: 'display:1', name: 'Monitor' }), '');
+});

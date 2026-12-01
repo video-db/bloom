@@ -63,11 +63,19 @@ function fillers(words) {
 
 // What a version keeps. record: { duration, quiet, fillers }; silences and fillers: cut
 // them or not; strength: 'natural' or 'tight' silences; keep: where the stretches the
-// person chose to keep start ->
+// person chose to keep start; manual: stretches the person cut; trim: { from, to }, what the
+// version keeps of the recording's start and end ->
 // { ranges: [{ start, end }] kept in order, cuts: [{ from, to }], length }.
 function plan(
   record,
-  { silences = true, fillers = false, strength = 'natural', keep = [] } = {},
+  {
+    silences = true,
+    fillers = false,
+    strength = 'natural',
+    keep = [],
+    manual = [],
+    trim = null,
+  } = {},
 ) {
   const kept = new Set(keep.map(round));
   const duration = floor(Math.max(record.duration || 0, 0));
@@ -79,6 +87,15 @@ function plan(
     ...(fillers ? record.fillers || [] : []),
   ]
     .filter((cut) => !kept.has(round(cut.from)))
+    .concat(manual)
+    .concat(
+      trim
+        ? [
+            { from: 0, to: trim.from },
+            { from: trim.to, to: duration },
+          ]
+        : [],
+    )
     .map((cut) => ({
       from: Math.max(0, cut.from),
       to: Math.min(duration, cut.to),

@@ -581,6 +581,34 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.equal(await main.locator('.lane .cut-block.kept').count(), 0);
     await main.locator('.lane .cut-block').first().click();
     assert.equal(await main.locator('.cut-card').count(), 0, 'clicked again, it closes');
+    // Cut a stretch: at the playhead, or by dragging across the Cuts lane; it is a block
+    // with its own card. Trim: the timeline's ends.
+    await main.getByRole('button', { name: 'Cut at the playhead' }).click();
+    assert.equal(await main.locator('.lane .span-block.m').count(), 1);
+    assert.match(await main.locator('.cut-card').innerText(), /Your cut · 0:00 to 0:03/);
+    await main.locator('[data-manual-remove]').click();
+    assert.equal(await main.locator('.lane .span-block.m').count(), 0);
+    // Between the silences, from 0:04 to 0:05.
+    const cutsLane = await main.locator('.lane[data-lane-add="cut"]').boundingBox();
+    await main.mouse.move(cutsLane.x + cutsLane.width * 0.4, cutsLane.y + cutsLane.height / 2);
+    await main.mouse.down();
+    await main.mouse.move(cutsLane.x + cutsLane.width * 0.5, cutsLane.y + cutsLane.height / 2, { steps: 4 });
+    await main.mouse.up();
+    assert.equal(await main.locator('.lane .span-block.m').count(), 1);
+    const end = await main.locator('.tl-trim.r').boundingBox();
+    await main.mouse.move(end.x + end.width / 2, end.y + end.height / 2);
+    await main.mouse.down();
+    await main.mouse.move(end.x - cutsLane.width * 0.15, end.y + end.height / 2, { steps: 4 });
+    await main.mouse.up();
+    assert.match(
+      await main.locator('.sec-head', { hasText: 'Cut' }).first().innerText(),
+      /1 cut · trimmed/,
+    );
+    await main.screenshot({ path: path.join(evidence, `${theme}-make-trim.png`) });
+    await main.getByRole('button', { name: 'Undo trim' }).click();
+    // Taken out again, so the lengths below are the silences' alone.
+    await main.locator('.lane .span-block.m').click();
+    await main.locator('[data-manual-remove]').click();
     // Just tidy is cuts only: Captions and Text say Off, and a changed choice marks the
     // recipe as edited. Walkthrough puts every choice back.
     await main.getByRole('button', { name: /Just tidy/ }).click();

@@ -48,6 +48,8 @@ const freshPage = () => ({
   hides: [], // Focus: parts of the screen to blur
   focus: null, // the zoom or hidden part that is open
   tool: null, // the Zoom or Hide tool, while one is chosen
+  manual: [], // stretches the person cut: { id, from, to }
+  trim: null, // { from, to }: what the version keeps of the start and the end
   choices: {
     silences: true,
     fillers: true,

@@ -134,6 +134,11 @@ const commandArgs = {
     (a.crop === undefined || crop(a.crop)) &&
     (a.zooms === undefined || zooms(a.zooms)) &&
     (a.hides === undefined || hides(a.hides)) &&
+    (a.manual === undefined ||
+      (Array.isArray(a.manual) &&
+        a.manual.length <= 100 &&
+        a.manual.every(stretch))) &&
+    (a.trim === undefined || stretch(a.trim)) &&
     (a.keep === undefined ||
       (Array.isArray(a.keep) &&
         a.keep.length <= 400 &&

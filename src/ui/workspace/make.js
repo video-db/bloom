@@ -13,7 +13,7 @@ import {
   lookSummary,
 } from './make-look.js';
 import { focusChoices, focusSummary, focusLanes } from './make-focus.js';
-import { toggle, seg } from './make-controls.js';
+import { toggle, seg, actions } from './make-controls.js';
 
 // How long each title shows; the engine's editing.js and make.js agree.
 const TITLE_SECONDS = 2.5; // over the first seconds
@@ -52,6 +52,16 @@ export const fillerSounds = (r) => {
 
 // Everything that would be cut, in order, each with its kind; saves counts a moment cut
 // for two reasons once. all: the same with the ones the person kept, marked kept.
+// What a trim leaves off: the start before it and the end after it.
+export const trimmed = (r, page) => {
+  const t = page.trim;
+  if (!t) return [];
+  const end = r.duration || 0;
+  return [
+    ...(t.from > 0 ? [{ from: 0, to: t.from, kind: 'trim' }] : []),
+    ...(t.to < end ? [{ from: t.to, to: end, kind: 'trim' }] : []),
+  ];
+};
 export function cutsFor(r, page) {
   const on = chosen(r, page);
   const keep = new Set(page.kept || []);
@@ -63,8 +73,11 @@ export function cutsFor(r, page) {
       ? fillerSounds(r).list.map((q) => ({ ...q, kind: 'filler' }))
       : []),
   ]
-    .sort((a, b) => a.from - b.from)
-    .map((q) => ({ ...q, kept: keep.has(q.from) }));
+    .map((q) => ({ ...q, kept: keep.has(q.from) }))
+    // The person's own cuts, and what a trim leaves off the start and the end.
+    .concat((page.manual || []).map((q) => ({ ...q, kind: 'manual' })))
+    .concat(trimmed(r, page))
+    .sort((a, b) => a.from - b.from);
   const list = all.filter((q) => !q.kept);
   let saves = 0;
   let at = 0;
@@ -158,7 +171,11 @@ const blocks = (kind, spans, total) =>
 // Each cut is a button: clicking one opens its card under the lanes.
 const cutBlocks = (all, total, selected) =>
   all
+    .filter((q) => q.kind !== 'trim') // shown on the timeline's ends instead
     .map((q) => {
+      // The person's own cut: a block moved and stretched like a zoom's.
+      if (q.kind === 'manual')
+        return `<span class="span-block m ${q.id === selected ? 'sel' : ''}" role="button" tabindex="0" data-span="${q.id}" style="left:${(q.from / total) * 100}%;width:${((q.to - q.from) / total) * 100}%" aria-label="Your cut, ${clock(q.from)} to ${clock(q.to)}" aria-pressed="${q.id === selected}"><i class="span-edge l" data-span-edge="l"></i><i class="span-edge r" data-span-edge="r"></i></span>`;
       const name = q.kind === 'filler' ? 'Filler word' : 'Silence';
       return `<button class="cut-block ${q.kind === 'filler' ? 'x f' : 'x'} ${q.kept ? 'kept' : ''} ${q.from === selected ? 'sel' : ''}" data-cut="${q.from}" style="left:${(q.from / total) * 100}%;width:${Math.max(((q.to - q.from) / total) * 100, 0.6)}%" aria-label="${name} ${clock(q.from)} to ${clock(q.to)}, ${q.kept ? 'kept' : 'cut'}" aria-pressed="${q.from === selected}"></button>`;
     })
@@ -167,6 +184,17 @@ const cutBlocks = (all, total, selected) =>
 // The chosen cut: what it is, and keep it or cut it again, or hear it in place.
 const cutCard = (q) => {
   if (!q) return '';
+  if (q.kind === 'manual')
+    return /* HTML */ `<div class="cut-card" role="group" aria-label="Your cut">
+      <span
+        ><b>Your cut · ${clock(q.from)} to ${clock(q.to)}</b
+        ><span class="caption">Drag it or its ends on the Cuts lane</span></span
+      >
+      <button class="btn" data-play-from="${Math.max(0, q.from - 2)}">
+        Play around it
+      </button>
+      <button class="btn" data-manual-remove="${q.id}">Remove</button>
+    </div>`;
   const name = q.kind === 'filler' ? 'Filler word' : 'Silence';
   return /* HTML */ `<div class="cut-card" role="group" aria-label="${name}">
     <span
@@ -205,13 +233,17 @@ export function lanes(r, page) {
       <span>${name}</span>
       <div class="lane" ${attrs}>${content}</div>
     </div>`;
-  const card = cutCard(all.find((q) => q.from === page.selected));
+  const card = cutCard(
+    all.find((q) =>
+      q.kind === 'manual' ? q.id === page.selected : q.from === page.selected,
+    ),
+  );
   return /* HTML */ `<div
     class="lanes"
     aria-label="What will change"
     data-total="${total}"
   >
-    ${lane('Cuts', cutBlocks(all, total, page.selected))}
+    ${lane('Cuts', cutBlocks(all, total, page.selected), 'data-lane-add="cut"')}
     ${lane(
       'Subtitles',
       on.subtitles && r.transcript ? blocks('s', said, total) : '',
@@ -315,11 +347,18 @@ export function makePanel(r, page, signedIn) {
           ? ' · includes the end card'
           : '';
   const working = r.making?.status === 'working';
+  const own = (page.manual || []).length;
   const nothing =
-    !on.silences && !on.fillers && !on.subtitles && !on.title && !on.end;
+    !on.silences &&
+    !on.fillers &&
+    !own &&
+    !page.trim &&
+    !on.subtitles &&
+    !on.title &&
+    !on.end;
   const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   const cut =
-    on.silences || on.fillers
+    on.silences || on.fillers || own || page.trim
       ? [
           // What will be cut: a kept one is not counted.
           on.silences &&
@@ -334,6 +373,8 @@ export function makePanel(r, page, signedIn) {
               'filler',
               'fillers',
             ),
+          own && count(own, 'cut', 'cuts'),
+          page.trim && 'trimmed',
           `saves ${clock(cuts.saves)}`,
         ]
           .filter(Boolean)
@@ -392,7 +433,12 @@ export function makePanel(r, page, signedIn) {
             ? `“um”, “uh”, “erm”, “ah” · saves ${clock(ums.saves)}`
             : 'None found in what was said',
           disabled: !ums.list.length,
-        })}`,
+        })}
+        ${actions(
+          'Cut a stretch',
+          'Or drag across the Cuts lane. Drag either end of the timeline to trim the start or the end.',
+          `<button class="btn" data-cut-add>Cut at the playhead</button>${page.trim ? '<button class="btn" data-trim-reset>Undo trim</button>' : ''}`,
+        )}`,
       )}
       ${section(
         page,

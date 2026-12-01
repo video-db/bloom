@@ -40,22 +40,43 @@ export function bindActions(
   bindCropDrag(root, { page, render, now: playhead, duration });
   // Zooms, hidden parts and the person's own cuts are blocks on the lanes.
   const findSpan = (id) =>
-    [...page.zooms, ...page.hides].find((item) => item.id === id);
+    [...page.zooms, ...page.hides, ...page.manual].find((item) => item.id === id);
   const openSpan = (id, at) => {
-    page.focus = id;
-    page.open = 'focus';
+    // The person's own cut opens its card under the lanes; Focus opens in its card.
+    if (id.startsWith('cut')) page.selected = id;
+    else {
+      page.focus = id;
+      page.open = 'focus';
+    }
     page.tool = null;
     pausePlayer();
     seek(at);
   };
+  let cuts = 0;
+  const addCut = (from, to) => {
+    const end = duration();
+    const start = Math.max(0, Math.min(from, end - 0.5));
+    const cut = {
+      id: `cut-${++cuts}`,
+      from: start,
+      to: Math.min(to ?? start + 3, end),
+    };
+    page.manual = [...page.manual, cut].sort((a, b) => a.from - b.from);
+    page.selected = cut.id;
+  };
   bindLaneDrag(root, {
     find: findSpan,
     pick: openSpan,
-    add(kind, at) {
+    add(kind, at, to) {
       if (kind === 'zoom') addZoom(page, at, duration());
       if (kind === 'hide') addHide(page, at, duration());
+      if (kind === 'cut') addCut(at, to);
       pausePlayer();
       seek(at);
+    },
+    trim: () => page.trim,
+    setTrim: (next) => {
+      page.trim = next;
     },
     render,
   });
@@ -248,6 +269,20 @@ export function bindActions(
       page.focus = null;
       render(true);
     }
+    // The person's own cuts and the trim.
+    if (target.dataset.cutAdd !== undefined) {
+      addCut(playhead());
+      render(true);
+    }
+    if (target.dataset.manualRemove) {
+      page.manual = page.manual.filter((c) => c.id !== target.dataset.manualRemove);
+      page.selected = null;
+      render(true);
+    }
+    if (target.dataset.trimReset !== undefined) {
+      page.trim = null;
+      render(true);
+    }
     if (target.dataset.strength) {
       page.strength = target.dataset.strength;
       render(true);
@@ -283,6 +318,8 @@ export function bindActions(
           colour: page.look.colour,
           ...(page.look.crop ? { crop: page.look.crop } : {}),
           ...focusArgs(page),
+          manual: page.manual.map(({ from, to }) => ({ from, to })),
+          ...(page.trim ? { trim: page.trim } : {}),
           subtitles: on.subtitles,
           title: on.title,
           chapters: on.chapters,

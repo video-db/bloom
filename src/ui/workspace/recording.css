@@ -1644,3 +1644,46 @@
   white-space: nowrap;
   pointer-events: none;
 }
+/* The person's own cut on the Cuts lane, and the trim handles on the timeline's ends. */
+.span-block.m {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--brand) 60%, var(--paper)) 0 3px,
+    color-mix(in srgb, var(--brand) 35%, var(--paper)) 3px 6px
+  );
+}
+.tl-trim-out {
+  position: absolute;
+  top: 11px;
+  height: 12px;
+  z-index: 1;
+  background: color-mix(in srgb, var(--page) 70%, transparent);
+  pointer-events: none;
+}
+.tl-trim {
+  position: absolute;
+  top: 7px;
+  height: 20px;
+  z-index: 2;
+  width: 8px;
+  margin-left: -4px;
+  border-radius: 3px;
+  background: var(--ink);
+  cursor: ew-resize;
+  touch-action: none;
+}
+.tl-trim:hover,
+.tl-trim:focus-visible {
+  background: var(--ev);
+}
+.tl-trim::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 2px;
+  height: 8px;
+  margin-top: -4px;
+  border-radius: 1px;
+  background: var(--paper);
+}

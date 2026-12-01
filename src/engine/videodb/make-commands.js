@@ -19,7 +19,8 @@ function createMakeCommands(ctx, service) {
   // fillers, subtitles, title, chapters, end (each on or off); strength: 'natural' or
   // 'tight' silences; keep: where the cuts the person kept start. captionStyle,
   // captionSize, captionPosition, highlight: how subtitles look. frame, padding,
-  // background, crop, colour: how the recording looks. zooms, hides: Focus (focus.js). text: the title's
+  // background, crop, colour: how the recording looks. zooms, hides: Focus (focus.js).
+  // manual: stretches the person cut; trim: { from, to } kept of the start and the end. text: the title's
   // words; titleStyle: 'over' | 'card' | 'third'; endText: the end card's words.
   async function makeVersion({
     id,
@@ -39,6 +40,8 @@ function createMakeCommands(ctx, service) {
     colour = 'none',
     zooms = [],
     hides = [],
+    manual = [],
+    trim,
     subtitles,
     title,
     chapters,
@@ -67,7 +70,14 @@ function createMakeCommands(ctx, service) {
       return fail(
         'Add a transcript first: silences and subtitles come from it.',
       );
-    const made = plan(record, { silences, fillers, strength, keep });
+    const made = plan(record, {
+      silences,
+      fillers,
+      strength,
+      keep,
+      manual: manual.map(({ from, to }) => ({ from, to })),
+      trim: trim ? { from: trim.from, to: trim.to } : null,
+    });
     if (!made.ranges.length)
       return fail('Nothing would be left of this recording.');
     // A title card with no words is not a title card.
@@ -75,7 +85,8 @@ function createMakeCommands(ctx, service) {
     // The same goes for an end card.
     const closing = end ? endText.trim().slice(0, 80) : '';
     const lead = title && titleStyle === 'card' ? CARD_SECONDS : 0;
-    if (!silences && !fillers && !subtitles && !title && !closing)
+    const cutsSomething = manual.length > 0 || !!trim;
+    if (!silences && !fillers && !cutsSomething && !subtitles && !title && !closing)
       return fail('Choose at least one change to make.');
     ctx.update(id, { making: { status: 'working' } });
     let result;

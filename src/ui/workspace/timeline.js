@@ -25,8 +25,9 @@ export function parts(r) {
   }));
 }
 
-// cuts: [{ from, to }] to draw as hatched stretches (Make mode).
-export function timeline(r, { cuts = [] } = {}) {
+// cuts: [{ from, to }] to draw as hatched stretches (Make mode). trim: Make's { from, to },
+// or true for none yet: a handle at each end, dragged to trim the start and the end.
+export function timeline(r, { cuts = [], trim = null } = {}) {
   const total = length(r);
   const list = parts(r);
   const span = (p) =>
@@ -57,6 +58,15 @@ export function timeline(r, { cuts = [] } = {}) {
             `<span class="tl-cut" style="left:${(c.from / total) * 100}%;width:${((c.to - c.from) / total) * 100}%"></span>`,
         )
         .join('')}
+      ${
+        trim
+          ? (() => {
+              const from = trim === true ? 0 : trim.from;
+              const to = trim === true ? total : trim.to;
+              return `<span class="tl-trim-out" style="left:0;width:${(from / total) * 100}%"></span><span class="tl-trim-out" style="left:${(to / total) * 100}%;right:0"></span><span class="tl-trim l" data-trim="l" role="slider" tabindex="0" aria-label="Trim the start" aria-valuemin="0" aria-valuemax="${Math.round(total)}" aria-valuenow="${Math.round(from)}" style="left:${(from / total) * 100}%"></span><span class="tl-trim r" data-trim="r" role="slider" tabindex="0" aria-label="Trim the end" aria-valuemin="0" aria-valuemax="${Math.round(total)}" aria-valuenow="${Math.round(to)}" style="left:${(to / total) * 100}%"></span>`;
+            })()
+          : ''
+      }
       <span class="tl-pin"></span>
     </div>
     ${

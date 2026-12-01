@@ -1003,3 +1003,28 @@ test('while the original plays, a zoom moves in and out as the version will', as
   const framed = { ...focusPreview(page), ramp: RAMP };
   assert.match(zoomAt(framed, 5).transform, /scale\(2\.15\)$/);
 });
+
+test('a trim and the person’s own cuts are cut too', async (t) => {
+  const record = { duration: 20, quiet: [{ from: 5, to: 7 }] };
+  const made = plan(record, {
+    silences: true,
+    manual: [{ from: 10, to: 12 }],
+    trim: { from: 1, to: 18 },
+  });
+  assert.deepEqual(made.cuts, [
+    { from: 0, to: 1 },
+    { from: 5, to: 7 },
+    { from: 10, to: 12 },
+    { from: 18, to: 20 },
+  ]);
+  assert.equal(made.length, 13);
+  // A trim and a cut are changes of their own; nonsense is refused.
+  const f = await recorded(t);
+  const id = f.record().id;
+  const none = { silences: false, subtitles: false, title: false, chapters: false };
+  await f.command('makeVersion', { id, ...none, trim: { from: 5, to: 2 } });
+  await f.command('makeVersion', { id, ...none, manual: [{ from: 1 }] });
+  assert.equal(f.calls.filter(([n]) => n === 'makeVersion').length, 0);
+  await f.command('makeVersion', { id, ...none, manual: [{ from: 1, to: 2 }] });
+  assert.equal(f.calls.filter(([n]) => n === 'makeVersion').length, 1);
+});

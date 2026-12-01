@@ -213,6 +213,7 @@ export function recording(s, id, tab, page) {
               playerLook(page),
             )}${timeline(r, {
               cuts: cutsFor(r, page).list,
+              trim: page.trim || true,
             })}${lanes(r, page)}
           </div>
         </div>

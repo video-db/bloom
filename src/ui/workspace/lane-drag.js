@@ -1,6 +1,6 @@
-// The lanes under the timeline in Make: a block (a zoom, a hidden part or a cut the person
-// made) moves by dragging and is stretched by its ends; a click on a block opens it and takes
-// the video there. A click on an empty spot of a lane that adds things adds one at that
+// Make's timeline and lanes. The timeline's ends are trim handles. A block on a lane (a zoom,
+// a hidden part or a cut the person made) moves by dragging and is stretched by its ends; a
+// click on a block opens it and takes the video there. A click on an empty spot of a lane that adds things adds one at that
 // moment; on the Cuts lane, dragging across an empty stretch cuts that stretch.
 const MIN = 0.5; // seconds: the shortest block
 const CLICK = 4; // pixels: less movement than this is a click
@@ -8,8 +8,13 @@ const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
 const tidy = (n) => Math.round(n * 100) / 100;
 
 // find(id): the item a block stands for. add(kind, at, to?): a new one. pick(id, at): open it.
-export function bindLaneDrag(root, { find, add, pick, render }) {
+// trim(): Make's trim or null; setTrim({ from, to }): a new one (null when it keeps it all).
+export function bindLaneDrag(root, { find, add, pick, trim, setTrim, render }) {
   root.addEventListener('pointerdown', (event) => {
+    const handle = event.target.closest('[data-trim]');
+    if (handle) return dragTrim(event, handle);
+    // A silence or filler word on the Cuts lane is its own button.
+    if (event.target.closest('button')) return;
     const lane = event.target.closest('.lane');
     const lanes = lane?.closest('[data-total]');
     if (!lane || !lanes || event.button !== 0) return;
@@ -75,6 +80,10 @@ export function bindLaneDrag(root, { find, add, pick, render }) {
           add(kind, tidy(Math.min(t0, to)), tidy(Math.max(t0, to)));
       };
     }
+    follow(move, finish);
+  });
+
+  const follow = (move, finish) => {
     const stop = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', stop);
@@ -83,5 +92,33 @@ export function bindLaneDrag(root, { find, add, pick, render }) {
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', stop);
-  });
+  };
+
+  // A trim handle: the start or the end moves; the timeline under it also shows the frame.
+  function dragTrim(event, handle) {
+    const line = handle.closest('[data-timeline]');
+    const total = Number(root.querySelector('.lanes[data-total]')?.dataset.total) || 0;
+    if (!line || !total) return;
+    const bounds = line.getBoundingClientRect();
+    const side = handle.dataset.trim;
+    const start = trim() || { from: 0, to: total };
+    let next = start;
+    const outs = line.querySelectorAll('.tl-trim-out');
+    const move = (e) => {
+      const at = clamp(((e.clientX - bounds.left) / bounds.width) * total, 0, total);
+      next =
+        side === 'l'
+          ? { from: clamp(at, 0, start.to - 1), to: start.to }
+          : { from: start.from, to: clamp(at, start.from + 1, total) };
+      handle.style.left = `${((side === 'l' ? next.from : next.to) / total) * 100}%`;
+      if (outs[0]) outs[0].style.width = `${(next.from / total) * 100}%`;
+      if (outs[1]) outs[1].style.left = `${(next.to / total) * 100}%`;
+    };
+    const finish = () => {
+      const from = tidy(next.from);
+      const to = tidy(next.to);
+      setTrim(from <= 0.05 && to >= total - 0.05 ? null : { from, to });
+    };
+    follow(move, finish);
+  }
 }

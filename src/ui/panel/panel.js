@@ -1,6 +1,7 @@
 import { esc, clock, logo, button, problems, keys } from '../shared/dom.js';
 import { icon } from '../shared/icons.js';
 import { sources } from './sources.js';
+import { practiceSetup } from './practice.js';
 import {
   stateHeader,
   stateBody,
@@ -51,11 +52,11 @@ export function permissions(s) {
   </div>`;
 }
 
-// Ready to record: what will be captured, then Start.
+// Ready to record: what will be captured, Practice mode, then Start.
 function ready(s) {
   const blocked =
     !s.permissions.screen || (s.sources.mic && !s.permissions.mic);
-  return /* HTML */ `${sources(s)}${blocked ? permissions(s) : ''}
+  return /* HTML */ `${sources(s)}${practiceSetup(s)}${blocked ? permissions(s) : ''}
     <button
       class="btn pri capture-start"
       data-command="start"

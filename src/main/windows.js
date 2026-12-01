@@ -98,7 +98,26 @@ function createWindows({
     panel.on('blur', () => {
       if (!keepOpen && !panel.webContents.isDevToolsOpened()) panel.hide();
     });
+    panel.on('show', () => seeCoach());
   }
+
+  // Practice mode with tips in the panel: the panel on screen shows the live coach, so its
+  // latest tip has been seen and the dot on the Coach button goes. Asked of main, not the
+  // panel's page, because a hidden panel still reports itself visible.
+  function seeCoach(state = engine.getState()) {
+    if (
+      alive(panel) &&
+      panel.isVisible() &&
+      state.coach?.fresh &&
+      prefs.all().practiceTips === 'panel' &&
+      ['recording', 'paused'].includes(state.phase)
+    )
+      engine.command('seenCoach');
+  }
+  // After the state has reached every window, so none is left with the older one.
+  engine.onState((state) => {
+    if (state.coach?.fresh) setImmediate(() => seeCoach());
+  });
 
   function placePanel() {
     const t = tray.getBounds();

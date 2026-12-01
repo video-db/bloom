@@ -6,6 +6,7 @@ import { icon } from '../shared/icons.js';
 import { mark } from '../shared/mark.js';
 import { sources, windowControls } from './sources.js';
 import { stage, stageLine, progressBar } from '../shared/stage.js';
+import { coachInPanel, liveCoach } from './practice.js';
 
 const current = (s) => s.recordings.find((r) => r.sessionId === s.sessionId);
 
@@ -47,8 +48,21 @@ const marks = (s) =>
         .join('')
     : `<span class="soft tray-small">None yet. Press ${keys.mark} or type a note.</span>`;
 
+// Pause, Mark and Stop, under the marks or under the coach.
+const buttons = /* HTML */ `<div class="row3">
+  <button class="btn quiet" data-command="pause">${icon('pause')} Pause</button
+  ><button class="btn quiet" data-command="mark">${icon('mark')} Mark</button
+  ><button class="btn pri" data-command="stop" aria-label="Stop recording">
+    ${icon('stop')} Stop
+  </button>
+</div>`;
+
 const recording = (s) =>
-  /* HTML */ `${sources(s, { locked: true })}${windowControls(s)}
+  coachInPanel(s)
+    ? // A practice recording with its coach in the panel: the coach takes the place of the
+      // sources and marks.
+      `${liveCoach(s)}${windowControls(s)}${buttons}`
+    : /* HTML */ `${sources(s, { locked: true })}${windowControls(s)}
     <span class="label">Your marks</span>
     <div class="tray-marks">${marks(s)}</div>
     <form data-form="mark">
@@ -61,18 +75,10 @@ const recording = (s) =>
         aria-label="Mark a moment"
       />
     </form>
-    <div class="row3">
-      <button class="btn quiet" data-command="pause">
-        ${icon('pause')} Pause</button
-      ><button class="btn quiet" data-command="mark">
-        ${icon('mark')} Mark</button
-      ><button class="btn pri" data-command="stop" aria-label="Stop recording">
-        ${icon('stop')} Stop
-      </button>
-    </div>`;
+    ${buttons}`;
 
 const paused = (s) =>
-  /* HTML */ `${sources(s, { locked: true })}${windowControls(s)}
+  /* HTML */ `${coachInPanel(s) ? liveCoach(s) : sources(s, { locked: true })}${windowControls(s)}
     <p>
       <b>Nothing is being captured.</b><br /><span class="soft"
         >What you recorded so far is kept. Resume when you’re ready.</span

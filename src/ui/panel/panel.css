@@ -604,3 +604,156 @@ button.capture-option:not(:disabled):hover {
   color: var(--ink);
   font-weight: 500;
 }
+
+/* ---- Practice mode: the switch and goal before a recording ---- */
+.practice {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--sub);
+}
+.practice-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.practice-row b {
+  display: block;
+  font-weight: 500;
+}
+.practice-row small {
+  display: block;
+  color: var(--soft);
+  font-size: var(--t-label);
+}
+.panel .practice-label {
+  margin-top: 2px;
+}
+.panel .field.practice-goal {
+  height: auto;
+  min-height: 0;
+  padding: 7px 10px;
+  resize: none;
+  font: inherit;
+  line-height: 1.45;
+}
+.practice-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.practice-presets .chip {
+  cursor: default;
+}
+.practice-presets .chip:hover {
+  color: var(--ink);
+}
+.practice-presets .chip.on {
+  border-color: var(--ink);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* ---- Practice mode: the live coach in the panel ---- */
+.panel .coach-goal {
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--fill);
+  color: var(--mid);
+  font-size: var(--t-label);
+  overflow-wrap: anywhere;
+}
+.coach-goal b {
+  color: var(--ink);
+  font-weight: 500;
+}
+.coach-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.coach-metric {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.panel .coach-metric .label {
+  margin: 0;
+}
+.coach-value {
+  font-size: var(--t-page);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.coach-value.warn {
+  color: var(--warn);
+}
+.coach-value small {
+  margin-left: 4px;
+  color: var(--soft);
+  font-size: var(--t-label);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.pace-bar {
+  position: relative;
+  height: 4px;
+  margin-top: 4px;
+  border-radius: 99px;
+  background: var(--line);
+}
+.pace-ok {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: inherit;
+  background: var(--okline);
+}
+.pace-now {
+  position: absolute;
+  top: -3px;
+  width: 3px;
+  height: 10px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--warn);
+}
+.coach-checks {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.coach-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-top: 1px solid var(--line);
+}
+.coach-check:first-child {
+  border-top: 0;
+}
+.coach-check > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.coach-tip {
+  display: grid;
+  gap: 2px;
+  padding: 9px 11px;
+  border: 1px solid color-mix(in srgb, var(--brand) 22%, var(--line));
+  border-radius: 10px;
+  background: var(--recbg);
+}
+.coach-tip b {
+  font-weight: 600;
+}
+.coach-tip span {
+  color: var(--mid);
+  font-size: var(--t-label);
+}

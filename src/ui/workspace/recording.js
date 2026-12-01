@@ -10,7 +10,7 @@ import { transcript } from './transcript.js';
 import { summary } from './summary.js';
 import { timeline } from './timeline.js';
 import { playingRow, playingVersion, timed } from './versions.js';
-import { lanes, makePanel, silences, chosen, titlePreview } from './make.js';
+import { lanes, makePanel, cutsFor, titlePreview } from './make.js';
 import { feedback, checkMoments } from './feedback.js';
 
 // What can be done with a recording, as tabs. Adding one is an entry here and its view;
@@ -190,7 +190,7 @@ export function recording(s, id, tab, page) {
         <div class="watch-stage">
           <div class="watch-video">
             ${player(r, titlePreview(r, page))}${timeline(r, {
-              cuts: chosen(r, page).silences ? silences(r).list : [],
+              cuts: cutsFor(r, page).list,
             })}${lanes(r, page)}
           </div>
         </div>

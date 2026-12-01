@@ -75,6 +75,8 @@ const commandArgs = {
     (a.titleStyle === undefined ||
       ['over', 'card', 'third'].includes(a.titleStyle)) &&
     (a.end === undefined || typeof a.end === 'boolean') &&
+    (a.fillers === undefined || typeof a.fillers === 'boolean') &&
+    (a.strength === undefined || ['natural', 'tight'].includes(a.strength)) &&
     (a.endText === undefined || text(a.endText, 80)),
   removeVersion: (a) => id(a.id) && id(a.version),
   retryRecording: (a) => id(a.id),

@@ -601,6 +601,142 @@ test('the Make panel starts from a recipe and says when it has been changed', as
     Object.entries(RECIPES.tidy.choices)
       .filter(([, on]) => on)
       .map(([k]) => k),
-    ['silences'],
+    ['silences', 'fillers'],
   );
+});
+
+test('filler sounds are found in the word timings; meant words stay', () => {
+  const { fillers } = require('../engine/videodb/make');
+  const w = (text, start) => ({ word: text, start, end: start + 0.3 });
+  assert.deepEqual(
+    fillers([
+      w('So,', 0),
+      w('um,', 1),
+      w('Uhh', 2),
+      w('like', 3),
+      w('erm', 4),
+      w('you', 5),
+      w('know', 5.3),
+      w('Ah.', 6),
+      w('hmm', 7),
+      w('umbrella', 8),
+    ]),
+    [
+      { from: 1, to: 1.3 },
+      { from: 2, to: 2.3 },
+      { from: 4, to: 4.3 },
+      { from: 6, to: 6.3 },
+      { from: 7, to: 7.3 },
+    ],
+  );
+  assert.deepEqual(fillers(undefined), []);
+});
+
+test('silences are found down to half a second; Natural keeps those of 0.8 s', () => {
+  const { quiet, natural, TIGHT } = require('../engine/videodb/make');
+  const words = [word(0, 1), word(1.6, 2), word(3, 3.5)];
+  const tight = quiet(words, 3.5, TIGHT);
+  assert.deepEqual(tight, [
+    { from: 1.15, to: 1.45 }, // a 0.6 s pause
+    { from: 2.15, to: 2.85 }, // a 1 s pause
+  ]);
+  assert.deepEqual(
+    tight.filter((q) => natural(q, 3.5)),
+    quiet(words, 3.5),
+    'Natural is what 0.8 s finds',
+  );
+  // At either end only one margin was kept.
+  assert.equal(natural({ from: 0, to: 0.65 }, 10), true);
+  assert.equal(natural({ from: 0, to: 0.6 }, 10), false);
+  assert.equal(natural({ from: 9.35, to: 10 }, 10), true);
+});
+
+test('the plan cuts filler sounds too, and a moment cut twice is one cut', () => {
+  const record = {
+    duration: 10,
+    quiet: [
+      { from: 2, to: 4 },
+      { from: 6, to: 6.3 }, // only at Tight
+    ],
+    fillers: [
+      { from: 3.9, to: 4.2 }, // runs on from the silence
+      { from: 8, to: 8.4 },
+    ],
+  };
+  assert.deepEqual(plan(record, { silences: true, fillers: true }).cuts, [
+    { from: 2, to: 4.2 },
+    { from: 8, to: 8.4 },
+  ]);
+  assert.deepEqual(
+    plan(record, { silences: true, strength: 'tight' }).cuts,
+    [
+      { from: 2, to: 4 },
+      { from: 6, to: 6.3 },
+    ],
+  );
+  assert.equal(plan(record, { silences: true, fillers: true }).length, 7.4);
+});
+
+test('the Cut section counts fillers and offers Tight only when it finds more', async () => {
+  const { makePanel, cutsFor } = await import('../ui/workspace/make.js');
+  const page = {
+    recipe: 'walkthrough',
+    open: 'cut',
+    strength: 'natural',
+    choices: { silences: true, fillers: true, subtitles: true },
+    titleStyle: 'over',
+    endText: '',
+  };
+  const r = {
+    id: 'r1',
+    videoId: 'v1',
+    status: 'ready',
+    title: 'Demo',
+    duration: 10,
+    transcript: 'words',
+    quiet: [
+      { from: 2, to: 4 },
+      { from: 6, to: 6.3 },
+    ],
+    fillers: [{ from: 3.9, to: 4.2 }],
+    marks: [],
+  };
+  let html = makePanel(r, page, true);
+  assert.match(html, /1 silence · 1 filler · saves 0:02/);
+  assert.match(html, /Remove 1 filler word/);
+  assert.match(html, /data-strength="tight"/);
+  assert.equal(cutsFor(r, page).saves.toFixed(2), '2.20');
+  page.strength = 'tight';
+  html = makePanel(r, page, true);
+  assert.match(html, /Remove 2 silences/);
+  assert.doesNotMatch(
+    makePanel({ ...r, quiet: [{ from: 2, to: 4 }] }, page, true),
+    /data-strength/,
+  );
+});
+
+test('filler sounds are kept with the recording, checked as they are read', (t) => {
+  const { createRecordingCache } = require('../engine/videodb/cache');
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-fillers-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'library.json');
+  const scope = 'b'.repeat(64);
+  createRecordingCache(file).save(scope, [
+    {
+      id: 'r1',
+      title: 'Demo',
+      marks: [],
+      fillers: [
+        { from: 1, to: 1.3 },
+        { from: 5, to: 4 }, // not a stretch
+        { from: 'x', to: 2 },
+      ],
+    },
+  ]);
+  assert.deepEqual(createRecordingCache(file).load(scope)[0].fillers, [
+    { from: 1, to: 1.3 },
+  ]);
 });

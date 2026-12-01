@@ -115,6 +115,10 @@ export function bindActions(
       Object.assign(page.choices, RECIPES[page.recipe].choices);
       render(true);
     }
+    if (target.dataset.strength) {
+      page.strength = target.dataset.strength;
+      render(true);
+    }
     // One section is open at a time; its heading closes it again.
     if (target.dataset.section) {
       page.open =
@@ -133,6 +137,8 @@ export function bindActions(
           id: record.id,
           recipe: page.recipe,
           silences: on.silences,
+          fillers: on.fillers,
+          strength: on.strength,
           subtitles: on.subtitles,
           title: on.title,
           chapters: on.chapters,

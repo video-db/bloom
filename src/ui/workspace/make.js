@@ -17,14 +17,51 @@ export const TITLE_STYLES = [
   ['third', 'Lower third'],
 ];
 
-// The silences that would be cut, and what cutting them saves.
-export const silences = (r) => {
-  const list = (r.quiet || []).filter((q) => q.to > q.from);
-  return {
-    list,
-    saves: list.reduce((sum, q) => sum + (q.to - q.from), 0),
-  };
+// Silences are found down to 0.5 s; Natural keeps only those of 0.8 s or more, with the
+// 0.15 s margin left beside speech counted back in. The engine's make.js agrees.
+const NATURAL = 0.8;
+const KEEP = 0.15;
+const natural = (q, duration) =>
+  q.to -
+    q.from +
+    (q.from > 0 ? KEEP : 0) +
+    (q.to < (duration || 0) - 0.005 ? KEEP : 0) >=
+  NATURAL - 1e-6;
+const total = (list) => list.reduce((sum, q) => sum + (q.to - q.from), 0);
+
+// The silences that would be cut at a strength, and what cutting them saves.
+export const silences = (r, strength = 'natural') => {
+  const list = (r.quiet || []).filter(
+    (q) => q.to > q.from && (strength === 'tight' || natural(q, r.duration)),
+  );
+  return { list, saves: total(list) };
 };
+// Filler sounds ("um", "uh") the engine found in the word timings.
+export const fillerSounds = (r) => {
+  const list = (r.fillers || []).filter((q) => q.to > q.from);
+  return { list, saves: total(list) };
+};
+
+// Everything that would be cut, in order, each with its kind; saves counts a moment cut
+// for two reasons once.
+export function cutsFor(r, page) {
+  const on = chosen(r, page);
+  const list = [
+    ...(on.silences
+      ? silences(r, on.strength).list.map((q) => ({ ...q, kind: 'silence' }))
+      : []),
+    ...(on.fillers
+      ? fillerSounds(r).list.map((q) => ({ ...q, kind: 'filler' }))
+      : []),
+  ].sort((a, b) => a.from - b.from);
+  let saves = 0;
+  let at = 0;
+  for (const q of list) {
+    saves += Math.max(0, q.to - Math.max(q.from, at));
+    at = Math.max(at, q.to);
+  }
+  return { list, saves };
+}
 // Where to start: a recipe sets every choice; the person can change any of them after.
 // Tutorial and Social clip join when zooms and vertical versions are built.
 export const RECIPES = {
@@ -33,6 +70,7 @@ export const RECIPES = {
     hint: 'Tight, easy to follow',
     choices: {
       silences: true,
+      fillers: true,
       subtitles: true,
       title: true,
       chapters: true,
@@ -44,6 +82,7 @@ export const RECIPES = {
     hint: 'Cuts only',
     choices: {
       silences: true,
+      fillers: true,
       subtitles: false,
       title: false,
       chapters: false,
@@ -69,7 +108,12 @@ export function chosen(r, page) {
   const text = (page.titleText ?? r.title).trim().slice(0, 80);
   const endText = (page.endText || '').trim().slice(0, 80);
   return {
-    silences: c.silences && silences(r).list.length > 0,
+    strength: page.strength === 'tight' ? 'tight' : 'natural',
+    silences:
+      c.silences &&
+      silences(r, page.strength === 'tight' ? 'tight' : 'natural').list.length >
+        0,
+    fillers: !!c.fillers && fillerSounds(r).list.length > 0,
     subtitles: c.subtitles,
     title: c.title && !!text, // a title with no words is not one
     titleStyle: TITLE_STYLES.some(([id]) => id === page.titleStyle)
@@ -104,7 +148,7 @@ const blocks = (kind, spans, total) =>
 export function lanes(r, page) {
   const total = Math.max(r.duration || 0, 1);
   const on = chosen(r, page);
-  const cuts = silences(r).list;
+  const cuts = cutsFor(r, page).list;
   // Subtitles run wherever something is said: everything between the silences.
   const said = [];
   let at = 0;
@@ -119,7 +163,19 @@ export function lanes(r, page) {
       <div class="lane">${content}</div>
     </div>`;
   return /* HTML */ `<div class="lanes" aria-label="What will change">
-    ${lane('Cuts', on.silences ? blocks('x', cuts, total) : '')}
+    ${lane(
+      'Cuts',
+      blocks(
+        'x',
+        cuts.filter((q) => q.kind === 'silence'),
+        total,
+      ) +
+        blocks(
+          'x f',
+          cuts.filter((q) => q.kind === 'filler'),
+          total,
+        ),
+    )}
     ${lane(
       'Subtitles',
       on.subtitles && r.transcript ? blocks('s', said, total) : '',
@@ -210,13 +266,16 @@ export function makePanel(r, page, signedIn) {
       ${withoutTranscript(r, signedIn)}
     </aside>`;
   const on = chosen(r, page);
-  const quiet = silences(r);
+  const quiet = silences(r, on.strength);
+  const tight = silences(r, 'tight').list.length;
+  const ums = fillerSounds(r);
+  const cuts = cutsFor(r, page);
   const chapters = chapterSource(r);
   // Cards add their own seconds before and after the recording.
   const opening = on.title && on.titleStyle === 'card';
   const added = (opening ? CARD_SECONDS : 0) + (on.end ? CARD_SECONDS : 0);
   const length =
-    Math.max(0, (r.duration || 0) - (on.silences ? quiet.saves : 0)) + added;
+    Math.max(0, (r.duration || 0) - cuts.saves) + added;
   const includes =
     opening && on.end
       ? ' · includes the opening and end cards'
@@ -226,12 +285,21 @@ export function makePanel(r, page, signedIn) {
           ? ' · includes the end card'
           : '';
   const working = r.making?.status === 'working';
-  const nothing = !on.silences && !on.subtitles && !on.title && !on.end;
-  const cut = on.silences
-    ? `${quiet.list.length} ${quiet.list.length === 1 ? 'silence' : 'silences'} · saves ${clock(quiet.saves)}`
-    : quiet.list.length
-      ? 'Off'
-      : 'No silences';
+  const nothing =
+    !on.silences && !on.fillers && !on.subtitles && !on.title && !on.end;
+  const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const cut =
+    on.silences || on.fillers
+      ? [
+          on.silences && count(quiet.list.length, 'silence', 'silences'),
+          on.fillers && count(ums.list.length, 'filler', 'fillers'),
+          `saves ${clock(cuts.saves)}`,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : tight || ums.list.length
+        ? 'Off'
+        : 'Nothing to cut';
   const text =
     [
       on.title && STYLE_NAMES[on.titleStyle],
@@ -248,15 +316,48 @@ export function makePanel(r, page, signedIn) {
         'cut',
         'Cut',
         cut,
-        option({
+        /* HTML */ `${option({
           key: 'silences',
           on: on.silences,
           label: quiet.list.length
-            ? `Remove ${quiet.list.length} ${quiet.list.length === 1 ? 'silence' : 'silences'}`
+            ? `Remove ${count(quiet.list.length, 'silence', 'silences')}`
             : 'No silences to remove',
           detail: quiet.list.length ? `saves ${clock(quiet.saves)}` : '',
           disabled: !quiet.list.length,
-        }),
+        })}
+        ${
+          // Tight only matters when it would find more than Natural does.
+          tight > silences(r, 'natural').list.length
+            ? /* HTML */ `<div class="opt-field opt-line">
+                <span class="caption">Pauses longer than</span>
+                <span class="mini-seg" role="group" aria-label="Pauses longer than">
+                  ${[
+                    ['natural', 'Natural', '0.8 seconds'],
+                    ['tight', 'Tight', 'half a second'],
+                  ]
+                    .map(
+                      ([id, name, hint]) =>
+                        `<button class="${on.strength === id ? 'on' : ''}" aria-pressed="${on.strength === id}" data-strength="${id}" title="${hint}">${name}</button>`,
+                    )
+                    .join('')}
+                </span>
+              </div>`
+            : ''
+        }
+        ${option({
+          key: 'fillers',
+          on: on.fillers,
+          label: ums.list.length
+            ? `Remove ${count(ums.list.length, 'filler word', 'filler words')}`
+            : 'No filler words',
+          detail: ums.list.length ? `saves ${clock(ums.saves)}` : '',
+          disabled: !ums.list.length,
+        })}
+        ${
+          ums.list.length
+            ? '<p class="caption opt-hint">“um”, “uh”, “erm” and “ah”.</p>'
+            : ''
+        }`,
       )}
       ${section(
         page,

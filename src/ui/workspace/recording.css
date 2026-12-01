@@ -428,6 +428,9 @@
     var(--paper) 3px 6px
   );
 }
+.lane i.x.f {
+  background: color-mix(in srgb, var(--brand) 62%, var(--paper));
+}
 .lane i.s {
   background: color-mix(in srgb, #5b7fe0 55%, var(--paper));
 }
@@ -1018,4 +1021,39 @@
 .tl-check.end::before {
   left: auto;
   right: 3px;
+}
+
+/* A setting under a choice: its name, then a small segmented control. */
+.opt-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 34px;
+}
+.opt-hint {
+  margin: -4px 0 0;
+  padding: 0 10px 8px 34px;
+}
+.mini-seg {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--fill);
+}
+.mini-seg button {
+  padding: 2px 9px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  font-size: var(--t-caption);
+  color: var(--mid);
+}
+.mini-seg button.on {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.mini-seg button:focus-visible {
+  outline: 2px solid var(--ev);
+  outline-offset: 1px;
 }

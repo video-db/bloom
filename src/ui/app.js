@@ -36,8 +36,10 @@ const freshPage = () => ({
   playing: 'original', // or a version's id
   recipe: 'walkthrough', // where the choices started; see RECIPES in make.js
   open: 'cut', // the Make section that is open, or null
+  strength: 'natural', // which silences are cut: 'natural' (0.8 s) or 'tight' (0.5 s)
   choices: {
     silences: true,
+    fillers: true,
     subtitles: true,
     title: true,
     chapters: true,

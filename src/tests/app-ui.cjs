@@ -525,9 +525,13 @@ fs.mkdirSync(evidence, { recursive: true });
             el.getAttribute('aria-checked'),
           ]),
         );
+    // Filler sounds come from the word timings; this recording has none.
     assert.deepEqual(await options(), [
       ['✓ Remove 2 silences saves 0:06', 'true'],
+      ['No filler words', 'false'],
     ]);
+    // Tight is offered only when it would find more pauses than Natural.
+    assert.equal(await main.locator('[data-strength]').count(), 0);
     assert.match(
       await main.locator('.make-length').innerText(),
       /0:03\s+from 0:10/,

@@ -2,6 +2,7 @@
 // word timings: where nothing is said, what is kept once those stretches are cut, and where
 // a moment of the original falls in the version. Nothing here talks to VideoDB.
 const MIN_SILENCE = 0.8; // seconds without a word before a stretch counts as a silence
+const TIGHT = 0.5; // the same, when the person asks for a tighter cut
 const KEEP = 0.15; // seconds kept either side of a cut, so words are not clipped
 const round = (seconds) => Math.round(seconds * 100) / 100;
 // Down to the hundredth: VideoDB refuses a clip that runs past the end of its source, so a
@@ -11,7 +12,7 @@ const CARD_SECONDS = 3; // an opening or end card: the words alone, before or af
 
 // words: [{ word, start, end }] in order, duration: seconds -> the stretches to cut,
 // [{ from, to }], already narrowed by KEEP on each side that touches speech.
-function quiet(words, duration) {
+function quiet(words, duration, min = MIN_SILENCE) {
   if (!Array.isArray(words) || !words.length) return [];
   // In order of when they start; a word can overlap the ones after it, so what counts is
   // the latest end heard so far, not the previous word's.
@@ -20,28 +21,74 @@ function quiet(words, duration) {
   const add = (from, to) => {
     if (to - from > 0.05) out.push({ from: round(from), to: round(to) });
   };
-  if (said[0].start >= MIN_SILENCE) add(0, said[0].start - KEEP);
+  if (said[0].start >= min) add(0, said[0].start - KEEP);
   let heard = said[0].end;
   for (const next of said.slice(1)) {
-    if (next.start - heard >= MIN_SILENCE) add(heard + KEEP, next.start - KEEP);
+    if (next.start - heard >= min) add(heard + KEEP, next.start - KEEP);
     heard = Math.max(heard, next.end);
   }
   const length = Math.max(duration || 0, heard);
-  if (length - heard >= MIN_SILENCE) add(heard + KEEP, length);
+  if (length - heard >= min) add(heard + KEEP, length);
   return out;
 }
 
-// What a version keeps. record: { duration, quiet }, silences: cut them or not ->
+// Whether a stretch found at TIGHT would also be found at MIN_SILENCE: what was silent is
+// the stretch plus the margin kept on each side that touches speech.
+function natural(span, duration) {
+  const margins =
+    (span.from > 0 ? KEEP : 0) + (span.to < (duration || 0) - 0.005 ? KEEP : 0);
+  return span.to - span.from + margins >= MIN_SILENCE - 1e-6;
+}
+
+// Filler sounds, which carry no meaning and can be cut: "um", "uh", "erm", "ah" and their
+// spellings. Filler words such as "like" or "you know" stay: cutting one that was meant
+// would change what was said. -> [{ from, to }]
+const FILLER = /^(u+m+|u+h+m*|h?m{2,}|e+r+m*|a+h+)$/;
+function fillers(words) {
+  if (!Array.isArray(words)) return [];
+  return words
+    .filter(
+      (w) =>
+        Number.isFinite(w?.start) &&
+        Number.isFinite(w?.end) &&
+        w.end > w.start &&
+        FILLER.test(
+          String(w.word || '')
+            .toLowerCase()
+            .replace(/[^a-z]/g, ''),
+        ),
+    )
+    .map((w) => ({ from: round(w.start), to: round(w.end) }));
+}
+
+// What a version keeps. record: { duration, quiet, fillers }; silences and fillers: cut
+// them or not; strength: 'natural' or 'tight' silences ->
 // { ranges: [{ start, end }] kept in order, cuts: [{ from, to }], length }.
-function plan(record, { silences = true } = {}) {
+function plan(
+  record,
+  { silences = true, fillers = false, strength = 'natural' } = {},
+) {
   const duration = floor(Math.max(record.duration || 0, 0));
-  const cuts = (silences ? record.quiet || [] : [])
+  const quiet = (record.quiet || []).filter(
+    (cut) => strength === 'tight' || natural(cut, record.duration),
+  );
+  const cuts = [
+    ...(silences ? quiet : []),
+    ...(fillers ? record.fillers || [] : []),
+  ]
     .map((cut) => ({
       from: Math.max(0, cut.from),
       to: Math.min(duration, cut.to),
     }))
     .filter((cut) => cut.to > cut.from)
-    .sort((a, b) => a.from - b.from);
+    .sort((a, b) => a.from - b.from)
+    // A filler inside or beside a silence is one cut, so a moment is never cut twice.
+    .reduce((out, cut) => {
+      const last = out[out.length - 1];
+      if (last && cut.from <= last.to) last.to = Math.max(last.to, cut.to);
+      else out.push({ ...cut });
+      return out;
+    }, []);
   const ranges = [];
   let at = 0;
   for (const cut of cuts) {
@@ -150,6 +197,8 @@ function storedVersions(list) {
 
 module.exports = {
   quiet,
+  natural,
+  fillers,
   plan,
   remap,
   chaptersFor,
@@ -157,5 +206,6 @@ module.exports = {
   storedVersions,
   CARD_SECONDS,
   MIN_SILENCE,
+  TIGHT,
   KEEP,
 };

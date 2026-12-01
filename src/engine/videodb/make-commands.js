@@ -16,12 +16,15 @@ function createMakeCommands(ctx, service) {
       if (!taken.has(`${base} ${n}`)) return `${base} ${n}`;
   };
   // recipe: where the choices started, which names the version. choices: silences,
-  // subtitles, title, chapters, end (each on or off). text: the title's
+  // fillers, subtitles, title, chapters, end (each on or off); strength: 'natural' or
+  // 'tight' silences. text: the title's
   // words; titleStyle: 'over' | 'card' | 'third'; endText: the end card's words.
   async function makeVersion({
     id,
     recipe = 'walkthrough',
     silences,
+    fillers = false,
+    strength = 'natural',
     subtitles,
     title,
     chapters,
@@ -45,12 +48,12 @@ function createMakeCommands(ctx, service) {
       return fail(
         'This recording has as many versions as Record.md keeps. Remove one first.',
       );
-    // Silences and subtitles both come from what was said.
-    if ((silences || subtitles) && !record.transcript)
+    // Silences, filler sounds and subtitles all come from what was said.
+    if ((silences || fillers || subtitles) && !record.transcript)
       return fail(
         'Add a transcript first: silences and subtitles come from it.',
       );
-    const made = plan(record, { silences });
+    const made = plan(record, { silences, fillers, strength });
     if (!made.ranges.length)
       return fail('Nothing would be left of this recording.');
     // A title card with no words is not a title card.
@@ -58,7 +61,7 @@ function createMakeCommands(ctx, service) {
     // The same goes for an end card.
     const closing = end ? endText.trim().slice(0, 80) : '';
     const lead = title && titleStyle === 'card' ? CARD_SECONDS : 0;
-    if (!silences && !subtitles && !title && !closing)
+    if (!silences && !fillers && !subtitles && !title && !closing)
       return fail('Choose at least one change to make.');
     ctx.update(id, { making: { status: 'working' } });
     let result;

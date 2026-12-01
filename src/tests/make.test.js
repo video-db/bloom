@@ -975,3 +975,31 @@ test('zooms and hidden parts are checked before they reach VideoDB', async (t) =
   assert.deepEqual(asked()[0][1].zooms, [z]);
   assert.equal(asked()[0][1].hides.length, 1);
 });
+
+test('while the original plays, a zoom moves in and out as the version will', async () => {
+  const { zoomAt, focusPreview, RAMP, addDrawn } = await import(
+    '../ui/workspace/make-focus.js'
+  );
+  const { freshLook } = await import('../ui/workspace/make-look.js');
+  const page = { zooms: [], hides: [], look: freshLook(), tool: 'zoom' };
+  // A box a quarter wide in the top-left: 2.5× is the nearest step to 4×, centred on it.
+  addDrawn(page, { left: 0.1, top: 0.1, w: 0.25, h: 0.25 }, 3, 60);
+  const [zoom] = page.zooms;
+  assert.deepEqual([zoom.from, zoom.to, zoom.amount], [3, 8, 2.5]);
+  assert.deepEqual([zoom.x, zoom.y], [0.225, 0.225]);
+  assert.equal(page.tool, null, 'the tool is put down');
+  const preview = { ...focusPreview(page), ramp: RAMP };
+  assert.equal(zoomAt(preview, 2), null);
+  assert.equal(zoomAt(preview, 3).transform, 'translate(0%, 0%) scale(1)');
+  // Fully in: the box's middle is brought to the middle of the frame.
+  assert.equal(
+    zoomAt(preview, 5).transform,
+    'translate(68.75%, 68.75%) scale(2.5)',
+  );
+  // Back out by the end.
+  assert.match(zoomAt(preview, 7.999).transform, /scale\(1(\.00\d)?\)$/);
+  // Framed, it zooms from the frame's own size.
+  page.look.frame = true;
+  const framed = { ...focusPreview(page), ramp: RAMP };
+  assert.match(zoomAt(framed, 5).transform, /scale\(2\.15\)$/);
+});

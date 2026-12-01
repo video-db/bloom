@@ -309,6 +309,25 @@ export function focusLanes(page, total, lane) {
   );
 }
 
+// The picture at a moment of a zoom, as a CSS transform: in and out over the same time as
+// the version, eased; null outside every zoom. preview: focusPreview() and ramp.
+const ease = (k) => k * k * (3 - 2 * k);
+export function zoomAt(preview, t) {
+  const zoom = preview.zooms.find((z) => t >= z.from && t < z.to);
+  if (!zoom) return null;
+  const ramp = Math.min(preview.ramp[zoom.speed] || RAMP.smooth, (zoom.to - zoom.from) / 2);
+  const k = ease(Math.min(1, (t - zoom.from) / ramp, (zoom.to - t) / ramp));
+  const { pic } = preview;
+  const x = (0.5 - zoom.x) * pic.w * zoom.amount * k;
+  const y = (0.5 - zoom.y) * pic.h * zoom.amount * k;
+  const scale = pic.base * (1 + (zoom.amount - 1) * k);
+  const pc = (n) => `${Math.round(n * 10000) / 100}%`;
+  return {
+    zoom,
+    transform: `translate(${pc(x)}, ${pc(y)}) scale(${Math.round(scale * 1000) / 1000})`,
+  };
+}
+
 // What the player needs to show zooms and hidden parts while it plays.
 export const focusPreview = (page) => ({
   zooms: page.zooms.map(({ from, to, amount, speed, x, y }) => ({

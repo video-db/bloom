@@ -3,6 +3,7 @@
 // back into the new page: playback carries on through a redraw instead of reloading.
 import { clock } from '../shared/dom.js';
 import { remap } from './versions.js';
+import { zoomAt } from './make-focus.js';
 
 const RATES = [1, 1.25, 1.5, 2];
 const positions = new Map(); // recording id -> seconds, for when it is opened again
@@ -18,23 +19,14 @@ export function setPreview(next) {
   preview = next;
 }
 
-// Eased in and out like the version: 0 outside a zoom, 1 once it is fully in.
-const ease = (k) => k * k * (3 - 2 * k);
 function showFocus(video, box) {
   if (!box) return;
   const playing = !video.paused && !video.ended;
   const t = video.currentTime;
-  const zoom =
-    playing && preview?.zooms.find((z) => t >= z.from && t < z.to);
+  const now = playing && preview ? zoomAt(preview, t) : null;
+  const zoom = now?.zoom;
   const badge = box.querySelector('[data-zoom-badge]');
-  if (zoom) {
-    const ramp = Math.min(preview.ramp[zoom.speed] || 0.6, (zoom.to - zoom.from) / 2);
-    const k = ease(Math.min(1, (t - zoom.from) / ramp, (zoom.to - t) / ramp));
-    const { pic } = preview;
-    const x = (0.5 - zoom.x) * pic.w * zoom.amount * k;
-    const y = (0.5 - zoom.y) * pic.h * zoom.amount * k;
-    video.style.transform = `translate(${x * 100}%, ${y * 100}%) scale(${pic.base * (1 + (zoom.amount - 1) * k)})`;
-  } else video.style.transform = video.dataset.look || '';
+  video.style.transform = now ? now.transform : video.dataset.look || '';
   if (badge) {
     badge.classList.toggle('on', !!zoom);
     badge.textContent = zoom

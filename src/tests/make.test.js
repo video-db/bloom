@@ -740,3 +740,39 @@ test('filler sounds are kept with the recording, checked as they are read', (t) 
     { from: 1, to: 1.3 },
   ]);
 });
+
+test('a cut the person keeps stays in the version', async (t) => {
+  const record = {
+    duration: 10,
+    quiet: [
+      { from: 2, to: 4 },
+      { from: 6, to: 7 },
+    ],
+  };
+  assert.deepEqual(plan(record, { silences: true, keep: [2] }).cuts, [
+    { from: 6, to: 7 },
+  ]);
+  const { cutsFor } = await import('../ui/workspace/make.js');
+  const page = { choices: { silences: true }, kept: [6], titleStyle: 'over' };
+  const r = { title: 'x', duration: 10, quiet: record.quiet };
+  const cuts = cutsFor(r, page);
+  assert.deepEqual(
+    cuts.all.map((q) => q.kept),
+    [false, true],
+  );
+  assert.equal(cuts.list.length, 1);
+  assert.equal(cuts.saves, 2);
+  // The engine is told where the kept cuts start, and refuses anything else.
+  const f = await recorded(t);
+  const id = f.record().id;
+  const at = f.record().quiet[0].from;
+  await f.command('makeVersion', { id, ...all, keep: [at] });
+  const asked = f.calls.filter(([n]) => n === 'makeVersion');
+  assert.equal(asked.length, 1);
+  assert.ok(
+    asked[0][1].ranges.some((r) => r.start <= at && r.end > at),
+    'the kept stretch is in the version',
+  );
+  await f.command('makeVersion', { id, ...all, keep: ['2'] });
+  assert.equal(f.calls.filter(([n]) => n === 'makeVersion').length, 1);
+});

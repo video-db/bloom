@@ -37,6 +37,8 @@ const freshPage = () => ({
   recipe: 'walkthrough', // where the choices started; see RECIPES in make.js
   open: 'cut', // the Make section that is open, or null
   strength: 'natural', // which silences are cut: 'natural' (0.8 s) or 'tight' (0.5 s)
+  kept: [], // where the cuts the person chose to keep start
+  selected: null, // the cut whose card is open
   choices: {
     silences: true,
     fillers: true,

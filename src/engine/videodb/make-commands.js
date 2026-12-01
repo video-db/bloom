@@ -17,7 +17,7 @@ function createMakeCommands(ctx, service) {
   };
   // recipe: where the choices started, which names the version. choices: silences,
   // fillers, subtitles, title, chapters, end (each on or off); strength: 'natural' or
-  // 'tight' silences. text: the title's
+  // 'tight' silences; keep: where the cuts the person kept start. text: the title's
   // words; titleStyle: 'over' | 'card' | 'third'; endText: the end card's words.
   async function makeVersion({
     id,
@@ -25,6 +25,7 @@ function createMakeCommands(ctx, service) {
     silences,
     fillers = false,
     strength = 'natural',
+    keep = [],
     subtitles,
     title,
     chapters,
@@ -53,7 +54,7 @@ function createMakeCommands(ctx, service) {
       return fail(
         'Add a transcript first: silences and subtitles come from it.',
       );
-    const made = plan(record, { silences, fillers, strength });
+    const made = plan(record, { silences, fillers, strength, keep });
     if (!made.ranges.length)
       return fail('Nothing would be left of this recording.');
     // A title card with no words is not a title card.

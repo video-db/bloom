@@ -3,7 +3,7 @@
 // this file turns that into a command for the engine or a change to what the window shows.
 import { bindCollectionActions } from './workspace/collection-actions.js';
 import { chooser } from './panel/sources.js';
-import { seek, startAt } from './workspace/player.js';
+import { seek, startAt, playFrom } from './workspace/player.js';
 import {
   confirmRecordingAction,
   confirmRemoveVersion,
@@ -115,6 +115,22 @@ export function bindActions(
       Object.assign(page.choices, RECIPES[page.recipe].choices);
       render(true);
     }
+    // A cut on the Cuts lane: its card, then keep it or cut it again.
+    if (target.dataset.cut !== undefined) {
+      const at = Number(target.dataset.cut);
+      page.selected = page.selected === at ? null : at;
+      render(true);
+    }
+    if (target.dataset.keepCut !== undefined) {
+      page.kept = [...page.kept, Number(target.dataset.keepCut)];
+      render(true);
+    }
+    if (target.dataset.uncut !== undefined) {
+      page.kept = page.kept.filter((at) => at !== Number(target.dataset.uncut));
+      render(true);
+    }
+    if (target.dataset.playFrom !== undefined)
+      playFrom(Number(target.dataset.playFrom));
     if (target.dataset.strength) {
       page.strength = target.dataset.strength;
       render(true);
@@ -139,6 +155,7 @@ export function bindActions(
           silences: on.silences,
           fillers: on.fillers,
           strength: on.strength,
+          keep: page.kept,
           subtitles: on.subtitles,
           title: on.title,
           chapters: on.chapters,

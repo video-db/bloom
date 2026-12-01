@@ -77,6 +77,10 @@ const commandArgs = {
     (a.end === undefined || typeof a.end === 'boolean') &&
     (a.fillers === undefined || typeof a.fillers === 'boolean') &&
     (a.strength === undefined || ['natural', 'tight'].includes(a.strength)) &&
+    (a.keep === undefined ||
+      (Array.isArray(a.keep) &&
+        a.keep.length <= 400 &&
+        a.keep.every((at) => Number.isFinite(at) && at >= 0))) &&
     (a.endText === undefined || text(a.endText, 80)),
   removeVersion: (a) => id(a.id) && id(a.version),
   retryRecording: (a) => id(a.id),

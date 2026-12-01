@@ -537,7 +537,7 @@ fs.mkdirSync(evidence, { recursive: true });
       /0:03\s+from 0:10/,
     );
     assert.equal(await main.locator('.tl-cut').count(), 2);
-    assert.equal(await main.locator('.lane i.x').count(), 2);
+    assert.equal(await main.locator('.lane .cut-block.x').count(), 2);
     assert.equal(await main.locator('.lane i.t').count(), 1);
     // The lanes start where the timeline does, so a cut sits above its block.
     const left = (selector) =>
@@ -555,6 +555,25 @@ fs.mkdirSync(evidence, { recursive: true });
       /0:10\s+from 0:10/,
     );
     await main.getByRole('checkbox', { name: /Remove 2 silences/ }).click();
+    // A cut on the lane opens its card; kept, it is an outline and the length grows.
+    await main.locator('.lane .cut-block').first().click();
+    assert.match(
+      await main.locator('.cut-card').innerText(),
+      /Silence · 0:01 to 0:03\s+Cut in this version/,
+    );
+    await main.screenshot({ path: path.join(evidence, `${theme}-make-cut.png`) });
+    await main.getByRole('button', { name: 'Keep this one' }).click();
+    assert.equal(await main.locator('.lane .cut-block.kept').count(), 1);
+    assert.equal(await main.locator('.tl-cut').count(), 1);
+    assert.match(
+      await main.locator('.make-length').innerText(),
+      /0:06\s+from 0:10/,
+    );
+    assert.match(await main.locator('.sec-head').first().innerText(), /1 silence/);
+    await main.getByRole('button', { name: 'Cut it again' }).click();
+    assert.equal(await main.locator('.lane .cut-block.kept').count(), 0);
+    await main.locator('.lane .cut-block').first().click();
+    assert.equal(await main.locator('.cut-card').count(), 0, 'clicked again, it closes');
     // Just tidy is cuts only: Captions and Text say Off, and a changed choice marks the
     // recipe as edited. Walkthrough puts every choice back.
     await main.getByRole('button', { name: /Just tidy/ }).click();

@@ -43,24 +43,28 @@ export const fillerSounds = (r) => {
 };
 
 // Everything that would be cut, in order, each with its kind; saves counts a moment cut
-// for two reasons once.
+// for two reasons once. all: the same with the ones the person kept, marked kept.
 export function cutsFor(r, page) {
   const on = chosen(r, page);
-  const list = [
+  const keep = new Set(page.kept || []);
+  const all = [
     ...(on.silences
       ? silences(r, on.strength).list.map((q) => ({ ...q, kind: 'silence' }))
       : []),
     ...(on.fillers
       ? fillerSounds(r).list.map((q) => ({ ...q, kind: 'filler' }))
       : []),
-  ].sort((a, b) => a.from - b.from);
+  ]
+    .sort((a, b) => a.from - b.from)
+    .map((q) => ({ ...q, kept: keep.has(q.from) }));
+  const list = all.filter((q) => !q.kept);
   let saves = 0;
   let at = 0;
   for (const q of list) {
     saves += Math.max(0, q.to - Math.max(q.from, at));
     at = Math.max(at, q.to);
   }
-  return { list, saves };
+  return { list, all, saves };
 }
 // Where to start: a recipe sets every choice; the person can change any of them after.
 // Tutorial and Social clip join when zooms and vertical versions are built.
@@ -143,12 +147,43 @@ const blocks = (kind, spans, total) =>
     )
     .join('');
 
+// Each cut is a button: clicking one opens its card under the lanes.
+const cutBlocks = (all, total, selected) =>
+  all
+    .map((q) => {
+      const name = q.kind === 'filler' ? 'Filler word' : 'Silence';
+      return `<button class="cut-block ${q.kind === 'filler' ? 'x f' : 'x'} ${q.kept ? 'kept' : ''} ${q.from === selected ? 'sel' : ''}" data-cut="${q.from}" style="left:${(q.from / total) * 100}%;width:${Math.max(((q.to - q.from) / total) * 100, 0.6)}%" aria-label="${name} ${clock(q.from)} to ${clock(q.to)}, ${q.kept ? 'kept' : 'cut'}" aria-pressed="${q.from === selected}"></button>`;
+    })
+    .join('');
+
+// The chosen cut: what it is, and keep it or cut it again, or hear it in place.
+const cutCard = (q) => {
+  if (!q) return '';
+  const name = q.kind === 'filler' ? 'Filler word' : 'Silence';
+  return /* HTML */ `<div class="cut-card" role="group" aria-label="${name}">
+    <span
+      ><b>${name} · ${clock(q.from)} to ${clock(q.to)}</b
+      ><span class="caption"
+        >${q.kept ? 'Kept in this version' : 'Cut in this version'}</span
+      ></span
+    >
+    <button class="btn" data-play-from="${Math.max(0, q.from - 2)}">
+      Play around it
+    </button>
+    ${
+      q.kept
+        ? `<button class="btn" data-uncut="${q.from}">Cut it again</button>`
+        : `<button class="btn" data-keep-cut="${q.from}">Keep this one</button>`
+    }
+  </div>`;
+};
+
 // Under the timeline: exactly what would change, lane by lane. A choice that is off has
 // an empty lane.
 export function lanes(r, page) {
   const total = Math.max(r.duration || 0, 1);
   const on = chosen(r, page);
-  const cuts = cutsFor(r, page).list;
+  const { list: cuts, all } = cutsFor(r, page);
   // Subtitles run wherever something is said: everything between the silences.
   const said = [];
   let at = 0;
@@ -162,20 +197,9 @@ export function lanes(r, page) {
       <span>${name}</span>
       <div class="lane">${content}</div>
     </div>`;
+  const card = cutCard(all.find((q) => q.from === page.selected));
   return /* HTML */ `<div class="lanes" aria-label="What will change">
-    ${lane(
-      'Cuts',
-      blocks(
-        'x',
-        cuts.filter((q) => q.kind === 'silence'),
-        total,
-      ) +
-        blocks(
-          'x f',
-          cuts.filter((q) => q.kind === 'filler'),
-          total,
-        ),
-    )}
+    ${lane('Cuts', cutBlocks(all, total, page.selected))}
     ${lane(
       'Subtitles',
       on.subtitles && r.transcript ? blocks('s', said, total) : '',
@@ -202,7 +226,8 @@ export function lanes(r, page) {
           : ''
       }${on.end ? '<i class="t card" style="right:0"></i>' : ''}`,
     )}
-  </div>`;
+  </div>
+  ${card}`;
 }
 
 const option = ({ key, on, label, detail = '', disabled = false }) =>
@@ -291,8 +316,19 @@ export function makePanel(r, page, signedIn) {
   const cut =
     on.silences || on.fillers
       ? [
-          on.silences && count(quiet.list.length, 'silence', 'silences'),
-          on.fillers && count(ums.list.length, 'filler', 'fillers'),
+          // What will be cut: a kept one is not counted.
+          on.silences &&
+            count(
+              cuts.list.filter((q) => q.kind === 'silence').length,
+              'silence',
+              'silences',
+            ),
+          on.fillers &&
+            count(
+              cuts.list.filter((q) => q.kind === 'filler').length,
+              'filler',
+              'fillers',
+            ),
           `saves ${clock(cuts.saves)}`,
         ]
           .filter(Boolean)

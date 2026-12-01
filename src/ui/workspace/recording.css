@@ -766,3 +766,178 @@
 .recording > .progress {
   margin: 0 20px 12px;
 }
+
+/* ---- Practice mode: the Feedback tab ---- */
+.feedback {
+  display: grid;
+  gap: 12px;
+}
+.feedback-score {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.feedback-score > div {
+  display: grid;
+  min-width: 0;
+}
+.feedback-score b {
+  font-size: var(--t-read);
+  font-weight: 600;
+}
+.feedback-score small {
+  overflow: hidden;
+  color: var(--soft);
+  font-size: var(--t-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.feedback-ring {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+.feedback-ring circle {
+  fill: none;
+  stroke: var(--fill);
+  stroke-width: 4;
+}
+.feedback-ring circle.feedback-ring-met {
+  stroke: var(--ok);
+  stroke-linecap: round;
+}
+.feedback-checks,
+.feedback-chart,
+.feedback-totals {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.feedback-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--line);
+  font-size: var(--t-body);
+  line-height: 1.45;
+  color: var(--ink2);
+}
+.feedback-check:first-child {
+  border-top: 0;
+}
+.feedback-check > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.feedback-check .ts {
+  flex: none;
+  border: 0;
+}
+.feedback-chart {
+  padding: 9px 10px 8px;
+}
+.feedback-chart-head {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  color: var(--soft);
+  font-size: var(--t-label);
+}
+.feedback-chart svg {
+  display: block;
+  width: 100%;
+  height: 58px;
+}
+.feedback-chart-range {
+  fill: var(--okbg);
+}
+.feedback-chart-line {
+  fill: none;
+  stroke: var(--ev);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+.feedback-totals {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.feedback-totals > div {
+  display: grid;
+  gap: 1px;
+  padding: 8px 10px;
+}
+.feedback-totals > div + div {
+  border-left: 1px solid var(--line);
+}
+.feedback-totals b {
+  font-size: var(--t-read);
+  font-weight: 600;
+}
+.feedback-totals small {
+  color: var(--soft);
+  font-size: var(--t-label);
+}
+/* The primary action of the tab: ink, as the tokens name the primary button. */
+.btn.take-again {
+  width: 100%;
+  height: 36px;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--on);
+}
+.btn.take-again:hover {
+  background: color-mix(in srgb, var(--ink) 88%, var(--paper));
+}
+/* The checks' moments under the timeline. */
+.tl-checks {
+  position: relative;
+  height: 30px;
+  margin-top: -6px;
+}
+.tl-check {
+  position: absolute;
+  top: 0;
+  min-width: 8px;
+  max-width: 110px;
+  padding: 10px 0 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  font-size: var(--t-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.tl-check::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 2px;
+  height: 8px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--ok);
+}
+.tl-check.missed::before {
+  background: var(--warn);
+}
+.tl-check:hover {
+  color: var(--ink);
+}
+/* Near either end a name lines up with the tick instead of running off the timeline. */
+.tl-check.start {
+  transform: translateX(-4px);
+}
+.tl-check.start::before {
+  left: 4px;
+}
+.tl-check.end {
+  transform: translateX(calc(-100% + 4px));
+}
+.tl-check.end::before {
+  left: auto;
+  right: 3px;
+}

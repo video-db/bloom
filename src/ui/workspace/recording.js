@@ -11,16 +11,20 @@ import { summary } from './summary.js';
 import { timeline } from './timeline.js';
 import { playingRow, playingVersion, timed } from './versions.js';
 import { lanes, makePanel, silences, chosen, titlePreview } from './make.js';
+import { feedback, checkMoments } from './feedback.js';
 
-// What can be done with a recording, as tabs. Adding one is an entry here and its view.
+// What can be done with a recording, as tabs. Adding one is an entry here and its view;
+// `when` limits a tab to the recordings it is for.
 export const TABS = [
   { id: 'summary', label: 'Summary', view: summary },
   { id: 'transcript', label: 'Transcript', view: transcript },
   { id: 'marks', label: 'Marks', view: marks },
+  { id: 'feedback', label: 'Feedback', view: feedback, when: (r) => !!r.practice },
 ];
-const tabs = (current) =>
+const tabsFor = (r) => TABS.filter((t) => !t.when || t.when(r));
+const tabs = (r, current) =>
   /* HTML */ `<div class="tabs" role="tablist">
-    ${TABS.map(
+    ${tabsFor(r).map(
       (t) =>
         `<button role="tab" class="tab ${t.id === current ? 'on' : ''}" aria-selected="${t.id === current}" data-tab="${t.id}">${t.label}</button>`,
     ).join('')}
@@ -193,20 +197,22 @@ export function recording(s, id, tab, page) {
         ${makePanel(r, page, signedIn)}
       </div>
     </section>`;
-  const current = TABS.find((t) => t.id === tab) || TABS[0];
+  const current = tabsFor(r).find((t) => t.id === tab) || TABS[0];
   const version = playingVersion(r, page);
   return /* HTML */ `<section class="page recording">
     ${head(s, r, page)}${notices(r)}
     <div class="watch">
       <div class="watch-stage">
         <div class="watch-video">
-          ${player(version || r)}${timeline(timed(r, version))}${playingRow(r, page)}
+          ${player(version || r)}${timeline(timed(r, version))}${
+            current.id === 'feedback' && !version ? checkMoments(r) : ''
+          }${playingRow(r, page)}
         </div>
       </div>
       <aside class="watch-read" aria-label="Summary, transcript and marks">
-        ${tabs(current.id)}
+        ${tabs(r, current.id)}
         <div class="watch-text" data-scroll="read">
-          ${current.view(r, signedIn)}
+          ${current.view(r, signedIn, s)}
         </div>
       </aside>
     </div>

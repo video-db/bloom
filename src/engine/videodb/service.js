@@ -170,6 +170,7 @@ function createVideoDBService({
     ...createLive({
       account,
       read,
+      assertCurrent,
       ensureCollection: () => api.ensureCollection(),
     }),
     async signIn(apiKey) {

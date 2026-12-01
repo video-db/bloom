@@ -259,10 +259,15 @@ function createPractice(ctx, { service, recorder, clock = () => Date.now(), time
       if (heard >= 20) {
         try {
           const { model, format, maxTokens } = coach.REVIEW_MODEL;
-          const raw = await service.generateText(
-            coach.reviewPrompt({ goal: t.goal, segments: t.segments, length: seconds }),
-            { model, json: format === 'json', maxTokens },
-          );
+          const prompt = coach.reviewPrompt({ goal: t.goal, segments: t.segments, length: seconds });
+          const ask = (name) =>
+            service.generateText(prompt, { model: name, json: format === 'json', maxTokens, timeoutMs: 120000 });
+          // The larger model is not offered on every account (seen 1 Dec): the standard one then.
+          const raw = await ask(model).catch((error) => {
+            if (outOfCredit(error) || model === 'basic') throw error;
+            console.warn(`[practice] the review asked the standard model: ${safeError(error).code}`);
+            return ask('basic');
+          });
           review = coach.parseReview(raw);
         } catch (error) {
           console.warn(`[practice] the review did not finish: ${outOfCredit(error) ? 'credit' : safeError(error).code}`);

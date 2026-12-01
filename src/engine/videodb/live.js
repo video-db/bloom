@@ -2,7 +2,7 @@
 // the coach's text requests. A practice take records as a live session (Call.md's path), since
 // the recorder's managed recordings have no live streams; its file still reaches VideoDB after
 // Stop, sent by the recorder. Everything here runs on the signed-in account and is billed to it.
-const { ServiceError } = require('./errors');
+const { ServiceError, request } = require('./errors');
 
 const SOCKET_OPEN_MS = 15000;
 const TOKEN_SECONDS = 6 * 60 * 60;
@@ -39,7 +39,7 @@ function micStream(streams = []) {
   return found;
 }
 
-function createLive({ account, read, ensureCollection }) {
+function createLive({ account, read, assertCurrent, ensureCollection }) {
   async function collection(scope, collectionId) {
     if (scope.collection?.id === collectionId && scope.collection.createCaptureSession)
       return scope.collection;
@@ -138,18 +138,22 @@ function createLive({ account, read, ensureCollection }) {
     },
     closeSocket,
     // A text answer from VideoDB's model, billed to the account.
-    async generateText(prompt, { model = 'basic', json = true, maxTokens, temperature } = {}) {
+    // A review of a whole take can take longer than other requests: timeoutMs allows for it.
+    async generateText(prompt, { model = 'basic', json = true, maxTokens, temperature, timeoutMs = 30000 } = {}) {
       const scope = account();
       const collectionId = await ensureCollection();
       const coll = await collection(scope, collectionId);
       if (typeof coll?.generateText !== 'function')
         throw new ServiceError('unsupported', 'This VideoDB SDK cannot generate text.');
-      const out = await read(scope, () =>
-        coll.generateText(prompt, model, json ? 'json' : 'text', {
-          ...(maxTokens ? { maxTokens } : {}),
-          ...(temperature !== undefined ? { temperature } : {}),
-        }),
+      const out = await request(
+        () =>
+          coll.generateText(prompt, model, json ? 'json' : 'text', {
+            ...(maxTokens ? { maxTokens } : {}),
+            ...(temperature !== undefined ? { temperature } : {}),
+          }),
+        { timeoutMs },
       );
+      assertCurrent(scope);
       return out && typeof out === 'object' && !Array.isArray(out) && 'output' in out
         ? out.output
         : out;

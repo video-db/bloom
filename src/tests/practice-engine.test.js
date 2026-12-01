@@ -251,3 +251,36 @@ test('a practice take keeps its goal and feedback after a restart, but not feedb
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('the review falls back to the standard model when the larger one is not offered', async (t) => {
+  const { f, time, transcript, prompts } = practiceFixture({
+    review: { checks: [{ label: 'Under one minute', status: 'met', detail: 'Ended at 0:40.', quote: '', at: 40 }] },
+  });
+  t.after(() => f.engine.dispose());
+  const generate = f.service.generateText;
+  const asked = [];
+  f.service.generateText = async (prompt, options) => {
+    asked.push(options);
+    if (options.model === 'pro') throw new Error('VideoDB Error: Failed to generate text response');
+    // The standard model answers the review as the larger one would have.
+    return generate(prompt, { ...options, model: options.maxTokens === 2000 ? 'pro' : options.model });
+  };
+  await f.command('signIn', { key: 'synthetic-key' });
+  await f.command('setPractice', { on: true });
+  await f.command('setPracticeGoal', { text: 'Talk practice in under one minute' });
+  await f.command('start');
+  await time.advance(10);
+  const base = time.now() / 1000;
+  transcript.say(line('this is a practice take with enough words in it to be reviewed by the coach after the take has stopped today', base + 1, base + 9));
+  await time.advance(3000);
+  f.engine.command('stop');
+  await time.advance(5000);
+  await f.engine.whenIdle();
+  await time.advance(10);
+  assert.deepEqual(asked.slice(-2).map((o) => o.model), ['pro', 'basic']);
+  assert(asked.at(-1).timeoutMs >= 60000, 'a review may take longer than other requests');
+  assert(prompts.length);
+  const feedback = f.engine.getState().recordings[0].feedback;
+  assert.equal(feedback.status, 'ready');
+  assert.equal(feedback.checks[0].label, 'Under one minute');
+});

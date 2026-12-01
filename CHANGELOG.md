@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Practice mode: switch it on in the panel, write a goal (or pick a preset), and record. Tips appear beside the floating control, or in the panel (Settings ▸ Practice mode), only where the recording cannot see them; on a single display recorded whole they are held back and feedback comes afterwards. After Stop, a Feedback tab checks the take against the goal, with pace, filler words, length and each moment, and Record another take keeps the goal. Practice takes are transcribed while you speak, which uses more VideoDB credit.
+
 - The panel starts on the display chosen last time, after a restart too, whenever that display is connected; otherwise it starts on the first display as before.
 
 - Bloom is now **Record.md**. Everything is renamed: the app, its installers and update feed (`artifacts.videodb.io/record.md/`), its app ID (`io.videodb.recordmd`) and its data folder. Bloom 2.4.0 does not update itself into Record.md: install Record.md once, allow Screen Recording, Microphone and Camera again, and sign in. Recordings carry over: the account's "Bloom Recordings" collection is renamed "Record.md Recordings" on first sign-in.

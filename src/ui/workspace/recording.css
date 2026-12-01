@@ -1111,3 +1111,69 @@
 .watch.make .watch-video {
   width: min(100%, calc((100vh - 224px) * 16 / 9));
 }
+
+/* ---- Make without card borders: cards are set apart by fill and space, not hairlines ---- */
+.make-panel {
+  background: var(--paper);
+}
+.make-choices {
+  gap: 4px;
+}
+.make-choices > div:first-child {
+  margin-bottom: 8px;
+}
+.make-sec,
+.make-sec.open {
+  border: 0;
+  background: none;
+}
+.make-sec.open {
+  background: color-mix(in srgb, var(--fill) 55%, var(--paper));
+}
+.make-sec.open .sec-head {
+  border-bottom: 0;
+}
+.sec-head {
+  border-radius: 10px;
+}
+.sec-head:hover {
+  background: color-mix(in srgb, var(--fill) 55%, var(--paper));
+}
+.make-sec.open .sec-head:hover {
+  background: none;
+}
+.make-sec .opt-row {
+  border-top: 0;
+}
+.make-sec .opt-row:hover:not(:disabled) {
+  background: none;
+}
+.recipe,
+.title-style {
+  border-color: transparent;
+  background: var(--fill);
+}
+.make-sec.open .title-style {
+  background: var(--paper);
+}
+.recipe:hover,
+.title-style:hover {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--fill) 70%, var(--line2));
+}
+.recipe.on,
+.title-style.on {
+  background: var(--paper);
+}
+.make-length {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.make-length b {
+  font-size: var(--t-read);
+}
+.cut-card {
+  border: 0;
+  background: var(--fill);
+}

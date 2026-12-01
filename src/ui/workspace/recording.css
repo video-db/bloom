@@ -1118,6 +1118,9 @@
 }
 .make-choices {
   gap: 4px;
+  /* Sections clip their corners, which would let the grid squeeze them; they keep
+     their height and the column scrolls instead. */
+  grid-auto-rows: max-content;
 }
 .make-choices > div:first-child {
   margin-bottom: 8px;
@@ -1176,4 +1179,206 @@
 .cut-card {
   border: 0;
   background: var(--fill);
+}
+
+/* ---- Make: how subtitles and the recording look ---- */
+/* Caption styles as small pictures. Colours are the video's, not the window's. */
+.cap-styles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 0 10px 4px;
+}
+.cap-style {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--paper);
+  overflow: hidden;
+  text-align: left;
+}
+.cap-style.on {
+  border-color: color-mix(in srgb, var(--brand) 78%, #000);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 78%, #000);
+}
+.cap-style:focus-visible {
+  outline: 2px solid var(--ev);
+  outline-offset: 2px;
+}
+.cap-frame {
+  position: relative;
+  display: grid;
+  place-items: end center;
+  aspect-ratio: 16 / 8;
+  padding-bottom: 12%;
+  background: linear-gradient(160deg, #3a3f4f, #1f2330);
+  font-size: 10px;
+}
+.cap-style .cap.pop {
+  align-self: center;
+  font-size: 15px;
+}
+.cap-name {
+  display: grid;
+  gap: 0;
+  padding: 4px 7px;
+  font-size: var(--t-caption);
+  color: var(--ink);
+}
+/* One caption, in a style: --mark is the highlight colour. */
+.cap {
+  color: #fff;
+  font-weight: 700;
+  white-space: nowrap;
+  text-shadow:
+    0 0 2px #000,
+    0 0 2px #000;
+}
+.cap.boxed {
+  padding: 0.15em 0.5em;
+  border-radius: 0.2em;
+  background: rgba(0, 0, 0, 0.75);
+  font-weight: 500;
+  text-shadow: none;
+}
+.cap.karaoke .w,
+.cap.pop .w,
+.cap.supersize .w {
+  color: var(--mark);
+}
+.cap.highlight .w {
+  padding: 0 0.2em;
+  border-radius: 0.2em;
+  background: var(--mark);
+  text-shadow: none;
+}
+.cap.pop {
+  font-weight: 900;
+  text-transform: uppercase;
+  -webkit-text-stroke: 0.12em #000;
+  paint-order: stroke fill;
+}
+.cap.supersize .w {
+  font-size: 1.35em;
+}
+.swatches {
+  display: flex;
+  gap: 6px;
+}
+.swatch {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+.swatch.on {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 3.5px color-mix(in srgb, var(--brand) 78%, #000);
+}
+.swatch:focus-visible {
+  outline: 2px solid var(--ev);
+  outline-offset: 3px;
+}
+.look-row {
+  padding-left: 10px;
+}
+.look-row > span:first-child {
+  display: grid;
+}
+.look-row b {
+  font-weight: 500;
+  font-size: var(--t-body);
+}
+.look-buttons {
+  display: flex;
+  gap: 6px;
+}
+.look-buttons .btn {
+  height: 26px;
+  padding: 0 9px;
+  font-size: var(--t-label);
+}
+.make-sec .opt-line {
+  padding-left: 10px;
+}
+/* The player in Make: the frame's background, and subtitles while paused. */
+.player.framed {
+  background: var(--backdrop);
+}
+.player {
+  container-type: inline-size;
+}
+.cap-preview {
+  position: absolute;
+  inset: auto 0 9%;
+  display: none;
+  justify-content: center;
+  font-size: 3.1cqw;
+  pointer-events: none;
+}
+.player:not(.playing) .cap-preview {
+  display: flex;
+}
+.cap-preview.size-S {
+  font-size: 2.4cqw;
+}
+.cap-preview.size-L {
+  font-size: 4cqw;
+}
+.cap-preview.top {
+  inset: 7% 0 auto;
+}
+.cap-preview.middle {
+  inset: 50% 0 auto;
+  transform: translateY(-50%);
+}
+.cap-preview .cap.pop {
+  font-size: 1.6em;
+}
+/* Drawing a crop: the frame with its handles; outside it is dimmed. */
+.crop-edit {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  cursor: default;
+}
+.crop-box {
+  position: absolute;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 100vmax rgba(10, 10, 14, 0.55);
+  cursor: move;
+  touch-action: none;
+}
+.crop-handle {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: #fff;
+}
+.crop-handle.nw {
+  left: -7px;
+  top: -7px;
+  cursor: nwse-resize;
+}
+.crop-handle.ne {
+  right: -7px;
+  top: -7px;
+  cursor: nesw-resize;
+}
+.crop-handle.sw {
+  left: -7px;
+  bottom: -7px;
+  cursor: nesw-resize;
+}
+.crop-handle.se {
+  right: -7px;
+  bottom: -7px;
+  cursor: nwse-resize;
 }

@@ -36,6 +36,7 @@ const SHAPES = {
   cut: '<circle cx="6.5" cy="17.5" r="2.8"/><circle cx="17.5" cy="17.5" r="2.8"/><path d="M8.6 15.6L18 4M15.4 15.6L6 4"/>',
   captions:
     '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10.2 10.2a2.4 2.4 0 1 0 0 3.6M16.7 10.2a2.4 2.4 0 1 0 0 3.6"/>',
+  look: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><rect x="7" y="8" width="10" height="8" rx="1"/>',
   text: '<path d="M5 6.5V4.5h14v2M12 4.5v15M9 19.5h6"/>',
   private:
     '<path d="M3 3l18 18"/><path d="M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-3.2 3.7M6.6 7.6C4.4 9.1 3 12 3 12s4 6 9 6a9 9 0 0 0 3.9-.9"/>',

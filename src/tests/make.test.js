@@ -567,7 +567,12 @@ test('a recipe names its version, and an unknown recipe is refused', async (t) =
 
 test('the Make panel starts from a recipe and says when it has been changed', async () => {
   const { RECIPES, edited, makePanel } = await import('../ui/workspace/make.js');
+  const { freshCaption, freshLook } = await import(
+    '../ui/workspace/make-look.js'
+  );
   const page = {
+    caption: freshCaption(),
+    look: freshLook(),
     recipe: 'walkthrough',
     open: 'cut',
     choices: { ...RECIPES.walkthrough.choices },
@@ -590,7 +595,8 @@ test('the Make panel starts from a recipe and says when it has been changed', as
   assert.match(html, /data-section="cut"\s+aria-expanded="true"/);
   assert.match(html, /1 silence · saves 0:02/);
   // Closed sections still say what they will do.
-  assert.match(html, /<b>Captions<\/b><span class="caption">On</);
+  assert.match(html, /<b>Captions<\/b><span class="caption">Clean · bottom</);
+  assert.match(html, /<b>Look<\/b><span class="caption">Off</);
   assert.match(html, /<b>Text<\/b><span class="caption">Title</);
   assert.doesNotMatch(html, /data-choice="title"/, 'Text is closed');
   page.choices.subtitles = false;
@@ -679,7 +685,12 @@ test('the plan cuts filler sounds too, and a moment cut twice is one cut', () =>
 
 test('the Cut section counts fillers and offers Tight only when it finds more', async () => {
   const { makePanel, cutsFor } = await import('../ui/workspace/make.js');
+  const { freshCaption, freshLook } = await import(
+    '../ui/workspace/make-look.js'
+  );
   const page = {
+    caption: freshCaption(),
+    look: freshLook(),
     recipe: 'walkthrough',
     open: 'cut',
     strength: 'natural',
@@ -775,4 +786,110 @@ test('a cut the person keeps stays in the version', async (t) => {
   );
   await f.command('makeVersion', { id, ...all, keep: ['2'] });
   assert.equal(f.calls.filter(([n]) => n === 'makeVersion').length, 1);
+});
+
+test('caption styles and the look become VideoDB editor settings', async () => {
+  const SDK = require('videodb-capture');
+  let made;
+  const editor = {
+    ...SDK,
+    EditorTimeline: class extends SDK.EditorTimeline {
+      async generateStream() {
+        made = this.toJSON().timeline;
+        return 'https://stream.example/v.m3u8';
+      }
+    },
+  };
+  const editing = createEditing({
+    account: () => ({ conn: {} }),
+    assertCurrent: () => {},
+    editor,
+  });
+  const warn = console.warn;
+  console.warn = () => {}; // the SDK's note about indexed videos
+  try {
+    await editing.makeVersion({
+      videoId: 'm-1',
+      ranges: [{ start: 0, end: 10 }],
+      subtitles: true,
+      title: 'Hello',
+      titleStyle: 'card',
+      endText: '',
+      captions: { style: 'pop', size: 'L', position: 'middle', colour: 'blue' },
+      look: {
+        frame: true,
+        padding: 'L',
+        background: 'cream',
+        crop: { top: 0.1, right: 0, bottom: 0.1, left: 0.2 },
+        colour: 'mono',
+      },
+    });
+  } finally {
+    console.warn = warn;
+  }
+  const [video, said, titles] = made.tracks;
+  const clip = video.clips[0].clip;
+  assert.equal(made.background, '#F2EFE9', 'the frame’s backdrop');
+  assert.equal(clip.scale, 0.8);
+  assert.equal(clip.filter, 'greyscale');
+  assert.equal(clip.fit, 'contain', 'a crop is shown whole');
+  assert.deepEqual(clip.asset.crop, { top: 0.1, right: 0, bottom: 0.1, left: 0.2 });
+  const caption = said.clips[0].clip.asset;
+  assert.equal(caption.animation, 'impact');
+  assert.equal(caption.font.font_size, Math.round(72 * 1.6));
+  assert.equal(caption.position.alignment, 'middle_center');
+  assert.equal(caption.secondary_color, '&H00FF8D4D', 'blue as &HAABBGGRR');
+  assert.ok(Number.isInteger(caption.border.outline), 'VideoDB refuses 1.5');
+  // An opening card on a light backdrop has dark words.
+  assert.equal(titles.clips[0].clip.asset.font.color, '#17171C');
+});
+
+test('a crop must leave at least a tenth of the picture', async (t) => {
+  const f = await recorded(t);
+  const id = f.record().id;
+  const asked = () => f.calls.filter(([n]) => n === 'makeVersion').length;
+  await f.command('makeVersion', {
+    id,
+    ...all,
+    crop: { top: 0.5, right: 0, bottom: 0.45, left: 0 },
+  });
+  assert.equal(asked(), 0);
+  await f.command('makeVersion', { id, ...all, background: 'gold' });
+  assert.equal(asked(), 0);
+  await f.command('makeVersion', {
+    id,
+    ...all,
+    captionStyle: 'karaoke',
+    frame: true,
+    crop: { top: 0.1, right: 0.1, bottom: 0.1, left: 0.1 },
+  });
+  assert.equal(asked(), 1);
+});
+
+test('the player shows the look the version will have', async () => {
+  const { playerLook, lookSummary, captionPreview, freshLook, freshCaption } =
+    await import('../ui/workspace/make-look.js');
+  const page = { look: freshLook(), caption: freshCaption(), cropping: null };
+  assert.equal(lookSummary(page.look), 'Off');
+  page.look = {
+    frame: true,
+    padding: 'M',
+    background: 'navy',
+    crop: { top: 0.1, right: 0, bottom: 0, left: 0.25 },
+    colour: 'contrast',
+  };
+  assert.equal(lookSummary(page.look), 'Framed · Navy · Cropped · Contrast');
+  const look = playerLook(page);
+  assert.equal(look.cls, 'framed');
+  assert.match(look.player, /--backdrop:#1e3a5f/);
+  assert.match(look.video, /object-view-box:inset\(10\.00% 0\.00% 0\.00% 25\.00%\)/);
+  assert.match(look.video, /scale\(0\.86\)/);
+  // While the crop is drawn the whole picture shows.
+  assert.equal(playerLook({ ...page, cropping: page.look.crop }).video, '');
+  page.caption.style = 'pop';
+  assert.match(
+    captionPreview({ transcript: 'One two three four' }, page, true),
+    /<span class="w">three<\/span>/,
+  );
+  assert.equal(captionPreview({}, page, false), '');
 });

@@ -10,7 +10,8 @@ import { transcript } from './transcript.js';
 import { summary } from './summary.js';
 import { timeline } from './timeline.js';
 import { playingRow, playingVersion, timed } from './versions.js';
-import { lanes, makePanel, cutsFor, titlePreview } from './make.js';
+import { lanes, makePanel, cutsFor, chosen, titlePreview } from './make.js';
+import { playerLook, captionPreview, cropEditor } from './make-look.js';
 import { feedback, checkMoments } from './feedback.js';
 
 // What can be done with a recording, as tabs. Adding one is an entry here and its view;
@@ -137,14 +138,15 @@ function marks(r) {
 
 // The video with its own playbar: play, the time, speed and full screen.
 // playing: { streamUrl, duration } of the original or of a version. over: markup drawn
-// on top of the picture (Make's title preview).
-const player = (playing, over = '') =>
+// on top of the picture (Make's previews). look: Make's frame, crop and colour.
+const player = (playing, over = '', look = {}) =>
   playing.streamUrl
-    ? /* HTML */ `<div class="player">
+    ? /* HTML */ `<div class="player ${look.cls || ''}" style="${look.player || ''}">
           <video
             preload="metadata"
             data-player
             aria-label="Recorded video"
+            style="${look.video || ''}"
           ></video>
           ${over}
           <div class="player-bar">
@@ -200,7 +202,13 @@ export function recording(s, id, tab, page) {
       <div class="watch make">
         <div class="watch-stage">
           <div class="watch-video">
-            ${player(r, titlePreview(r, page))}${timeline(r, {
+            ${player(
+              r,
+              titlePreview(r, page) +
+                captionPreview(r, page, chosen(r, page).subtitles) +
+                cropEditor(page),
+              playerLook(page),
+            )}${timeline(r, {
               cuts: cutsFor(r, page).list,
             })}${lanes(r, page)}
           </div>

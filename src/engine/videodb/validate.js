@@ -2,6 +2,16 @@ const text = (value, limit) =>
   typeof value === 'string' && value.length <= limit;
 const id = (value) => text(value, 180) && value.length > 0;
 const none = (args) => Object.keys(args).length === 0;
+// A crop: how much to take off each side, as parts of the frame, leaving at least a tenth.
+const crop = (c) =>
+  c !== null &&
+  typeof c === 'object' &&
+  ['top', 'right', 'bottom', 'left'].every(
+    (side) => Number.isFinite(c[side]) && c[side] >= 0 && c[side] < 0.9,
+  ) &&
+  c.left + c.right <= 0.9 &&
+  c.top + c.bottom <= 0.9;
+
 const commandArgs = {
   signIn: (a) => text(a.key, 4096) && !!a.key.trim(),
   signInWithBrowser: none,
@@ -77,6 +87,26 @@ const commandArgs = {
     (a.end === undefined || typeof a.end === 'boolean') &&
     (a.fillers === undefined || typeof a.fillers === 'boolean') &&
     (a.strength === undefined || ['natural', 'tight'].includes(a.strength)) &&
+    (a.captionStyle === undefined ||
+      ['clean', 'boxed', 'karaoke', 'highlight', 'pop', 'supersize'].includes(
+        a.captionStyle,
+      )) &&
+    (a.captionSize === undefined || ['S', 'M', 'L'].includes(a.captionSize)) &&
+    (a.captionPosition === undefined ||
+      ['top', 'middle', 'bottom'].includes(a.captionPosition)) &&
+    (a.highlight === undefined ||
+      ['yellow', 'orange', 'green', 'blue', 'pink', 'white'].includes(
+        a.highlight,
+      )) &&
+    (a.frame === undefined || typeof a.frame === 'boolean') &&
+    (a.padding === undefined || ['S', 'M', 'L'].includes(a.padding)) &&
+    (a.background === undefined ||
+      ['graphite', 'cream', 'navy', 'plum', 'ember', 'white'].includes(
+        a.background,
+      )) &&
+    (a.colour === undefined ||
+      ['none', 'brighter', 'contrast', 'mono'].includes(a.colour)) &&
+    (a.crop === undefined || crop(a.crop)) &&
     (a.keep === undefined ||
       (Array.isArray(a.keep) &&
         a.keep.length <= 400 &&

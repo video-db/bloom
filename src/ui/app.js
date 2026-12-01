@@ -8,6 +8,7 @@ import { coachCard } from './control/coach.js';
 import { mountCamera } from './camera/bubble.js';
 import { releasePlayer, mountPlayer } from './workspace/player.js';
 import { playable } from './workspace/versions.js';
+import { freshCaption, freshLook } from './workspace/make-look.js';
 import { bindActions } from './actions.js';
 
 // Which system draws the windows: Windows and Linux get small adjustments (shared/platform.css).
@@ -39,6 +40,9 @@ const freshPage = () => ({
   strength: 'natural', // which silences are cut: 'natural' (0.8 s) or 'tight' (0.5 s)
   kept: [], // where the cuts the person chose to keep start
   selected: null, // the cut whose card is open
+  caption: freshCaption(), // how subtitles look
+  look: freshLook(), // the frame, crop and colour
+  cropping: null, // the crop being drawn, until Done
   choices: {
     silences: true,
     fillers: true,

@@ -518,7 +518,8 @@ fs.mkdirSync(evidence, { recursive: true });
         );
     assert.deepEqual(await sections(), [
       ['Cut 2 silences · saves 0:06', 'true'],
-      ['Captions On', 'false'],
+      ['Captions Clean · bottom', 'false'],
+      ['Look Off', 'false'],
       ['Text Title · Chapters', 'false'],
     ]);
     const options = () =>
@@ -585,6 +586,7 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.deepEqual(await sections(), [
       ['Cut 2 silences · saves 0:06', 'true'],
       ['Captions Off', 'false'],
+      ['Look Off', 'false'],
       ['Text Off', 'false'],
     ]);
     await main.getByRole('button', { name: /^Walkthrough/ }).click();
@@ -598,6 +600,21 @@ fs.mkdirSync(evidence, { recursive: true });
       /Walkthrough · edited/,
     );
     await main.getByRole('checkbox', { name: /Subtitles/ }).click();
+    // Six caption styles; the four that mark the word being said have a colour.
+    assert.equal(await main.locator('.cap-style').count(), 6);
+    assert.equal(await main.locator('[data-highlight]').count(), 0);
+    await main.locator('[data-caption-style="karaoke"]').click();
+    await main.locator('[data-caption-position="top"]').click();
+    await main.locator('[data-highlight="green"]').click();
+    assert.match(
+      await main.locator('.sec-head', { hasText: 'Captions' }).innerText(),
+      /Karaoke · top/,
+    );
+    // While paused the player shows the first words in that style, at the top.
+    assert.equal(await main.locator('.cap-preview.top .cap.karaoke').count(), 1);
+    await main.screenshot({
+      path: path.join(evidence, `${theme}-make-captions.png`),
+    });
     await main.getByRole('button', { name: /^Text/ }).click();
     assert.deepEqual(await options(), [
       ['✓ Title', 'true'],
@@ -657,6 +674,33 @@ fs.mkdirSync(evidence, { recursive: true });
     await main.screenshot({
       path: path.join(evidence, `${theme}-make-titles.png`),
     });
+    // Look: a frame on a background, a crop drawn on the video, and a colour.
+    await main.getByRole('button', { name: /^Look/ }).click();
+    await main.getByRole('checkbox', { name: /Frame/ }).click();
+    await main.getByRole('button', { name: 'Navy' }).click();
+    assert.equal(await main.locator('.player.framed').count(), 1);
+    await main.getByRole('button', { name: 'Crop…' }).click();
+    const handle = await main.locator('.crop-handle.se').boundingBox();
+    await main.mouse.move(handle.x + 6, handle.y + 6);
+    await main.mouse.down();
+    await main.mouse.move(handle.x - 60, handle.y - 30, { steps: 4 });
+    await main.mouse.up();
+    await main.screenshot({
+      path: path.join(evidence, `${theme}-make-crop.png`),
+    });
+    await main.getByRole('button', { name: 'Done' }).click();
+    await main.locator('[data-colour="mono"]').click();
+    assert.match(
+      await main.locator('.sec-head', { hasText: 'Look' }).innerText(),
+      /Framed · Navy · Cropped · Mono/,
+    );
+    assert.match(
+      await main.locator('[data-player]').getAttribute('style'),
+      /object-view-box: ?inset/,
+    );
+    await main.screenshot({
+      path: path.join(evidence, `${theme}-make-look.png`),
+    });
     await main.getByRole('button', { name: 'Make video' }).click();
     // The version is made: back in Watch with it playing, the original one click away.
     await main
@@ -683,6 +727,19 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.equal(asked.titleStyle, 'card');
     assert.equal(asked.endText, 'Thanks for watching');
     assert.equal(asked.subtitles, true);
+    assert.deepEqual(asked.captions, {
+      style: 'karaoke',
+      size: 'M',
+      position: 'top',
+      colour: 'green',
+    });
+    assert.equal(asked.look.frame, true);
+    assert.equal(asked.look.background, 'navy');
+    assert.equal(asked.look.colour, 'mono');
+    assert.ok(
+      asked.look.crop.right > 0.1 && asked.look.crop.bottom > 0.1,
+      'the drawn crop',
+    );
     assert.equal(asked.ranges.length, 2);
     assert.match(
       await main.locator('[data-player-time]').innerText(),

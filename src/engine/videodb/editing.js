@@ -11,6 +11,102 @@ const { CARD_SECONDS } = require('./make');
 const TITLE_SECONDS = 2.5; // a title over the first seconds of the recording
 const THIRD_SECONDS = 4; // a small label in the corner
 const INK = '#17171C'; // what a card's words sit on
+// The colours a person can choose, by name: the window offers the same names.
+const HIGHLIGHTS = {
+  yellow: '#FFD400',
+  orange: '#FF6A2B',
+  green: '#38C172',
+  blue: '#4D8DFF',
+  pink: '#FF5FA2',
+  white: '#FFFFFF',
+};
+const BACKDROPS = {
+  graphite: '#2B2F3A',
+  cream: '#F2EFE9',
+  navy: '#1E3A5F',
+  plum: '#5B3B8C',
+  ember: '#C43400',
+  white: '#FFFFFF',
+};
+const LIGHT = new Set(['cream', 'white']); // backdrops that need dark words on a card
+const PADDING = { S: 0.92, M: 0.86, L: 0.8 }; // how much of the frame the recording keeps
+const FILTERS = { brighter: 'boost', contrast: 'contrast', mono: 'greyscale' };
+const CAPTION_SIZE = { S: 44, M: 56, L: 72 }; // set by test renders at 1280×720
+const ALIGN = {
+  top: 'top_center',
+  middle: 'middle_center',
+  bottom: 'bottom_center',
+};
+// Captions take colours as &HAABBGGRR.
+const ass = (hex, alpha = '00') =>
+  `&H${alpha}${hex.slice(5, 7)}${hex.slice(3, 5)}${hex.slice(1, 3)}`.toUpperCase();
+const BLACK = '&H00000000';
+const WHITE = '&H00FFFFFF';
+
+// A caption style, as VideoDB's caption settings. Each was rendered on 1 Dec.
+// captions: { style, size, position, colour } -> CaptionAsset options.
+function captionLook(editor, { style, size, position, colour }) {
+  const { FontStyling, BorderAndShadow, Positioning } = editor;
+  const mark = ass(HIGHLIGHTS[colour] || HIGHLIGHTS.yellow);
+  const points = CAPTION_SIZE[size] || CAPTION_SIZE.M;
+  const font = (scale = 1, bold = true) =>
+    new FontStyling({ size: Math.round(points * scale), bold });
+  const outline = (width) =>
+    new BorderAndShadow({
+      style: 'outline_and_shadow',
+      outline: width, // whole numbers only: VideoDB refuses 1.5
+      outlineColor: BLACK,
+      shadow: 1,
+    });
+  const placed = new Positioning({
+    alignment: ALIGN[position] || ALIGN.bottom,
+    marginV: 40,
+  });
+  const looks = {
+    clean: { font: font(), primaryColor: WHITE, border: outline(2) },
+    boxed: {
+      font: font(0.9, false),
+      primaryColor: WHITE,
+      backColor: '&H33000000',
+      border: new BorderAndShadow({
+        style: 'opaque_box',
+        outline: 8,
+        outlineColor: '&H33000000',
+        shadow: 0,
+      }),
+    },
+    // Karaoke fills each word in the highlight colour as it is said.
+    karaoke: {
+      animation: 'karaoke',
+      font: font(),
+      primaryColor: mark,
+      secondaryColor: WHITE,
+      border: outline(2),
+    },
+    highlight: {
+      animation: 'box_highlight',
+      font: font(),
+      primaryColor: WHITE,
+      secondaryColor: mark,
+      border: outline(2),
+    },
+    pop: {
+      animation: 'impact',
+      font: font(1.6),
+      primaryColor: WHITE,
+      secondaryColor: mark,
+      border: outline(3),
+    },
+    supersize: {
+      animation: 'supersize',
+      font: font(),
+      primaryColor: WHITE,
+      secondaryColor: mark,
+      border: outline(2),
+    },
+  };
+  return { ...(looks[style] || looks.clean), position: placed };
+}
 const MAX_RANGES = 400; // more cuts than this is not a recording Record.md should be editing
 
 function createEditing({ account, assertCurrent, editor }) {
@@ -18,7 +114,10 @@ function createEditing({ account, assertCurrent, editor }) {
     // ranges: [{ start, end }] of the original, in order. subtitles: boolean.
     // title: the title's words, or '' for none. titleStyle: 'over' the first seconds,
     // an opening 'card' before the recording, or a lower 'third' in the corner.
-    // endText: words for a card after the recording, or ''. -> { streamUrl, playerUrl }
+    // endText: words for a card after the recording, or ''. captions: { style, size,
+    // position, colour } or undefined for the plain style. look: { frame, padding,
+    // background, crop: { top, right, bottom, left } as parts of the frame, colour }.
+    // -> { streamUrl, playerUrl }
     async makeVersion({
       videoId,
       ranges,
@@ -26,6 +125,8 @@ function createEditing({ account, assertCurrent, editor }) {
       title,
       titleStyle = 'over',
       endText = '',
+      captions,
+      look = {},
     }) {
       if (!editor?.EditorTimeline)
         throw new ServiceError(
@@ -62,10 +163,22 @@ function createEditing({ account, assertCurrent, editor }) {
         Position,
         Offset,
       } = editor;
+      const { Crop } = editor;
       const timeline = new EditorTimeline(scope.conn);
+      const backdrop = look.frame
+        ? BACKDROPS[look.background] || BACKDROPS.graphite
+        : null;
+      const crop =
+        look.crop &&
+        ['top', 'right', 'bottom', 'left'].some((side) => look.crop[side] > 0)
+          ? new Crop(look.crop)
+          : null;
+      // A framed or cropped recording sits on the backdrop; cards keep their ink.
+      if (backdrop) timeline.background = backdrop;
       // An opening card comes before the recording, so everything else starts after it.
       const lead = title && titleStyle === 'card' ? CARD_SECONDS : 0;
-      if (lead || endText) timeline.background = INK;
+      if ((lead || endText) && !backdrop) timeline.background = INK;
+      const cardInk = backdrop && LIGHT.has(look.background) ? INK : '#FFFFFF';
       const video = new Track();
       let at = 0;
       for (const range of ranges) {
@@ -76,8 +189,16 @@ function createEditing({ account, assertCurrent, editor }) {
         video.addClip(
           Number((lead + at).toFixed(2)),
           new Clip({
-            asset: new EditorVideoAsset({ id: videoId, start: range.start }),
+            asset: new EditorVideoAsset({
+              id: videoId,
+              start: range.start,
+              ...(crop ? { crop } : {}),
+            }),
             duration,
+            // A crop is shown whole, on the backdrop; a frame leaves a margin round it.
+            ...(crop ? { fit: 'contain' } : {}),
+            ...(backdrop ? { scale: PADDING[look.padding] || PADDING.M } : {}),
+            ...(FILTERS[look.colour] ? { filter: FILTERS[look.colour] } : {}),
           }),
         );
         at += duration;
@@ -85,20 +206,23 @@ function createEditing({ account, assertCurrent, editor }) {
       timeline.addTrack(video);
       const total = Number(at.toFixed(2));
       if (subtitles) {
-        const captions = new Track();
-        captions.addClip(
+        const said = new Track();
+        said.addClip(
           lead,
           new Clip({
-            asset: new CaptionAsset({ src: 'auto' }),
+            asset: new CaptionAsset({
+              src: 'auto',
+              ...(captions ? captionLook(editor, captions) : {}),
+            }),
             duration: total,
           }),
         );
-        timeline.addTrack(captions);
+        timeline.addTrack(said);
       }
       const words = (text, size, boxed) =>
         new EditorTextAsset({
           text,
-          font: new Font({ size, color: '#FFFFFF' }),
+          font: new Font({ size, color: boxed ? '#FFFFFF' : cardInk }),
           ...(boxed
             ? { background: new Background({ color: INK, opacity: 0.85 }) }
             : {}),

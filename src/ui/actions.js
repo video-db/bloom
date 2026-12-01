@@ -10,6 +10,7 @@ import {
 } from './workspace/dialogs.js';
 import { chosen, RECIPES } from './workspace/make.js';
 import { PRESETS } from './panel/practice.js';
+import { bindCropDrag } from './workspace/crop-drag.js';
 
 // state: () => latest app state. browse: how Recordings is looked at. go: change view.
 // render(force): redraw this window.
@@ -20,6 +21,7 @@ export function bindActions(
   const openRecord = () =>
     state()?.recordings.find((r) => r.id === activeId()) || null;
   bindCollectionActions(root, { state, go });
+  bindCropDrag(root, { page, render });
   root.addEventListener('click', async (event) => {
     const target = event.target.closest('button');
     if (!target || target.disabled) return;
@@ -131,6 +133,50 @@ export function bindActions(
     }
     if (target.dataset.playFrom !== undefined)
       playFrom(Number(target.dataset.playFrom));
+    // How subtitles look.
+    for (const [attr, key] of [
+      ['captionStyle', 'style'],
+      ['captionSize', 'size'],
+      ['captionPosition', 'position'],
+      ['highlight', 'colour'],
+    ])
+      if (target.dataset[attr]) {
+        page.caption[key] = target.dataset[attr];
+        render(true);
+      }
+    // How the recording looks: frame, crop and colour.
+    if (target.dataset.lookFrame !== undefined) {
+      page.look.frame = !page.look.frame;
+      render(true);
+    }
+    for (const [attr, key] of [
+      ['padding', 'padding'],
+      ['backdrop', 'background'],
+      ['colour', 'colour'],
+    ])
+      if (target.dataset[attr]) {
+        page.look[key] = target.dataset[attr];
+        render(true);
+      }
+    if (target.dataset.crop) {
+      const step = target.dataset.crop;
+      const none = { top: 0, right: 0, bottom: 0, left: 0 };
+      if (step === 'start')
+        page.cropping = page.look.crop || {
+          top: 0.1,
+          right: 0.1,
+          bottom: 0.1,
+          left: 0.1,
+        };
+      if (step === 'reset') page.cropping = none;
+      if (step === 'done') {
+        const c = page.cropping;
+        page.look.crop = Object.values(c).some((part) => part > 0) ? c : null;
+        page.cropping = null;
+      }
+      if (step === 'remove') page.look.crop = null;
+      render(true);
+    }
     if (target.dataset.strength) {
       page.strength = target.dataset.strength;
       render(true);
@@ -156,6 +202,15 @@ export function bindActions(
           fillers: on.fillers,
           strength: on.strength,
           keep: page.kept,
+          captionStyle: page.caption.style,
+          captionSize: page.caption.size,
+          captionPosition: page.caption.position,
+          highlight: page.caption.colour,
+          frame: page.look.frame,
+          padding: page.look.padding,
+          background: page.look.background,
+          colour: page.look.colour,
+          ...(page.look.crop ? { crop: page.look.crop } : {}),
           subtitles: on.subtitles,
           title: on.title,
           chapters: on.chapters,

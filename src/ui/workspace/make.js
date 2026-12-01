@@ -6,6 +6,12 @@ import { esc, clock } from '../shared/dom.js';
 import { icon } from '../shared/icons.js';
 import { withoutTranscript } from './transcript.js';
 import { versionsNote } from './versions.js';
+import {
+  captionChoices,
+  captionSummary,
+  lookChoices,
+  lookSummary,
+} from './make-look.js';
 
 // How long each title shows; the engine's editing.js and make.js agree.
 const TITLE_SECONDS = 2.5; // over the first seconds
@@ -399,14 +405,15 @@ export function makePanel(r, page, signedIn) {
         page,
         'captions',
         'Captions',
-        on.subtitles ? 'On' : 'Off',
-        option({
+        captionSummary(page, on.subtitles),
+        `${option({
           key: 'subtitles',
           on: on.subtitles,
           label: 'Subtitles',
           detail: 'from what was said',
-        }),
+        })}${on.subtitles ? captionChoices(page) : ''}`,
       )}
+      ${section(page, 'look', 'Look', lookSummary(page.look), lookChoices(page))}
       ${section(
         page,
         'text',

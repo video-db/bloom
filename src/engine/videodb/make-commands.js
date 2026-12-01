@@ -17,7 +17,9 @@ function createMakeCommands(ctx, service) {
   };
   // recipe: where the choices started, which names the version. choices: silences,
   // fillers, subtitles, title, chapters, end (each on or off); strength: 'natural' or
-  // 'tight' silences; keep: where the cuts the person kept start. text: the title's
+  // 'tight' silences; keep: where the cuts the person kept start. captionStyle,
+  // captionSize, captionPosition, highlight: how subtitles look. frame, padding,
+  // background, crop, colour: how the recording looks. text: the title's
   // words; titleStyle: 'over' | 'card' | 'third'; endText: the end card's words.
   async function makeVersion({
     id,
@@ -26,6 +28,15 @@ function createMakeCommands(ctx, service) {
     fillers = false,
     strength = 'natural',
     keep = [],
+    captionStyle = 'clean',
+    captionSize = 'M',
+    captionPosition = 'bottom',
+    highlight = 'yellow',
+    frame = false,
+    padding = 'M',
+    background = 'graphite',
+    crop,
+    colour = 'none',
     subtitles,
     title,
     chapters,
@@ -74,6 +85,13 @@ function createMakeCommands(ctx, service) {
         title: title ? (text ?? record.title).trim().slice(0, 80) : '',
         titleStyle,
         endText: closing,
+        captions: {
+          style: captionStyle,
+          size: captionSize,
+          position: captionPosition,
+          colour: highlight,
+        },
+        look: { frame, padding, background, crop, colour },
       });
     } catch (error) {
       // Said once, on the page it happened on. When VideoDB may have got the request,

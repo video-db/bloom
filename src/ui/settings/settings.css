@@ -91,3 +91,13 @@
 .set .srow > .btn {
   flex: none;
 }
+/* A link in a row's place for a control: Practice mode's "Credit use". */
+.set .srow > .set-link {
+  flex: none;
+  white-space: nowrap;
+  color: var(--ev);
+  font-size: var(--t-label);
+}
+.set .srow > .set-link:hover {
+  color: var(--ink);
+}

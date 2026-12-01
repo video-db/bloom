@@ -67,6 +67,28 @@ const recording = (s) =>
       )}
     </div>`;
 
+// Practice mode: where live tips appear, and what live transcription costs. The switch
+// itself is in the tray panel, per recording. Only with an engine that has Practice mode.
+const practice = (s) =>
+  s.practice
+    ? /* HTML */ `<h2>Practice mode</h2>
+        <div class="card">
+          ${row(
+            'Show tips',
+            'Where live tips appear when Practice mode is on for a recording. Only you see them.',
+            choice(s, 'practiceTips', 'Show tips', [
+              ['control', 'Beside the controls'],
+              ['panel', 'In the panel'],
+            ]),
+          )}
+          ${row(
+            'Live transcription uses more credit',
+            'Practice recordings are transcribed while you speak, so tips can follow what you say. Other recordings are transcribed afterwards, as today.',
+            '<button class="page-link set-link" data-ui="get-api-key">Credit use</button>',
+          )}
+        </div>`
+    : '';
+
 const notifications = (s) =>
   /* HTML */ `<h2>Notifications</h2>
     <div class="card">
@@ -198,6 +220,6 @@ export function settings(s) {
       <h1>Settings</h1>
     </div>
     <span class="soft set-note">Preferences are saved on this Mac.</span>
-    ${recording(s)}${notifications(s)}${permissions(s)}${account(s)}${general(s)}
+    ${recording(s)}${practice(s)}${notifications(s)}${permissions(s)}${account(s)}${general(s)}
   </section>`;
 }

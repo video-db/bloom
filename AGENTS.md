@@ -13,6 +13,10 @@ Record.md is the Electron desktop recorder in `video-db/bloom`. Use `git` locall
 - Run `npm test` for the state and engine tests, and the Electron walkthroughs in `src/tests/*.cjs` as described in `docs/runbook.md`. No lint script is declared.
 - Do not assume main has the newest release. Check branch and package version before updating or building.
 
+## Branches
+
+This repository is public and is where Record.md is developed. Cut a feature branch from `stage` for each piece of work; when it is complete, open a pull request into `stage` and squash-merge it; `stage` goes into `main` for a release, and release files are built only from `main`. Delete a feature branch, locally and on GitHub, once every commit of it is in `stage`. Commit messages and pull request descriptions are public: name no people, internal machines or internal documents.
+
 ## Documentation
 
 Follow the [documentation standard](https://github.com/Spext/architectures/blob/main/engineering-standards/docs/service-docs/index.md).

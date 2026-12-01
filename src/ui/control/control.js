@@ -1,6 +1,7 @@
 // The floating recording control: a small capsule of round buttons, on the left edge like
-// Loom's. Stop with the running time, pause or resume, mark, each sound source on its own,
-// and hiding the window when a window is being recorded.
+// Loom's. Stop with the running time, pause or resume, mark, the coach in a practice
+// recording, each sound source on its own, and hiding the window when a window is being
+// recorded.
 import { clock } from '../shared/dom.js';
 import { icon } from '../shared/icons.js';
 
@@ -26,6 +27,34 @@ const mute = (s, key, glyph, name) =>
       })
     : '';
 
+// Practice mode's Coach button. Beside the control it shows the last tip again, mutes tips
+// while one is showing, and turns them back on; with tips in the panel it opens the panel.
+// A dot says a tip has arrived. None when tips would be in the video.
+function coach(s) {
+  const c = s.coach;
+  if (!c || c.status === 'hidden') return '';
+  const inPanel = s.prefs?.practiceTips === 'panel';
+  const [action, label] = inPanel
+    ? ['data-ui="show-panel"', 'Open the coach']
+    : c.muted
+      ? ['data-command="muteCoach" data-flag="false"', 'Turn tips back on']
+      : c.tip
+        ? ['data-command="muteCoach" data-flag="true"', 'Mute tips for this recording']
+        : ['data-command="showLastTip"', c.tips?.length ? 'Show the last tip' : 'No tips yet'];
+  const idle = !inPanel && !c.muted && !c.tip && !c.tips?.length;
+  return /* HTML */ `<button
+    class="fb nodrag coach ${c.fresh ? 'fresh' : ''} ${c.muted ? 'off' : ''}"
+    ${action}
+    ${!inPanel && (idle || c.status !== 'live') ? 'disabled' : ''}
+    aria-label="${label}"
+    title="${label}"
+  >
+    ${icon('coach')}${c.muted ? '<span class="fb-slash"></span>' : ''}${
+      c.fresh ? '<span class="fb-dot"></span>' : ''
+    }
+  </button>`;
+}
+
 export function control(s) {
   const paused = s.phase === 'paused';
   return /* HTML */ `<div class="float drag ${paused ? 'paused' : ''}">
@@ -38,7 +67,7 @@ export function control(s) {
         ? { command: 'resume', label: 'Resume', glyph: 'play' }
         : { command: 'pause', label: 'Pause', glyph: 'pause' },
     )}
-    ${round({ command: 'mark', label: 'Mark this moment', glyph: 'mark' })}
+    ${round({ command: 'mark', label: 'Mark this moment', glyph: 'mark' })}${coach(s)}
     ${mute(s, 'mic', 'microphone', 'microphone')}${mute(
       s,
       'systemAudio',

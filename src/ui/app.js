@@ -4,6 +4,7 @@ import { panel } from './panel/panel.js';
 import { createOnboarding } from './onboarding/index.js';
 import { workspace } from './workspace/workspace.js';
 import { control } from './control/control.js';
+import { coachCard } from './control/coach.js';
 import { mountCamera } from './camera/bubble.js';
 import { releasePlayer, mountPlayer } from './workspace/player.js';
 import { playable } from './workspace/versions.js';
@@ -97,7 +98,9 @@ function render(force = false) {
         ? panel(state)
         : surface === 'control'
           ? control(state)
-          : workspace(state, route(), browse, tab, page);
+          : surface === 'coach'
+            ? coachCard(state)
+            : workspace(state, route(), browse, tab, page);
     for (const el of root.querySelectorAll('details[data-keep]'))
       if (opened.includes(el.dataset.keep)) el.open = true;
     if (note !== undefined && root.querySelector('input[name="note"]'))

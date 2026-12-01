@@ -66,3 +66,131 @@ body.control {
   color: rgba(255, 255, 255, 0.86);
   user-select: none;
 }
+/* Practice mode's Coach button: a ring and a dot when a tip has arrived. */
+.fb.coach.fresh {
+  box-shadow: inset 0 0 0 1.5px var(--brand);
+}
+.fb.coach:disabled {
+  opacity: 0.45;
+}
+.fb-dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--brand);
+  box-shadow: 0 0 0 1.5px rgba(22, 22, 26, 0.9);
+}
+
+/* ---- Practice mode's tip card, in its own window beside the control ---- */
+html:has(body.coach),
+body.coach,
+body.coach #root {
+  background: transparent;
+}
+body.coach {
+  overflow: hidden;
+}
+body.coach #root {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  height: 100vh;
+  padding: 0 8px;
+}
+.coach-card {
+  display: grid;
+  gap: 4px;
+  padding: 11px 13px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: 0 6px 22px rgba(20, 20, 30, 0.18);
+}
+.coach-card.quiet {
+  padding: 8px 12px;
+  color: var(--mid);
+  font-size: var(--t-label);
+}
+.coach-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--soft);
+  font-size: var(--t-caption);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.coach-live {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--rec);
+}
+.coach-text {
+  font-size: var(--t-read);
+  font-weight: 600;
+}
+.coach-reason {
+  color: var(--mid);
+  font-size: var(--t-label);
+}
+.coach-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 4px;
+}
+.coach-tags:empty {
+  display: none;
+}
+.coach-bar {
+  height: 3px;
+  margin-top: 6px;
+  border-radius: 99px;
+  background: var(--line);
+  overflow: hidden;
+}
+.coach-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ink);
+  transform-origin: left;
+  animation-name: coach-stays;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+@keyframes coach-stays {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coach-bar > i {
+    animation: none;
+  }
+}
+.coach-private {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(22, 22, 26, 0.74);
+  color: #fff;
+  font-size: var(--t-label);
+}
+.coach-private .ic {
+  width: 13px;
+  height: 13px;
+}

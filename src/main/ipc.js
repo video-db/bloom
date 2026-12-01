@@ -23,6 +23,8 @@ const CONTROL_COMMANDS = [
   'mark',
   'setMuted',
   'setWindowHidden',
+  'muteCoach',
+  'showLastTip',
 ];
 
 // One of Record.md's own recordings, or one in the collection being browsed.

@@ -487,6 +487,11 @@ fs.mkdirSync(evidence, { recursive: true });
     // and the lanes under the timeline show it.
     await main.getByRole('button', { name: 'Make', exact: true }).click();
     await main.locator('.make-panel .recipe.on').waitFor();
+    // Editing has the window: the header is in the title bar, the sidebar is icons.
+    assert.equal(await main.locator('.sidebar.folded').count(), 1);
+    assert.equal(await main.locator('.sidebar.folded .collections').count(), 0);
+    assert.equal(await main.locator('.bar .bar-head h1').count(), 1);
+    assert.equal(await main.locator('.page .watch-head').count(), 0);
     // Two recipes to start from, each two short lines; Walkthrough is chosen.
     assert.deepEqual(
       await main
@@ -657,6 +662,9 @@ fs.mkdirSync(evidence, { recursive: true });
     await main
       .locator('.now-playing .version.on', { hasText: 'Walkthrough' })
       .waitFor();
+    // Watch has its sidebar and header back.
+    assert.equal(await main.locator('.sidebar.folded').count(), 0);
+    assert.equal(await main.locator('.page .watch-head').count(), 1);
     assert.deepEqual(
       await main
         .locator('.now-playing .version')

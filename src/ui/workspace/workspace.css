@@ -372,3 +372,70 @@ dialog .field {
   justify-content: space-between;
   padding-left: 5px;
 }
+
+/* ---- editing a recording: the window is the editor's ---- */
+.body.folded {
+  grid-template-columns: 56px minmax(0, 1fr);
+}
+.sidebar.folded {
+  align-items: center;
+  padding: 10px 0 8px;
+}
+.sidebar.folded .sidebar-brand > span,
+.sidebar.folded .place > span,
+.sidebar.folded .balance,
+.sidebar.folded .sidebar-credit {
+  display: none;
+}
+.sidebar.folded .sidebar-brand {
+  padding: 4px 0 10px;
+}
+.sidebar.folded .place {
+  justify-content: center;
+  width: 36px;
+  padding: 0;
+}
+.sidebar.folded .sidebar-footer {
+  align-self: stretch;
+  align-items: center;
+  padding: 9px 0 0;
+}
+/* The recording's header in the title bar: its title takes what room is left. */
+.bar-head {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.bar-head h1 {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--t-body);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.bar-head .grow {
+  flex: 1;
+}
+.bar-head > :not(h1) {
+  flex: none;
+}
+.bar-head .btn,
+.bar-head .seg button {
+  height: 28px;
+}
+.bar-head button,
+.bar-head details {
+  -webkit-app-region: no-drag;
+}
+.bar:has(.bar-head) > .right {
+  margin-left: 0;
+}
+.sidebar.folded .sidebar-foot-row {
+  justify-content: center;
+  padding-left: 0;
+}

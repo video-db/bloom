@@ -5,7 +5,7 @@ import { settings } from '../settings/settings.js';
 import { titleBar } from './titlebar.js';
 import { sidebar } from './sidebar.js';
 import { PLACES } from './places.js';
-import { recording } from './recording.js';
+import { recording, editing, barHead } from './recording.js';
 
 // route: { place, id } — 'home', 'recordings', 'recording' with an id, or 'settings'.
 // browse: { filter, order } — how Recordings is being looked at. tab: the open recording's tab.
@@ -32,10 +32,14 @@ export function workspace(s, route, browse, tab, page) {
   const known = PLACES.some((p) => p.id === current) || current === 'settings';
   // A collection other than Record.md's own is showing in Recordings (or one of its videos is open).
   const browsing = !!s.browsing && current === 'recordings';
+  // Editing a recording: its header joins the title bar and the sidebar folds to icons,
+  // so the video, timeline and panel have the window.
+  const edit =
+    route.place === 'recording' ? editing(s, route.id, page) : null;
   return /* HTML */ `<div class="app">
-    ${titleBar(s)}
-    <div class="body">
-      ${sidebar(s, known ? current : PLACES[0].id, browsing)}
+    ${titleBar(s, edit ? barHead(s, edit, page) : '')}
+    <div class="body ${edit ? 'folded' : ''}">
+      ${sidebar(s, known ? current : PLACES[0].id, browsing, !!edit)}
       <main class="view">${problems(s)}${content}</main>
     </div>
   </div>`;

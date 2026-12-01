@@ -42,12 +42,13 @@ const modes = (page) =>
   </span>`;
 
 // Copy link copies what is playing: the original, or the version being watched.
-const head = (s, r, page) => {
+// cls: the page's own header row, or 'bar-head' when it sits in the title bar (Make).
+const head = (s, r, page, cls = 'page-head watch-head') => {
   const version = playingVersion(r, page);
   const ready = version
     ? !!version.playerUrl
     : r.playerUrl && r.status === 'ready';
-  return /* HTML */ `<header class="page-head watch-head">
+  return /* HTML */ `<header class="${cls}">
     ${back(s)}
     <h1 title="${esc(r.title)}">${esc(r.title)}</h1>
     <span class="caption"
@@ -168,12 +169,22 @@ const back = (s) =>
     >
   </button>`;
 
+const find = (s, id) =>
+  s.recordings.find((item) => item.id === id) ||
+  s.browsing?.recordings.find((item) => item.id === id);
+
+// In Make the window is for editing: the recording's header moves up into the title bar
+// (see workspace.js), so the page itself starts with the video.
+export const editing = (s, id, page) => {
+  const r = page.mode === 'make' && find(s, id);
+  return r && !r.readOnly ? r : null;
+};
+export const barHead = (s, r, page) => head(s, r, page, 'bar-head');
+
 // tab: which of TABS is showing. page: { mode, playing, choices, titleText } for this
 // recording, kept by the window.
 export function recording(s, id, tab, page) {
-  const r =
-    s.recordings.find((item) => item.id === id) ||
-    s.browsing?.recordings.find((item) => item.id === id);
+  const r = find(s, id);
   if (!r)
     return /* HTML */ `<section class="page">
       ${back(s)}
@@ -185,7 +196,7 @@ export function recording(s, id, tab, page) {
   const signedIn = s.account.status === 'signed-in';
   if (page.mode === 'make' && !r.readOnly)
     return /* HTML */ `<section class="page recording">
-      ${head(s, r, page)}${notices(r)}
+      ${notices(r)}
       <div class="watch make">
         <div class="watch-stage">
           <div class="watch-video">

@@ -15,8 +15,10 @@ const capture = {
 };
 
 // No brand beside the window buttons: the one branded thing here is the action.
-export const titleBar = (s) =>
+// middle: the open recording's header while it is being edited.
+export const titleBar = (s, middle = '') =>
   /* HTML */ `<header class="bar drag">
+    ${middle}
     <span class="right nodrag">${capture[s.phase]?.(s) || ''}</span>
     <button
       class="btn pri capture-start bar-record nodrag"

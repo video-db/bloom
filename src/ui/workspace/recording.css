@@ -1104,3 +1104,10 @@
 .cut-card b {
   font-weight: 550;
 }
+/* Editing: no header row above, so the video takes the height that is left. */
+.watch.make {
+  border-top: 0;
+}
+.watch.make .watch-video {
+  width: min(100%, calc((100vh - 224px) * 16 / 9));
+}

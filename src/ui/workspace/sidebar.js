@@ -4,10 +4,11 @@ import { esc, logo, keys } from '../shared/dom.js';
 import { icon } from '../shared/icons.js';
 import { PLACES } from './places.js';
 
-const place = (s, current) => (p) => {
+const place = (s, current, folded) => (p) => {
   const on = p.id === current;
   return /* HTML */ `<button
     class="place ${on ? 'on' : ''}"
+    ${folded ? `title="${p.label}" aria-label="${p.label}"` : ''}
     data-place="${p.id}"
     aria-current="${on ? 'page' : 'false'}"
   >
@@ -52,11 +53,12 @@ const balance = (s) =>
 
 // current: the place that is showing ('settings' lights the gear instead).
 // browsing: true while Recordings is showing a collection other than Record.md's own.
-export const sidebar = (s, current, browsing) =>
-  /* HTML */ `<nav class="sidebar" aria-label="Record.md">
+// folded: only the places' icons and Settings, while a recording is being edited.
+export const sidebar = (s, current, browsing, folded = false) =>
+  /* HTML */ `<nav class="sidebar ${folded ? 'folded' : ''}" aria-label="Record.md">
     <div class="sidebar-brand">${logo}<span>Record.md</span></div>
-    ${PLACES.map(place(s, browsing ? '' : current)).join('')}
-    ${collections(s, browsing)}
+    ${PLACES.map(place(s, browsing ? '' : current, folded)).join('')}
+    ${folded ? '' : collections(s, browsing)}
     <footer class="sidebar-footer">
       ${balance(s)}
       <div class="sidebar-foot-row">

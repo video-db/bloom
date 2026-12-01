@@ -6,7 +6,8 @@ import { workspace } from './workspace/workspace.js';
 import { control } from './control/control.js';
 import { coachCard } from './control/coach.js';
 import { mountCamera } from './camera/bubble.js';
-import { releasePlayer, mountPlayer } from './workspace/player.js';
+import { releasePlayer, mountPlayer, setPreview } from './workspace/player.js';
+import { focusPreview, RAMP } from './workspace/make-focus.js';
 import { playable } from './workspace/versions.js';
 import { freshCaption, freshLook } from './workspace/make-look.js';
 import { bindActions } from './actions.js';
@@ -46,6 +47,7 @@ const freshPage = () => ({
   zooms: [], // Focus: zooms, each a stretch and a place
   hides: [], // Focus: parts of the screen to blur
   focus: null, // the zoom or hidden part that is open
+  tool: null, // the Zoom or Hide tool, while one is chosen
   choices: {
     silences: true,
     fillers: true,
@@ -153,6 +155,10 @@ function render(force = false) {
         ? state.recordings.find((r) => r.id === activeId) ||
           state.browsing?.recordings.find((r) => r.id === activeId)
         : null;
+    // In Make the original plays, zooming and blurring as the version will.
+    setPreview(
+      open && page.mode === 'make' ? { ...focusPreview(page), ramp: RAMP } : null,
+    );
     mountPlayer(open ? playable(open, page) : null);
     // The floating control's window is exactly as tall as its buttons.
     if (surface === 'control')

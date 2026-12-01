@@ -12,7 +12,7 @@ import { timeline } from './timeline.js';
 import { playingRow, playingVersion, timed } from './versions.js';
 import { lanes, makePanel, cutsFor, chosen, titlePreview } from './make.js';
 import { playerLook, captionPreview, cropEditor } from './make-look.js';
-import { focusOverlay } from './make-focus.js';
+import { focusOverlay, focusTools } from './make-focus.js';
 import { feedback, checkMoments } from './feedback.js';
 
 // What can be done with a recording, as tabs. Adding one is an entry here and its view;
@@ -208,7 +208,8 @@ export function recording(s, id, tab, page) {
               titlePreview(r, page) +
                 captionPreview(r, page, chosen(r, page).subtitles) +
                 cropEditor(page) +
-                focusOverlay(page),
+                focusOverlay(page) +
+                (page.cropping ? '' : focusTools(page)),
               playerLook(page),
             )}${timeline(r, {
               cuts: cutsFor(r, page).list,

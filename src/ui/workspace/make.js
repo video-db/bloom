@@ -200,13 +200,17 @@ export function lanes(r, page) {
     at = Math.max(at, cut.to);
   }
   if (total > at) said.push({ from: at, to: total });
-  const lane = (name, content) =>
+  const lane = (name, content, attrs = '') =>
     /* HTML */ `<div class="lane-row">
       <span>${name}</span>
-      <div class="lane">${content}</div>
+      <div class="lane" ${attrs}>${content}</div>
     </div>`;
   const card = cutCard(all.find((q) => q.from === page.selected));
-  return /* HTML */ `<div class="lanes" aria-label="What will change">
+  return /* HTML */ `<div
+    class="lanes"
+    aria-label="What will change"
+    data-total="${total}"
+  >
     ${lane('Cuts', cutBlocks(all, total, page.selected))}
     ${lane(
       'Subtitles',

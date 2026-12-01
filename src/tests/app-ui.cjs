@@ -703,26 +703,49 @@ fs.mkdirSync(evidence, { recursive: true });
     await main.screenshot({
       path: path.join(evidence, `${theme}-make-look.png`),
     });
-    // Focus: a zoom at each mark and a hidden part at the playhead, each a block on its
-    // own lane; the open one is a frame on the video that can be dragged.
+    // Focus: nothing yet, so the card says how. Zoom at the marks; draw a hidden box with
+    // the Hide tool; click an empty spot on the Zoom lane; stretch a block on its lane.
     await main.getByRole('button', { name: /^Focus/ }).click();
-    await main.getByRole('button', { name: 'At my marks' }).click();
-    const marked = await main.locator('.lane .focus-block.z').count();
+    assert.equal(await main.locator('.focus-steps li').count(), 3);
+    await main.locator('[data-focus-add="marks"]').click();
+    const marked = await main.locator('.lane .span-block.z').count();
     assert.ok(marked >= 1, 'a zoom for each mark');
+    assert.equal(await main.locator('.frow.on').count(), 1, 'the new zoom is open');
     assert.equal(await main.locator('.zoom-frame').count(), 1);
     await main.locator('[data-zoom-amount="2.5"]').click();
     const zoomFrame = await main.locator('.zoom-frame').boundingBox();
-    await main.mouse.move(zoomFrame.x + 20, zoomFrame.y + 20);
+    await main.mouse.move(zoomFrame.x + zoomFrame.width / 2, zoomFrame.y + zoomFrame.height / 2);
     await main.mouse.down();
-    await main.mouse.move(zoomFrame.x + 80, zoomFrame.y - 30, { steps: 4 });
+    await main.mouse.move(zoomFrame.x + zoomFrame.width / 2 + 60, zoomFrame.y + zoomFrame.height / 2 - 30, { steps: 4 });
     await main.mouse.up();
-    await main.locator('[data-focus-add="hide"]').click();
-    assert.equal(await main.locator('.lane .focus-block.h').count(), 1);
+    // Esc puts a tool down.
+    await main.locator('[data-focus-tool="zoom"]').click();
+    assert.equal(await main.locator('.draw-area').count(), 1);
+    await main.keyboard.press('Escape');
+    assert.equal(await main.locator('.draw-area').count(), 0);
+    // Hide: drag a box over the picture.
+    await main.locator('[data-focus-tool="hide"]').click();
+    const area = await main.locator('.draw-area').boundingBox();
+    await main.mouse.move(area.x + area.width * 0.2, area.y + area.height * 0.2);
+    await main.mouse.down();
+    await main.mouse.move(area.x + area.width * 0.45, area.y + area.height * 0.35, { steps: 5 });
+    await main.mouse.up();
+    assert.equal(await main.locator('.lane .span-block.h').count(), 1);
     assert.equal(await main.locator('.hide-box').count(), 1);
-    await main.locator('[data-focus-length="3"]').click();
+    assert.equal(await main.locator('.draw-area').count(), 0, 'one box, then the tool is put down');
+    // Stretch the hidden block by its right end.
+    const edge = await main.locator('.span-block.h .span-edge.r').boundingBox();
+    await main.mouse.move(edge.x + 2, edge.y + edge.height / 2);
+    await main.mouse.down();
+    await main.mouse.move(edge.x + 60, edge.y + edge.height / 2, { steps: 4 });
+    await main.mouse.up();
+    // A click on an empty spot of the Zoom lane adds one there.
+    const zoomLane = await main.locator('.lane[data-lane-add="zoom"]').boundingBox();
+    await main.mouse.click(zoomLane.x + zoomLane.width * 0.95, zoomLane.y + zoomLane.height / 2);
+    assert.equal(await main.locator('.lane .span-block.z').count(), marked + 1);
     assert.match(
       await main.locator('.sec-head', { hasText: 'Focus' }).innerText(),
-      new RegExp(`${marked} zooms? · 1 hidden`),
+      new RegExp(`${marked + 1} zooms · 1 hidden`),
     );
     await main.screenshot({
       path: path.join(evidence, `${theme}-make-focus.png`),
@@ -764,7 +787,8 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.equal(asked.zooms[0].amount, 2.5);
     assert.notEqual(asked.zooms[0].x, 0.5, 'the dragged frame');
     assert.equal(asked.hides.length, 1);
-    assert.equal(asked.hides[0].to - asked.hides[0].from, 3);
+    assert.ok(asked.hides[0].to - asked.hides[0].from > 0.5, 'stretched on its lane');
+    assert.ok(asked.hides[0].box.left > 0.1, 'the drawn box');
     assert.equal(asked.look.background, 'navy');
     assert.equal(asked.look.colour, 'mono');
     assert.ok(

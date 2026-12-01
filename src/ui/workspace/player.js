@@ -11,6 +11,42 @@ let kept = null; // { id, url, video, hls, ready } between a redraw and the next
 let bound = null; // listeners of the current page, dropped at the next redraw
 let cuts = []; // what the version being played left out of the original, if it is one
 let lead = 0; // seconds of opening card before the recording begins in that version
+let preview = null; // Make's zooms, shown while the original plays: { zooms, pic, ramp }
+
+// Make: what the player shows of zooms and hidden parts while it plays (null elsewhere).
+export function setPreview(next) {
+  preview = next;
+}
+
+// Eased in and out like the version: 0 outside a zoom, 1 once it is fully in.
+const ease = (k) => k * k * (3 - 2 * k);
+function showFocus(video, box) {
+  if (!box) return;
+  const playing = !video.paused && !video.ended;
+  const t = video.currentTime;
+  const zoom =
+    playing && preview?.zooms.find((z) => t >= z.from && t < z.to);
+  const badge = box.querySelector('[data-zoom-badge]');
+  if (zoom) {
+    const ramp = Math.min(preview.ramp[zoom.speed] || 0.6, (zoom.to - zoom.from) / 2);
+    const k = ease(Math.min(1, (t - zoom.from) / ramp, (zoom.to - t) / ramp));
+    const { pic } = preview;
+    const x = (0.5 - zoom.x) * pic.w * zoom.amount * k;
+    const y = (0.5 - zoom.y) * pic.h * zoom.amount * k;
+    video.style.transform = `translate(${x * 100}%, ${y * 100}%) scale(${pic.base * (1 + (zoom.amount - 1) * k)})`;
+  } else video.style.transform = video.dataset.look || '';
+  if (badge) {
+    badge.classList.toggle('on', !!zoom);
+    badge.textContent = zoom
+      ? `Zoom ${preview.zooms.indexOf(zoom) + 1} · ${zoom.amount}× · as it will look`
+      : '';
+  }
+  for (const h of box.querySelectorAll('.live-hide'))
+    h.classList.toggle(
+      'on',
+      playing && t >= Number(h.dataset.hideFrom) && t < Number(h.dataset.hideTo),
+    );
+}
 
 // Remember where the video is for the next time it is opened. Before it has loaded there
 // is nothing to remember (and a place asked for must not be lost); after it has ended, the
@@ -82,6 +118,7 @@ export function mountPlayer(record) {
     video = kept.video;
     // The page decides how the picture is shown (Make's frame, crop and colour).
     video.setAttribute('style', placeholder.getAttribute('style') || '');
+    video.dataset.look = video.style.transform;
     placeholder.replaceWith(video); // same element: it keeps playing
   } else {
     kept = {
@@ -92,6 +129,7 @@ export function mountPlayer(record) {
       ready: false,
     };
     kept.hls = load(record, video);
+    video.dataset.look = video.style.transform;
   }
   video.playbackRate = rate;
   wire(record, video);
@@ -152,6 +190,16 @@ function wire(record, video) {
   ])
     video.addEventListener(name, paint, { signal });
   paint();
+  // Make: while the video plays it zooms and blurs as the version will, frame by frame.
+  let frame = 0;
+  const tick = () => {
+    showFocus(video, box);
+    if (!video.paused && !video.ended) frame = requestAnimationFrame(tick);
+  };
+  for (const name of ['play', 'pause', 'seeked', 'ended'])
+    video.addEventListener(name, tick, { signal });
+  signal.addEventListener('abort', () => cancelAnimationFrame(frame));
+  tick();
 
   const play = () =>
     video.paused ? video.play().catch(() => {}) : video.pause();
@@ -254,6 +302,11 @@ function seekPlaying(seconds) {
 // Move to a moment of the original recording, wherever that now is in what is playing.
 export function seek(seconds) {
   if (Number.isFinite(seconds)) seekPlaying(remap(seconds, cuts, lead));
+}
+
+// Make pauses the video to draw on it or to open a zoom.
+export function pausePlayer() {
+  kept?.video?.pause();
 }
 
 // Where the original is now, for Make's "Here".

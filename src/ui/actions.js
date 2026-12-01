@@ -3,7 +3,13 @@
 // this file turns that into a command for the engine or a change to what the window shows.
 import { bindCollectionActions } from './workspace/collection-actions.js';
 import { chooser } from './panel/sources.js';
-import { seek, startAt, playFrom, playhead } from './workspace/player.js';
+import {
+  seek,
+  startAt,
+  playFrom,
+  playhead,
+  pausePlayer,
+} from './workspace/player.js';
 import {
   confirmRecordingAction,
   confirmRemoveVersion,
@@ -11,11 +17,13 @@ import {
 import { chosen, RECIPES } from './workspace/make.js';
 import { PRESETS } from './panel/practice.js';
 import { bindCropDrag } from './workspace/crop-drag.js';
+import { bindLaneDrag } from './workspace/lane-drag.js';
 import {
   addZoom,
   addHide,
   zoomMarks,
   selected,
+  setAmount,
   focusArgs,
 } from './workspace/make-focus.js';
 
@@ -28,7 +36,29 @@ export function bindActions(
   const openRecord = () =>
     state()?.recordings.find((r) => r.id === activeId()) || null;
   bindCollectionActions(root, { state, go });
-  bindCropDrag(root, { page, render });
+  const duration = () => openRecord()?.duration || 0;
+  bindCropDrag(root, { page, render, now: playhead, duration });
+  // Zooms, hidden parts and the person's own cuts are blocks on the lanes.
+  const findSpan = (id) =>
+    [...page.zooms, ...page.hides].find((item) => item.id === id);
+  const openSpan = (id, at) => {
+    page.focus = id;
+    page.open = 'focus';
+    page.tool = null;
+    pausePlayer();
+    seek(at);
+  };
+  bindLaneDrag(root, {
+    find: findSpan,
+    pick: openSpan,
+    add(kind, at) {
+      if (kind === 'zoom') addZoom(page, at, duration());
+      if (kind === 'hide') addHide(page, at, duration());
+      pausePlayer();
+      seek(at);
+    },
+    render,
+  });
   root.addEventListener('click', async (event) => {
     const target = event.target.closest('button');
     if (!target || target.disabled) return;
@@ -184,38 +214,28 @@ export function bindActions(
       if (step === 'remove') page.look.crop = null;
       render(true);
     }
-    // Focus: add, open, change and remove zooms and hidden parts.
-    if (target.dataset.focusAdd) {
+    // Focus: the tools, the list, and each zoom or hidden part's settings.
+    if (target.dataset.focusTool) {
+      const tool = target.dataset.focusTool;
+      page.tool = page.tool === tool ? null : tool;
+      // Drawing needs a still picture.
+      if (page.tool) pausePlayer();
+      render(true);
+    }
+    if (target.dataset.focusAdd === 'marks') {
       const record = openRecord();
-      const kind = target.dataset.focusAdd;
-      if (record) {
-        if (kind === 'marks') zoomMarks(page, record);
-        if (kind === 'zoom') addZoom(page, playhead(), record.duration || 0);
-        if (kind === 'hide') addHide(page, playhead(), record.duration || 0);
-        page.open = 'focus';
-        render(true);
-      }
+      if (record) zoomMarks(page, record);
+      render(true);
     }
     if (target.dataset.focusPick) {
-      page.focus =
-        page.focus === target.dataset.focusPick ? null : target.dataset.focusPick;
-      if (page.focus) page.open = 'focus';
+      const item = findSpan(target.dataset.focusPick);
+      if (page.focus === item?.id) page.focus = null;
+      else if (item) openSpan(item.id, item.from);
       render(true);
     }
     const item = selected(page);
-    if (item && target.dataset.focusLength) {
-      item.to = Math.min(
-        item.from + Number(target.dataset.focusLength),
-        openRecord()?.duration || Infinity,
-      );
-      render(true);
-    }
     if (item && target.dataset.zoomAmount) {
-      item.amount = Number(target.dataset.zoomAmount);
-      // The frame shrinks round its middle; it stays inside the picture.
-      const half = 0.5 / item.amount;
-      item.x = Math.min(Math.max(item.x, half), 1 - half);
-      item.y = Math.min(Math.max(item.y, half), 1 - half);
+      setAmount(item, Number(target.dataset.zoomAmount));
       render(true);
     }
     if (item && target.dataset.zoomSpeed) {
@@ -350,6 +370,8 @@ export function bindActions(
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
       chooser.close();
+      // Esc puts a Zoom or Hide tool down.
+      page.tool = null;
       render(true);
     }
     if ((event.metaKey || event.ctrlKey) && event.key === ',') {

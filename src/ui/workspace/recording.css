@@ -1015,27 +1015,6 @@
 
 /* ---- Make: Focus ---- */
 
-.lane .focus-block {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  min-width: 4px;
-  padding: 0;
-  border: 0;
-  border-radius: 3px;
-  cursor: pointer;
-}
-.lane .focus-block.z {
-  background: color-mix(in srgb, #f0a030 55%, var(--paper));
-}
-.lane .focus-block.h {
-  background: color-mix(in srgb, #8a7ce0 50%, var(--paper));
-}
-.lane .focus-block.sel,
-.lane .focus-block:focus-visible {
-  outline: 2px solid var(--ev);
-  outline-offset: -2px;
-}
 /* On the video: the picture's place, and the open zoom's frame or hidden box in it. */
 .focus-pic {
   position: absolute;
@@ -1386,29 +1365,282 @@
   align-self: center;
   font-size: 15px;
 }
-/* Focus: the open zoom or hidden part, in its own inset panel. */
-.focus-card {
+
+
+/* ---- Make: Focus v2 ---- */
+/* The Zoom and Hide tools on the video, and the hint while one is chosen. */
+.focus-tools {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: rgba(23, 23, 28, 0.82);
+  backdrop-filter: blur(8px);
+  transition: opacity 0.15s;
+}
+.player.playing:not(:hover) .focus-tools {
+  opacity: 0;
+}
+.focus-tools button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: #fff;
+  font-size: var(--t-label);
+  font-weight: 500;
+}
+.focus-tools button:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.focus-tools button.on {
+  background: #fff;
+  color: #17171c;
+}
+.focus-tools svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.tool-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 6px;
+  color: #e6e6ea;
+  font-size: var(--t-label);
+}
+.tool-hint kbd {
+  padding: 1px 5px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 4px;
+  font-size: 10px;
+}
+/* Drawing: the picture takes a crosshair; the box shows what it will be. */
+.draw-area {
+  cursor: crosshair;
+  background: rgba(10, 10, 14, 0.18);
+}
+.drawn {
+  position: absolute;
+  border: 2px solid #ffb35c;
+  border-radius: 4px;
+  background: rgba(255, 179, 92, 0.12);
+  pointer-events: none;
+}
+.drawn.hide {
+  border-color: #fff;
+  backdrop-filter: blur(8px);
+  background: rgba(200, 200, 210, 0.15);
+}
+.drawn::after {
+  content: attr(data-label);
+  position: absolute;
+  top: -22px;
+  left: -2px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #ffb35c;
+  color: #1a1a1a;
+  font-size: var(--t-caption);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.zoom-frame .crop-handle {
+  background: #ffb35c;
+}
+/* The frames to edit are for a still picture; while it plays, the preview shows. */
+.player.playing .focus-pic.editing {
+  display: none;
+}
+.focus-live {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+}
+.live-hide {
+  position: absolute;
+  display: none;
+  border-radius: 3px;
+  backdrop-filter: blur(10px);
+}
+.live-hide.on {
+  display: block;
+}
+.zbadge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 5;
+  display: none;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(23, 23, 28, 0.82);
+  color: #fff;
+  font-size: var(--t-label);
+}
+.zbadge.on {
+  display: block;
+}
+/* The Focus card: how to start, then the list. */
+.focus-empty {
   display: grid;
   gap: 12px;
-  padding: 12px;
-  border-radius: 10px;
-  background: var(--fill);
 }
-.focus-card-head {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 8px;
-  align-items: baseline;
-}
-.focus-card-head b {
+.focus-lede {
+  margin: 0;
+  color: var(--mid);
   font-size: var(--t-body);
+}
+.focus-steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.focus-steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--t-body);
+  color: var(--ink);
+}
+.focus-steps b {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--evbg);
+  color: var(--ev);
+  font-size: var(--t-caption);
+}
+.focus-steps em {
+  font-style: normal;
   font-weight: 600;
 }
-.focus-card .seg-full {
-  background: var(--line);
+.focus-list {
+  display: grid;
+  gap: 2px;
 }
-.focus-card .btn.quiet {
+.frow {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  text-align: left;
+}
+.frow > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+.frow b {
+  font-size: var(--t-body);
+  font-weight: 600;
+  color: var(--ink);
+}
+.frow:hover,
+.frow.on {
+  background: var(--fill);
+}
+.frow:focus-visible {
+  outline: 2px solid var(--ev);
+  outline-offset: 1px;
+}
+.fdot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.fdot.z {
+  background: #f0a030;
+}
+.fdot.h {
+  background: #8a7ce0;
+}
+.fedit {
+  display: grid;
+  gap: 12px;
+  padding: 6px 10px 12px 30px;
+}
+.fedit-foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+}
+.fedit .btn.quiet {
   height: 26px;
-  padding: 0 8px;
+  padding: 0 9px;
   font-size: var(--t-label);
+}
+/* Blocks on the lanes: moved by dragging, stretched by their ends. */
+.lane[data-lane-add] {
+  cursor: copy;
+}
+.span-block {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 14px;
+  border-radius: 4px;
+  cursor: grab;
+  touch-action: none;
+}
+.span-block.z {
+  background: color-mix(in srgb, #f0a030 60%, var(--paper));
+}
+.span-block.h {
+  background: color-mix(in srgb, #8a7ce0 55%, var(--paper));
+}
+.span-block.ghost {
+  background: color-mix(in srgb, var(--brand) 30%, transparent);
+  pointer-events: none;
+}
+.span-block.sel,
+.span-block:focus-visible {
+  outline: 2px solid var(--ev);
+  outline-offset: 0;
+}
+.span-edge {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: 4px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.3);
+  cursor: ew-resize;
+}
+.span-edge.l {
+  left: 2px;
+}
+.span-edge.r {
+  right: 2px;
+}
+.lane-hint {
+  position: absolute;
+  top: 50%;
+  left: 8px;
+  transform: translateY(-50%);
+  font-size: 10.5px;
+  color: var(--soft);
+  white-space: nowrap;
+  pointer-events: none;
 }

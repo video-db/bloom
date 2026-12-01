@@ -1,9 +1,11 @@
-// Dragging frames on the video in Make: the crop, a hidden part's box (a corner resizes,
-// the middle moves) and a zoom's frame (it moves). The frame is moved directly while
-// dragging; the page is redrawn once it is let go.
-import { selected } from './make-focus.js';
+// Dragging on the video in Make: the crop, a hidden part's box (a corner resizes, the
+// middle moves), a zoom's frame (it moves; a corner changes how close), and a new box drawn
+// with the Zoom or Hide tool. Frames move directly while dragging; the page is redrawn once
+// the pointer is let go.
+import { selected, addDrawn, setAmount, amountFor } from './make-focus.js';
 
 const MIN = 0.1; // the smallest box keeps a tenth of the picture each way
+const DRAWN = 0.03; // a smaller drag than this is a click, not a box
 const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
 const tidy = (n) => Math.round(n * 1000) / 1000; // finer than a pixel at any size
 
@@ -33,52 +35,113 @@ const place = (el, box) => {
   for (const side of ['top', 'right', 'bottom', 'left'])
     el.style[side] = `${box[side] * 100}%`;
 };
+const kept = (obj) =>
+  Object.fromEntries(Object.entries(obj).map(([key, n]) => [key, tidy(n)]));
 
-export function bindCropDrag(root, { page, render }) {
+// now: where the original is playing; duration: the recording's length.
+export function bindCropDrag(root, { page, render, now, duration }) {
   root.addEventListener('pointerdown', (event) => {
     const grip = event.target.closest(
-      '[data-crop-handle], [data-drag], [data-drag-corner]',
+      '[data-crop-handle], [data-drag], [data-drag-corner], [data-zoom-corner], [data-draw]',
     );
     const area = grip?.closest('[data-crop-area], [data-drag-area]');
     if (!grip || !area) return;
-    const item = selected(page);
     const crop = grip.dataset.cropHandle !== undefined;
-    if (crop ? !page.cropping : !item) return;
+    const draw = grip.dataset.draw !== undefined;
+    const item = selected(page);
+    if (crop ? !page.cropping : !draw && !item) return;
     event.preventDefault();
     const bounds = area.getBoundingClientRect();
-    const from = { x: event.clientX, y: event.clientY };
-    const frame = grip.closest('.crop-box, .hide-box, .zoom-frame');
-    const kind = crop
-      ? grip.dataset.cropHandle
-      : grip.dataset.dragCorner || 'move';
-    const zoom = !crop && item.id.startsWith('zoom');
-    const start = crop ? page.cropping : zoom ? { x: item.x, y: item.y } : item.box;
-    let result = start;
-    const move = (e) => {
-      const dx = (e.clientX - from.x) / bounds.width;
-      const dy = (e.clientY - from.y) / bounds.height;
-      if (zoom) {
-        const half = 0.5 / item.amount;
-        result = {
-          x: clamp(start.x + dx, half, 1 - half),
-          y: clamp(start.y + dy, half, 1 - half),
+    const at = (e) => ({
+      x: clamp((e.clientX - bounds.left) / bounds.width, 0, 1),
+      y: clamp((e.clientY - bounds.top) / bounds.height, 0, 1),
+    });
+    const from = at(event);
+    let finish = () => {};
+    let move = () => {};
+    if (draw) {
+      // A new box, from where the pointer went down to where it is.
+      const box = document.createElement('div');
+      box.className = `drawn ${page.tool}`;
+      area.append(box);
+      let rect = null;
+      move = (e) => {
+        const to = at(e);
+        rect = {
+          left: Math.min(from.x, to.x),
+          top: Math.min(from.y, to.y),
+          w: Math.abs(to.x - from.x),
+          h: Math.abs(to.y - from.y),
         };
-        frame.style.left = `${(result.x - half) * 100}%`;
-        frame.style.top = `${(result.y - half) * 100}%`;
-      } else {
-        result = reshape(start, kind, dx, dy);
+        Object.assign(box.style, {
+          left: `${rect.left * 100}%`,
+          top: `${rect.top * 100}%`,
+          width: `${rect.w * 100}%`,
+          height: `${rect.h * 100}%`,
+        });
+        box.dataset.label =
+          page.tool === 'zoom' ? `${amountFor(rect.w, rect.h)}× zoom` : 'Hidden';
+      };
+      finish = () => {
+        if (rect && rect.w > DRAWN && rect.h > DRAWN)
+          addDrawn(page, kept(rect), now(), duration());
+        else box.remove();
+      };
+    } else if (!crop && item.id.startsWith('zoom')) {
+      const frame = grip.closest('.zoom-frame');
+      const corner = grip.dataset.zoomCorner;
+      const start = { x: item.x, y: item.y, amount: item.amount };
+      move = (e) => {
+        const to = at(e);
+        if (corner) {
+          // The frame grows or shrinks round its middle; the corner sets its size.
+          const half = clamp(
+            Math.max(Math.abs(to.x - start.x), Math.abs(to.y - start.y)),
+            0.1,
+            0.5,
+          );
+          item.amount = 1 / (half * 2);
+          Object.assign(frame.style, {
+            left: `${(start.x - half) * 100}%`,
+            top: `${(start.y - half) * 100}%`,
+            width: `${half * 200}%`,
+            height: `${half * 200}%`,
+          });
+          return;
+        }
+        const half = 0.5 / item.amount;
+        item.x = clamp(start.x + to.x - from.x, half, 1 - half);
+        item.y = clamp(start.y + to.y - from.y, half, 1 - half);
+        frame.style.left = `${(item.x - half) * 100}%`;
+        frame.style.top = `${(item.y - half) * 100}%`;
+      };
+      finish = () => {
+        // Let go, a zoom is one of its three steps of closeness.
+        setAmount(item, corner ? amountFor(1 / item.amount, 1 / item.amount) : start.amount);
+        item.x = tidy(item.x);
+        item.y = tidy(item.y);
+      };
+    } else {
+      const frame = grip.closest('.crop-box, .hide-box');
+      const kind = crop
+        ? grip.dataset.cropHandle
+        : grip.dataset.dragCorner || 'move';
+      const start = crop ? page.cropping : item.box;
+      let result = start;
+      move = (e) => {
+        const to = at(e);
+        result = reshape(start, kind, to.x - from.x, to.y - from.y);
         place(frame, result);
-      }
-    };
+      };
+      finish = () => {
+        if (crop) page.cropping = kept(result);
+        else item.box = kept(result);
+      };
+    }
     const stop = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', stop);
-      const kept = Object.fromEntries(
-        Object.entries(result).map(([key, n]) => [key, tidy(n)]),
-      );
-      if (crop) page.cropping = kept;
-      else if (zoom) Object.assign(item, kept);
-      else item.box = kept;
+      finish();
       render(true);
     };
     window.addEventListener('pointermove', move);

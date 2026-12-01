@@ -11,6 +11,8 @@ function initialState() {
     sessionId: null,
     elapsed: 0,
     purpose: '',
+    practice: { on: false, goal: '' }, // Practice mode for the next recording, and its goal
+    coach: null, // live tips during a practice take (see practice.js)
     sources: {
       screen: '',
       mic: true,

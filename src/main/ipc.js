@@ -84,6 +84,9 @@ function registerIpc({
     const previousSession = engine.getState().sessionId;
     engine.command(name, args);
     if (name === 'setSource' && args?.key === 'screen') rememberDisplay(args.value);
+    // The goal is kept for the next take, after a restart too.
+    if (name === 'setPracticeGoal' && typeof args?.text === 'string')
+      prefs.set('practiceGoal', args.text.slice(0, 500));
     if (
       role === 'onboarding' &&
       name === 'start' &&

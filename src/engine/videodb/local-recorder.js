@@ -8,7 +8,13 @@ const { ServiceError, request, safeError } = require('./errors');
 // What managed capture accepts for sound: the system's default devices only.
 const MIC = { id: 'mic:default', name: 'Microphone' };
 const SYSTEM_AUDIO = { id: 'system_audio:default', name: 'System audio' };
-const NATIVE_EVENTS = ['shutdown', 'error', 'window-closed', 'window-switched'];
+const NATIVE_EVENTS = [
+  'shutdown',
+  'error',
+  'window-closed',
+  'window-switched',
+  'recording-live', // a practice take's live streams are open (Practice mode)
+];
 // A long recording can take a long time to reach VideoDB, and the recorder retries a
 // delivery for up to 24 hours; this wait only ends one the recorder has stopped reporting on.
 const PROCESSING_WAIT_MS = 25 * 60 * 60 * 1000;
@@ -35,6 +41,11 @@ function createLocalRecorder({
 }) {
   const events = new EventEmitter();
   const sessions = new Map(); // recordingId -> Record.md's session id, for this run
+  // Practice takes record as live sessions (no owner): VideoDB's session id -> Record.md's.
+  const practice = new Map();
+  // An event is this account's: a managed recording by its owner, a practice take by its session.
+  const mine = (payload) =>
+    payload?.owner ? payload.owner === owner() : practice.has(payload?.sessionId);
   const delivering = new Set(); // recordings the recorder is sending in this run
   const retrying = new Set(); // deliveries the recorder is waiting to try again
   let startedAt = 0; // when the current capture began, for Stop's budget
@@ -64,10 +75,10 @@ function createLocalRecorder({
     // recording, so Record.md finishes sending what Bloom left for the same account.
     return scopeId ? `bloom-${scopeId.slice(0, 24)}` : null;
   };
-  const tell = (name, recordingId, extra = {}) =>
+  const tell = (name, recordingId, extra = {}, liveSession = null) =>
     events.emit('event', name, {
       recordingId,
-      sessionId: sessions.get(recordingId),
+      sessionId: sessions.get(recordingId) || practice.get(liveSession) || undefined,
       ...extra,
     });
   const authorise = (collectionId) =>
@@ -81,10 +92,11 @@ function createLocalRecorder({
     const instance = new CaptureClient({
       apiUrl: service.apiUrl,
       // A fresh token every time it is asked for: the recorder asks when the last one failed.
-      getRecorderToken: async (job) =>
-        job.owner === owner()
-          ? (await authorise(job.collectionId)).token
-          : null,
+      getRecorderToken: async (job) => {
+        if (job.owner) return job.owner === owner() ? (await authorise(job.collectionId)).token : null;
+        // A practice take of this run: a token for the same end user as its session.
+        return practice.has(job.sessionId) && owner() ? service.clientToken(owner()) : null;
+      },
     });
     for (const name of NATIVE_EVENTS)
       instance.on(name, (payload) => {
@@ -92,7 +104,7 @@ function createLocalRecorder({
       });
     // How far delivery has got: sending and VideoDB's work as one share, below 1 until done.
     instance.on('processing-progress', (payload) => {
-      if (client !== instance || payload?.owner !== owner()) return;
+      if (client !== instance || !mine(payload)) return;
       if (!Number.isFinite(payload.percent)) return;
       // While the recorder waits to try again it reports no estimate; the recording keeps
       // waiting for a better connection until a measured one says delivery is moving.
@@ -102,15 +114,20 @@ function createLocalRecorder({
       }
       tell('recording-progress', payload.recordingId, {
         progress: Math.min(0.99, Math.max(0, payload.percent / 100)),
-      });
+      }, payload.sessionId);
+    });
+    instance.on('local-recording-ready', (payload) => {
+      if (client !== instance || !practice.has(payload?.sessionId) || !payload.recordingId) return;
+      sessions.set(payload.recordingId, practice.get(payload.sessionId));
+      if (active?.live === payload.sessionId) active.recordingId = payload.recordingId;
     });
     instance.on('processing-complete', (payload) => {
-      if (client !== instance || payload?.owner !== owner()) return;
+      if (client !== instance || !mine(payload)) return;
       delivering.delete(payload.recordingId);
       retrying.delete(payload.recordingId);
       tell('processing-complete', payload.recordingId, {
         result: { videoId: payload.result?.videoId },
-      });
+      }, payload.sessionId);
     });
     for (const name of [
       'recording-failed',
@@ -119,7 +136,10 @@ function createLocalRecorder({
     ])
       instance.on(name, (payload) => {
         const id = payload?.recordingId;
-        if (client !== instance || !(sessions.has(id) || delivering.has(id)))
+        if (
+          client !== instance ||
+          !(sessions.has(id) || delivering.has(id) || practice.has(payload?.sessionId))
+        )
           return;
         // Still retrying: the recorder carries on by itself, and its wait stays open.
         if (payload?.retrying === true) {
@@ -178,7 +198,75 @@ function createLocalRecorder({
     }
   }
 
+  // A practice take: the recorder runs a live session so VideoDB can transcribe while it
+  // records, and keeps the file and sends it after Stop, as with any recording.
+  async function startLive({ sessionId, channels, live }) {
+    const refused = (message) =>
+      Object.assign(new ServiceError('recorder-refused', message), { refused: true });
+    const capture = ensure();
+    // The SDK reads a live session's token from its constructor; the one client this run has
+    // (only one recorder may run) is given it here. A managed recording never reads it.
+    capture.sessionToken = live.token;
+    practice.set(live.captureSessionId, sessionId);
+    let refusal = null;
+    let started;
+    try {
+      started = await request(
+        async () => {
+          try {
+            return await capture.startSession({
+              sessionId: live.captureSessionId,
+              channels: channels.map(({ channelId, type }) => ({
+                channelId,
+                type,
+                store: true,
+                ...(type === 'video' ? { isPrimary: true } : {}),
+              })),
+            });
+          } catch (error) {
+            if (error?.name === 'CaptureCommandError' || /already active/i.test(String(error?.message)))
+              refusal = error;
+            throw error;
+          }
+        },
+        { timeoutMs: 315000, mutation: true },
+      );
+    } catch (error) {
+      if (!refusal) throw error;
+      practice.delete(live.captureSessionId);
+      console.warn(
+        `[record] the recorder refused a practice take: ${refusal.code || 'no code'} ${String(refusal.message || '').slice(0, 300)}`,
+      );
+      throw refused('Recording could not start. Try again.');
+    }
+    const recordingId = started?.recordingId || null;
+    if (recordingId) sessions.set(recordingId, sessionId);
+    active = {
+      recordingId,
+      sessionId,
+      live: live.captureSessionId,
+      trackIds: {
+        screen: channels.find((channel) => channel.type === 'video')?.channelId,
+        mic: MIC.id,
+        system_audio: SYSTEM_AUDIO.id,
+      },
+    };
+    startedAt = Date.now();
+    return { recordingId, captureSessionId: live.captureSessionId };
+  }
+  async function stopLive() {
+    const { recordingId, live } = active;
+    await request(() => ensure().stopSession(), {
+      timeoutMs: stopBudget((Date.now() - startedAt) / 1000),
+      mutation: true,
+    });
+    active = null;
+    if (recordingId) delivering.add(recordingId);
+    tell('local-recording-ready', recordingId, { stage: 'processing' }, live);
+  }
+
   return {
+    ownerName: owner,
     onEvent(listener) {
       events.on('event', listener);
       return () => events.off('event', listener);
@@ -278,7 +366,9 @@ function createLocalRecorder({
     },
     // Starts capture once VideoDB has authorised it. Throws `refused` when nothing is being
     // recorded, so Start can simply be pressed again.
-    async start({ sessionId, channels, title }) {
+    // live: { captureSessionId, token } for a practice take, recorded as a live session.
+    async start({ sessionId, channels, title, live = null }) {
+      if (live) return startLive({ sessionId, channels, live });
       if (!owner())
         throw new ServiceError(
           'signed-out',
@@ -353,6 +443,7 @@ function createLocalRecorder({
     // Resolves once capture has ended; throws only while capture may still be running, so
     // Stop can be tried again.
     async stop() {
+      if (active?.live) return stopLive();
       const recordingId = active?.recordingId;
       let result;
       let ended = false; // read from the SDK's own error, before it is made safe to show
@@ -413,6 +504,18 @@ function createLocalRecorder({
       const recordingId =
         target.recordingId ||
         [...sessions].find(([, s]) => s === target.sessionId)?.[0];
+      const liveSession = [...practice].find(([, s]) => s === target.sessionId)?.[0];
+      if (!recordingId && liveSession) {
+        try {
+          const done = await ensure().waitForProcessing({
+            sessionId: liveSession,
+            timeoutMs: PROCESSING_WAIT_MS,
+          });
+          return { recordingId: done.recordingId, sessionId: target.sessionId, result: { videoId: done.result?.videoId } };
+        } catch {
+          throw new ServiceError('unavailable', 'Processing did not finish.');
+        }
+      }
       if (!recordingId)
         throw new ServiceError(
           'not-found',

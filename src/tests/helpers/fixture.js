@@ -18,6 +18,7 @@ function createFixture({
   autoRestore = false,
   retryDelay,
   browserSignIn = null, // true: a stand-in browser the test answers through `browser`
+  practiceOptions,
 } = {}) {
   let answer = null;
   const browser = {
@@ -307,6 +308,7 @@ function createFixture({
     now: () => clock,
     retryDelay,
     browserSignIn,
+    practiceOptions,
   });
   async function command(name, args = {}) {
     engine.command(name, args);

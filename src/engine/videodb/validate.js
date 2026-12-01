@@ -40,11 +40,18 @@ const commandArgs = {
         typeof value === 'boolean',
     ) &&
     (a.autoTranscribe === undefined || typeof a.autoTranscribe === 'boolean') &&
+    (a.practiceGoal === undefined || text(a.practiceGoal, 500)) &&
     (a.lastDisplay === undefined ||
       (!!a.lastDisplay &&
         text(a.lastDisplay.id, 180) &&
         text(a.lastDisplay.name, 200))),
   setPurpose: (a) => text(a.text, 180),
+  setPractice: (a) => typeof a.on === 'boolean',
+  setPracticeGoal: (a) => text(a.text, 500),
+  muteCoach: (a) => typeof a.value === 'boolean',
+  showLastTip: none,
+  seenCoach: none,
+  recordAnotherTake: (a) => id(a.id),
   mark: (a) => a.text === undefined || text(a.text, 500),
   openRecording: (a) => id(a.id),
   openCollection: (a) => id(a.id),

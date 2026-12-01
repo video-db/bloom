@@ -31,6 +31,7 @@ function createAppState({
       },
       autoTranscribe: p.autoTranscribe,
       lastDisplay: p.lastDisplay,
+      ...(typeof p.practiceGoal === 'string' ? { practiceGoal: p.practiceGoal } : {}),
     });
   }
 

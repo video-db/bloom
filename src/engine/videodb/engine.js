@@ -9,6 +9,7 @@ const { createExploreCommands } = require('./explore-commands');
 const { createUnderstandCommands } = require('./understand-commands');
 const { createMakeCommands } = require('./make-commands');
 const { createWindowSource } = require('./window-source');
+const { createPractice } = require('./practice');
 const { validCommand } = require('./validate');
 
 // One owner for app state. SDK, disk and UI code never share mutable state objects.
@@ -20,6 +21,7 @@ function createVideoDBEngine({
   autoRestore = true,
   now,
   retryDelay, // how long before a recording the connection let down is tried again
+  practiceOptions = {}, // { clock, timers } for tests of Practice mode
 }) {
   const bus = new EventEmitter();
   const commandsInFlight = new Set();
@@ -154,7 +156,8 @@ function createVideoDBEngine({
     stay: jobs.stay,
     browserSignIn,
   });
-  const capture = createCapture(ctx, { service, recorder, jobs, now });
+  const practice = createPractice(ctx, { service, recorder, ...practiceOptions });
+  const capture = createCapture(ctx, { service, recorder, jobs, practice, now });
   const between = () => ['idle', 'finished'].includes(state.phase);
   const commands = {
     ...access.commands,
@@ -164,6 +167,16 @@ function createVideoDBEngine({
     ...understand.commands,
     ...createMakeCommands(ctx, service).commands,
     ...windowSource.commands,
+    ...practice.commands,
+    // A new take of a practice recording, with the same goal.
+    async recordAnotherTake({ id }) {
+      const goal = practice.goalOf(id);
+      if (goal === null) return;
+      if (!['idle', 'finished'].includes(state.phase)) return;
+      if (state.phase === 'finished') await commands.newRecording();
+      ctx.set({ practice: { on: true, goal } });
+      await commands.start();
+    },
     // Opening a recording, or getting its transcript, also makes its summary when it can.
     async openRecording({ id }) {
       await ownLibrary.open(id);
@@ -205,7 +218,8 @@ function createVideoDBEngine({
         },
       });
     },
-    configure({ sources, autoTranscribe: auto, lastDisplay: last }) {
+    configure({ sources, autoTranscribe: auto, lastDisplay: last, practiceGoal }) {
+      practice.configure({ practiceGoal });
       if (auto !== undefined) autoTranscribe = auto;
       // Used when displays are next found; a choice made this session is left alone.
       if (last) lastDisplay = { id: last.id, name: last.name };
@@ -335,6 +349,7 @@ function createVideoDBEngine({
       disposed = true;
       unsubscribe();
       capture.dispose();
+      practice.dispose();
       jobs.dispose();
       bus.removeAllListeners();
     },

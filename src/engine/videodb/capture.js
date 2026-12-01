@@ -4,7 +4,7 @@ const { ServiceError, safeError } = require('./errors');
 
 function createCapture(
   ctx,
-  { service, recorder, jobs, now = () => performance.now() },
+  { service, recorder, jobs, practice = null, now = () => performance.now() },
 ) {
   let clock = null;
   let startedAt = 0;
@@ -104,12 +104,15 @@ function createCapture(
       });
       let sessionId = null;
       let record = null;
+      let live = null; // a practice take's live session
       let attempted = false,
         started = false;
       try {
         // Record.md's own id for this recording; the recorder gives it one of its own at start.
         sessionId = `rec-${operationId}`;
-        const title = state.purpose || datedTitle(new Date());
+        const practising = !!practice?.active();
+        const title =
+          state.purpose || (practising && practice.title()) || datedTitle(new Date());
         record = newRecord({ id: `local-${operationId}`, sessionId, title });
         record.requestedTitle = title; // VideoDB gets the same name
         ctx.records([record, ...ctx.get().recordings]);
@@ -134,11 +137,17 @@ function createCapture(
               ]
             : []),
         ];
+        // A practice take is a live session: VideoDB's refusal here means nothing started.
+        if (practising)
+          live = await practice.prepare({ title }).catch((error) => {
+            throw Object.assign(error, { refused: true });
+          });
         attempted = true;
         const { recordingId } = await recorder.start({
           sessionId,
           channels,
           title,
+          ...(live ? { live } : {}),
         });
         started = true;
         accumulated = 0;
@@ -150,7 +159,15 @@ function createCapture(
         // The recorder's id is kept from the start, so a recording cut short by a crash is
         // still recognised when the recorder lists it after a restart.
         ctx.update(record.id, { jobStage: 'recording', recordingId });
+        // Tips would be in the video when the one display there is is recorded whole.
+        if (live)
+          practice.begin({
+            recordId: record.id,
+            live,
+            hidden: !state.sources.window && state.channels.displays.length <= 1,
+          });
       } catch (error) {
+        if (live && !started) practice.abandon(live);
         const safe = safeError(error);
         // The recorder said no: nothing is being recorded, so there is nothing to stop and
         // nothing to keep. Start is simply available again.
@@ -226,6 +243,10 @@ function createCapture(
         confirmed = true;
         closePause(); // stopped while paused: the pause runs to the end
         freeze();
+        // Feedback is worked out in the background; the recording does not wait for it.
+        practice?.finish({ durationSeconds: sinceBegan() }).catch((error) =>
+          console.warn(`[practice] feedback did not finish: ${safeError(error).code}`),
+        );
         const record = ctx
           .get()
           .recordings.find((r) => r.sessionId === ctx.get().sessionId);
@@ -386,6 +407,7 @@ function createCapture(
       )
         return;
       freeze();
+      practice?.finish({ durationSeconds: sinceBegan() }).catch(() => {});
       const record = ctx
         .get()
         .recordings.find((r) => r.sessionId === sessionId);

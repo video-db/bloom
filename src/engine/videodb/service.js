@@ -8,6 +8,7 @@ const { createExplore } = require('./explore');
 const { createUnderstand } = require('./understand');
 const { createEditing } = require('./editing');
 const { createSessions } = require('./sessions');
+const { createLive } = require('./live');
 
 const DEV_API = 'https://api.dev.videodb.io';
 const PROD_API = 'https://api.videodb.io';
@@ -152,7 +153,7 @@ function createVideoDBService({
   const operations = createOperations({ call, journal, assertCurrent });
   const { mutate } = operations;
 
-  return {
+  const api = {
     apiUrl,
     cachedIdentity() {
       const saved = credentials?.readCredential
@@ -166,6 +167,11 @@ function createVideoDBService({
     ...createCollectionActions({ account, read, operations }),
     ...createUnderstand({ account, read }),
     ...createEditing({ account, assertCurrent, editor }),
+    ...createLive({
+      account,
+      read,
+      ensureCollection: () => api.ensureCollection(),
+    }),
     async signIn(apiKey) {
       if (typeof apiKey !== 'string' || !apiKey.trim() || apiKey.length > 4096)
         throw new ServiceError('invalid-input', 'Enter a VideoDB API key.');
@@ -300,6 +306,7 @@ function createVideoDBService({
       };
     },
   };
+  return api;
 }
 
 module.exports = { createVideoDBService, DEV_API, PROD_API, SDK_BRANCH };

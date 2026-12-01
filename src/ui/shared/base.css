@@ -404,3 +404,29 @@ select {
   background: var(--brand);
   transition: width 0.4s ease;
 }
+
+/* A goal check's status in Practice mode: met, missed or still to come. */
+.check-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--fill);
+  color: var(--soft);
+  font: 600 var(--t-caption) / 1 var(--font);
+}
+.check-mark .ic {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.4;
+}
+.check-mark.met {
+  background: var(--okbg);
+  color: var(--ok);
+}
+.check-mark.missed {
+  background: var(--warnbg);
+  color: var(--warn);
+}

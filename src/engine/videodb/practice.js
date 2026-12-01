@@ -177,7 +177,9 @@ function createPractice(ctx, { service, recorder, clock = () => Date.now(), time
     if (take !== t || t.closed) return;
     const now = elapsed();
     const status = ctx.get().coach?.status;
-    coachState({ readings: coach.readings(t.segments, { elapsed: now, target: t.rules.target }) });
+    coachState({
+      readings: { ...coach.readings(t.segments, { elapsed: now, target: t.rules.target }), range: t.rules.range },
+    });
     // Paused: nothing is said, so no tips (a pause would read as silence).
     if (status !== 'live' || ctx.get().phase !== 'recording') return;
     const muted = !!ctx.get().coach?.muted;
@@ -226,7 +228,7 @@ function createPractice(ctx, { service, recorder, clock = () => Date.now(), time
           tip: null,
           tips: [],
           fresh: false,
-          readings: coach.readings([], { elapsed: 0, target: t.rules.target }),
+          readings: { ...coach.readings([], { elapsed: 0, target: t.rules.target }), range: t.rules.range },
           checks: [],
         },
       });

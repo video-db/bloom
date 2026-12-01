@@ -9,6 +9,7 @@ import {
   confirmRemoveVersion,
 } from './workspace/dialogs.js';
 import { chosen } from './workspace/make.js';
+import { PRESETS } from './panel/practice.js';
 
 // state: () => latest app state. browse: how Recordings is looked at. go: change view.
 // render(force): redraw this window.
@@ -53,6 +54,15 @@ export function bindActions(
               : value,
       });
     }
+    // Practice mode: the switch, and a preset that fills the goal.
+    if (target.dataset.practice)
+      window.bloom.command('setPractice', {
+        on: target.dataset.practice === 'true',
+      });
+    if (target.dataset.preset && PRESETS[target.dataset.preset])
+      window.bloom.command('setPracticeGoal', {
+        text: PRESETS[target.dataset.preset][1],
+      });
     if (target.dataset.chooser) {
       chooser.toggle(target.dataset.chooser);
       // The list of open windows is read fresh each time the chooser opens.
@@ -182,6 +192,11 @@ export function bindActions(
       page.titleText = event.target.value;
     if (event.target.dataset.endText !== undefined)
       page.endText = event.target.value;
+    // The goal is the engine's, so the next take and the coach use what was typed.
+    if (event.target.dataset.practiceGoal !== undefined)
+      window.bloom.command('setPracticeGoal', {
+        text: event.target.value.slice(0, 500),
+      });
   });
   root.addEventListener('change', (event) => {
     const el = event.target;

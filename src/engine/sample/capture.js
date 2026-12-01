@@ -4,8 +4,9 @@
 const { script } = require('./data');
 
 // `initial` builds the state of a session that has not started; `sources` owns what
-// that session captures (see sources.js); `access` says whether a session may start.
-function createCapture(ctx, { sources, access, initial }) {
+// that session captures (see sources.js); `access` says whether a session may start;
+// `practice` coaches a practice recording (see practice.js).
+function createCapture(ctx, { sources, access, initial, practice }) {
   const { get, set, setQuietly, recordings, inBackground } = ctx;
   // Session timers: Pause, Stop and every reset cancel them, unlike ctx.inBackground.
   const timers = new Set();
@@ -43,6 +44,7 @@ function createCapture(ctx, { sources, access, initial }) {
         patch.live = [...state.live, line].slice(-2);
       }
       set(patch);
+      practice.tick(elapsed);
     }, 1000);
   }
 
@@ -50,12 +52,21 @@ function createCapture(ctx, { sources, access, initial }) {
     pendingFinish = snapshot || {
       duration,
       trim,
-      title: get().purpose,
+      title: get().purpose || practice.title(),
       transcript: get().live.join(' ') || 'No sample speech was captured.',
       marks: structuredClone(get().marks),
     };
     const finishing = pendingFinish;
     clearAll();
+    // A practice take carries its goal, and its feedback once it is made, also when
+    // processing is tried again with the same snapshot.
+    if (!snapshot)
+      finishing.take = practice.finish(duration, (feedback) => {
+        finishing.take = { ...finishing.take, feedback };
+        if (!finishing.id) return;
+        recordings.settle(finishing.id, (r) => ({ ...r, feedback }));
+        set(recordings.view());
+      });
     set({
       phase: 'saving',
       elapsed: duration,
@@ -76,6 +87,7 @@ function createCapture(ctx, { sources, access, initial }) {
         finishing.title ||
         `Recording · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
       const id = `sample-${++serial}`;
+      finishing.id = id;
       recordings.add({
         id,
         title,
@@ -89,6 +101,7 @@ function createCapture(ctx, { sources, access, initial }) {
         silence: 0,
         filler: 0,
         chips: ['New recording'],
+        ...finishing.take,
       });
       set({
         phase: 'finished',
@@ -157,6 +170,7 @@ function createCapture(ctx, { sources, access, initial }) {
       });
       later(1200, () => {
         set({ phase: 'recording' });
+        practice.began();
         run();
       });
     },

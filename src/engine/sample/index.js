@@ -12,6 +12,7 @@ const { createUploads } = require('./uploads');
 const { createCapture } = require('./capture');
 const { createLibrary } = require('./library');
 const { createVersions } = require('./versions');
+const { createPractice } = require('./practice');
 const { validArgs } = require('./validate');
 
 // scope: which capabilities to report (see ../capabilities.js).
@@ -47,6 +48,12 @@ function createSampleEngine({ scope = 'full', signedIn = true } = {}) {
   const access = createAccess(ctx, { signedIn });
   const uploads = createUploads(ctx);
   const capabilities = capabilitiesFor(scope);
+  // Practice mode: its goal between recordings and its coach while one runs.
+  const practice = createPractice({
+    publish: () => state && ctx.set(practice.view()),
+    start: () => commands.start(),
+    find: (id) => ctx.recordings.all().find((r) => r.id === id),
+  });
 
   // The state before a session starts, over everything that outlives a session.
   const initial = () => ({
@@ -72,19 +79,27 @@ function createSampleEngine({ scope = 'full', signedIn = true } = {}) {
     upload: null, // while saving: { stage: 'finalizing' | 'uploading' | 'processing', progress: 0..1 }
     result: null, // { id, title, duration, trim, stage: 0 link | 1 summary | 2 editor, summary, renamed }
     recent: ctx.recordings.recent(),
+    ...practice.view(), // practice: { on, goal }; coach: null outside a practice recording
   });
 
-  const capture = createCapture(ctx, { sources, access, initial });
+  const capture = createCapture(ctx, { sources, access, initial, practice });
   const commands = {
     ...sources.commands,
+    configure(args) {
+      sources.commands.configure(args);
+      practice.configure(args);
+    },
     ...access.commands,
     ...capture.commands,
     ...uploads.commands,
     ...createLibrary(ctx).commands,
     ...createVersions(ctx).commands,
+    ...practice.commands,
     // Preview-only. Each part knows which hard-to-reach states it can jump to.
     simulate: ({ kind }) =>
-      [capture, access, uploads].forEach((part) => part.simulate(kind)),
+      [capture, access, uploads, practice].forEach((part) =>
+        part.simulate(kind),
+      ),
   };
   state = initial();
 
@@ -106,6 +121,7 @@ function createSampleEngine({ scope = 'full', signedIn = true } = {}) {
     },
     dispose() {
       capture.dispose();
+      practice.dispose();
       backgroundTimers.forEach(clearTimeout);
     },
   };

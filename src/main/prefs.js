@@ -23,12 +23,15 @@ const DEFAULTS = {
   notifyMeetingEnded: true,
   nudgeMinutes: 45, // 0 turns the long-recording reminder off
   lastDisplay: { id: '', name: '' }, // the display chosen last, used again when it is connected
+  practiceTips: 'control', // where Practice mode's live tips show: beside the control | in the panel
+  practiceGoal: '', // the last practice goal, for the next take (at most 500 characters)
 };
 
 const CHOICES = {
   appearance: ['system', 'light', 'dark'],
   camSize: ['s', 'm', 'l'],
   nudgeMinutes: [0, 30, 45, 60],
+  practiceTips: ['control', 'panel'],
 };
 
 // file: where to persist, or null to keep preferences in memory only (used by automation).
@@ -57,6 +60,8 @@ function createPrefs(file) {
         value.id.length <= 180 &&
         value.name.length <= 200
       );
+    if (key === 'practiceGoal')
+      return typeof value === 'string' && value.length <= 500;
     return typeof value === typeof DEFAULTS[key];
   }
 

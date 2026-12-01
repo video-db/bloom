@@ -16,6 +16,8 @@
 //   library    rename | renameRecording | deleteRecording | restoreRecording | saveDraft |
 //              retryRecording
 //   versions   saveVersion | renameVersion | deleteVersion
+//   practice   setPractice | setPracticeGoal | muteCoach | showLastTip | seenCoach |
+//              recordAnotherTake
 //
 // The real VideoDB engine and the sample design engine implement the same surface.
 // The main process always selects the real engine; the sample engine backs the main-process tests.

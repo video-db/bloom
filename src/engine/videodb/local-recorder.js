@@ -543,8 +543,9 @@ function createLocalRecorder({
             timeoutMs: PROCESSING_WAIT_MS,
           }),
         );
-      } catch {
+      } catch (error) {
         delivering.delete(recordingId);
+        console.warn(`[record] waiting for a recording ended: ${String(error?.message || error).slice(0, 200)}`);
         throw new ServiceError('unavailable', 'Processing did not finish.');
       }
     },

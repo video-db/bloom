@@ -1,0 +1,46 @@
+/* Windows and Linux. Loaded last so it can adjust any surface; the Mac is untouched.
+   Geist renders soft on Windows at 100% scaling, so Windows text uses its own UI font.
+   Shortcut names there are words (Ctrl+Shift+R), so keys use the text font and sit after the
+   label rather than over it. Scrollbars are slim with no arrows, close to the Mac's. */
+:root[data-os='win'] {
+  --font: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+}
+:root[data-os='win'] body {
+  letter-spacing: 0;
+}
+:root:not([data-os='mac']) kbd {
+  font-family: var(--font);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+:root:not([data-os='mac']) .capture-start kbd {
+  position: static;
+  margin-left: 2px;
+}
+:root:not([data-os='mac']) * {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+:root:not([data-os='mac']) ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+  background: transparent;
+}
+:root:not([data-os='mac']) ::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+:root:not([data-os='mac']) ::-webkit-scrollbar-track,
+:root:not([data-os='mac']) ::-webkit-scrollbar-corner {
+  background: transparent;
+}
+:root:not([data-os='mac']) ::-webkit-scrollbar-thumb {
+  background: var(--line2);
+  background-clip: padding-box;
+  border: 3px solid transparent;
+  border-radius: 10px;
+}
+:root:not([data-os='mac']) ::-webkit-scrollbar-thumb:hover {
+  background-color: var(--soft);
+}

@@ -10,6 +10,13 @@ import { releasePlayer, mountPlayer } from './workspace/player.js';
 import { playable } from './workspace/versions.js';
 import { bindActions } from './actions.js';
 
+// Which system draws the windows: Windows and Linux get small adjustments (shared/platform.css).
+const platform = globalThis.navigator?.platform || '';
+document.documentElement.dataset.os = /Mac/i.test(platform)
+  ? 'mac'
+  : /Win/i.test(platform)
+    ? 'win'
+    : 'linux';
 const root = document.querySelector('#root');
 bindThumbnails(root);
 const surface =

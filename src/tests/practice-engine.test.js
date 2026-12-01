@@ -227,3 +227,27 @@ test('the saved goal fills an empty one, and the commands check their arguments'
   assert.equal(f.engine.command('setPractice', { on: 'yes' }), false);
   assert.equal(f.engine.command('recordAnotherTake', { id: '' }), false);
 });
+
+test('a practice take keeps its goal and feedback after a restart, but not feedback still being made', () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const { createRecordingCache } = require('../engine/videodb/cache');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rm-cache-'));
+  try {
+    const file = path.join(dir, 'library.json');
+    const scope = 'b'.repeat(64);
+    const base = { sessionId: 's', title: 'Take', duration: 10, marks: [], status: 'ready' };
+    createRecordingCache(file).save(scope, [
+      { ...base, id: 'one', practice: { goal: 'Pitch' }, captureSessionId: 'cap-1', feedback: { status: 'ready', met: 1, total: 2 } },
+      { ...base, id: 'two', practice: { goal: 'Pitch' }, feedback: { status: 'pending', goal: 'Pitch' } },
+    ]);
+    const [one, two] = createRecordingCache(file).load(scope);
+    assert.deepEqual(one.practice, { goal: 'Pitch' });
+    assert.equal(one.captureSessionId, 'cap-1');
+    assert.equal(one.feedback.met, 1);
+    assert.equal(two.feedback.status, 'failed', 'feedback left unfinished is not shown as still coming');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

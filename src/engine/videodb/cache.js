@@ -29,6 +29,9 @@ const fields = [
   'titleAttempted',
   'pendingOperation',
   'paused',
+  'practice', // a practice take's goal
+  'captureSessionId', // a practice take's live session, to know it after a restart
+  'feedback', // a practice take's feedback, once made
 ];
 
 function createRecordingCache(file) {
@@ -72,6 +75,10 @@ function createRecordingCache(file) {
       // Versions and silences are kept only here, so they are checked as they are read.
       return structuredClone(scopes[id] || []).map((record) => ({
         ...record,
+        // A practice take whose feedback was not finished before Record.md closed never gets it.
+        ...(record.practice && record.feedback?.status !== 'ready'
+          ? { feedback: { status: 'failed', goal: record.practice.goal || '' } }
+          : {}),
         ...(record.quiet !== undefined ? { quiet: spans(record.quiet) } : {}),
         ...(record.versions !== undefined
           ? { versions: storedVersions(record.versions) }
@@ -85,6 +92,8 @@ function createRecordingCache(file) {
         Object.fromEntries(
           fields
             .filter((key) => r[key] !== undefined)
+            // Feedback still being made is not kept: after a restart it would never finish.
+            .filter((key) => key !== 'feedback' || r.feedback?.status !== 'pending')
             .map((key) => [key, r[key]]),
         ),
       );

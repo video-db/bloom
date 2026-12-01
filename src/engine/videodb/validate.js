@@ -12,6 +12,31 @@ const crop = (c) =>
   c.left + c.right <= 0.9 &&
   c.top + c.bottom <= 0.9;
 
+// Focus: a stretch of the original, at most fifty of each kind.
+const stretch = (f) =>
+  f !== null &&
+  typeof f === 'object' &&
+  Number.isFinite(f.from) &&
+  Number.isFinite(f.to) &&
+  f.from >= 0 &&
+  f.to > f.from;
+const part = (n) => Number.isFinite(n) && n >= 0 && n <= 1;
+const zooms = (list) =>
+  Array.isArray(list) &&
+  list.length <= 50 &&
+  list.every(
+    (z) =>
+      stretch(z) &&
+      [1.5, 2, 2.5].includes(z.amount) &&
+      ['smooth', 'quick'].includes(z.speed) &&
+      part(z.x) &&
+      part(z.y),
+  );
+const hides = (list) =>
+  Array.isArray(list) &&
+  list.length <= 50 &&
+  list.every((h) => stretch(h) && crop(h.box));
+
 const commandArgs = {
   signIn: (a) => text(a.key, 4096) && !!a.key.trim(),
   signInWithBrowser: none,
@@ -107,6 +132,8 @@ const commandArgs = {
     (a.colour === undefined ||
       ['none', 'brighter', 'contrast', 'mono'].includes(a.colour)) &&
     (a.crop === undefined || crop(a.crop)) &&
+    (a.zooms === undefined || zooms(a.zooms)) &&
+    (a.hides === undefined || hides(a.hides)) &&
     (a.keep === undefined ||
       (Array.isArray(a.keep) &&
         a.keep.length <= 400 &&

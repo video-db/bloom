@@ -1382,3 +1382,89 @@
   bottom: -7px;
   cursor: nwse-resize;
 }
+
+/* ---- Make: Focus ---- */
+.focus-card {
+  display: grid;
+  gap: 6px;
+  margin: 4px 10px 8px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  background: var(--paper);
+}
+.focus-card > .opt-line {
+  padding-left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.focus-card .opt-field.opt-line {
+  padding: 0;
+}
+.focus-card b {
+  font-weight: 550;
+  font-size: var(--t-label);
+}
+.focus-card .caption {
+  margin: 0;
+}
+.focus-card .btn.quiet {
+  height: 24px;
+  padding: 0 6px;
+  font-size: var(--t-label);
+}
+.lane .focus-block {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.lane .focus-block.z {
+  background: color-mix(in srgb, #f0a030 55%, var(--paper));
+}
+.lane .focus-block.h {
+  background: color-mix(in srgb, #8a7ce0 50%, var(--paper));
+}
+.lane .focus-block.sel,
+.lane .focus-block:focus-visible {
+  outline: 2px solid var(--ev);
+  outline-offset: -2px;
+}
+/* On the video: the picture's place, and the open zoom's frame or hidden box in it. */
+.focus-pic {
+  position: absolute;
+  z-index: 3;
+  overflow: visible;
+}
+.zoom-frame {
+  position: absolute;
+  border: 2px dashed #ffb35c;
+  border-radius: 4px;
+  box-shadow: 0 0 0 100vmax rgba(10, 10, 14, 0.35);
+  cursor: move;
+  touch-action: none;
+}
+.zoom-frame span {
+  position: absolute;
+  top: -22px;
+  left: -2px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #ffb35c;
+  color: #1a1a1a;
+  font-size: var(--t-caption);
+  font-weight: 600;
+}
+.hide-box {
+  position: absolute;
+  border: 1.5px solid #fff;
+  border-radius: 3px;
+  backdrop-filter: blur(8px);
+  background: rgba(200, 200, 210, 0.15);
+  cursor: move;
+  touch-action: none;
+}

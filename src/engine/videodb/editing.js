@@ -7,6 +7,7 @@ const { mediaUrl } = require('./library');
 
 const RENDER_DEADLINE_MS = 15 * 60 * 1000;
 const { CARD_SECONDS } = require('./make');
+const { picture, pieces, zoomKeyframes, hiddenClips } = require('./focus');
 
 const TITLE_SECONDS = 2.5; // a title over the first seconds of the recording
 const THIRD_SECONDS = 4; // a small label in the corner
@@ -117,7 +118,8 @@ function createEditing({ account, assertCurrent, editor }) {
     // endText: words for a card after the recording, or ''. captions: { style, size,
     // position, colour } or undefined for the plain style. look: { frame, padding,
     // background, crop: { top, right, bottom, left } as parts of the frame, colour }.
-    // -> { streamUrl, playerUrl }
+    // zooms: [{ from, to, amount, speed, x, y }] and hides: [{ from, to, box }], in the
+    // original's time and the picture's parts (see focus.js). -> { streamUrl, playerUrl }
     async makeVersion({
       videoId,
       ranges,
@@ -127,6 +129,8 @@ function createEditing({ account, assertCurrent, editor }) {
       endText = '',
       captions,
       look = {},
+      zooms = [],
+      hides = [],
     }) {
       if (!editor?.EditorTimeline)
         throw new ServiceError(
@@ -163,7 +167,7 @@ function createEditing({ account, assertCurrent, editor }) {
         Position,
         Offset,
       } = editor;
-      const { Crop } = editor;
+      const { Crop, Motion, Keyframe } = editor;
       const timeline = new EditorTimeline(scope.conn);
       const backdrop = look.frame
         ? BACKDROPS[look.background] || BACKDROPS.graphite
@@ -179,19 +183,38 @@ function createEditing({ account, assertCurrent, editor }) {
       const lead = title && titleStyle === 'card' ? CARD_SECONDS : 0;
       if ((lead || endText) && !backdrop) timeline.background = INK;
       const cardInk = backdrop && LIGHT.has(look.background) ? INK : '#FFFFFF';
+      const base = backdrop ? PADDING[look.padding] || PADDING.M : 1;
+      const pic = picture(crop ? look.crop : null, base);
+      // Never longer than the source: a length is cut to the hundredth, not rounded.
+      const kept = ranges
+        .map((r) => ({
+          start: r.start,
+          end: r.start + Math.floor((r.end - r.start) * 100 + 1e-6) / 100,
+        }))
+        .filter((r) => r.end > r.start);
       const video = new Track();
       let at = 0;
-      for (const range of ranges) {
-        // Never longer than the source: a length is cut to the hundredth, not rounded.
-        const duration =
-          Math.floor((range.end - range.start) * 100 + 1e-6) / 100;
+      for (const piece of pieces(kept, zooms)) {
+        const duration = Math.floor((piece.end - piece.start) * 100 + 1e-6) / 100;
         if (duration <= 0) continue;
+        const motion = piece.zoom
+          ? new Motion({
+              keyframes: Object.fromEntries(
+                Object.entries(
+                  zoomKeyframes({ ...piece, end: piece.start + duration }, base, pic),
+                ).map(([property, keys]) => [
+                  property,
+                  keys.map((k) => new Keyframe(k)),
+                ]),
+              ),
+            })
+          : null;
         video.addClip(
           Number((lead + at).toFixed(2)),
           new Clip({
             asset: new EditorVideoAsset({
               id: videoId,
-              start: range.start,
+              start: piece.start,
               ...(crop ? { crop } : {}),
             }),
             duration,
@@ -199,11 +222,35 @@ function createEditing({ account, assertCurrent, editor }) {
             ...(crop ? { fit: 'contain' } : {}),
             ...(backdrop ? { scale: PADDING[look.padding] || PADDING.M } : {}),
             ...(FILTERS[look.colour] ? { filter: FILTERS[look.colour] } : {}),
+            ...(motion ? { motion } : {}),
           }),
         );
         at += duration;
       }
       timeline.addTrack(video);
+      // A hidden part: the same moment, cropped to the box and blurred, laid over it.
+      const hidden = hiddenClips(kept, hides, crop ? look.crop : null, base, lead);
+      if (hidden.length) {
+        const blurred = new Track();
+        for (const h of hidden)
+          blurred.addClip(
+            h.at,
+            new Clip({
+              asset: new EditorVideoAsset({
+                id: videoId,
+                start: h.sourceStart,
+                volume: 0,
+                crop: new Crop(h.crop),
+              }),
+              duration: h.duration,
+              fit: 'contain',
+              filter: 'blur',
+              scale: h.scale,
+              offset: new Offset(h.offset),
+            }),
+          );
+        timeline.addTrack(blurred);
+      }
       const total = Number(at.toFixed(2));
       if (subtitles) {
         const said = new Track();

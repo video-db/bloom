@@ -520,6 +520,7 @@ fs.mkdirSync(evidence, { recursive: true });
       ['Cut 2 silences · saves 0:06', 'true'],
       ['Captions Clean · bottom', 'false'],
       ['Look Off', 'false'],
+      ['Focus Off', 'false'],
       ['Text Title · Chapters', 'false'],
     ]);
     const options = () =>
@@ -587,6 +588,7 @@ fs.mkdirSync(evidence, { recursive: true });
       ['Cut 2 silences · saves 0:06', 'true'],
       ['Captions Off', 'false'],
       ['Look Off', 'false'],
+      ['Focus Off', 'false'],
       ['Text Off', 'false'],
     ]);
     await main.getByRole('button', { name: /^Walkthrough/ }).click();
@@ -701,6 +703,30 @@ fs.mkdirSync(evidence, { recursive: true });
     await main.screenshot({
       path: path.join(evidence, `${theme}-make-look.png`),
     });
+    // Focus: a zoom at each mark and a hidden part at the playhead, each a block on its
+    // own lane; the open one is a frame on the video that can be dragged.
+    await main.getByRole('button', { name: /^Focus/ }).click();
+    await main.getByRole('button', { name: 'At my marks' }).click();
+    const marked = await main.locator('.lane .focus-block.z').count();
+    assert.ok(marked >= 1, 'a zoom for each mark');
+    assert.equal(await main.locator('.zoom-frame').count(), 1);
+    await main.locator('[data-zoom-amount="2.5"]').click();
+    const zoomFrame = await main.locator('.zoom-frame').boundingBox();
+    await main.mouse.move(zoomFrame.x + 20, zoomFrame.y + 20);
+    await main.mouse.down();
+    await main.mouse.move(zoomFrame.x + 80, zoomFrame.y - 30, { steps: 4 });
+    await main.mouse.up();
+    await main.locator('[data-focus-add="hide"]').click();
+    assert.equal(await main.locator('.lane .focus-block.h').count(), 1);
+    assert.equal(await main.locator('.hide-box').count(), 1);
+    await main.locator('[data-focus-length="3"]').click();
+    assert.match(
+      await main.locator('.sec-head', { hasText: 'Focus' }).innerText(),
+      new RegExp(`${marked} zooms? · 1 hidden`),
+    );
+    await main.screenshot({
+      path: path.join(evidence, `${theme}-make-focus.png`),
+    });
     await main.getByRole('button', { name: 'Make video' }).click();
     // The version is made: back in Watch with it playing, the original one click away.
     await main
@@ -734,6 +760,11 @@ fs.mkdirSync(evidence, { recursive: true });
       colour: 'green',
     });
     assert.equal(asked.look.frame, true);
+    assert.ok(asked.zooms.length >= 1);
+    assert.equal(asked.zooms[0].amount, 2.5);
+    assert.notEqual(asked.zooms[0].x, 0.5, 'the dragged frame');
+    assert.equal(asked.hides.length, 1);
+    assert.equal(asked.hides[0].to - asked.hides[0].from, 3);
     assert.equal(asked.look.background, 'navy');
     assert.equal(asked.look.colour, 'mono');
     assert.ok(

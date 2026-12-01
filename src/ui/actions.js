@@ -3,7 +3,7 @@
 // this file turns that into a command for the engine or a change to what the window shows.
 import { bindCollectionActions } from './workspace/collection-actions.js';
 import { chooser } from './panel/sources.js';
-import { seek, startAt, playFrom } from './workspace/player.js';
+import { seek, startAt, playFrom, playhead } from './workspace/player.js';
 import {
   confirmRecordingAction,
   confirmRemoveVersion,
@@ -11,6 +11,13 @@ import {
 import { chosen, RECIPES } from './workspace/make.js';
 import { PRESETS } from './panel/practice.js';
 import { bindCropDrag } from './workspace/crop-drag.js';
+import {
+  addZoom,
+  addHide,
+  zoomMarks,
+  selected,
+  focusArgs,
+} from './workspace/make-focus.js';
 
 // state: () => latest app state. browse: how Recordings is looked at. go: change view.
 // render(force): redraw this window.
@@ -177,6 +184,50 @@ export function bindActions(
       if (step === 'remove') page.look.crop = null;
       render(true);
     }
+    // Focus: add, open, change and remove zooms and hidden parts.
+    if (target.dataset.focusAdd) {
+      const record = openRecord();
+      const kind = target.dataset.focusAdd;
+      if (record) {
+        if (kind === 'marks') zoomMarks(page, record);
+        if (kind === 'zoom') addZoom(page, playhead(), record.duration || 0);
+        if (kind === 'hide') addHide(page, playhead(), record.duration || 0);
+        page.open = 'focus';
+        render(true);
+      }
+    }
+    if (target.dataset.focusPick) {
+      page.focus =
+        page.focus === target.dataset.focusPick ? null : target.dataset.focusPick;
+      if (page.focus) page.open = 'focus';
+      render(true);
+    }
+    const item = selected(page);
+    if (item && target.dataset.focusLength) {
+      item.to = Math.min(
+        item.from + Number(target.dataset.focusLength),
+        openRecord()?.duration || Infinity,
+      );
+      render(true);
+    }
+    if (item && target.dataset.zoomAmount) {
+      item.amount = Number(target.dataset.zoomAmount);
+      // The frame shrinks round its middle; it stays inside the picture.
+      const half = 0.5 / item.amount;
+      item.x = Math.min(Math.max(item.x, half), 1 - half);
+      item.y = Math.min(Math.max(item.y, half), 1 - half);
+      render(true);
+    }
+    if (item && target.dataset.zoomSpeed) {
+      item.speed = target.dataset.zoomSpeed;
+      render(true);
+    }
+    if (target.dataset.focusRemove) {
+      page.zooms = page.zooms.filter((z) => z.id !== target.dataset.focusRemove);
+      page.hides = page.hides.filter((h) => h.id !== target.dataset.focusRemove);
+      page.focus = null;
+      render(true);
+    }
     if (target.dataset.strength) {
       page.strength = target.dataset.strength;
       render(true);
@@ -211,6 +262,7 @@ export function bindActions(
           background: page.look.background,
           colour: page.look.colour,
           ...(page.look.crop ? { crop: page.look.crop } : {}),
+          ...focusArgs(page),
           subtitles: on.subtitles,
           title: on.title,
           chapters: on.chapters,

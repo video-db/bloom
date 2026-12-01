@@ -573,6 +573,8 @@ test('the Make panel starts from a recipe and says when it has been changed', as
   const page = {
     caption: freshCaption(),
     look: freshLook(),
+    zooms: [],
+    hides: [],
     recipe: 'walkthrough',
     open: 'cut',
     choices: { ...RECIPES.walkthrough.choices },
@@ -691,6 +693,8 @@ test('the Cut section counts fillers and offers Tight only when it finds more', 
   const page = {
     caption: freshCaption(),
     look: freshLook(),
+    zooms: [],
+    hides: [],
     recipe: 'walkthrough',
     open: 'cut',
     strength: 'natural',
@@ -892,4 +896,82 @@ test('the player shows the look the version will have', async () => {
     /<span class="w">three<\/span>/,
   );
   assert.equal(captionPreview({}, page, false), '');
+});
+
+test('a zoom cuts the kept ranges where it starts and ends, and moves in and out', () => {
+  const { pieces, zoomKeyframes, picture, hiddenClips } = require('../engine/videodb/focus');
+  const zoom = { from: 3, to: 8, amount: 2, speed: 'smooth', x: 0.75, y: 0.25 };
+  const list = pieces(
+    [
+      { start: 0, end: 5 },
+      { start: 6, end: 10 },
+    ],
+    [zoom],
+  );
+  assert.deepEqual(
+    list.map((p) => [p.start, p.end, !!p.zoom]),
+    [
+      [0, 3, false],
+      [3, 5, true],
+      [6, 8, true],
+      [8, 10, false],
+    ],
+  );
+  const pic = picture(null, 1);
+  const first = zoomKeyframes(list[1], 1, pic);
+  assert.deepEqual(first.scale, [
+    { time: 0, value: 1 },
+    { time: 0.6, value: 2, easing: 'ease_in_out' },
+    { time: 2, value: 2 },
+  ]);
+  // To bring the point (0.75, 0.25) to the middle: left and down by a quarter, twice.
+  assert.equal(first['offset.x'][1].value, -0.5);
+  assert.equal(first['offset.y'][1].value, 0.5);
+  const last = zoomKeyframes(list[2], 1, pic);
+  assert.deepEqual(last.scale.at(-1), { time: 2, value: 1, easing: 'ease_in_out' });
+  // A framed recording zooms from its own scale.
+  assert.equal(zoomKeyframes(list[1], 0.86, picture(null, 0.86)).scale[1].value, 1.72);
+  // A hidden part: the box cut from the recording, blurred and put back in its place.
+  const [h] = hiddenClips(
+    [{ start: 0, end: 10 }],
+    [{ from: 2, to: 4, box: { left: 0.8, top: 0.1, right: 0.1, bottom: 0.7 } }],
+    null,
+    1,
+    3,
+  );
+  assert.equal(h.at, 5, 'after the opening card');
+  assert.equal(h.duration, 2);
+  assert.deepEqual(h.crop, { top: 0.1, left: 0.8, right: 0.1, bottom: 0.7 });
+  assert.equal(h.scale, 0.2);
+  assert.deepEqual(h.offset, { x: 0.35, y: -0.3 });
+  // Under a crop, the box is found in the recording's own picture.
+  const [c] = hiddenClips(
+    [{ start: 0, end: 10 }],
+    [{ from: 0, to: 1, box: { left: 0.5, top: 0, right: 0, bottom: 0.5 } }],
+    { top: 0, right: 0, bottom: 0, left: 0.5 },
+  );
+  assert.deepEqual(c.crop, { top: 0, left: 0.75, right: 0, bottom: 0.5 });
+});
+
+test('zooms and hidden parts are checked before they reach VideoDB', async (t) => {
+  const f = await recorded(t);
+  const id = f.record().id;
+  const asked = () => f.calls.filter(([n]) => n === 'makeVersion');
+  const z = { from: 1, to: 3, amount: 2, speed: 'smooth', x: 0.5, y: 0.5 };
+  await f.command('makeVersion', { id, ...all, zooms: [{ ...z, amount: 3 }] });
+  await f.command('makeVersion', {
+    id,
+    ...all,
+    hides: [{ from: 1, to: 2, box: { top: 0, left: 0, right: 0.95, bottom: 0 } }],
+  });
+  assert.equal(asked().length, 0);
+  await f.command('makeVersion', {
+    id,
+    ...all,
+    zooms: [{ ...z, extra: 'dropped' }],
+    hides: [{ from: 1, to: 2, box: { top: 0.1, left: 0.1, right: 0.5, bottom: 0.5 } }],
+  });
+  assert.equal(asked().length, 1);
+  assert.deepEqual(asked()[0][1].zooms, [z]);
+  assert.equal(asked()[0][1].hides.length, 1);
 });

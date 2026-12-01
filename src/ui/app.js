@@ -43,6 +43,9 @@ const freshPage = () => ({
   caption: freshCaption(), // how subtitles look
   look: freshLook(), // the frame, crop and colour
   cropping: null, // the crop being drawn, until Done
+  zooms: [], // Focus: zooms, each a stretch and a place
+  hides: [], // Focus: parts of the screen to blur
+  focus: null, // the zoom or hidden part that is open
   choices: {
     silences: true,
     fillers: true,

@@ -256,6 +256,9 @@ export function seek(seconds) {
   if (Number.isFinite(seconds)) seekPlaying(remap(seconds, cuts, lead));
 }
 
+// Where the original is now, for Make's "Here".
+export const playhead = () => kept?.video?.currentTime || 0;
+
 // Play from a moment of the original: Make's "Play around it".
 export function playFrom(seconds) {
   seek(seconds);

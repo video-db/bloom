@@ -12,6 +12,7 @@ import {
   lookChoices,
   lookSummary,
 } from './make-look.js';
+import { focusChoices, focusSummary, focusLanes } from './make-focus.js';
 
 // How long each title shows; the engine's editing.js and make.js agree.
 const TITLE_SECONDS = 2.5; // over the first seconds
@@ -232,6 +233,7 @@ export function lanes(r, page) {
           : ''
       }${on.end ? '<i class="t card" style="right:0"></i>' : ''}`,
     )}
+    ${focusLanes(page, total, lane)}
   </div>
   ${card}`;
 }
@@ -414,6 +416,7 @@ export function makePanel(r, page, signedIn) {
         })}${on.subtitles ? captionChoices(page) : ''}`,
       )}
       ${section(page, 'look', 'Look', lookSummary(page.look), lookChoices(page))}
+      ${section(page, 'focus', 'Focus', focusSummary(page), focusChoices(page, r))}
       ${section(
         page,
         'text',

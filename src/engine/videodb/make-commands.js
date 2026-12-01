@@ -19,7 +19,7 @@ function createMakeCommands(ctx, service) {
   // fillers, subtitles, title, chapters, end (each on or off); strength: 'natural' or
   // 'tight' silences; keep: where the cuts the person kept start. captionStyle,
   // captionSize, captionPosition, highlight: how subtitles look. frame, padding,
-  // background, crop, colour: how the recording looks. text: the title's
+  // background, crop, colour: how the recording looks. zooms, hides: Focus (focus.js). text: the title's
   // words; titleStyle: 'over' | 'card' | 'third'; endText: the end card's words.
   async function makeVersion({
     id,
@@ -37,6 +37,8 @@ function createMakeCommands(ctx, service) {
     background = 'graphite',
     crop,
     colour = 'none',
+    zooms = [],
+    hides = [],
     subtitles,
     title,
     chapters,
@@ -92,6 +94,15 @@ function createMakeCommands(ctx, service) {
           colour: highlight,
         },
         look: { frame, padding, background, crop, colour },
+        zooms: zooms.map(({ from, to, amount, speed, x, y }) => ({
+          from,
+          to,
+          amount,
+          speed,
+          x,
+          y,
+        })),
+        hides: hides.map(({ from, to, box }) => ({ from, to, box })),
       });
     } catch (error) {
       // Said once, on the page it happened on. When VideoDB may have got the request,

@@ -504,7 +504,7 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.ok(
       (await main
         .locator('.recipe.on')
-        .evaluate((el) => el.getBoundingClientRect().height)) < 48,
+        .evaluate((el) => el.getBoundingClientRect().height)) < 64,
     );
     // The choices are sections; Cut is open and each closed one says what it will do.
     const sections = () =>
@@ -534,8 +534,8 @@ fs.mkdirSync(evidence, { recursive: true });
         );
     // Filler sounds come from the word timings; this recording has none.
     assert.deepEqual(await options(), [
-      ['✓ Remove 2 silences saves 0:06', 'true'],
-      ['No filler words', 'false'],
+      ['Remove 2 silences Pauses with nothing said · saves 0:06', 'true'],
+      ['No filler words None found in what was said', 'false'],
     ]);
     // Tight is offered only when it would find more pauses than Natural.
     assert.equal(await main.locator('[data-strength]').count(), 0);
@@ -594,7 +594,7 @@ fs.mkdirSync(evidence, { recursive: true });
     await main.getByRole('button', { name: /^Walkthrough/ }).click();
     await main.getByRole('button', { name: /^Captions/ }).click();
     assert.deepEqual(await options(), [
-      ['✓ Subtitles from what was said', 'true'],
+      ['Subtitles from what was said', 'true'],
     ]);
     await main.getByRole('checkbox', { name: /Subtitles/ }).click();
     assert.match(
@@ -619,9 +619,9 @@ fs.mkdirSync(evidence, { recursive: true });
     });
     await main.getByRole('button', { name: /^Text/ }).click();
     assert.deepEqual(await options(), [
-      ['✓ Title', 'true'],
-      ['End card', 'false'],
-      ['✓ Chapters 2 chapters', 'true'],
+      ['Title Words at the start', 'true'],
+      ['End card Closing words after the recording', 'false'],
+      ['Chapters 2 chapters, in the player', 'true'],
     ]);
     // The title has three styles. The chosen one is drawn over the picture at the start,
     // and a card says in the length that it adds time.

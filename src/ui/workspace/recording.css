@@ -377,7 +377,7 @@
 
 /* ---- Make: lanes under the timeline, choices beside the video ---- */
 .watch.make {
-  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-columns: minmax(0, 1fr) 340px;
 }
 .tl-cut {
   position: absolute;
@@ -434,211 +434,7 @@
 .lane i.t {
   background: var(--ink);
 }
-.make-panel {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  border-left: 1px solid var(--line);
-  background: var(--sub);
-}
-/* Not ready, or no transcript: the message alone. */
-.make-panel > .reading-empty,
-.make-panel > :not(.make-choices):not(.make-foot) {
-  margin: 14px 14px 0;
-}
-/* The choices scroll; the length and the button stay in view under them. */
-.make-choices {
-  flex: 1;
-  display: grid;
-  gap: 8px;
-  align-content: start;
-  min-height: 0;
-  padding: 14px;
-  overflow: auto;
-  scrollbar-width: thin;
-}
-.make-foot {
-  display: grid;
-  gap: 8px;
-  padding: 12px 14px 14px;
-  border-top: 1px solid var(--line);
-}
-.make-foot .caption {
-  margin: 0;
-}
-/* A section: its heading says what it will do; its choices show when it is open. */
-.make-sec {
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--paper);
-  overflow: hidden;
-}
-.make-sec.open {
-  border-color: var(--line2);
-}
-.sec-head {
-  display: grid;
-  grid-template-columns: 18px auto 1fr 10px;
-  gap: 8px;
-  align-items: center;
-  width: 100%;
-  padding: 8px 10px;
-  border: 0;
-  background: none;
-  font-size: var(--t-body);
-  color: var(--ink);
-  text-align: left;
-}
-.sec-head .ic {
-  width: 17px;
-  height: 17px;
-  color: var(--mid);
-}
-.sec-head b {
-  font-weight: 550;
-}
-.sec-head .caption {
-  overflow: hidden;
-  text-align: right;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.sec-chev {
-  font-size: 10px;
-  color: var(--soft);
-}
-.sec-head:hover {
-  background: var(--sub);
-}
-.sec-head:focus-visible {
-  outline: 2px solid var(--ev);
-  outline-offset: -2px;
-}
-.make-sec.open .sec-head {
-  border-bottom: 1px solid var(--line);
-}
-.make-panel .caption,
-.make-panel .reading-empty {
-  margin: 0;
-}
-.recipes {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  margin-top: 6px;
-}
-/* Two short lines: the name, then what it is for. */
-.recipe {
-  display: grid;
-  justify-items: start;
-  min-width: 0;
-  padding: 5px 9px;
-  text-align: left;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--paper);
-  font-size: var(--t-caption);
-  color: var(--soft);
-  white-space: nowrap;
-}
-.recipe b {
-  font-size: var(--t-label);
-  font-weight: 500;
-  color: var(--ink);
-}
-.recipe span {
-  overflow: hidden;
-  max-width: 100%;
-  text-overflow: ellipsis;
-}
-.recipe:hover {
-  border-color: var(--line2);
-}
-.recipe:focus-visible {
-  outline: 2px solid var(--ev);
-  outline-offset: 2px;
-}
-.recipe.on {
-  border-color: color-mix(in srgb, var(--brand) 78%, #000);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 78%, #000);
-}
-.opt-row {
-  display: grid;
-  grid-template-columns: 16px 1fr auto;
-  gap: 8px;
-  align-items: center;
-  width: 100%;
-  padding: 7px 10px;
-  border: 0;
-  border-top: 1px solid var(--line);
-  background: none;
-  font-size: var(--t-body);
-  text-align: left;
-}
-.opt-row:first-child {
-  border-top: 0;
-}
-.opt-row:hover:not(:disabled) {
-  background: var(--sub);
-}
-.opt-row:disabled {
-  color: var(--soft);
-}
-.opt-row:focus-visible {
-  outline: 2px solid var(--ev);
-  outline-offset: -2px;
-}
-.opt-check {
-  display: grid;
-  place-items: center;
-  width: 15px;
-  height: 15px;
-  border: 1.5px solid var(--line2);
-  border-radius: 4px;
-  font-size: 10px;
-  line-height: 1;
-  color: #fff;
-}
-.opt-row[aria-checked='true'] .opt-check {
-  border-color: transparent;
-  background: color-mix(in srgb, var(--brand) 78%, #000);
-}
-.opt-field {
-  display: grid;
-  gap: 6px;
-  padding: 0 10px 9px;
-}
-/* The title's styles: three small pictures of where it sits, each with its name. */
-.title-styles {
-  display: flex;
-  gap: 6px;
-}
-.title-style {
-  /* Each as wide as its name needs, sharing what is left over. */
-  flex: 1 1 auto;
-  display: grid;
-  gap: 4px;
-  justify-items: center;
-  padding: 5px 4px 4px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--paper);
-  font-size: var(--t-caption);
-  color: var(--mid);
-  white-space: nowrap;
-}
-.title-style:hover {
-  border-color: var(--line2);
-}
-.title-style.on {
-  border-color: color-mix(in srgb, var(--brand) 78%, #000);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 78%, #000);
-  color: var(--ink);
-}
-.title-style:focus-visible {
-  outline: 2px solid var(--ev);
-  outline-offset: 2px;
-}
+
 /* A miniature of the frame, with the title drawn where that style puts it. The colours
    are the video's, not the window's: a dark title on a light picture in either theme. */
 .mini {
@@ -670,11 +466,7 @@
   width: 42%;
   height: 20%;
 }
-/* The words typed here are detail under a row, so they are no larger than its name. */
-.opt-field .field {
-  height: 28px;
-  font-size: var(--t-label);
-}
+
 /* A card adds time outside the recording, so it is a block at the lane's very end. */
 .lane i.t.card {
   width: 8px;
@@ -712,15 +504,7 @@
   padding: 0.3em 0.7em;
   background: rgba(23, 23, 28, 0.88);
 }
-.make-length {
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--paper);
-}
-.make-length b {
-  font-weight: 500;
-}
+
 .btn.make-go {
   justify-content: center;
   height: 34px;
@@ -1020,41 +804,6 @@
   right: 3px;
 }
 
-/* A setting under a choice: its name, then a small segmented control. */
-.opt-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-left: 34px;
-}
-.opt-hint {
-  margin: -4px 0 0;
-  padding: 0 10px 8px 34px;
-}
-.mini-seg {
-  display: inline-flex;
-  padding: 2px;
-  border-radius: 7px;
-  background: var(--fill);
-}
-.mini-seg button {
-  padding: 2px 9px;
-  border: 0;
-  border-radius: 5px;
-  background: none;
-  font-size: var(--t-caption);
-  color: var(--mid);
-}
-.mini-seg button.on {
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-}
-.mini-seg button:focus-visible {
-  outline: 2px solid var(--ev);
-  outline-offset: 1px;
-}
-
 /* Cuts on the lane can be chosen: a kept one is an outline, the chosen one is ringed. */
 .lane .cut-block {
   position: absolute;
@@ -1112,101 +861,13 @@
   width: min(100%, calc((100vh - 224px) * 16 / 9));
 }
 
-/* ---- Make without card borders: cards are set apart by fill and space, not hairlines ---- */
-.make-panel {
-  background: var(--paper);
-}
-.make-choices {
-  gap: 4px;
-  /* Sections clip their corners, which would let the grid squeeze them; they keep
-     their height and the column scrolls instead. */
-  grid-auto-rows: max-content;
-}
-.make-choices > div:first-child {
-  margin-bottom: 8px;
-}
-.make-sec,
-.make-sec.open {
-  border: 0;
-  background: none;
-}
-.make-sec.open {
-  background: color-mix(in srgb, var(--fill) 55%, var(--paper));
-}
-.make-sec.open .sec-head {
-  border-bottom: 0;
-}
-.sec-head {
-  border-radius: 10px;
-}
-.sec-head:hover {
-  background: color-mix(in srgb, var(--fill) 55%, var(--paper));
-}
-.make-sec.open .sec-head:hover {
-  background: none;
-}
-.make-sec .opt-row {
-  border-top: 0;
-}
-.make-sec .opt-row:hover:not(:disabled) {
-  background: none;
-}
-.recipe,
-.title-style {
-  border-color: transparent;
-  background: var(--fill);
-}
-.make-sec.open .title-style {
-  background: var(--paper);
-}
-.recipe:hover,
-.title-style:hover {
-  border-color: transparent;
-  background: color-mix(in srgb, var(--fill) 70%, var(--line2));
-}
-.recipe.on,
-.title-style.on {
-  background: var(--paper);
-}
-.make-length {
-  padding: 0;
-  border: 0;
-  background: none;
-}
-.make-length b {
-  font-size: var(--t-read);
-}
 .cut-card {
   border: 0;
   background: var(--fill);
 }
 
 /* ---- Make: how subtitles and the recording look ---- */
-/* Caption styles as small pictures. Colours are the video's, not the window's. */
-.cap-styles {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  padding: 0 10px 4px;
-}
-.cap-style {
-  display: grid;
-  gap: 0;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: var(--paper);
-  overflow: hidden;
-  text-align: left;
-}
-.cap-style.on {
-  border-color: color-mix(in srgb, var(--brand) 78%, #000);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 78%, #000);
-}
-.cap-style:focus-visible {
-  outline: 2px solid var(--ev);
-  outline-offset: 2px;
-}
+
 .cap-frame {
   position: relative;
   display: grid;
@@ -1216,17 +877,7 @@
   background: linear-gradient(160deg, #3a3f4f, #1f2330);
   font-size: 10px;
 }
-.cap-style .cap.pop {
-  align-self: center;
-  font-size: 15px;
-}
-.cap-name {
-  display: grid;
-  gap: 0;
-  padding: 4px 7px;
-  font-size: var(--t-caption);
-  color: var(--ink);
-}
+
 /* One caption, in a style: --mark is the highlight colour. */
 .cap {
   color: #fff;
@@ -1285,28 +936,7 @@
   outline: 2px solid var(--ev);
   outline-offset: 3px;
 }
-.look-row {
-  padding-left: 10px;
-}
-.look-row > span:first-child {
-  display: grid;
-}
-.look-row b {
-  font-weight: 500;
-  font-size: var(--t-body);
-}
-.look-buttons {
-  display: flex;
-  gap: 6px;
-}
-.look-buttons .btn {
-  height: 26px;
-  padding: 0 9px;
-  font-size: var(--t-label);
-}
-.make-sec .opt-line {
-  padding-left: 10px;
-}
+
 /* The player in Make: the frame's background, and subtitles while paused. */
 .player.framed {
   background: var(--backdrop);
@@ -1384,35 +1014,7 @@
 }
 
 /* ---- Make: Focus ---- */
-.focus-card {
-  display: grid;
-  gap: 6px;
-  margin: 4px 10px 8px;
-  padding: 9px 10px;
-  border-radius: 9px;
-  background: var(--paper);
-}
-.focus-card > .opt-line {
-  padding-left: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.focus-card .opt-field.opt-line {
-  padding: 0;
-}
-.focus-card b {
-  font-weight: 550;
-  font-size: var(--t-label);
-}
-.focus-card .caption {
-  margin: 0;
-}
-.focus-card .btn.quiet {
-  height: 24px;
-  padding: 0 6px;
-  font-size: var(--t-label);
-}
+
 .lane .focus-block {
   position: absolute;
   top: 0;
@@ -1467,4 +1069,346 @@
   background: rgba(200, 200, 210, 0.15);
   cursor: move;
   touch-action: none;
+}
+
+/* ---- Make: the panel, a column of cards ---- */
+.make-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+  background: var(--page);
+}
+.make-panel .caption,
+.make-panel .reading-empty {
+  margin: 0;
+}
+/* Not ready, or no transcript: the message alone. */
+.make-panel > :not(.make-choices):not(.make-foot) {
+  margin: 16px 16px 0;
+}
+/* The cards scroll; the length and the button stay in view under them. Each card keeps
+   its height: the column scrolls rather than squeezing one. */
+.make-choices {
+  flex: 1;
+  display: grid;
+  grid-auto-rows: max-content;
+  gap: 10px;
+  min-height: 0;
+  padding: 16px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.make-foot {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+}
+.make-foot .caption {
+  margin: 0;
+}
+.make-length {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.make-length b {
+  font-size: var(--t-page);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+/* Where to start: two tiles, the name over what it is for. */
+.recipes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+.recipe {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: 0 1px 2px rgba(20, 20, 30, 0.06);
+  text-align: left;
+  font-size: var(--t-caption);
+  color: var(--soft);
+}
+.recipe b {
+  font-size: var(--t-body);
+  font-weight: 600;
+  color: var(--ink);
+}
+.recipe span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.recipe.on {
+  border-color: color-mix(in srgb, var(--brand) 78%, #000);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 78%, #000);
+}
+.recipe:focus-visible,
+.sec-head:focus-visible,
+.opt-row:focus-visible,
+.title-style:focus-visible,
+.cap-style:focus-visible {
+  outline: 2px solid var(--ev);
+  outline-offset: 2px;
+}
+/* A card: its heading says what it will do; its settings show when it is open. */
+.make-sec {
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow:
+    0 1px 2px rgba(20, 20, 30, 0.05),
+    0 2px 8px rgba(20, 20, 30, 0.04);
+}
+.sec-head {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 16px;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+}
+.sec-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--evbg);
+  color: var(--ev);
+}
+.sec-icon .ic {
+  width: 17px;
+  height: 17px;
+}
+.sec-title {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.sec-title b {
+  font-size: var(--t-body);
+  font-weight: 600;
+}
+.sec-title .caption {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sec-chev .ic {
+  width: 15px;
+  height: 15px;
+  color: var(--soft);
+  transform: rotate(-90deg);
+  transition: transform 0.15s;
+}
+.make-sec.open .sec-chev .ic {
+  transform: none;
+}
+/* Inside a card: one setting after another, each its name over its control. */
+.sec-body {
+  display: grid;
+  gap: 14px;
+  padding: 2px 14px 16px;
+}
+.make-set {
+  display: grid;
+  gap: 7px;
+}
+.make-set-name {
+  font-size: var(--t-label);
+  font-weight: 600;
+  color: var(--mid);
+}
+.make-set-detail {
+  margin-top: -3px;
+}
+.make-set-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.make-set-actions .btn {
+  height: 30px;
+  padding: 0 12px;
+  font-size: var(--t-label);
+}
+/* Something on or off: name and a line under it, then a switch. */
+.opt-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.opt-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.opt-name {
+  font-size: var(--t-body);
+  font-weight: 500;
+  color: var(--ink);
+}
+.opt-row:disabled .opt-name {
+  color: var(--soft);
+}
+.switch {
+  position: relative;
+  width: 32px;
+  height: 19px;
+  border-radius: 10px;
+  background: var(--line2);
+  transition: background 0.15s;
+}
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  transition: transform 0.15s;
+}
+.opt-row[aria-checked='true'] .switch {
+  background: color-mix(in srgb, var(--brand) 78%, #000);
+}
+.opt-row[aria-checked='true'] .switch::after {
+  transform: translateX(13px);
+}
+.opt-row:disabled .switch {
+  opacity: 0.5;
+}
+/* Choices of which one is on, across the card. */
+.seg-full {
+  display: flex;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--fill);
+}
+.seg-full button {
+  flex: 1;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  font-size: var(--t-label);
+  color: var(--mid);
+  white-space: nowrap;
+}
+.seg-full button.on {
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(20, 20, 30, 0.1);
+}
+.seg-full button:focus-visible {
+  outline: 2px solid var(--ev);
+  outline-offset: 1px;
+}
+/* The title's styles: three small pictures of where it sits, each with its name. */
+.title-styles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.title-style {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  padding: 8px 4px 7px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--fill);
+  font-size: var(--t-caption);
+  color: var(--mid);
+  white-space: nowrap;
+}
+.title-style.on,
+.cap-style.on {
+  border-color: color-mix(in srgb, var(--brand) 78%, #000);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 78%, #000);
+  background: var(--paper);
+  color: var(--ink);
+}
+.make-set .field {
+  height: 32px;
+  font-size: var(--t-body);
+}
+/* Caption styles as small pictures. Colours are the video's, not the window's. */
+.cap-styles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.cap-style {
+  display: grid;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--fill);
+  overflow: hidden;
+  text-align: left;
+}
+.cap-name {
+  display: grid;
+  padding: 6px 9px 7px;
+  font-size: var(--t-label);
+  font-weight: 500;
+  color: var(--ink);
+}
+.cap-style .cap.pop {
+  align-self: center;
+  font-size: 15px;
+}
+/* Focus: the open zoom or hidden part, in its own inset panel. */
+.focus-card {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--fill);
+}
+.focus-card-head {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  align-items: baseline;
+}
+.focus-card-head b {
+  font-size: var(--t-body);
+  font-weight: 600;
+}
+.focus-card .seg-full {
+  background: var(--line);
+}
+.focus-card .btn.quiet {
+  height: 26px;
+  padding: 0 8px;
+  font-size: var(--t-label);
 }

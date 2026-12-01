@@ -2,6 +2,7 @@
 // and what the player shows of them before anything is made. The names of styles and
 // colours are the engine's (editing.js), which turns them into VideoDB's settings.
 import { esc } from '../shared/dom.js';
+import { toggle, group, seg, swatches, actions } from './make-controls.js';
 
 export const CAPTION_STYLES = [
   ['clean', 'Clean', 'plain'],
@@ -68,32 +69,6 @@ export const freshLook = () => ({
 });
 const cropped = (crop) => !!crop && SIDES.some((side) => crop[side] > 0);
 
-// A small segmented control. attr: the data attribute its buttons carry.
-const seg = (label, attr, options, current) =>
-  /* HTML */ `<div class="opt-field opt-line">
-    <span class="caption">${label}</span>
-    <span class="mini-seg" role="group" aria-label="${label}">
-      ${options
-        .map(
-          ([id, name]) =>
-            `<button class="${current === id ? 'on' : ''}" aria-pressed="${current === id}" data-${attr}="${id}">${name}</button>`,
-        )
-        .join('')}
-    </span>
-  </div>`;
-const swatches = (label, attr, colours, current) =>
-  /* HTML */ `<div class="opt-field opt-line">
-    <span class="caption">${label}</span>
-    <span class="swatches" role="group" aria-label="${label}">
-      ${Object.entries(colours)
-        .map(([id, value]) => {
-          const [name, hex] = Array.isArray(value) ? value : [id, value];
-          return `<button class="swatch ${current === id ? 'on' : ''}" style="--swatch:${hex}" aria-pressed="${current === id}" aria-label="${esc(name)}" title="${esc(name)}" data-${attr}="${id}"></button>`;
-        })
-        .join('')}
-    </span>
-  </div>`;
-
 // A line of what was said, in a style: the third word is the one being said.
 const sample = (style, words) => {
   const list = words.length ? words : ['What', 'was', 'said', 'shows', 'here'];
@@ -120,11 +95,9 @@ export const captionSummary = (page, on) =>
     : 'Off';
 export const captionChoices = (page) => {
   const c = page.caption;
-  return /* HTML */ `<div
-      class="cap-styles"
-      role="group"
-      aria-label="Caption style"
-    >
+  return /* HTML */ `${group(
+    'Style',
+    /* HTML */ `<div class="cap-styles" role="group" aria-label="Caption style">
       ${CAPTION_STYLES.map(
         ([id, name, hint]) =>
           /* HTML */ `<button
@@ -143,7 +116,8 @@ export const captionChoices = (page) => {
             >
           </button>`,
       ).join('')}
-    </div>
+    </div>`,
+  )}
     ${seg('Size', 'caption-size', SIZES, c.size)}
     ${seg('Position', 'caption-position', POSITIONS, c.position)}
     ${
@@ -165,40 +139,29 @@ export const lookSummary = (look) =>
     .join(' · ') || 'Off';
 export const lookChoices = (page) => {
   const look = page.look;
-  return /* HTML */ `<button
-      class="opt-row"
-      role="checkbox"
-      aria-checked="${look.frame}"
-      data-look-frame
-    >
-      <span class="opt-check">${look.frame ? '✓' : ''}</span
-      ><span>Frame</span
-      ><span class="caption">on a background</span>
-    </button>
+  return /* HTML */ `${toggle({
+      attr: 'look-frame',
+      key: '',
+      on: look.frame,
+      label: 'Frame',
+      detail: 'The recording on a background, with a margin',
+    })}
     ${
       look.frame
         ? `${seg('Padding', 'padding', SIZES, look.padding)}${swatches('Background', 'backdrop', BACKDROPS, look.background)}`
         : ''
     }
-    <div class="opt-field opt-line look-row">
-      <span
-        ><b>Crop</b
-        ><span class="caption"
-          >${
-            page.cropping
-              ? 'Drag the frame on the video'
-              : cropped(look.crop)
-                ? 'Part of the screen'
-                : 'Keep part of the screen'
-          }</span
-        ></span
-      >
-      ${
-        page.cropping
-          ? '<span class="look-buttons"><button class="btn" data-crop="reset">Reset</button><button class="btn pri" data-crop="done">Done</button></span>'
-          : `<span class="look-buttons">${cropped(look.crop) ? '<button class="btn" data-crop="remove">Remove</button>' : ''}<button class="btn" data-crop="start">${cropped(look.crop) ? 'Change…' : 'Crop…'}</button></span>`
-      }
-    </div>
+    ${actions(
+      'Crop',
+      page.cropping
+        ? 'Drag the frame on the video, or its corners.'
+        : cropped(look.crop)
+          ? 'Only part of the screen is kept.'
+          : 'Keep only part of the screen.',
+      page.cropping
+        ? '<button class="btn" data-crop="reset">Reset</button><button class="btn pri" data-crop="done">Done</button>'
+        : `<button class="btn" data-crop="start">${cropped(look.crop) ? 'Change crop' : 'Crop…'}</button>${cropped(look.crop) ? '<button class="btn" data-crop="remove">Remove</button>' : ''}`,
+    )}
     ${seg('Colour', 'colour', COLOURS, look.colour)}`;
 };
 

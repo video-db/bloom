@@ -13,6 +13,7 @@ import {
   lookSummary,
 } from './make-look.js';
 import { focusChoices, focusSummary, focusLanes } from './make-focus.js';
+import { toggle, seg } from './make-controls.js';
 
 // How long each title shows; the engine's editing.js and make.js agree.
 const TITLE_SECONDS = 2.5; // over the first seconds
@@ -238,17 +239,7 @@ export function lanes(r, page) {
   ${card}`;
 }
 
-const option = ({ key, on, label, detail = '', disabled = false }) =>
-  /* HTML */ `<button
-    class="opt-row"
-    role="checkbox"
-    aria-checked="${on}"
-    data-choice="${key}"
-    ${disabled ? 'disabled' : ''}
-  >
-    <span class="opt-check">${on ? '✓' : ''}</span><span>${label}</span
-    ><span class="caption">${detail}</span>
-  </button>`;
+const option = (o) => toggle(o);
 
 // One kind of change: a heading that says what it will do, and its choices when open.
 const section = (page, id, name, summary, content) => {
@@ -259,8 +250,10 @@ const section = (page, id, name, summary, content) => {
       data-section="${id}"
       aria-expanded="${open}"
     >
-      ${icon(id)}<b>${name}</b><span class="caption">${summary}</span
-      ><span class="sec-chev" aria-hidden="true">${open ? '▾' : '▸'}</span>
+      <span class="sec-icon">${icon(id)}</span
+      ><span class="sec-title"
+        ><b>${name}</b><span class="caption">${summary}</span></span
+      ><span class="sec-chev" aria-hidden="true">${icon('down')}</span>
     </button>
     ${open ? `<div class="sec-body">${content}</div>` : ''}
   </section>`;
@@ -366,26 +359,23 @@ export function makePanel(r, page, signedIn) {
           label: quiet.list.length
             ? `Remove ${count(quiet.list.length, 'silence', 'silences')}`
             : 'No silences to remove',
-          detail: quiet.list.length ? `saves ${clock(quiet.saves)}` : '',
+          detail: quiet.list.length
+            ? `Pauses with nothing said · saves ${clock(quiet.saves)}`
+            : 'Nothing long enough to cut',
           disabled: !quiet.list.length,
         })}
         ${
           // Tight only matters when it would find more than Natural does.
           tight > silences(r, 'natural').list.length
-            ? /* HTML */ `<div class="opt-field opt-line">
-                <span class="caption">Pauses longer than</span>
-                <span class="mini-seg" role="group" aria-label="Pauses longer than">
-                  ${[
-                    ['natural', 'Natural', '0.8 seconds'],
-                    ['tight', 'Tight', 'half a second'],
-                  ]
-                    .map(
-                      ([id, name, hint]) =>
-                        `<button class="${on.strength === id ? 'on' : ''}" aria-pressed="${on.strength === id}" data-strength="${id}" title="${hint}">${name}</button>`,
-                    )
-                    .join('')}
-                </span>
-              </div>`
+            ? seg(
+                'Pauses longer than',
+                'strength',
+                [
+                  ['natural', 'Natural · 0.8 s', '0.8 seconds'],
+                  ['tight', 'Tight · 0.5 s', 'half a second'],
+                ],
+                on.strength,
+              )
             : ''
         }
         ${option({
@@ -394,14 +384,11 @@ export function makePanel(r, page, signedIn) {
           label: ums.list.length
             ? `Remove ${count(ums.list.length, 'filler word', 'filler words')}`
             : 'No filler words',
-          detail: ums.list.length ? `saves ${clock(ums.saves)}` : '',
+          detail: ums.list.length
+            ? `“um”, “uh”, “erm”, “ah” · saves ${clock(ums.saves)}`
+            : 'None found in what was said',
           disabled: !ums.list.length,
-        })}
-        ${
-          ums.list.length
-            ? '<p class="caption opt-hint">“um”, “uh”, “erm” and “ah”.</p>'
-            : ''
-        }`,
+        })}`,
       )}
       ${section(
         page,
@@ -426,10 +413,11 @@ export function makePanel(r, page, signedIn) {
           key: 'title',
           on: page.choices.title,
           label: 'Title',
+          detail: 'Words at the start',
         })}
         ${
           page.choices.title
-            ? /* HTML */ `<div class="opt-field">
+            ? /* HTML */ `<div class="make-set">
                 <div class="title-styles" role="group" aria-label="Title style">
                   ${TITLE_STYLES.map(
                     ([id, label]) =>
@@ -447,10 +435,15 @@ export function makePanel(r, page, signedIn) {
               </div>`
             : ''
         }
-        ${option({ key: 'end', on: !!page.choices.end, label: 'End card' })}
+        ${option({
+          key: 'end',
+          on: !!page.choices.end,
+          label: 'End card',
+          detail: 'Closing words after the recording',
+        })}
         ${
           page.choices.end
-            ? /* HTML */ `<div class="opt-field">
+            ? /* HTML */ `<div class="make-set">
                 <input
                   class="field"
                   data-end-text
@@ -468,8 +461,8 @@ export function makePanel(r, page, signedIn) {
           on: on.chapters,
           label: 'Chapters',
           detail: chapters.count
-            ? `${chapters.count} ${chapters.word}`
-            : 'none',
+            ? `${chapters.count} ${chapters.word}, in the player`
+            : 'No chapters or marks',
           disabled: !chapters.count,
         })}`,
       )}

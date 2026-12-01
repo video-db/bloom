@@ -3,6 +3,7 @@
 // drawn on the video while one is open. The engine's focus.js turns them into VideoDB's
 // settings; the picture's size here follows the same sum.
 import { clock } from '../shared/dom.js';
+import { seg, actions } from './make-controls.js';
 
 export const LENGTHS = [3, 5, 8];
 const AMOUNTS = [1.5, 2, 2.5];
@@ -69,19 +70,6 @@ export const focusSummary = (page) =>
     .filter(Boolean)
     .join(' · ') || 'Off';
 
-const seg = (label, attr, options, current) =>
-  /* HTML */ `<div class="opt-field opt-line">
-    <span class="caption">${label}</span>
-    <span class="mini-seg" role="group" aria-label="${label}">
-      ${options
-        .map(
-          ([value, name]) =>
-            `<button class="${current === value ? 'on' : ''}" aria-pressed="${current === value}" data-${attr}="${value}">${name}</button>`,
-        )
-        .join('')}
-    </span>
-  </div>`;
-
 // The open zoom or hidden part: its time and its settings.
 function card(page) {
   const item = selected(page);
@@ -90,10 +78,9 @@ function card(page) {
   const n = (zoom ? page.zooms : page.hides).indexOf(item) + 1;
   const length = LENGTHS.find((l) => Math.abs(item.to - item.from - l) < 0.05);
   return /* HTML */ `<div class="focus-card">
-    <div class="opt-line">
-      <b>${zoom ? `Zoom ${n}` : `Hidden ${n}`} · ${clock(item.from)} to
-        ${clock(item.to)}</b
-      >
+    <div class="focus-card-head">
+      <b>${zoom ? `Zoom ${n}` : `Hidden ${n}`}</b
+      ><span class="caption">${clock(item.from)} to ${clock(item.to)}</span>
       <button class="btn quiet destructive" data-focus-remove="${item.id}">
         Remove
       </button>
@@ -129,26 +116,16 @@ function card(page) {
 }
 
 export const focusChoices = (page, r) =>
-  /* HTML */ `<div class="opt-field opt-line look-row">
-      <span
-        ><b>Zooms</b
-        ><span class="caption">Closer on what matters</span></span
-      >
-      <span class="look-buttons"
-        ><button class="btn" data-focus-add="marks" ${(r.marks || []).length ? '' : 'disabled title="No marks in this recording"'}>
-          At my marks</button
-        ><button class="btn" data-focus-add="zoom">Here</button></span
-      >
-    </div>
-    <div class="opt-field opt-line look-row">
-      <span
-        ><b>Hide part of the screen</b
-        ><span class="caption">An email, a key</span></span
-      >
-      <span class="look-buttons"
-        ><button class="btn" data-focus-add="hide">Here</button></span
-      >
-    </div>
+  /* HTML */ `${actions(
+    'Zoom in',
+    'Closer on what matters, for a few seconds.',
+    `<button class="btn" data-focus-add="marks" ${(r.marks || []).length ? '' : 'disabled title="No marks in this recording"'}>At my marks</button><button class="btn" data-focus-add="zoom">At the playhead</button>`,
+  )}
+    ${actions(
+      'Hide part of the screen',
+      'Blur an email, a key or a name.',
+      '<button class="btn" data-focus-add="hide">At the playhead</button>',
+    )}
     ${card(page)}`;
 
 // The Zoom and Hidden lanes: a block for each, placed on the original's time.

@@ -3,6 +3,7 @@
 // does in numbers. "Make video" asks the engine for a new version; the original is never
 // changed.
 import { esc, clock } from '../shared/dom.js';
+import { icon } from '../shared/icons.js';
 import { withoutTranscript } from './transcript.js';
 import { versionsNote } from './versions.js';
 
@@ -24,6 +25,38 @@ export const silences = (r) => {
     saves: list.reduce((sum, q) => sum + (q.to - q.from), 0),
   };
 };
+// Where to start: a recipe sets every choice; the person can change any of them after.
+// Tutorial and Social clip join when zooms and vertical versions are built.
+export const RECIPES = {
+  walkthrough: {
+    name: 'Walkthrough',
+    hint: 'Tight, easy to follow',
+    choices: {
+      silences: true,
+      subtitles: true,
+      title: true,
+      chapters: true,
+      end: false,
+    },
+  },
+  tidy: {
+    name: 'Just tidy',
+    hint: 'Cuts only',
+    choices: {
+      silences: true,
+      subtitles: false,
+      title: false,
+      chapters: false,
+      end: false,
+    },
+  },
+};
+// A recipe whose choices have been changed since it was chosen.
+export const edited = (page) =>
+  Object.entries(RECIPES[page.recipe]?.choices || {}).some(
+    ([key, on]) => !!page.choices[key] !== on,
+  );
+
 // Chapters a version would carry: the summary's, or else the person's marks.
 const chapterSource = (r) =>
   (r.summary?.chapters || []).length > 1
@@ -128,6 +161,37 @@ const option = ({ key, on, label, detail = '', disabled = false }) =>
     ><span class="caption">${detail}</span>
   </button>`;
 
+// One kind of change: a heading that says what it will do, and its choices when open.
+const section = (page, id, name, summary, content) => {
+  const open = page.open === id;
+  return /* HTML */ `<section class="make-sec ${open ? 'open' : ''}">
+    <button
+      class="sec-head"
+      data-section="${id}"
+      aria-expanded="${open}"
+    >
+      ${icon(id)}<b>${name}</b><span class="caption">${summary}</span
+      ><span class="sec-chev" aria-hidden="true">${open ? '▾' : '▸'}</span>
+    </button>
+    ${open ? `<div class="sec-body">${content}</div>` : ''}
+  </section>`;
+};
+
+const recipes = (page) =>
+  /* HTML */ `<div>
+    <span class="label">Start from</span>
+    <div class="recipes" role="group" aria-label="Start from">
+      ${Object.entries(RECIPES)
+        .map(([id, { name, hint }]) => {
+          const on = page.recipe === id;
+          return `<button class="recipe ${on ? 'on' : ''}" aria-pressed="${on}" data-recipe="${id}"><b>${name}${on && edited(page) ? ' · edited' : ''}</b><span>${hint}</span></button>`;
+        })
+        .join('')}
+    </div>
+  </div>`;
+
+const STYLE_NAMES = { over: 'Title', card: 'Opening card', third: 'Lower third' };
+
 // The choices, the new length and the button.
 export function makePanel(r, page, signedIn) {
   if (r.status !== 'ready' || !r.videoId)
@@ -163,94 +227,129 @@ export function makePanel(r, page, signedIn) {
           : '';
   const working = r.making?.status === 'working';
   const nothing = !on.silences && !on.subtitles && !on.title && !on.end;
-  return /* HTML */ `<aside
-    class="make-panel"
-    aria-label="Make a video"
-    data-scroll="make"
-  >
-    <div>
-      <span class="label">Make it a</span>
-      <div class="recipes">
-        <div class="recipe on"><b>Walkthrough</b>Tight, easy to follow</div>
+  const cut = on.silences
+    ? `${quiet.list.length} ${quiet.list.length === 1 ? 'silence' : 'silences'} · saves ${clock(quiet.saves)}`
+    : quiet.list.length
+      ? 'Off'
+      : 'No silences';
+  const text =
+    [
+      on.title && STYLE_NAMES[on.titleStyle],
+      on.end && 'End card',
+      on.chapters && 'Chapters',
+    ]
+      .filter(Boolean)
+      .join(' · ') || 'Off';
+  return /* HTML */ `<aside class="make-panel" aria-label="Make a video">
+    <div class="make-choices" data-scroll="make">
+      ${recipes(page)}
+      ${section(
+        page,
+        'cut',
+        'Cut',
+        cut,
+        option({
+          key: 'silences',
+          on: on.silences,
+          label: quiet.list.length
+            ? `Remove ${quiet.list.length} ${quiet.list.length === 1 ? 'silence' : 'silences'}`
+            : 'No silences to remove',
+          detail: quiet.list.length ? `saves ${clock(quiet.saves)}` : '',
+          disabled: !quiet.list.length,
+        }),
+      )}
+      ${section(
+        page,
+        'captions',
+        'Captions',
+        on.subtitles ? 'On' : 'Off',
+        option({
+          key: 'subtitles',
+          on: on.subtitles,
+          label: 'Subtitles',
+          detail: 'from what was said',
+        }),
+      )}
+      ${section(
+        page,
+        'text',
+        'Text',
+        text,
+        /* HTML */ `${option({
+          key: 'title',
+          on: page.choices.title,
+          label: 'Title',
+        })}
+        ${
+          page.choices.title
+            ? /* HTML */ `<div class="opt-field">
+                <div class="title-styles" role="group" aria-label="Title style">
+                  ${TITLE_STYLES.map(
+                    ([id, label]) =>
+                      `<button class="title-style ${id === on.titleStyle ? 'on' : ''}" aria-pressed="${id === on.titleStyle}" data-title-style="${id}"><span class="mini ${id}"><i></i></span><span>${label}</span></button>`,
+                  ).join('')}
+                </div>
+                <input
+                  class="field"
+                  data-title-text
+                  data-focus="title-text"
+                  maxlength="80"
+                  value="${esc(page.titleText ?? r.title)}"
+                  aria-label="Title text"
+                />
+              </div>`
+            : ''
+        }
+        ${option({ key: 'end', on: !!page.choices.end, label: 'End card' })}
+        ${
+          page.choices.end
+            ? /* HTML */ `<div class="opt-field">
+                <input
+                  class="field"
+                  data-end-text
+                  data-focus="end-text"
+                  maxlength="80"
+                  value="${esc(page.endText || '')}"
+                  placeholder="Closing words"
+                  aria-label="End card text"
+                />
+              </div>`
+            : ''
+        }
+        ${option({
+          key: 'chapters',
+          on: on.chapters,
+          label: 'Chapters',
+          detail: chapters.count
+            ? `${chapters.count} ${chapters.word}`
+            : 'none',
+          disabled: !chapters.count,
+        })}`,
+      )}
+    </div>
+    <div class="make-foot">
+      <div class="make-length">
+        <b>${clock(length)}</b>
+        <span class="caption">from ${clock(r.duration)}${includes}</span>
       </div>
-    </div>
-    <div class="opts" role="group" aria-label="What to change">
-      ${option({
-        key: 'silences',
-        on: on.silences,
-        label: quiet.list.length
-          ? `Remove ${quiet.list.length} ${quiet.list.length === 1 ? 'silence' : 'silences'}`
-          : 'No silences to remove',
-        detail: quiet.list.length ? `saves ${clock(quiet.saves)}` : '',
-        disabled: !quiet.list.length,
-      })}
-      ${option({ key: 'subtitles', on: on.subtitles, label: 'Subtitles' })}
-      ${option({ key: 'title', on: page.choices.title, label: 'Title' })}
       ${
-        page.choices.title
-          ? /* HTML */ `<div class="opt-field">
-              <div class="title-styles" role="group" aria-label="Title style">
-                ${TITLE_STYLES.map(
-                  ([id, label]) =>
-                    `<button class="title-style ${id === on.titleStyle ? 'on' : ''}" aria-pressed="${id === on.titleStyle}" data-title-style="${id}"><span class="mini ${id}"><i></i></span><span>${label}</span></button>`,
-                ).join('')}
-              </div>
-              <input
-                class="field"
-                data-title-text
-                data-focus="title-text"
-                maxlength="80"
-                value="${esc(page.titleText ?? r.title)}"
-                aria-label="Title text"
-              />
-            </div>`
+        r.making?.status === 'error'
+          ? `<p class="make-problem" role="alert">${esc(r.making.message)}</p>`
           : ''
       }
-      ${option({
-        key: 'chapters',
-        on: on.chapters,
-        label: 'Chapters',
-        detail: chapters.count ? `${chapters.count} ${chapters.word}` : 'none',
-        disabled: !chapters.count,
-      })}
-      ${option({ key: 'end', on: !!page.choices.end, label: 'End card' })}
+      <button
+        class="btn make-go"
+        data-make="${esc(r.id)}"
+        ${working || nothing ? 'disabled' : ''}
+      >
+        ${working ? 'Making…' : 'Make video'}
+      </button>
       ${
-        page.choices.end
-          ? /* HTML */ `<div class="opt-field">
-              <input
-                class="field"
-                data-end-text
-                data-focus="end-text"
-                maxlength="80"
-                value="${esc(page.endText || '')}"
-                placeholder="Closing words"
-                aria-label="End card text"
-              />
-            </div>`
-          : ''
+        working
+          ? '<p class="caption" role="status">This can take a minute. You can keep using Record.md; the page comes back to Watch when it is ready.</p>'
+          : '<p class="caption">Nothing changes the original.</p>'
       }
+      ${versionsNote()}
     </div>
-    <div class="make-length">
-      <b>${clock(length)}</b>
-      <span class="caption">from ${clock(r.duration)}${includes}</span>
-    </div>
-    ${
-      r.making?.status === 'error'
-        ? `<p class="make-problem" role="alert">${esc(r.making.message)}</p>`
-        : ''
-    }
-    <button
-      class="btn make-go"
-      data-make="${esc(r.id)}"
-      ${working || nothing ? 'disabled' : ''}
-    >
-      ${working ? 'Making…' : 'Make video'}
-    </button>
-    ${
-      working
-        ? '<p class="caption" role="status">This can take a minute. You can keep using Record.md; the page comes back to Watch when it is ready.</p>'
-        : '<p class="caption">Nothing changes the original.</p>'
-    }
-    ${versionsNote()}
   </aside>`;
 }

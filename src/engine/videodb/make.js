@@ -127,7 +127,9 @@ function storedVersions(list) {
     )
     .map((v) => ({
       id: v.id,
-      recipe: 'walkthrough',
+      recipe: ['walkthrough', 'tidy'].includes(v.recipe)
+        ? v.recipe
+        : 'walkthrough',
       name: v.name.slice(0, 60),
       streamUrl: link(v.streamUrl),
       playerUrl: link(v.playerUrl),

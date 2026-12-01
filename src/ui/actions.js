@@ -8,7 +8,7 @@ import {
   confirmRecordingAction,
   confirmRemoveVersion,
 } from './workspace/dialogs.js';
-import { chosen } from './workspace/make.js';
+import { chosen, RECIPES } from './workspace/make.js';
 import { PRESETS } from './panel/practice.js';
 
 // state: () => latest app state. browse: how Recordings is looked at. go: change view.
@@ -110,6 +110,17 @@ export function bindActions(
         !page.choices[target.dataset.choice];
       render(true);
     }
+    if (target.dataset.recipe && RECIPES[target.dataset.recipe]) {
+      page.recipe = target.dataset.recipe;
+      Object.assign(page.choices, RECIPES[page.recipe].choices);
+      render(true);
+    }
+    // One section is open at a time; its heading closes it again.
+    if (target.dataset.section) {
+      page.open =
+        page.open === target.dataset.section ? null : target.dataset.section;
+      render(true);
+    }
     if (target.dataset.titleStyle) {
       page.titleStyle = target.dataset.titleStyle;
       render(true);
@@ -120,6 +131,7 @@ export function bindActions(
         const on = chosen(record, page);
         window.bloom.command('makeVersion', {
           id: record.id,
+          recipe: page.recipe,
           silences: on.silences,
           subtitles: on.subtitles,
           title: on.title,

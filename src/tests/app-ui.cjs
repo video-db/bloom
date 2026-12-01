@@ -487,12 +487,35 @@ fs.mkdirSync(evidence, { recursive: true });
     // and the lanes under the timeline show it.
     await main.getByRole('button', { name: 'Make', exact: true }).click();
     await main.locator('.make-panel .recipe.on').waitFor();
-    // The recipe is one compact line.
+    // Two recipes to start from, each two short lines; Walkthrough is chosen.
+    assert.deepEqual(
+      await main
+        .locator('.recipe')
+        .evaluateAll((els) =>
+          els.map((el) => el.innerText.replace(/\s+/g, ' ').trim()),
+        ),
+      ['Walkthrough Tight, easy to follow', 'Just tidy Cuts only'],
+    );
     assert.ok(
       (await main
         .locator('.recipe.on')
-        .evaluate((el) => el.getBoundingClientRect().height)) < 32,
+        .evaluate((el) => el.getBoundingClientRect().height)) < 48,
     );
+    // The choices are sections; Cut is open and each closed one says what it will do.
+    const sections = () =>
+      main
+        .locator('.sec-head')
+        .evaluateAll((els) =>
+          els.map((el) => [
+            el.innerText.replace(/\s+/g, ' ').replace(/ [▸▾]$/, '').trim(),
+            el.getAttribute('aria-expanded'),
+          ]),
+        );
+    assert.deepEqual(await sections(), [
+      ['Cut 2 silences · saves 0:06', 'true'],
+      ['Captions On', 'false'],
+      ['Text Title · Chapters', 'false'],
+    ]);
     const options = () =>
       main
         .locator('.opt-row')
@@ -504,10 +527,6 @@ fs.mkdirSync(evidence, { recursive: true });
         );
     assert.deepEqual(await options(), [
       ['✓ Remove 2 silences saves 0:06', 'true'],
-      ['✓ Subtitles', 'true'],
-      ['✓ Title', 'true'],
-      ['✓ Chapters 2 chapters', 'true'],
-      ['End card', 'false'],
     ]);
     assert.match(
       await main.locator('.make-length').innerText(),
@@ -532,6 +551,31 @@ fs.mkdirSync(evidence, { recursive: true });
       /0:10\s+from 0:10/,
     );
     await main.getByRole('checkbox', { name: /Remove 2 silences/ }).click();
+    // Just tidy is cuts only: Captions and Text say Off, and a changed choice marks the
+    // recipe as edited. Walkthrough puts every choice back.
+    await main.getByRole('button', { name: /Just tidy/ }).click();
+    assert.deepEqual(await sections(), [
+      ['Cut 2 silences · saves 0:06', 'true'],
+      ['Captions Off', 'false'],
+      ['Text Off', 'false'],
+    ]);
+    await main.getByRole('button', { name: /^Walkthrough/ }).click();
+    await main.getByRole('button', { name: /^Captions/ }).click();
+    assert.deepEqual(await options(), [
+      ['✓ Subtitles from what was said', 'true'],
+    ]);
+    await main.getByRole('checkbox', { name: /Subtitles/ }).click();
+    assert.match(
+      await main.locator('.recipe.on').innerText(),
+      /Walkthrough · edited/,
+    );
+    await main.getByRole('checkbox', { name: /Subtitles/ }).click();
+    await main.getByRole('button', { name: /^Text/ }).click();
+    assert.deepEqual(await options(), [
+      ['✓ Title', 'true'],
+      ['End card', 'false'],
+      ['✓ Chapters 2 chapters', 'true'],
+    ]);
     // The title has three styles. The chosen one is drawn over the picture at the start,
     // and a card says in the length that it adds time.
     assert.deepEqual(
@@ -570,8 +614,8 @@ fs.mkdirSync(evidence, { recursive: true });
     // An end card is off until asked for, and has its own words.
     await main.getByRole('checkbox', { name: 'End card' }).click();
     await main.getByLabel('End card text').fill('Thanks for watching');
-    await main.getByRole('checkbox', { name: 'Subtitles' }).click();
-    await main.getByRole('checkbox', { name: 'Subtitles' }).click();
+    await main.getByRole('checkbox', { name: 'Chapters' }).click();
+    await main.getByRole('checkbox', { name: 'Chapters' }).click();
     assert.match(
       await main.locator('.make-length').innerText(),
       /0:09\s+from 0:10 · includes the opening and end cards/,

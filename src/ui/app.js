@@ -34,6 +34,8 @@ let state = null,
 const freshPage = () => ({
   mode: 'watch', // 'watch' | 'make'
   playing: 'original', // or a version's id
+  recipe: 'walkthrough', // where the choices started; see RECIPES in make.js
+  open: 'cut', // the Make section that is open, or null
   choices: {
     silences: true,
     subtitles: true,

@@ -377,7 +377,7 @@
 
 /* ---- Make: lanes under the timeline, choices beside the video ---- */
 .watch.make {
-  grid-template-columns: minmax(0, 1fr) 264px;
+  grid-template-columns: minmax(0, 1fr) 300px;
 }
 .tl-cut {
   position: absolute;
@@ -435,33 +435,105 @@
   background: var(--ink);
 }
 .make-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+  background: var(--sub);
+}
+/* Not ready, or no transcript: the message alone. */
+.make-panel > .reading-empty,
+.make-panel > :not(.make-choices):not(.make-foot) {
+  margin: 14px 14px 0;
+}
+/* The choices scroll; the length and the button stay in view under them. */
+.make-choices {
+  flex: 1;
   display: grid;
-  gap: 12px;
+  gap: 8px;
   align-content: start;
   min-height: 0;
   padding: 14px;
-  border-left: 1px solid var(--line);
-  background: var(--sub);
   overflow: auto;
   scrollbar-width: thin;
+}
+.make-foot {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--line);
+}
+.make-foot .caption {
+  margin: 0;
+}
+/* A section: its heading says what it will do; its choices show when it is open. */
+.make-sec {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  overflow: hidden;
+}
+.make-sec.open {
+  border-color: var(--line2);
+}
+.sec-head {
+  display: grid;
+  grid-template-columns: 18px auto 1fr 10px;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  background: none;
+  font-size: var(--t-body);
+  color: var(--ink);
+  text-align: left;
+}
+.sec-head .ic {
+  width: 17px;
+  height: 17px;
+  color: var(--mid);
+}
+.sec-head b {
+  font-weight: 550;
+}
+.sec-head .caption {
+  overflow: hidden;
+  text-align: right;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sec-chev {
+  font-size: 10px;
+  color: var(--soft);
+}
+.sec-head:hover {
+  background: var(--sub);
+}
+.sec-head:focus-visible {
+  outline: 2px solid var(--ev);
+  outline-offset: -2px;
+}
+.make-sec.open .sec-head {
+  border-bottom: 1px solid var(--line);
 }
 .make-panel .caption,
 .make-panel .reading-empty {
   margin: 0;
 }
 .recipes {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 6px;
   margin-top: 6px;
 }
-/* One line: the name, then what it is for. */
+/* Two short lines: the name, then what it is for. */
 .recipe {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  max-width: 100%;
-  padding: 4px 9px;
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+  padding: 5px 9px;
+  text-align: left;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--paper);
@@ -474,15 +546,21 @@
   font-weight: 500;
   color: var(--ink);
 }
+.recipe span {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.recipe:hover {
+  border-color: var(--line2);
+}
+.recipe:focus-visible {
+  outline: 2px solid var(--ev);
+  outline-offset: 2px;
+}
 .recipe.on {
   border-color: color-mix(in srgb, var(--brand) 78%, #000);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 78%, #000);
-}
-.opts {
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--paper);
-  overflow: hidden;
 }
 .opt-row {
   display: grid;

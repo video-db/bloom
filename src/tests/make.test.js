@@ -546,3 +546,61 @@ test('an opening card and an end card add their seconds, and the version is re-t
   });
   assert.equal(f.calls.filter(([n]) => n === 'makeVersion').length, made);
 });
+
+test('a recipe names its version, and an unknown recipe is refused', async (t) => {
+  const f = await recorded(t);
+  const id = f.record().id;
+  await f.command('makeVersion', {
+    id,
+    recipe: 'tidy',
+    silences: true,
+    subtitles: false,
+    title: false,
+    chapters: false,
+  });
+  assert.equal(f.record().versions[0].name, 'Just tidy');
+  assert.equal(f.record().versions[0].recipe, 'tidy');
+  const asked = f.calls.filter(([n]) => n === 'makeVersion').length;
+  await f.command('makeVersion', { id, ...all, recipe: 'highlights' });
+  assert.equal(f.calls.filter(([n]) => n === 'makeVersion').length, asked);
+});
+
+test('the Make panel starts from a recipe and says when it has been changed', async () => {
+  const { RECIPES, edited, makePanel } = await import('../ui/workspace/make.js');
+  const page = {
+    recipe: 'walkthrough',
+    open: 'cut',
+    choices: { ...RECIPES.walkthrough.choices },
+    titleText: null,
+    titleStyle: 'over',
+    endText: '',
+  };
+  assert.equal(edited(page), false);
+  const r = {
+    id: 'r1',
+    videoId: 'v1',
+    status: 'ready',
+    title: 'Demo',
+    duration: 10,
+    transcript: 'words',
+    quiet: [{ from: 2, to: 4 }],
+    marks: [],
+  };
+  const html = makePanel(r, page, true);
+  assert.match(html, /data-section="cut"\s+aria-expanded="true"/);
+  assert.match(html, /1 silence · saves 0:02/);
+  // Closed sections still say what they will do.
+  assert.match(html, /<b>Captions<\/b><span class="caption">On</);
+  assert.match(html, /<b>Text<\/b><span class="caption">Title</);
+  assert.doesNotMatch(html, /data-choice="title"/, 'Text is closed');
+  page.choices.subtitles = false;
+  assert.equal(edited(page), true);
+  assert.match(makePanel(r, page, true), /Walkthrough · edited/);
+  // Just tidy: cuts only.
+  assert.deepEqual(
+    Object.entries(RECIPES.tidy.choices)
+      .filter(([, on]) => on)
+      .map(([k]) => k),
+    ['silences'],
+  );
+});

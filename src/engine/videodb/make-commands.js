@@ -4,7 +4,7 @@
 const { randomUUID } = require('node:crypto');
 const { plan, chaptersFor, CARD_SECONDS } = require('./make');
 
-const RECIPES = { walkthrough: 'Walkthrough' };
+const RECIPES = { walkthrough: 'Walkthrough', tidy: 'Just tidy' };
 const MAX_VERSIONS = 20;
 
 function createMakeCommands(ctx, service) {
@@ -15,10 +15,12 @@ function createMakeCommands(ctx, service) {
     for (let n = 2; ; n++)
       if (!taken.has(`${base} ${n}`)) return `${base} ${n}`;
   };
-  // choices: silences, subtitles, title, chapters, end (each on or off). text: the title's
+  // recipe: where the choices started, which names the version. choices: silences,
+  // subtitles, title, chapters, end (each on or off). text: the title's
   // words; titleStyle: 'over' | 'card' | 'third'; endText: the end card's words.
   async function makeVersion({
     id,
+    recipe = 'walkthrough',
     silences,
     subtitles,
     title,
@@ -85,8 +87,8 @@ function createMakeCommands(ctx, service) {
     if (!current) return;
     const version = {
       id: `v-${randomUUID()}`,
-      recipe: 'walkthrough',
-      name: nameFor(current, 'walkthrough'),
+      recipe,
+      name: nameFor(current, recipe),
       streamUrl: result.streamUrl,
       playerUrl: result.playerUrl,
       // Cards add their own seconds before and after the recording.

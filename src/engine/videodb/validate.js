@@ -67,6 +67,7 @@ const commandArgs = {
   summarise: (a) => id(a.id),
   makeVersion: (a) =>
     id(a.id) &&
+    (a.recipe === undefined || ['walkthrough', 'tidy'].includes(a.recipe)) &&
     ['silences', 'subtitles', 'title', 'chapters'].every(
       (key) => typeof a[key] === 'boolean',
     ) &&

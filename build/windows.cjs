@@ -4,7 +4,7 @@
 // A temporary copy of the checkout gets its packages (install scripts off: the Mac's capture
 // program is not wanted), then the SDK's Windows capture program from the address and checksum
 // the SDK pins, then electron-builder packs Electron for Windows and makes a one-click installer
-// into %LOCALAPPDATA%\Programs\Record.md that needs no administrator. The installer is not
+// into %LOCALAPPDATA%\Programs\record-md that needs no administrator. The installer is not
 // code-signed (there is no Windows certificate yet), so SmartScreen warns the first time.
 // RECORD_MD_TEST_VERSION=x.y.z gives a test copy its own version for trying an update; never publish one.
 const fs = require('node:fs');

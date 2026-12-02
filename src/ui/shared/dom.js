@@ -12,8 +12,13 @@ export const clock = (seconds = 0) =>
 // Shortcut names as this computer writes them: the Mac's symbols, or Ctrl on Windows and Linux.
 const MAC = /Mac/i.test(globalThis.navigator?.platform || '');
 export const keys = MAC
-  ? { record: '⇧⌘R', mark: '⇧⌘M', settings: '⌘,' }
-  : { record: 'Ctrl+Shift+R', mark: 'Ctrl+Shift+M', settings: 'Ctrl+,' };
+  ? { record: '⇧⌘R', mark: '⇧⌘M', settings: '⌘,', agent: '⌘K' }
+  : {
+      record: 'Ctrl+Shift+R',
+      mark: 'Ctrl+Shift+M',
+      settings: 'Ctrl+,',
+      agent: 'Ctrl+K',
+    };
 
 // The Record.md mark, drawn inline so the letter takes the text colour of where it sits.
 export const logo = mark('', 'bloom-logo');

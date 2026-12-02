@@ -2,7 +2,7 @@
 // The engine (agent.js) asks VideoDB for the plan; this file shows it as rows of changes,
 // applies the rows that are kept to the page's own settings, and undoes them in one step
 // without touching edits made by hand. Approved design: design/editor/agent/ frames 1 and 2.
-import { esc, clock } from '../shared/dom.js';
+import { esc, clock, keys } from '../shared/dom.js';
 import { amountFor } from './make-focus.js';
 
 const SIZES = { S: 'small', M: 'medium', L: 'large' };
@@ -320,7 +320,7 @@ export const makeTabs = (r, page) =>
           : ''
       }
     </button>
-    <kbd>⌘K</kbd>
+    <kbd>${keys.agent}</kbd>
   </div>`;
 
 // Suggestions for a recording: built from what it has.

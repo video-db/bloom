@@ -1077,3 +1077,37 @@ test('a hidden part is a blurred still of its first moment, so captions are not 
   assert.equal(still.filter, 'blur');
   assert.equal(still.asset.id, 'img-2');
 });
+
+test('a kept stretch that ends at the recording’s end never passes it', async () => {
+  const SDK = require('videodb-capture');
+  let made;
+  const editor = {
+    ...SDK,
+    EditorTimeline: class extends SDK.EditorTimeline {
+      async generateStream() {
+        made = this.toJSON().timeline;
+        return 'https://stream.example/v.m3u8';
+      }
+    },
+  };
+  const editing = createEditing({
+    account: () => ({ conn: {} }),
+    assertCurrent: () => {},
+    editor,
+  });
+  // Found on a 118.8 s recording: VideoDB refused 115.18 + 3.62 = 118.80000000000001.
+  await editing.makeVersion({
+    videoId: 'm-1',
+    ranges: [
+      { start: 6.49, end: 7.75 },
+      { start: 115.18, end: 118.8 },
+    ],
+    subtitles: false,
+  });
+  for (const { clip } of made.tracks[0].clips)
+    assert.ok(
+      clip.asset.start + clip.duration <= 118.8,
+      `${clip.asset.start} + ${clip.duration}`,
+    );
+  assert.equal(made.tracks[0].clips[1].clip.duration, 3.61);
+});

@@ -111,6 +111,16 @@ function captionLook(editor, { style, size, position, colour }) {
 // silences, so a version stays under this with the person's own cuts and zooms.
 const MAX_CLIPS = 800;
 
+// A clip's length to the hundredth, cut so the clip never passes `end`: VideoDB adds the start
+// and the length as floating point and refuses a clip past the video's end, and 115.18 + 3.62
+// is 118.80000000000001, past a 118.8 s recording.
+function lengthWithin(start, end) {
+  let length = Math.floor((end - start) * 100 + 1e-6) / 100;
+  while (length > 0 && start + length > end)
+    length = Math.round(length * 100 - 1) / 100;
+  return length;
+}
+
 function createEditing({ account, assertCurrent, editor, ensureCollection }) {
   return {
     // Re-recording from a point: the recording up to `from`, then the whole take, made into a
@@ -237,7 +247,7 @@ function createEditing({ account, assertCurrent, editor, ensureCollection }) {
       const kept = ranges
         .map((r) => ({
           start: r.start,
-          end: r.start + Math.floor((r.end - r.start) * 100 + 1e-6) / 100,
+          end: r.start + lengthWithin(r.start, r.end),
         }))
         .filter((r) => r.end > r.start);
       // Zooms split the kept ranges further; past what VideoDB's editor takes, say so.
@@ -250,7 +260,7 @@ function createEditing({ account, assertCurrent, editor, ensureCollection }) {
       const video = new Track();
       let at = 0;
       for (const piece of parts) {
-        const duration = Math.floor((piece.end - piece.start) * 100 + 1e-6) / 100;
+        const duration = lengthWithin(piece.start, piece.end);
         if (duration <= 0) continue;
         const motion = piece.zoom
           ? new Motion({

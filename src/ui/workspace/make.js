@@ -253,9 +253,20 @@ export function lanes(r, page) {
     at = Math.max(at, cut.to);
   }
   if (total > at) said.push({ from: at, to: total });
+  // Each lane is named by its icon, as in other editors; the name shows on hover.
+  const ICONS = {
+    Takes: 'takes',
+    Cuts: 'cut',
+    Subtitles: 'captions',
+    Titles: 'text',
+    Zoom: 'zoomin',
+    Hidden: 'hidden',
+  };
   const lane = (name, content, attrs = '') =>
     /* HTML */ `<div class="lane-row">
-      <span>${name}</span>
+      <span class="lane-head" title="${name}" aria-label="${name}"
+        >${icon(ICONS[name] || 'cut')}</span
+      >
       <div class="lane" ${attrs}>${content}</div>
     </div>`;
   const take = takeParts(r, total, lane);

@@ -156,6 +156,10 @@ function wire(record, video) {
     line.setAttribute('aria-valuenow', String(Math.round(at)));
     line.setAttribute('aria-valuetext', `${clock(at)} of ${clock(length)}`);
     line.style.setProperty('--at', `${Math.min(100, (at / length) * 100)}%`);
+    // In Make the playhead runs down through the lanes too, as in other editors.
+    document
+      .querySelector('.lanes')
+      ?.style.setProperty('--atn', String(Math.min(1, at / length)));
     // The timeline follows the video's real length, which the recording's stored length
     // can differ from: the last chapter ends where the video does, and marks sit by it.
     const all = [...document.querySelectorAll('.tl-part')];

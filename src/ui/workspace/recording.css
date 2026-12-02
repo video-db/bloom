@@ -396,7 +396,7 @@
 }
 .lane-row {
   display: grid;
-  grid-template-columns: 62px 1fr;
+  grid-template-columns: 26px 1fr;
   gap: 8px;
   align-items: center;
   font-size: var(--t-caption);
@@ -405,7 +405,7 @@
 /* In Make the timeline starts where the lanes do, so a cut sits right above its block. */
 .watch.make .tl,
 .watch.make .tl-chapters {
-  margin-left: 70px;
+  margin-left: 34px;
 }
 .lane {
   position: relative;
@@ -839,7 +839,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-left: 70px;
+  margin-left: 34px;
   padding: 8px 10px;
   border: 1px solid var(--line2);
   border-radius: 10px;
@@ -2370,4 +2370,40 @@ textarea.composer-input::placeholder {
 body.resizing {
   cursor: col-resize;
   user-select: none;
+}
+
+/* A lane's name is its icon, in a narrow header column. */
+.lane-head {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 20px;
+  border-radius: 5px;
+  color: var(--mid);
+}
+.lane-head .ic {
+  width: 15px;
+  height: 15px;
+}
+.lane-row:hover .lane-head {
+  background: var(--fill);
+  color: var(--ink);
+}
+
+/* The playhead through the lanes (player.js sets --atn, 0 to 1). */
+.lanes {
+  position: relative;
+}
+.lanes::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  left: calc(34px + (100% - 34px) * var(--atn, 0));
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--ink);
+  opacity: 0.55;
+  pointer-events: none;
 }

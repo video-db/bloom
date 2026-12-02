@@ -102,14 +102,14 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
     // 1. Before recording: off by default, one switch, then the goal and its presets.
     await panel.getByRole('button', { name: 'Practice mode' }).waitFor();
-    assert.equal(await panel.locator('textarea').count(), 0, 'no goal while off');
+    assert.equal(await panel.locator('[data-practice-goal]').count(), 0, 'no goal while off');
     await panel.getByRole('button', { name: 'Practice mode' }).click();
     await panel.getByLabel('Your goal').waitFor();
     assert.equal((await state()).practice.on, true);
     await panel.getByRole('button', { name: 'Pitch', exact: true }).click();
-    await until((s) => s.practice.goal.startsWith('A 2-minute pitch'), 'the Pitch preset');
+    await until((s) => s.practice.goal.startsWith('2-minute pitch'), 'the Pitch preset');
     await panel.getByRole('button', { name: 'YouTube intro', exact: true }).click();
-    await until((s) => s.practice.goal.startsWith('A 60-second'), 'the YouTube preset');
+    await until((s) => s.practice.goal.startsWith('60-second'), 'the YouTube preset');
     await panel.getByRole('button', { name: 'YouTube intro', exact: true, pressed: true }).waitFor();
     // Typed goals reach the engine as they are typed, and the field keeps them.
     const goal = panel.getByLabel('Your goal');
@@ -117,7 +117,7 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     await until((s) => s.practice.goal === 'Draft', 'the typed goal');
     assert.equal(await goal.inputValue(), 'Draft');
     await panel.getByRole('button', { name: 'YouTube intro', exact: true }).click();
-    await until((s) => s.practice.goal.startsWith('A 60-second'), 'the preset again');
+    await until((s) => s.practice.goal.startsWith('60-second'), 'the preset again');
     await panel.evaluate(() => document.fonts.ready);
     await pause(300);
     await shot(panel, '1-panel-before');

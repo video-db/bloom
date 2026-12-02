@@ -636,12 +636,9 @@ button.capture-option:not(:disabled):hover {
   margin-top: 2px;
 }
 .panel .field.practice-goal {
-  height: auto;
-  min-height: 0;
-  padding: 7px 10px;
-  resize: none;
+  padding: 0 10px;
   font: inherit;
-  line-height: 1.45;
+  text-overflow: ellipsis;
 }
 .practice-presets {
   display: flex;

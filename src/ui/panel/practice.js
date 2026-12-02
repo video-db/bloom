@@ -4,28 +4,14 @@
 import { esc, clock } from '../shared/dom.js';
 import { checkMark, paceRange } from '../shared/practice.js';
 
-// Goals for common jobs; the field stays editable after one is chosen.
+// Goals for common jobs, short enough for the one-line field; it stays editable after one is
+// chosen. Each says its length the way the coach reads it (targetSeconds in practice-coach.js).
 export const PRESETS = [
-  [
-    'YouTube intro',
-    'A 60-second launch intro for YouTube. Hook in the first 10 seconds, no filler words, end with “link below”.',
-  ],
-  [
-    'Pitch',
-    'A 2-minute pitch. Say the problem in the first 20 seconds, give one number that proves it, no filler words, end with “the ask”.',
-  ],
-  [
-    'Talk practice',
-    'A 5-minute talk. Keep a steady pace, pause after each point, no filler words, end with a one-line summary.',
-  ],
-  [
-    'Tutorial',
-    'A 3-minute tutorial. Say what we’ll build first, explain each step before doing it, end with what to try next.',
-  ],
-  [
-    'Interview',
-    'Interview answers. Answer each question in under 90 seconds, lead with the result, give one real example, no filler words.',
-  ],
+  ['YouTube intro', '60-second intro, hook early, “link below” last'],
+  ['Pitch', '2-minute pitch: problem, one number, the ask'],
+  ['Talk practice', '5-minute talk, steady pace, pause after points'],
+  ['Tutorial', '3-minute tutorial, explain each step first'],
+  ['Interview', 'Answers under 90 seconds, lead with the result'],
 ];
 
 // Between recordings: one switch, then the goal and presets once it is on.
@@ -51,15 +37,15 @@ export function practiceSetup(s) {
         ? /* HTML */ `<label class="label practice-label" for="practice-goal"
               >Your goal</label
             >
-            <textarea
+            <input
               id="practice-goal"
               class="field practice-goal"
               data-focus="goal"
               data-practice-goal
               maxlength="500"
-              rows="3"
-              placeholder="What should this take do? For example: 60 seconds, hook in the first 10."
-            >${esc(goal)}</textarea>
+              placeholder="For example: 60 seconds, hook early"
+              value="${esc(goal)}"
+            />
             <div class="practice-presets" role="group" aria-label="Goal presets">
               ${PRESETS.map(
                 ([name, text], index) =>

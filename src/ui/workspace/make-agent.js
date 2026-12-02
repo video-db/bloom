@@ -2,17 +2,17 @@
 // The engine (agent.js) asks VideoDB for the plan; this file shows it as rows of changes,
 // applies the rows that are kept to the page's own settings, and undoes them in one step
 // without touching edits made by hand. Approved design: design/editor/agent/ frames 1 and 2.
-import { esc, clock } from "../shared/dom.js";
-import { amountFor } from "./make-focus.js";
+import { esc, clock } from '../shared/dom.js';
+import { amountFor } from './make-focus.js';
 
-const SIZES = { S: "small", M: "medium", L: "large" };
+const SIZES = { S: 'small', M: 'medium', L: 'large' };
 const NAMES = {
-  clean: "Clean",
-  boxed: "Boxed",
-  karaoke: "Karaoke",
-  highlight: "Highlight",
-  pop: "Bold pop",
-  supersize: "Supersize",
+  clean: 'Clean',
+  boxed: 'Boxed',
+  karaoke: 'Karaoke',
+  highlight: 'Highlight',
+  pop: 'Bold pop',
+  supersize: 'Supersize',
 };
 
 // The page's settings as the engine reads them (agent.js checkCurrent).
@@ -44,35 +44,35 @@ export function rowsOf(plan, current) {
   const c = current;
   if (p.cut.silences !== c.cut.silences)
     rows.push({
-      key: "silences",
-      kind: "cut",
-      title: p.cut.silences ? "Remove the silences" : "Keep the silences",
-      detail: "Pauses where nothing is said",
+      key: 'silences',
+      kind: 'cut',
+      title: p.cut.silences ? 'Remove the silences' : 'Keep the silences',
+      detail: 'Pauses where nothing is said',
     });
   const sameTrim = JSON.stringify(p.cut.trim) === JSON.stringify(c.cut.trim);
   if (!sameTrim)
     rows.push(
       p.cut.trim
         ? {
-            key: "trim",
-            kind: "cut",
+            key: 'trim',
+            kind: 'cut',
             title: `Keep ${clock(p.cut.trim.from)}–${clock(p.cut.trim.to)}`,
-            detail: "The rest is trimmed off",
+            detail: 'The rest is trimmed off',
             at: p.cut.trim.from,
           }
         : {
-            key: "trim",
-            kind: "cut",
-            title: "Undo the trim",
-            detail: "Keep the whole recording",
+            key: 'trim',
+            kind: 'cut',
+            title: 'Undo the trim',
+            detail: 'Keep the whole recording',
           },
     );
   p.cut.stretches.forEach((s, i) =>
     rows.push({
       key: `stretch-${i}`,
-      kind: "cut",
+      kind: 'cut',
       title: `Cut ${clock(s.from)}–${clock(s.to)}`,
-      detail: s.why ? `“${s.why}”` : "",
+      detail: s.why ? `“${s.why}”` : '',
       at: Math.max(0, s.from - 2),
     }),
   );
@@ -81,14 +81,14 @@ export function rowsOf(plan, current) {
     rows.push(
       cap.on
         ? {
-            key: "captions",
-            kind: "text",
+            key: 'captions',
+            kind: 'text',
             title: `Captions: ${NAMES[cap.style]} · ${cap.position}`,
             detail: c.captions.on
               ? `Was ${NAMES[c.captions.style]} · ${c.captions.position}`
               : `${SIZES[cap.size]} size`,
           }
-        : { key: "captions", kind: "text", title: "No captions", detail: "" },
+        : { key: 'captions', kind: 'text', title: 'No captions', detail: '' },
     );
   if (
     p.text.title !== c.text.title ||
@@ -97,43 +97,43 @@ export function rowsOf(plan, current) {
     rows.push(
       p.text.title
         ? {
-            key: "title",
-            kind: "text",
+            key: 'title',
+            kind: 'text',
             title: `Title: “${p.text.title}”`,
             detail: {
-              over: "Over the first seconds",
-              card: "Opening card",
-              third: "Lower third",
+              over: 'Over the first seconds',
+              card: 'Opening card',
+              third: 'Lower third',
             }[p.text.titleStyle],
           }
-        : { key: "title", kind: "text", title: "No title", detail: "" },
+        : { key: 'title', kind: 'text', title: 'No title', detail: '' },
     );
   if (p.text.endCard !== c.text.endCard)
     rows.push(
       p.text.endCard
         ? {
-            key: "end",
-            kind: "text",
+            key: 'end',
+            kind: 'text',
             title: `End card: “${p.text.endCard}”`,
-            detail: "After the recording",
+            detail: 'After the recording',
           }
-        : { key: "end", kind: "text", title: "No end card", detail: "" },
+        : { key: 'end', kind: 'text', title: 'No end card', detail: '' },
     );
   if (
     p.look.frame !== c.look.frame ||
     (p.look.frame && p.look.background !== c.look.background)
   )
     rows.push({
-      key: "look",
-      kind: "look",
-      title: p.look.frame ? `Frame on ${p.look.background}` : "No frame",
-      detail: p.look.frame ? "The recording smaller, on a background" : "",
+      key: 'look',
+      kind: 'look',
+      title: p.look.frame ? `Frame on ${p.look.background}` : 'No frame',
+      detail: p.look.frame ? 'The recording smaller, on a background' : '',
     });
   p.zooms.forEach((z, i) => {
     const [x0, y0, x1, y1] = z.box;
     rows.push({
       key: `zoom-${i}`,
-      kind: "zoom",
+      kind: 'zoom',
       title: `Zoom ${amountFor(x1 - x0, y1 - y0)}× · ${clock(z.from)}–${clock(z.to)}`,
       detail: z.why,
       check: true,
@@ -143,7 +143,7 @@ export function rowsOf(plan, current) {
   p.hides.forEach((h, i) =>
     rows.push({
       key: `hide-${i}`,
-      kind: "hide",
+      kind: 'hide',
       title: `Blur · ${clock(h.from)}–${clock(h.to)}`,
       detail: h.why,
       check: true,
@@ -171,15 +171,15 @@ export function applyPlan(r, page, plan) {
   const current = configOf(r, page);
   const rows = rowsOf(plan, current);
   const has = (key) => rows.some((row) => row.key === key) && keep(key);
-  if (has("silences")) page.choices.silences = plan.cut.silences;
-  if (has("trim")) page.trim = plan.cut.trim;
+  if (has('silences')) page.choices.silences = plan.cut.silences;
+  if (has('trim')) page.trim = plan.cut.trim;
   plan.cut.stretches.forEach((s, i) => {
     if (!keep(`stretch-${i}`)) return;
     const cut = { id: `cut-agent-${++serial}`, from: s.from, to: s.to };
     page.manual = [...page.manual, cut].sort((a, b) => a.from - b.from);
     before.added.push(cut.id);
   });
-  if (has("captions")) {
+  if (has('captions')) {
     page.choices.subtitles = plan.captions.on;
     page.caption = {
       style: plan.captions.style,
@@ -188,18 +188,18 @@ export function applyPlan(r, page, plan) {
       colour: plan.captions.highlight,
     };
   }
-  if (has("title")) {
+  if (has('title')) {
     page.choices.title = !!plan.text.title;
     if (plan.text.title) {
       page.titleText = plan.text.title;
       page.titleStyle = plan.text.titleStyle;
     }
   }
-  if (has("end")) {
+  if (has('end')) {
     page.choices.end = !!plan.text.endCard;
     if (plan.text.endCard) page.endText = plan.text.endCard;
   }
-  if (has("look")) {
+  if (has('look')) {
     page.look = {
       ...page.look,
       frame: plan.look.frame,
@@ -216,7 +216,7 @@ export function applyPlan(r, page, plan) {
       from: z.from,
       to: z.to,
       amount,
-      speed: "smooth",
+      speed: 'smooth',
       x: Math.min(Math.max((x0 + x1) / 2, half), 1 - half),
       y: Math.min(Math.max((y0 + y1) / 2, half), 1 - half),
     };
@@ -262,7 +262,7 @@ export function undoPlan(page) {
 
 // What a pending plan would add, drawn dashed on the lanes until it is applied.
 export function proposed(r, page) {
-  const plan = r.agent?.status === "ready" ? r.agent.plan : null;
+  const plan = r.agent?.status === 'ready' ? r.agent.plan : null;
   if (!plan) return { cuts: [], zooms: [], hides: [] };
   const skip = new Set(page.agentSkip || []);
   return {
@@ -277,7 +277,7 @@ export const proposedBlocks = (list, kind, total) =>
       (x) =>
         `<i class="proposed ${kind}" style="left:${(x.from / total) * 100}%;width:${Math.max(((x.to - x.from) / total) * 100, 0.6)}%" title="Proposed"></i>`,
     )
-    .join("");
+    .join('');
 
 const ICON = {
   cut: '<circle cx="6.5" cy="17.5" r="2.8"/><circle cx="17.5" cy="17.5" r="2.8"/><path d="M8.6 15.6L18 4M15.4 15.6L6 4"/>',
@@ -302,22 +302,22 @@ export const makeTabs = (r, page) =>
   /* HTML */ `<div class="mode-tabs" role="tablist" aria-label="Edit or ask">
     <button
       role="tab"
-      aria-selected="${page.panel !== "agent"}"
-      class="${page.panel !== "agent" ? "on" : ""}"
+      aria-selected="${page.panel !== 'agent'}"
+      class="${page.panel !== 'agent' ? 'on' : ''}"
       data-make-panel="edit"
     >
       Edit
     </button>
     <button
       role="tab"
-      aria-selected="${page.panel === "agent"}"
-      class="${page.panel === "agent" ? "on" : ""}"
+      aria-selected="${page.panel === 'agent'}"
+      class="${page.panel === 'agent' ? 'on' : ''}"
       data-make-panel="agent"
     >
-      ${svg("spark")}Agent${
-        r.agent?.status === "working" && page.panel !== "agent"
+      ${svg('spark')}Agent${
+        r.agent?.status === 'working' && page.panel !== 'agent'
           ? '<span class="tab-dot"></span>'
-          : ""
+          : ''
       }
     </button>
     <kbd>⌘K</kbd>
@@ -327,12 +327,12 @@ export const makeTabs = (r, page) =>
 function suggestions(r) {
   const chapters = r.summary?.chapters || [];
   return [
-    "Tighten it: cut the pauses and any false starts",
-    "Add karaoke captions at the bottom",
+    'Tighten it: cut the pauses and any false starts',
+    'Add karaoke captions at the bottom',
     chapters.length > 1
       ? `Start at “${chapters[1].title}” and cut what comes before`
-      : "Cut the first few seconds before I start talking",
-    "Frame it on a dark background with a title card",
+      : 'Cut the first few seconds before I start talking',
+    'Frame it on a dark background with a title card',
   ];
 }
 
@@ -342,8 +342,8 @@ function thread(r, page) {
     `<div class="ask-recap"><span class="caption">You asked</span><p>${esc(text)}</p></div>`;
   if (!a) {
     const applied = page.agentUndo
-      ? `<div class="applied">${svg("check")}<span>Applied ${page.agentUndo.count} ${page.agentUndo.count === 1 ? "change" : "changes"}. They are in Edit, where you can change them.</span><button class="btn" data-agent-undo>Undo</button></div>`
-      : "";
+      ? `<div class="applied">${svg('check')}<span>Applied ${page.agentUndo.count} ${page.agentUndo.count === 1 ? 'change' : 'changes'}. They are in Edit, where you can change them.</span><button class="btn" data-agent-undo>Undo</button></div>`
+      : '';
     return /* HTML */ `<div class="agent-thread">
       ${applied}
       <div class="agent-empty">
@@ -360,14 +360,14 @@ function thread(r, page) {
           ${suggestions(r)
             .map(
               (text, i) =>
-                `<button data-agent-ask="${esc(text)}">${svg(["cut", "text", "cut", "look"][i])}<span>${esc(text)}</span></button>`,
+                `<button data-agent-ask="${esc(text)}">${svg(['cut', 'text', 'cut', 'look'][i])}<span>${esc(text)}</span></button>`,
             )
-            .join("")}
+            .join('')}
         </div>
       </div>
     </div>`;
   }
-  if (a.status === "working")
+  if (a.status === 'working')
     return /* HTML */ `<div class="agent-thread">
       ${asked(a.request)}
       <div class="plan working" role="status">
@@ -378,19 +378,19 @@ function thread(r, page) {
           >
         </div>
         <div class="wsteps">
-          <span class="${a.step === "words" ? "now" : "ok"}"
-            >${a.step === "words" ? '<span class="spin"></span>' : svg("check")}Read
+          <span class="${a.step === 'words' ? 'now' : 'ok'}"
+            >${a.step === 'words' ? '<span class="spin"></span>' : svg('check')}Read
             what was said</span
           >
-          ${a.screen ? `<span class="ok">${svg("check")}Looked at the screen</span>` : ""}
-          ${a.step === "plan" ? '<span class="now"><span class="spin"></span>Writing the plan</span>' : ""}
+          ${a.screen ? `<span class="ok">${svg('check')}Looked at the screen</span>` : ''}
+          ${a.step === 'plan' ? '<span class="now"><span class="spin"></span>Writing the plan</span>' : ''}
         </div>
         <div class="plan-actions">
           <button class="btn" data-agent-close>Stop</button>
         </div>
       </div>
     </div>`;
-  if (a.status === "error")
+  if (a.status === 'error')
     return /* HTML */ `<div class="agent-thread">
       ${asked(a.request)}
       <div class="plan">
@@ -403,7 +403,7 @@ function thread(r, page) {
         </div>
       </div>
     </div>`;
-  return "";
+  return '';
 }
 
 // The plan: summary, the rows still kept, and the notes. Apply and Discard sit under it.
@@ -413,26 +413,26 @@ function planView(r, page) {
   const skip = new Set(page.agentSkip || []);
   const kept = rows.filter((row) => !skip.has(row.key));
   const row = (x) =>
-    /* HTML */ `<div class="prow ${skip.has(x.key) ? "left-out" : ""}">
+    /* HTML */ `<div class="prow ${skip.has(x.key) ? 'left-out' : ''}">
       <span class="chg-ic">${svg(x.kind)}</span
       ><span class="chg-text"
         ><b>${esc(x.title)}</b
-        >${x.detail ? `<span class="caption">${esc(x.detail)}</span>` : ""}${
+        >${x.detail ? `<span class="caption">${esc(x.detail)}</span>` : ''}${
           x.check && !skip.has(x.key)
             ? '<span class="check">Check its place after applying</span>'
-            : ""
+            : ''
         }</span
       ><span class="chg-act"
         >${
           x.at !== undefined
-            ? `<button aria-label="Play it" title="Play it" data-play-from="${x.at}">${svg("play")}</button>`
-            : ""
+            ? `<button aria-label="Play it" title="Play it" data-play-from="${x.at}">${svg('play')}</button>`
+            : ''
         }<button
-          aria-label="${skip.has(x.key) ? "Keep it" : "Leave it out"}"
-          title="${skip.has(x.key) ? "Keep it" : "Leave it out"}"
+          aria-label="${skip.has(x.key) ? 'Keep it' : 'Leave it out'}"
+          title="${skip.has(x.key) ? 'Keep it' : 'Leave it out'}"
           data-agent-skip="${x.key}"
         >
-          ${skip.has(x.key) ? "+" : svg("x")}
+          ${skip.has(x.key) ? '+' : svg('x')}
         </button></span
       >
     </div>`;
@@ -446,54 +446,54 @@ function planView(r, page) {
           ${mark}<span
             ><b>Plan</b
             ><span class="caption"
-              >${rows.length ? `${kept.length} of ${rows.length} ${rows.length === 1 ? "change" : "changes"}` : "No changes"}</span
+              >${rows.length ? `${kept.length} of ${rows.length} ${rows.length === 1 ? 'change' : 'changes'}` : 'No changes'}</span
             ></span
           >
         </div>
-        ${a.plan.summary ? `<p class="plan-sum">${esc(a.plan.summary)}</p>` : ""}
-        <div class="prows">${rows.map(row).join("")}</div>
+        ${a.plan.summary ? `<p class="plan-sum">${esc(a.plan.summary)}</p>` : ''}
+        <div class="prows">${rows.map(row).join('')}</div>
         ${a.plan.notes
           .map(
             (n) =>
               `<div class="plan-note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>${esc(n)}</span></div>`,
           )
-          .join("")}
+          .join('')}
         <span class="caption">Worked out by VideoDB in ${a.seconds} s</span>
       </div>
     </div>
     <div class="plan-bar">
       <button class="btn" data-agent-close>Discard</button>
-      <button class="btn ink" data-agent-apply ${kept.length ? "" : "disabled"}>
-        ${kept.length ? `Apply ${kept.length} ${kept.length === 1 ? "change" : "changes"}` : "Nothing to apply"}
+      <button class="btn ink" data-agent-apply ${kept.length ? '' : 'disabled'}>
+        ${kept.length ? `Apply ${kept.length} ${kept.length === 1 ? 'change' : 'changes'}` : 'Nothing to apply'}
       </button>
     </div>`;
 }
 
 // The box: the playhead as context, and Send (or Stop while the agent works).
 const composer = (r, page, playheadText) => {
-  const working = r.agent?.status === "working";
-  const planning = r.agent?.status === "ready";
-  return /* HTML */ `<div class="agent-composer ${planning ? "short" : ""}">
-    <div class="composer-box ${working ? "busy" : ""}">
-      ${planning ? "" : `<div class="ctx-chips"><span class="ctx">${esc(playheadText)}</span></div>`}
+  const working = r.agent?.status === 'working';
+  const planning = r.agent?.status === 'ready';
+  return /* HTML */ `<div class="agent-composer ${planning ? 'short' : ''}">
+    <div class="composer-box ${working ? 'busy' : ''}">
+      ${planning ? '' : `<div class="ctx-chips"><span class="ctx">${esc(playheadText)}</span></div>`}
       <textarea
         class="composer-input"
         data-agent-input
         data-focus="agent-input"
         rows="2"
         maxlength="900"
-        placeholder="${planning ? "Change the plan…" : "Ask VideoDB to change this recording…"}"
+        placeholder="${planning ? 'Change the plan…' : 'Ask VideoDB to change this recording…'}"
         aria-label="Ask VideoDB"
-        ${working ? "disabled" : ""}
+        ${working ? 'disabled' : ''}
       >
-${esc(page.agentDraft || "")}</textarea>
+${esc(page.agentDraft || '')}</textarea>
       <div class="composer-bar">
         <span class="agent-pick">${mark}<span>VideoDB</span></span>
         <span class="grow"></span>
         ${
           working
             ? `<button class="send stop" data-agent-close aria-label="Stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/></svg></button>`
-            : `<button class="send" data-agent-send aria-label="Send">${svg("send")}</button>`
+            : `<button class="send" data-agent-send aria-label="Send">${svg('send')}</button>`
         }
       </div>
     </div>
@@ -503,7 +503,7 @@ ${esc(page.agentDraft || "")}</textarea>
 // The Agent tab of the Make column. length: the version's length now, from the Edit view.
 export function agentPanel(r, page, { length, from, playheadText }) {
   const body =
-    r.agent?.status === "ready" ? planView(r, page) : thread(r, page);
+    r.agent?.status === 'ready' ? planView(r, page) : thread(r, page);
   return /* HTML */ `${makeTabs(r, page)}${body}${composer(r, page, playheadText)}
     <div class="make-foot slim">
       <span class="len"
@@ -513,9 +513,9 @@ export function agentPanel(r, page, { length, from, playheadText }) {
       <button
         class="btn make-go"
         data-make="${esc(r.id)}"
-        ${r.making?.status === "working" ? "disabled" : ""}
+        ${r.making?.status === 'working' ? 'disabled' : ''}
       >
-        ${r.making?.status === "working" ? "Making…" : "Make video"}
+        ${r.making?.status === 'working' ? 'Making…' : 'Make video'}
       </button>
     </div>`;
 }

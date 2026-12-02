@@ -34,6 +34,7 @@ const fields = [
   'feedback', // a practice take's feedback, once made
   'takeOf', // a take: the recording it continues, and from when
   'take', // a recording's joined take, once made
+  'screen', // what is on screen, read once for the agent
 ];
 
 function createRecordingCache(file) {

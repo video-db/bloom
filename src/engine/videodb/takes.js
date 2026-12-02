@@ -3,9 +3,9 @@
 // joins the recording up to that point with the whole take into a new video, which Make then
 // works on as it would on the recording itself. The recording is never changed; "Use the
 // original" lets the joined take go.
-const { quiet } = require("./make");
-const { paragraphs } = require("./paragraphs");
-const { safeError } = require("./errors");
+const { quiet } = require('./make');
+const { paragraphs } = require('./paragraphs');
+const { safeError } = require('./errors');
 
 const TRANSCRIPT_TRIES = 36; // about three minutes for VideoDB to transcribe the joined take
 const TRANSCRIPT_WAIT = 5000;
@@ -49,7 +49,7 @@ function createTakes(
     // Already joined, or let go: nothing to do.
     if (
       original.take?.takeId === takeRecord.id &&
-      original.take.status !== "error"
+      original.take.status !== 'error'
     )
       return;
     joining.add(takeRecord.id);
@@ -60,7 +60,7 @@ function createTakes(
       takeLength: takeRecord.duration,
       baseLength,
     };
-    ctx.update(originalId, { take: { status: "joining", ...kept } });
+    ctx.update(originalId, { take: { status: 'joining', ...kept } });
     try {
       const made = await service.joinTake({
         videoId: onto ? onto.videoId : original.videoId,
@@ -72,7 +72,7 @@ function createTakes(
       if (scope !== ctx.scope()) return;
       if (ctx.find(originalId)?.take?.takeId !== takeRecord.id) return;
       ctx.update(originalId, {
-        take: { status: "ready", ...kept, ...made },
+        take: { status: 'ready', ...kept, ...made },
       });
       await transcribe(originalId, made.videoId);
     } catch (error) {
@@ -81,7 +81,7 @@ function createTakes(
         scope === ctx.scope() &&
         ctx.find(originalId)?.take?.takeId === takeRecord.id
       )
-        ctx.update(originalId, { take: { status: "error", ...kept } });
+        ctx.update(originalId, { take: { status: 'error', ...kept } });
     } finally {
       joining.delete(takeRecord.id);
     }
@@ -98,14 +98,14 @@ function createTakes(
       // onTake: from a moment of the joined take Make is showing, not of the recording.
       async recordTake({ id, from, onTake = false }) {
         const record = ctx.find(id);
-        if (!record?.videoId || record.readOnly || record.status !== "ready")
+        if (!record?.videoId || record.readOnly || record.status !== 'ready')
           return;
         const base =
-          onTake && record.take?.status === "ready" ? record.take : null;
+          onTake && record.take?.status === 'ready' ? record.take : null;
         if (!(from >= 0 && from < ((base || record).duration || 0))) return;
         const { phase } = ctx.get();
-        if (!["idle", "finished"].includes(phase)) return;
-        if (phase === "finished") await newRecording();
+        if (!['idle', 'finished'].includes(phase)) return;
+        if (phase === 'finished') await newRecording();
         ctx.set({
           take: {
             of: id,
@@ -128,7 +128,7 @@ function createTakes(
       retryTake({ id }) {
         const take = ctx.find(id)?.take;
         const takeRecord = take && ctx.find(take.takeId);
-        if (take?.status === "error" && takeRecord?.videoId)
+        if (take?.status === 'error' && takeRecord?.videoId)
           return join(takeRecord);
       },
     },

@@ -154,6 +154,15 @@ function createFixture({
         }
       );
     },
+    // The screen, read for the agent.
+    startScreenMap: async (videoId) => {
+      calls.push(['startScreenMap', videoId]);
+      return 'und-1';
+    },
+    readScreenMap: async () => ({
+      status: 'ready',
+      text: '0-10 s: a page with two thoughts\n  places: the second thought [0.50,0.20,0.90,0.60]',
+    }),
     usage: async () => ({ credits: 316.28 }),
     listCollections: async () => structuredClone(collections),
     renameCollection: async (id, title) => {

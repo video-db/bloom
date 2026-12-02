@@ -3,15 +3,18 @@
 // VideoDB's model from what was said (timed lines), what is on screen when that is known, and
 // the settings as they are now. Nothing is changed here: the window applies the plan.
 // Tested on dev, 2 Dec: docs/research/2026-12-02-make-agent/ in the architectures repo.
-const { safeError } = require("./errors");
+const { safeError } = require('./errors');
 
-const MODEL = "pro"; // the basic model inverted a request on a 33-minute meeting
+const MODEL = 'pro'; // the basic model inverted a request on a 33-minute meeting
 const MAX_PROMPT_LINES = 60000; // characters of timed lines; longer recordings get coarser lines
 const TIMEOUT = 150000;
-const STYLES = ["clean", "boxed", "karaoke", "highlight", "pop", "supersize"];
-const COLOURS = ["yellow", "orange", "green", "blue", "pink", "white"];
-const BACKDROPS = ["graphite", "cream", "navy", "plum", "ember", "white"];
+const STYLES = ['clean', 'boxed', 'karaoke', 'highlight', 'pop', 'supersize'];
+const COLOURS = ['yellow', 'orange', 'green', 'blue', 'pink', 'white'];
+const BACKDROPS = ['graphite', 'cream', 'navy', 'plum', 'ember', 'white'];
 const MAX_ITEMS = 40; // stretches, zooms or hidden parts in one plan
+const SCREEN_LIMIT = 30 * 60; // seconds: longer recordings are not read for the screen
+const SCREEN_POLL = 15000;
+const SCREEN_TRIES = 60; // fifteen minutes
 
 // words: [{ word, start, end }] -> [{ start, end, text }], a line per phrase: a pause, a
 // sentence end or 12 seconds ends one. Long recordings are merged until they fit.
@@ -68,16 +71,24 @@ const SCHEMA = `{
     "trim": null, or { "from": seconds, "to": seconds } to keep only that stretch,
     "stretches": [ { "from": seconds, "to": seconds, "why": "a few words: what is said there" } ]
   },
-  "captions": { "on": true or false, "style": one of ${STYLES.join("|")}, "size": "S"|"M"|"L", "position": "top"|"middle"|"bottom", "highlight": one of ${COLOURS.join("|")} },
+  "captions": { "on": true or false, "style": one of ${STYLES.join('|')}, "size": "S"|"M"|"L", "position": "top"|"middle"|"bottom", "highlight": one of ${COLOURS.join('|')} },
   "text": { "title": words or null, "titleStyle": "over"|"card"|"third", "endCard": words or null },
-  "look": { "frame": true or false (the recording smaller on a solid background), "background": one of ${BACKDROPS.join("|")} },
+  "look": { "frame": true or false (the recording smaller on a solid background), "background": one of ${BACKDROPS.join('|')} },
   "zooms": [ { "from": seconds, "to": seconds, "box": [x0, y0, x1, y1] fractions of the frame from the top-left, "why": "what is shown" } ],
   "hides": [ { "from": seconds, "to": seconds, "box": [x0, y0, x1, y1], "why": "what is blurred" } ],
   "notes": [ "anything asked for that this editor cannot do, or that the person should check" ]
 }`;
 
 // The prompt: what the editor can do, the recording, the settings now and the request.
-function promptFor({ title, duration, lines, screen, current, request, playhead }) {
+function promptFor({
+  title,
+  duration,
+  lines,
+  screen,
+  current,
+  request,
+  playhead,
+}) {
   return `You turn a request about a screen recording into a plan for a simple video editor. Reply with JSON only, in this shape:
 ${SCHEMA}
 
@@ -92,8 +103,8 @@ Rules:
 
 Recording: "${title}", ${duration.toFixed(1)} s long.
 What was said (start-end seconds: words):
-${lines.map((l) => `${l.start.toFixed(1)}-${l.end.toFixed(1)}: ${l.text}`).join("\n") || "(nothing said)"}
-${screen ? `\nWhat is on screen:\n${screen}\n` : ""}
+${lines.map((l) => `${l.start.toFixed(1)}-${l.end.toFixed(1)}: ${l.text}`).join('\n') || '(nothing said)'}
+${screen ? `\nWhat is on screen:\n${screen}\n` : ''}
 Current settings:
 ${JSON.stringify(current)}
 
@@ -105,7 +116,7 @@ const num = (n) => (Number.isFinite(Number(n)) ? Number(n) : null);
 const pick = (value, list, fallback) =>
   list.includes(value) ? value : fallback;
 const text = (value, limit = 80) =>
-  typeof value === "string" && value.trim()
+  typeof value === 'string' && value.trim()
     ? value.trim().slice(0, limit)
     : null;
 function stretch(item, duration) {
@@ -127,10 +138,10 @@ function box(value) {
 }
 function checkPlan(raw, duration, current) {
   const plan =
-    typeof raw === "string"
+    typeof raw === 'string'
       ? JSON.parse(raw.match(/\{[\s\S]*\}/)?.[0] || raw)
       : raw;
-  if (!plan || typeof plan !== "object") throw new Error("no plan");
+  if (!plan || typeof plan !== 'object') throw new Error('no plan');
   const c = current;
   const timed = (list, extra) =>
     (Array.isArray(list) ? list : [])
@@ -138,17 +149,17 @@ function checkPlan(raw, duration, current) {
         const span = stretch(item, duration);
         const more = extra(item);
         return span && more
-          ? { ...span, ...more, why: text(item.why, 120) || "" }
+          ? { ...span, ...more, why: text(item.why, 120) || '' }
           : null;
       })
       .filter(Boolean)
       .slice(0, MAX_ITEMS);
   const trim = plan.cut?.trim ? stretch(plan.cut.trim, duration) : null;
   return {
-    summary: text(plan.summary, 300) || "",
+    summary: text(plan.summary, 300) || '',
     cut: {
       silences:
-        typeof plan.cut?.silences === "boolean"
+        typeof plan.cut?.silences === 'boolean'
           ? plan.cut.silences
           : c.cut.silences,
       trim,
@@ -156,36 +167,36 @@ function checkPlan(raw, duration, current) {
     },
     captions: {
       on:
-        typeof plan.captions?.on === "boolean"
+        typeof plan.captions?.on === 'boolean'
           ? plan.captions.on
           : c.captions.on,
       style: pick(plan.captions?.style, STYLES, c.captions.style),
-      size: pick(plan.captions?.size, ["S", "M", "L"], c.captions.size),
+      size: pick(plan.captions?.size, ['S', 'M', 'L'], c.captions.size),
       position: pick(
         plan.captions?.position,
-        ["top", "middle", "bottom"],
+        ['top', 'middle', 'bottom'],
         c.captions.position,
       ),
       highlight: pick(plan.captions?.highlight, COLOURS, c.captions.highlight),
     },
     text: {
       title:
-        plan.text && "title" in plan.text
+        plan.text && 'title' in plan.text
           ? text(plan.text.title)
           : c.text.title,
       titleStyle: pick(
         plan.text?.titleStyle,
-        ["over", "card", "third"],
+        ['over', 'card', 'third'],
         c.text.titleStyle,
       ),
       endCard:
-        plan.text && "endCard" in plan.text
+        plan.text && 'endCard' in plan.text
           ? text(plan.text.endCard)
           : c.text.endCard,
     },
     look: {
       frame:
-        typeof plan.look?.frame === "boolean" ? plan.look.frame : c.look.frame,
+        typeof plan.look?.frame === 'boolean' ? plan.look.frame : c.look.frame,
       background: pick(plan.look?.background, BACKDROPS, c.look.background),
     },
     zooms: timed(plan.zooms, (z) => (box(z.box) ? { box: box(z.box) } : null)),
@@ -208,61 +219,102 @@ function checkCurrent(current, title) {
     },
     captions: {
       on: !!c.captions?.on,
-      style: pick(c.captions?.style, STYLES, "clean"),
-      size: pick(c.captions?.size, ["S", "M", "L"], "M"),
+      style: pick(c.captions?.style, STYLES, 'clean'),
+      size: pick(c.captions?.size, ['S', 'M', 'L'], 'M'),
       position: pick(
         c.captions?.position,
-        ["top", "middle", "bottom"],
-        "bottom",
+        ['top', 'middle', 'bottom'],
+        'bottom',
       ),
-      highlight: pick(c.captions?.highlight, COLOURS, "yellow"),
+      highlight: pick(c.captions?.highlight, COLOURS, 'yellow'),
     },
     text: {
-      title: c.text && "title" in c.text ? text(c.text.title) : text(title),
-      titleStyle: pick(c.text?.titleStyle, ["over", "card", "third"], "over"),
+      title: c.text && 'title' in c.text ? text(c.text.title) : text(title),
+      titleStyle: pick(c.text?.titleStyle, ['over', 'card', 'third'], 'over'),
       endCard: text(c.text?.endCard),
     },
     look: {
       frame: !!c.look?.frame,
-      background: pick(c.look?.background, BACKDROPS, "graphite"),
+      background: pick(c.look?.background, BACKDROPS, 'graphite'),
     },
   };
 }
 
-function createAgent(ctx, service, { now = () => Date.now() } = {}) {
+function createAgent(
+  ctx,
+  service,
+  { now = () => Date.now(), poll = SCREEN_POLL } = {},
+) {
   let asked = 0; // a request's number; a later request or Stop makes an earlier answer stale
+  const reading = new Set();
 
   return {
     commands: {
+      // The screen map, read once per recording when the Agent is first opened, in the
+      // background; a request made before it is ready goes without it.
+      async prepareScreen({ id }) {
+        const record = ctx.find(id);
+        if (!record?.videoId || record.readOnly || record.status !== 'ready')
+          return;
+        if (record.screen?.status === 'ready' || reading.has(id)) return;
+        if ((record.duration || 0) > SCREEN_LIMIT) return;
+        reading.add(id);
+        const scope = ctx.scope();
+        try {
+          const runId =
+            record.screen?.runId ||
+            (await service.startScreenMap(record.videoId));
+          if (scope !== ctx.scope()) return;
+          ctx.update(id, { screen: { status: 'working', runId } });
+          for (let i = 0; i < SCREEN_TRIES; i++) {
+            await new Promise((done) => setTimeout(done, poll));
+            const found = await service.readScreenMap(record.videoId, runId);
+            if (scope !== ctx.scope()) return;
+            if (found.status === 'working') continue;
+            ctx.update(id, {
+              screen: { status: found.status, runId, text: found.text },
+            });
+            return;
+          }
+        } catch (error) {
+          console.warn(
+            `[agent] the screen was not read: ${safeError(error).code}`,
+          );
+          if (scope === ctx.scope())
+            ctx.update(id, { screen: { status: 'error' } });
+        } finally {
+          reading.delete(id);
+        }
+      },
       // request: what the person asked; current: the Make settings now (as the window has them);
       // onTake: Make shows the recording's joined take, so its words and length are used.
       async askAgent({ id, request, current, playhead, onTake = false }) {
         const record = ctx.find(id);
-        if (!record?.videoId || record.readOnly || record.status !== "ready")
+        if (!record?.videoId || record.readOnly || record.status !== 'ready')
           return;
         const take =
-          onTake && record.take?.status === "ready" ? record.take : null;
+          onTake && record.take?.status === 'ready' ? record.take : null;
         const videoId = take ? take.videoId : record.videoId;
         const duration = (take ? take.duration : record.duration) || 0;
         const mine = ++asked;
         const scope = ctx.scope();
         const started = now();
         ctx.update(id, {
-          agent: { status: "working", request, step: "words" },
+          agent: { status: 'working', request, step: 'words' },
         });
         const stale = () => mine !== asked || scope !== ctx.scope();
         try {
           const found = await service.transcript(videoId);
           if (stale()) return;
           const screen =
-            !take && record.screen?.status === "ready"
+            !take && record.screen?.status === 'ready'
               ? record.screen.text
-              : "";
+              : '';
           ctx.update(id, {
             agent: {
-              status: "working",
+              status: 'working',
               request,
-              step: "plan",
+              step: 'plan',
               screen: !!screen,
             },
           });
@@ -283,7 +335,7 @@ function createAgent(ctx, service, { now = () => Date.now() } = {}) {
           const plan = checkPlan(raw, duration, settings);
           ctx.update(id, {
             agent: {
-              status: "ready",
+              status: 'ready',
               request,
               plan,
               onTake: !!take,
@@ -297,13 +349,13 @@ function createAgent(ctx, service, { now = () => Date.now() } = {}) {
           console.warn(`[agent] no plan: ${safe.code}`);
           ctx.update(id, {
             agent: {
-              status: "error",
+              status: 'error',
               request,
               message:
-                safe.code === "insufficient-credit" ||
-                /credit|balance/i.test(safe.message || "")
-                  ? "VideoDB has no credit left for this. Add credit and try again."
-                  : "VideoDB could not work out a plan. Try again, or ask in other words.",
+                safe.code === 'insufficient-credit' ||
+                /credit|balance/i.test(safe.message || '')
+                  ? 'VideoDB has no credit left for this. Add credit and try again.'
+                  : 'VideoDB could not work out a plan. Try again, or ask in other words.',
             },
           });
         }

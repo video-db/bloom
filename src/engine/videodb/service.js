@@ -7,6 +7,7 @@ const { createCollectionActions } = require('./collection-actions');
 const { createExplore } = require('./explore');
 const { createUnderstand } = require('./understand');
 const { createEditing } = require('./editing');
+const { createScreen } = require('./screen');
 const { createSessions } = require('./sessions');
 const { createLive } = require('./live');
 
@@ -166,6 +167,7 @@ function createVideoDBService({
     ...createExplore({ account, read }),
     ...createCollectionActions({ account, read, operations }),
     ...createUnderstand({ account, read }),
+    ...createScreen({ account, read }),
     ...createEditing({
       account,
       assertCurrent,

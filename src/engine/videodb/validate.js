@@ -158,6 +158,7 @@ const commandArgs = {
     (a.playhead === undefined || (Number.isFinite(a.playhead) && a.playhead >= 0)) &&
     (a.onTake === undefined || typeof a.onTake === 'boolean'),
   closeAgent: (a) => id(a.id),
+  prepareScreen: (a) => id(a.id),
   retryTake: (a) => id(a.id),
   retryRecording: (a) => id(a.id),
   resumeUpload: (a) => id(a.id),

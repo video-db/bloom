@@ -277,6 +277,10 @@ export function bindActions(
     // The Make column: the cards, or the Agent.
     if (target.dataset.makePanel) {
       page.panel = target.dataset.makePanel;
+      // The screen is read once, in the background, the first time the Agent opens.
+      const record = openRecord();
+      if (page.panel === 'agent' && record && !record.screen)
+        window.bloom.command('prepareScreen', { id: record.id });
       render(true);
     }
     // The Agent: ask, put a plan away, leave a row out, apply, undo.
@@ -472,6 +476,9 @@ export function bindActions(
     if ((event.metaKey || event.ctrlKey) && event.key === 'k' && page.mode === 'make') {
       event.preventDefault();
       page.panel = 'agent';
+      const record = openRecord();
+      if (record && !record.screen)
+        window.bloom.command('prepareScreen', { id: record.id });
       render(true);
       root.querySelector('[data-agent-input]')?.focus();
     }

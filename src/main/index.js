@@ -269,8 +269,7 @@ function start() {
     (contents, permission, _origin, details) =>
       may(contents, permission, [details?.mediaType]),
   );
-  // Displays come and go: the control must not be left on one that is now being recorded,
-  // nor the camera on one that is no longer there.
+  // Displays come and go: the camera must not be left on one that is no longer there.
   for (const change of [
     'display-added',
     'display-removed',

@@ -1,5 +1,5 @@
-// Practice mode's tip card, in its own small window beside the floating control and only
-// where the control may be (never in the recording). One tip at a time with its reason, a
+// AI Assist mode's tip card, in its own small window above the recorder bar, always kept out
+// of the recording. One tip at a time with its reason, a
 // thin bar that empties while it stays, the live readings under it, and a line that says
 // only the person sees it. Before the coach listens, or if it cannot, one quiet line.
 import { esc, clock } from '../shared/dom.js';

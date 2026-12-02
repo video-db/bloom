@@ -14,9 +14,6 @@ function cameraDisplay(state, displays, primary) {
   );
 }
 
-// Top-left corner for a window of `size` on `display`: where it was last put if that is
-// still on this display; otherwise the left edge at mid-height for the control, or the
-// bottom-left corner for the camera, where Loom keeps its own.
 // A number a window position can take. Electron refuses anything that is not a plain whole
 // number: a fraction, NaN, a number out of range, and negative zero, which is what rounding
 // gives for a spot a fraction left of or above zero.
@@ -24,7 +21,9 @@ const LIMIT = 100000;
 const whole = (value) =>
   Math.round(Math.max(-LIMIT, Math.min(LIMIT, Number(value) || 0))) || 0;
 
-function placeOn(display, size, saved, corner = false) {
+// Top-left corner for the camera picture of `size` on `display`: where it was last put if that
+// is still on this display, otherwise the bottom-left corner.
+function placeOn(display, size, saved) {
   const area = display.workArea;
   const inside =
     saved &&
@@ -34,9 +33,7 @@ function placeOn(display, size, saved, corner = false) {
     saved.y + size.height <= area.y + area.height;
   const at = inside
     ? saved
-    : corner
-      ? { x: area.x + 24, y: area.y + area.height - size.height - 24 }
-      : { x: area.x + 16, y: area.y + (area.height - size.height) / 2 };
+    : { x: area.x + 24, y: area.y + area.height - size.height - 24 };
   return { x: whole(at.x), y: whole(at.y) };
 }
 

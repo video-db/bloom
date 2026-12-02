@@ -32,7 +32,7 @@ function createTray({ assets }) {
 
   function paint(state) {
     if (!tray) return;
-    // The image only changes with the phase; the title below changes every second.
+    // The image only changes with the phase.
     const next = `${state.phase}:${!!state.problem}:${reducedMotion}`;
     if (next !== key) {
       key = next;
@@ -58,7 +58,7 @@ function createTray({ assets }) {
         recording: state.ask ? ' Stop?' : '',
         saving: ' Processing',
       }[state.phase] || '';
-    tray.setTitle(title, { fontType: 'monospacedDigit' });
+    tray.setTitle(title);
     tray.setToolTip(
       state.phase === 'recording' ? 'Record.md is recording' : 'Record.md',
     );

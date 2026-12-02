@@ -39,11 +39,3 @@ export function period(createdAt, now = Date.now()) {
     ? date.toLocaleDateString(undefined, { month: 'long' })
     : String(date.getFullYear());
 }
-// Total time across recordings: "40 s", "4 m", "1 h 52 m".
-export function total(seconds) {
-  if (seconds < 60) return `${Math.round(seconds)} s`;
-  const minutes = Math.round(seconds / 60);
-  return minutes < 60
-    ? `${minutes} m`
-    : `${Math.floor(minutes / 60)} h ${minutes % 60} m`;
-}

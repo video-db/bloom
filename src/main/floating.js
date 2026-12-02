@@ -59,7 +59,8 @@ function createFloating({
     );
   }
   // A tip while one shows, or the one line before the coach listens or when it cannot;
-  // nothing when tips are in the panel, muted, or would be in the video.
+  // nothing when tips are in the panel or muted. (The card is never in the video: it is
+  // always kept out of capture.)
   const coachWanted = (state) => {
     const c = state.coach;
     if (!c || prefs.all().practiceTips !== 'control' || c.muted) return false;
@@ -121,7 +122,6 @@ function createFloating({
         display,
         { width: side, height: side },
         prefs.all().camAt,
-        true,
       );
       camera.setPosition(at.x, at.y);
     }

@@ -1,6 +1,7 @@
-// The recorder bar: it opens when the person opens Record.md, outlines the display it will
-// record, switches sources at once, opens the chooser above itself, closes with Esc, and goes
-// as a recording starts. Screenshots of each state go to the evidence folder.
+// The recorder bar: it opens when the person opens Record.md, is dragged from its page,
+// switches sources in place, opens its chooser without moving, counts in (and can be stopped),
+// stays through the recording as its controls and goes on Stop. Screenshots of each state go
+// to the evidence folder.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');

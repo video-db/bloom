@@ -17,20 +17,6 @@ const recording = (sources) => ({
   sources: { screen: '', window: '', ...sources },
 });
 
-test('it opens on the left edge at mid-height, or where it was last put on that display', () => {
-  const size = { width: 56, height: 220 };
-  assert.deepEqual(placeOn(two[0], size, { x: -1, y: -1 }), { x: 16, y: 353 });
-  assert.deepEqual(placeOn(two[0], size, { x: 700, y: 300 }), {
-    x: 700,
-    y: 300,
-  });
-  assert.deepEqual(
-    placeOn(two[1], size, { x: 700, y: 300 }),
-    { x: 1456, y: 353 },
-    'a saved spot on the other display is not used',
-  );
-});
-
 test('the camera picture goes on the display being recorded, bottom left', () => {
   assert.equal(
     cameraDisplay(recording({ screen: 'display:2' }), two, two[0]),
@@ -52,12 +38,12 @@ test('the camera picture goes on the display being recorded, bottom left', () =>
   );
   assert.equal(cameraDisplay(recording({}), [], null), null);
   const size = { width: 200, height: 200 };
-  assert.deepEqual(placeOn(two[1], size, { x: -1, y: -1 }, true), {
+  assert.deepEqual(placeOn(two[1], size, { x: -1, y: -1 }), {
     x: 1464,
     y: 676,
   });
   assert.deepEqual(
-    placeOn(two[0], size, { x: 300.4, y: 200.6 }, true),
+    placeOn(two[0], size, { x: 300.4, y: 200.6 }),
     { x: 300, y: 201 },
     'where it was dragged to, in whole pixels',
   );
@@ -83,7 +69,6 @@ test('a window position is always a plain whole number', () => {
     { id: 1, workArea: { x: 0, y: 0, width: 1440, height: 900 } },
     { width: 200, height: 200 },
     { x: -0, y: -0 },
-    true,
   );
   assert.ok(Object.is(at.x, 0) && Object.is(at.y, 0));
 });

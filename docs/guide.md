@@ -18,7 +18,7 @@ Every update is checked before it goes in: the update feed is signed, and each d
 
 ## Recording
 
-- **Start and stop** from the menu-bar panel, the floating control, or the shortcut. The panel shows each state plainly: starting, recording, paused, saving, finished.
+- **Start and stop** from the recorder bar, the menu-bar panel, or the shortcut. Opening Record.md puts the recorder bar on your screen: choose the screen or a window, the microphone and the camera, and press Record; it counts 3, 2, 1, chimes and starts, and the same bar stays as Stop with the time, Pause and Mark. It is left out of the recording unless Settings ▸ Show the controls in recordings is on. The panel shows each state plainly: starting, recording, paused, saving, finished.
 - **What to record:** a display, or one window (switch or hide it without stopping), with your microphone and your computer's sound, each of which you can turn on or off.
 - **Marks:** press the mark shortcut or type a note while recording; each mark sits on the recording's timeline.
 - **Camera:** an optional camera picture you can move, shown on screen while you record.
@@ -90,7 +90,7 @@ Running from source uses VideoDB's development servers, so sign in with a develo
 | `src/main/` | Electron lifecycle, tray, windows, notifications, preferences, updates and the renderer bridge |
 | `src/engine/` | Capture and VideoDB; the only code that talks to either |
 | `src/preload.js` | The context-isolated renderer bridge |
-| `src/ui/` | Setup, the menu-bar panel, the main window, Settings, the floating control and the camera picture |
+| `src/ui/` | Setup, the menu-bar panel, the main window, Settings, the recorder bar and the camera picture |
 | `src/tests/` | Unit tests and Electron walkthroughs |
 | `build/` | Packaging for Mac, Windows and Linux, signing, update publishing, and the icons (`make-icons.cjs` draws them from `mark.cjs`) |
 | `docs/` | This guide, the reference and the runbook |

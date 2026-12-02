@@ -33,7 +33,7 @@ Record.md then updates itself. **Coming from Bloom?** Record.md is Bloom's new n
 
 ## What it does
 
-- **Records with one click.** From the menu bar, the floating control or a keyboard shortcut: a display or one window, with your microphone and your computer's sound.
+- **Records with one click.** From the recorder bar, the menu bar or a keyboard shortcut: a display or one window, with your microphone and your computer's sound.
 - **Mark moments as you go.** Press a shortcut or type a note while recording; the marks sit on the timeline afterwards.
 - **A link to share.** Every recording is a video in your VideoDB account, ready to play and share with one click.
 - **Transcript, summary and chapters.** Prepared after each recording, with key points and action items, each one jumping to its moment.

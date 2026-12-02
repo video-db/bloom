@@ -42,24 +42,30 @@ src/
     updater.js        self-update: the signed feed, background download and checks, install when idle
     update-key.js     the public key the update feed must be signed with
     after-update.js   after an update, clears a stale Screen Recording entry so setup can ask again
-    floating.js       windows that float over the screen: the recording control and the camera picture
-    float-placement.js  where the control may sit so it is not in the recording, and where the camera goes
+    floating.js       windows that float beside the recorder bar: AI Assist mode's tip card and the camera picture
+    float-placement.js  where the camera picture goes so it is in the recording
+    source-previews.js  pictures of each screen and window for the recorder bar's chooser
     clock.js          mm:ss formatting shared by the tray and notifications
   engine/
     index.js          the engine surface and factory
     videodb/          real state engine, SDK adapter, credentials, receipts and recording cache
     sample/           sample engine: records nothing; backs the main-process tests
   ui/
-    app.html          the one page; ?surface=panel|workspace|onboarding|control|camera says which window it is
+    app.html          the one page; ?surface=panel|recorder|outline|workspace|onboarding|coach|camera says which window it is
     app.js            state in, markup out: which view shows, redraw, focus kept across redraws
     actions.js        every click, form and key, turned into an engine command or a view change
-    shared/           tokens, base styles, DOM helpers, icons, the Record.md mark
+    shared/           tokens, base styles, DOM helpers, icons, the Record.md mark, motion (motion.js)
+                      and updating a page in place instead of redrawing it (morph.js)
+    bar/              the recorder bar: what opens when the person opens Record.md, and the
+                      recording's controls. bar.js draws it; controller.js is its behaviour;
+                      pointer.js its dragging, hover and click-through; countdown.js and chime.js
+                      the count-in; level.js the microphone level; previews.js the chooser's pictures
     panel/            the tray panel: sources and their choosers, each recording state
     workspace/        the main window: title bar, sidebar of places (places.js), and one
                       view per page: home, recordings, search, and the recording page
                       (recording.js) with its player, timeline, summary, transcript,
                       Make panel (make.js) and versions (versions.js)
-    control/          the floating recording control
+    control/          AI Assist mode's tip card (coach.js), which floats above the recorder bar
     camera/           the floating camera picture
     settings/         the Settings view
     onboarding/       first run: Connect, Permissions, Ready

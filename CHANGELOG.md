@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- The recorder bar. Opening Record.md (Spotlight, the Dock, or opening it again) puts one bar on the screen, with the screen it will record outlined: choose a screen or a window by its picture, switch the microphone (its level shows in the button) and the camera, and press Record. It counts 3, 2, 1 on the button, chimes and starts; Esc or another press cancels. The same bar stays through the recording as Stop with the time, Pause, Mark, the microphone and the camera, and replaces the separate floating control. It can be dragged, remembers its place, and is left out of recordings and screenshots unless Settings ▸ Show the controls in recordings is on. Opened at login, Record.md stays in the menu bar. Settings ▸ Chime when recording starts.
+
+- The menu bar shows the icon alone while recording; the time is on the recorder bar.
+
+- Home has no heading or counts: it opens on the latest recordings as large tiles by day. Search sits in the title bar. Collections is a place in the sidebar and opens a page of cards.
+
+- Practice mode is now called AI Assist mode.
+
+- Every window uses Figtree on every system. The VideoDB wordmark no longer appears in the sidebar or in setup.
+
 - Windows and Linux updates are zips, as VideoDB's artifacts publisher requires: `latest-win.json` and `latest-linux.json` name `record.md-<version>-win-x64.zip` and `record.md-<version>-linux-x64.zip`, each holding the installer or the package alone. The bare installer and package still ship for people to download.
 
 - Practice feedback: length and filler-word checks always come from Record.md's own counts.

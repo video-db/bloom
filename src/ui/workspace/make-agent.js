@@ -314,7 +314,7 @@ export const makeTabs = (r, page) =>
       class="${page.panel === 'agent' ? 'on' : ''}"
       data-make-panel="agent"
     >
-      ${svg('spark')}Agent${
+      ${svg('spark')}Agent<span class="beta">Beta</span>${
         r.agent?.status === 'working' && page.panel !== 'agent'
           ? '<span class="tab-dot"></span>'
           : ''

@@ -1762,6 +1762,16 @@
 .mode-tabs button.on svg {
   color: var(--ev);
 }
+.mode-tabs .beta {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--brand) 14%, transparent);
+  color: var(--ev);
+  font-size: 10px;
+  font-weight: var(--w-strong);
+  letter-spacing: 0.02em;
+  line-height: 14px;
+}
 .mode-tabs kbd {
   margin: 0 6px 0 4px;
   font: var(--w-medium) 10.5px var(--font);

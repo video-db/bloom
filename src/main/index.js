@@ -221,7 +221,8 @@ function start() {
     notifications,
     windows,
     floating,
-    loginSupported: !!app.isPackaged,
+    // Electron's login item works on the Mac and Windows only; on Linux the switch would do nothing.
+    loginSupported: !!app.isPackaged && process.platform !== 'linux',
     updated,
     version: app.getVersion?.() || '',
     livePreviews: real,

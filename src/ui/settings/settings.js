@@ -2,6 +2,9 @@
 // control. Only rows the running app can honour are shown.
 import { esc, keys, MAC } from '../shared/dom.js';
 
+// Linux has no login item Record.md can set, so the switch is not shown there.
+const LINUX = /Linux/i.test(globalThis.navigator?.platform || '') && !MAC;
+
 const row = (name, hint, control) =>
   /* HTML */ `<div class="srow">
     <div><b>${name}</b>${hint ? `<small>${hint}</small>` : ''}</div>
@@ -200,7 +203,7 @@ const general = (s) =>
           ['dark', 'Dark'],
         ]),
       )}
-      ${row(
+      ${LINUX ? '' : row(
         'Open Record.md when I log in',
         s.loginSupported ? '' : 'Available in the installed app.',
         s.loginSupported

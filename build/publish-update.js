@@ -5,8 +5,9 @@
 // and, at the top, latest-mac.json (the update feed, signed with the release key from
 // build/update-key.js) and latest-version.txt (what the install script reads). When the Linux
 // package built on Ubuntu (build/linux.cjs) is in dist/, it goes in v<version>/ too, with its own
-// signed feed, latest-linux.json. A release carries every platform that is live; `--only linux`
-// makes a Linux-only folder for testing an update, never for publishing. Publish it
+// signed feed, latest-linux.json. A release carries every platform that is live, and is made only
+// from a clean checkout of origin/main (checked below); `--only linux|win32` makes a one-platform
+// folder for testing an update, never for publishing. Publish it
 // through binary-publish (docs/runbook.md, "Publish an update"), which writes the checksums
 // and latest-version.txt itself and moves the pointers last.
 const crypto = require('node:crypto');
@@ -55,6 +56,36 @@ function checksum(file) {
 const ONLY = process.argv.includes('--only')
   ? process.argv[process.argv.indexOf('--only') + 1]
   : null;
+// A release (not a `--only` test folder) is built from the merged commit and carries every
+// platform ever shipped: a version without latest-win.json or latest-linux.json removes that feed,
+// and those copies would never find an update again (learned on Call.md).
+if (!ONLY) {
+  const git = (...args) => execFileSync('git', args, { cwd: ROOT }).toString().trim();
+  git('fetch', '-q', 'origin', 'main');
+  if (git('status', '--porcelain'))
+    throw new Error('The checkout has changes: release files are built from a clean checkout of origin/main.');
+  if (git('rev-parse', 'HEAD') !== git('rev-parse', 'origin/main'))
+    throw new Error('This checkout is not origin/main: release files are built only from the merged main.');
+  const header = (file, bytes) => {
+    const head = Buffer.alloc(bytes.length);
+    const fd = fs.openSync(file, 'r');
+    try {
+      fs.readSync(fd, head, 0, head.length, 0);
+    } finally {
+      fs.closeSync(fd);
+    }
+    return head.equals(bytes);
+  };
+  const deb = path.join(DIST, `record.md-${version}-linux-x64.deb`);
+  const exe = path.join(DIST, `record.md-${version}-win-x64.exe`);
+  const missing = [deb, exe].filter((f) => !fs.existsSync(f)).map((f) => path.basename(f));
+  if (missing.length)
+    throw new Error(`A release carries every platform: ${missing.join(' and ')} not in dist/. Build them from this commit (build/linux.cjs on Ubuntu, build/windows.cjs here).`);
+  if (!header(deb, Buffer.from('!<arch>\ndebian-binary', 'latin1')))
+    throw new Error(`${path.basename(deb)} is not a Debian package.`);
+  if (!header(exe, Buffer.from('MZ', 'latin1')))
+    throw new Error(`${path.basename(exe)} is not a Windows program.`);
+}
 const key = crypto.createPrivateKey(fs.readFileSync(KEY_FILE));
 // Signs a feed's payload and checks that the app accepts it with the key it ships with.
 function writeFeed(name, platform, files) {

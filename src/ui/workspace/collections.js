@@ -4,7 +4,7 @@ import { esc } from '../shared/dom.js';
 import { icon } from '../shared/icons.js';
 import { recordings } from './recordings.js';
 
-function card(s, c) {
+function card(s, c, i) {
   // A count shows where the videos are known: Record.md's own, or the one just browsed.
   const count = c.bloom
     ? s.recordings.filter((r) => !r.takeOf).length
@@ -19,6 +19,7 @@ function card(s, c) {
     .join(' · ');
   return /* HTML */ `<button
     class="collection-card ${c.bloom ? 'own' : ''}"
+    style="--i: ${i}"
     data-collection="${esc(c.id)}"
     title="${esc(c.name)}"
   >
@@ -48,7 +49,7 @@ export function collections(s, browse) {
     </header>
     ${
       list.length
-        ? `<div class="collection-grid">${list.map((c) => card(s, c)).join('')}</div>`
+        ? `<div class="collection-grid" data-enter="${list.length}">${list.map((c, i) => card(s, c, i)).join('')}</div>`
         : '<div class="page-empty"><b>No collections yet</b></div>'
     }
   </section>`;

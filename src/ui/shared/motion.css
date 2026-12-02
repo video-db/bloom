@@ -1,0 +1,124 @@
+/* Motion: entrances and gliding highlights (shared/motion.js). Short and eased out. */
+.has-glide {
+  position: relative;
+}
+.has-glide > :not(.glide) {
+  position: relative;
+  z-index: 1;
+}
+.glide {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.glide.moving {
+  transition:
+    transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+    width 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+    height 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* The highlight is drawn by the glide; the chosen item keeps only its text colour. */
+.sidebar.has-glide > .place.on,
+.seg.has-glide > button.on,
+.mode-tabs.has-glide > button.on {
+  background: transparent;
+  box-shadow: none;
+}
+.sidebar > .glide {
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 1px 2px rgba(20, 20, 30, 0.06);
+}
+.seg > .glide {
+  border-radius: 6px;
+  background: var(--paper);
+  box-shadow: 0 1px 2px rgba(20, 20, 30, 0.14);
+}
+.mode-tabs > .glide {
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: 0 1px 2px rgba(20, 20, 30, 0.1);
+}
+.tabs.has-glide > .tab.on {
+  border-bottom-color: transparent;
+}
+.tabs > .glide {
+  top: auto !important;
+  bottom: -1px;
+  height: 2px !important;
+  transform-origin: left;
+  background: color-mix(in srgb, var(--brand) 78%, #000);
+  border-radius: 2px;
+}
+.tabs > .glide,
+.tabs > .glide.moving {
+  translate: 0 0;
+}
+
+/* Pages come in with a short rise; lists one item after another. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.enter {
+  animation: rise-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.hits.enter {
+  animation: none;
+}
+.hits.enter > .hit {
+  animation: rise-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(min(var(--i, 0), 10) * 35ms);
+}
+.collection-grid.enter {
+  animation: none;
+}
+.collection-grid.enter > .collection-card {
+  animation: rise-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(min(var(--i, 0), 12) * 18ms);
+}
+
+/* Search: a soft pulse while it looks. */
+@keyframes pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+.search-wait {
+  display: grid;
+  gap: 10px;
+}
+.search-wait span {
+  height: 54px;
+  border-radius: 10px;
+  background: var(--fill);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+.search-wait span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.search-wait span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+.search-box {
+  transition: box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glide.moving,
+  .search-box {
+    transition: none;
+  }
+  .enter,
+  .hits.enter > .hit,
+  .collection-grid.enter > .collection-card,
+  .search-wait span {
+    animation: none;
+  }
+}

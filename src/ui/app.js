@@ -11,6 +11,7 @@ import { focusPreview, RAMP } from './workspace/make-focus.js';
 import { playable } from './workspace/versions.js';
 import { freshCaption, freshLook } from './workspace/make-look.js';
 import { bindActions } from './actions.js';
+import { motion as animate } from './shared/motion.js';
 
 // Which system draws the windows: Windows and Linux get small adjustments (shared/platform.css).
 const platform = globalThis.navigator?.platform || '';
@@ -149,6 +150,7 @@ function render(force = false) {
     if (drawn === view)
       for (const el of root.querySelectorAll('[data-scroll]'))
         el.scrollTop = scrolls.get(el.dataset.scroll) || 0;
+    animate(root);
     shape = next;
     drawn = view;
     if (scrolled) root.querySelector('.view')?.scrollTo(0, scrolled);

@@ -1,6 +1,6 @@
 // The main window: a title bar, the sidebar of places, and whichever page is showing.
 // Each page is its own file; this one only chooses between them.
-import { problems } from '../shared/dom.js';
+import { problems, esc } from '../shared/dom.js';
 import { settings } from '../settings/settings.js';
 import { titleBar } from './titlebar.js';
 import { sidebar } from './sidebar.js';
@@ -43,7 +43,7 @@ export function workspace(s, route, browse, tab, page) {
     ${titleBar(s, edit ? barHead(s, edit, page) : '')}
     <div class="body ${edit ? 'folded' : ''}">
       ${sidebar(s, known ? current : PLACES[0].id, !!edit)}
-      <main class="view">${problems(s)}${content}</main>
+      <main class="view" data-enter="${esc(route.place === 'recording' ? `recording/${route.id}` : route.place)}" data-enter-kind="view">${problems(s)}${content}</main>
     </div>
   </div>`;
 }

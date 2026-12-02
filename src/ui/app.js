@@ -3,7 +3,6 @@ import { clock } from './shared/dom.js';
 import { panel } from './panel/panel.js';
 import { createOnboarding } from './onboarding/index.js';
 import { workspace } from './workspace/workspace.js';
-import { control } from './control/control.js';
 import { coachCard } from './control/coach.js';
 import { mountCamera } from './camera/bubble.js';
 import { releasePlayer, mountPlayer, setPreview } from './workspace/player.js';
@@ -12,8 +11,10 @@ import { playable } from './workspace/versions.js';
 import { freshCaption, freshLook } from './workspace/make-look.js';
 import { bindActions } from './actions.js';
 import { motion as animate } from './shared/motion.js';
-import { recorderBar, outline } from './bar/bar.js';
+import { recorderBar, outline, foldChooser } from './bar/bar.js';
 import { listen, stop as stopListening } from './bar/level.js';
+import { cancelCount } from './bar/countdown.js';
+import { bindBarPointer, roomAbove } from './bar/pointer.js';
 import { chooser } from './panel/sources.js';
 import { morph } from './shared/morph.js';
 
@@ -79,16 +80,6 @@ let redrawAfterFullScreen = false;
 // The recorder bar: whether it is on screen. It is updated in place rather than redrawn
 // (shared/morph.js), so a state change mid-entrance or mid-hover does not flicker.
 let barShown = false;
-// The bar's window is exactly the size of what it shows, whenever that changes.
-let sized = null; // the element being measured
-const barSizer = new ResizeObserver(([entry]) => {
-  const box = entry?.target.getBoundingClientRect();
-  if (box)
-    window.bloom.ui('bar-size', {
-      width: Math.ceil(box.width),
-      height: Math.ceil(box.height),
-    });
-});
 function render(force = false) {
   if (!state) return;
   // A redraw would take the video out of full screen; it waits until full screen ends.
@@ -137,15 +128,13 @@ function render(force = false) {
       (el) => el.dataset.keep,
     );
     releasePlayer();
-    if (surface === 'recorder') morph(root, recorderBar(state));
+    // The floating bars are updated in place, so a change does not replay their entrance.
+    if (surface === 'recorder') morph(root, recorderBar(state, { below: !roomAbove() }));
+    else if (surface === 'outline') morph(root, outline(state));
     else root.innerHTML =
       surface === 'panel'
         ? panel(state)
-        : surface === 'outline'
-            ? outline(state)
-            : surface === 'control'
-          ? control(state)
-          : surface === 'coach'
+        : surface === 'coach'
             ? coachCard(state)
             : workspace(state, route(), browse, tab, page);
     for (const el of root.querySelectorAll('details[data-keep]'))
@@ -186,23 +175,11 @@ function render(force = false) {
       open && page.mode === 'make' ? { ...focusPreview(page), ramp: RAMP } : null,
     );
     mountPlayer(open ? playable(open, page) : null);
-    // The floating control's window is exactly as tall as its buttons.
-    if (surface === 'control')
-      window.bloom.ui('float-size', {
-        height: (root.firstElementChild?.offsetHeight || 0) + 8,
-      });
-    if (surface === 'recorder') {
-      // Its controls come in one after another; the window is exactly the size of the bar.
+    // The recorder bar's controls come in one after another.
+    if (surface === 'recorder')
       root
         .querySelectorAll('.rbar > *')
         .forEach((el, index) => el.style.setProperty('--i', index));
-      const stack = root.querySelector('.rb-stack');
-      if (stack && stack !== sized) {
-        barSizer.disconnect();
-        barSizer.observe(stack);
-        sized = stack;
-      }
-    }
     if (surface === 'panel') {
       const header = root.querySelector('.ph'),
         body = root.querySelector('.pb'),
@@ -274,19 +251,20 @@ function barView(name) {
   }
   if (name === 'bar-hidden') {
     barShown = false;
+    cancelCount(() => {});
     stopListening();
     chooser.close();
     root.classList.remove('leaving', 'arriving');
   }
 }
 window.bloom.onView(surface === 'recorder' ? barView : go);
+if (surface === 'recorder') bindBarPointer(root);
 if (surface === 'recorder')
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
-    if (chooser.isOpen()) {
-      chooser.close();
-      render(true);
-    } else root.querySelector('[data-bar="close"]')?.click();
+    if (cancelCount(() => render(true))) return;
+    if (chooser.isOpen()) foldChooser(root, render);
+    else root.querySelector('[data-bar="close"]')?.click();
   });
 const receive = (next) => {
   if (!next) return;
@@ -322,8 +300,10 @@ const receive = (next) => {
   }
   state = next;
   // The level follows the microphone switch while the bar is up.
+  // Only between recordings: while recording the microphone is the recorder's.
   if (surface === 'recorder' && barShown) {
-    if (next.sources.mic) listen(() => render(true));
+    const between = !['starting', 'recording', 'paused', 'stopping'].includes(next.phase);
+    if (next.sources.mic && between) listen(() => render(true));
     else stopListening();
   }
   render();

@@ -4,6 +4,9 @@
 import { bindCollectionActions } from './workspace/collection-actions.js';
 import { chooser } from './panel/sources.js';
 import { loadPreviews } from './bar/previews.js';
+import { countIn, cancelCount } from './bar/countdown.js';
+import { foldChooser } from './bar/bar.js';
+import { chime } from './bar/chime.js';
 import {
   seek,
   startAt,
@@ -89,8 +92,7 @@ export function bindActions(
     },
     render,
   });
-  // The recorder bar's own buttons. On the floating bar, closing and starting let it slide
-  // away first; Start is a moment later than the click, which is the bar leaving the screen.
+  // The recorder bar's own buttons. Closing lets the bar slide away first.
   const floatingBar = document.body.classList.contains('recorder');
   const leave = (then) => {
     if (
@@ -103,12 +105,16 @@ export function bindActions(
   };
   function barAction(name) {
     if (name === 'close') leave(() => window.bloom.ui('bar-close'));
-    if (name === 'start')
-      leave(() => {
+    // Record counts in on its own button, chimes (unless Settings turned it off) and starts;
+    // the bar stays as the recording's controls. Pressed during the count, it stops the count.
+    if (name === 'start') {
+      const redraw = () => render(true);
+      if (cancelCount(redraw)) return;
+      countIn(redraw, () => {
+        if (state()?.prefs?.startChime !== false) chime();
         window.bloom.command('start');
-        // A start that is refused leaves the bar up, so it comes back with the reason.
-        setTimeout(() => root.classList.remove('leaving'), 1200);
       });
+    }
   }
   root.addEventListener('click', async (event) => {
     const target = event.target.closest('button');
@@ -161,7 +167,9 @@ export function bindActions(
       window.bloom.command('setPracticeGoal', {
         text: PRESETS[target.dataset.preset][1],
       });
-    if (target.dataset.chooser) {
+    // On the bar an open chooser folds away rather than vanishing.
+    if (target.dataset.chooser && floatingBar && chooser.isOpen()) foldChooser(root, render);
+    else if (target.dataset.chooser) {
       chooser.toggle(target.dataset.chooser);
       // The list of open windows is read fresh each time the chooser opens; on the bar the
       // pictures of each screen and window come with it.
@@ -192,14 +200,9 @@ export function bindActions(
           key: target.dataset.pick,
           value: target.dataset.id,
         });
-      // On the bar the choice lights first and the chooser then folds away.
-      if (floatingBar && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        root.querySelector('.rb-pop')?.classList.add('closing');
-        setTimeout(() => {
-          chooser.close();
-          render(true);
-        }, 170);
-      } else {
+      // On the bar the choice lights first, then the chooser folds away.
+      if (floatingBar) foldChooser(root, render, 550);
+      else {
         chooser.close();
         render(true);
       }

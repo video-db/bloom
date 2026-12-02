@@ -73,16 +73,36 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.equal(await showing(), true, 'the bar is on screen after launch');
     await wait(500); // its entrance
     await shot(bar, '1-bar');
-    // The window fits the bar: nothing of it is cut off.
+    // The capsule is whole inside its window, which is not the system's to drag: the page
+    // drags it, and there is no drag region to swallow the pointer.
     const fit = await bar.evaluate(() => {
-      const r = document.querySelector('.rbar').getBoundingClientRect();
-      return { left: r.left, right: r.right, width: window.innerWidth };
+      const el = document.querySelector('.rbar');
+      const r = el.getBoundingClientRect();
+      return {
+        inside: r.left >= 0 && r.right <= window.innerWidth && r.top >= 0 && r.bottom <= window.innerHeight,
+        width: r.width,
+        region: getComputedStyle(el).getPropertyValue('-webkit-app-region') || 'none',
+      };
     });
-    assert.ok(fit.left >= 0 && fit.right <= fit.width, JSON.stringify(fit));
-    const outline = await windowFor('outline');
-    await outline.locator('.rb-outline-name').waitFor();
-    assert.ok((await outline.locator('.rb-outline-name').textContent()).trim().length);
-
+    assert.equal(fit.inside, true);
+    assert.equal(fit.width, 404);
+    assert.notEqual(fit.region, 'drag');
+    // Dragged from the page, it moves and remembers where it was left.
+    const at = () =>
+      app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()
+          .find((w) => w.webContents.getURL().includes('surface=recorder'))
+          .getPosition(),
+      );
+    const [x0, y0] = await at();
+    await bar.evaluate(() => {
+      window.bloom.ui('bar-drag', { dx: -120, dy: -90 });
+      window.bloom.ui('bar-drag', { end: true });
+    });
+    await wait(200);
+    const [x1, y1] = await at();
+    assert.deepEqual([x1 - x0, y1 - y0], [-120, -90]);
+    assert.ok((await app.evaluate(() => global.__bloom.getPrefs().barAt)).x > 0);
     // The controls switch at once and the state follows. Icons only: no names on the bar,
     // and no system-audio control.
     assert.equal(await bar.locator('.rb-name').count(), 0);
@@ -121,12 +141,15 @@ fs.mkdirSync(evidence, { recursive: true });
     // The chooser opens above the bar, the bar stays where it is, and the window grows.
     const pick = bar.locator('[data-chooser="display"]');
     assert.equal(await pick.isEnabled(), true);
-    const barTop = () => bar.locator('.rbar').evaluate((el) => el.getBoundingClientRect().bottom - window.innerHeight);
+    const barTop = () => bar.locator('.rbar').evaluate((el) => el.getBoundingClientRect().top);
+    const windowSize = () => bar.evaluate(() => [window.innerWidth, window.innerHeight]);
+    const sizeBefore = await windowSize();
     const before = await barTop();
     await pick.click();
     await bar.locator('.rb-pop').waitFor();
     await wait(450);
-    assert.equal(await barTop(), before, 'the bar keeps to the foot of its window');
+    assert.equal(await barTop(), before, 'the bar does not move as the chooser opens');
+    assert.deepEqual(await windowSize(), sizeBefore, 'the window never resizes');
     // Screens as cards, the chosen one ticked; then the windows as rows.
     assert.ok((await bar.locator('.rbp-screen').count()) >= 1);
     assert.equal(await bar.locator('.rbp-screen.on .rbp-tick').count(), 1);
@@ -161,20 +184,41 @@ fs.mkdirSync(evidence, { recursive: true });
     for (let i = 0; i < 40 && !(await showing()); i++) await wait(50);
     assert.equal(await showing(), true);
 
-    // Start: the bar slides away and the recording begins.
+    // Record counts in on its own button; pressed again (or Esc) the count stops.
+    const phaseNow = () => app.evaluate(() => global.__bloom.getEngine().getState().phase);
     await wait(500);
-    await bar.getByRole('button', { name: 'Record', exact: true }).click();
-    for (let i = 0; i < 60 && (await showing()); i++) await wait(50);
-    assert.equal(await showing(), false, 'the bar goes as recording starts');
-    const after = await app.evaluate(() => {
-      const s = global.__bloom.getEngine().getState();
-      return { phase: s.phase, problem: s.problem?.message || '', notice: s.notice || '' };
-    });
-    assert.ok(['starting', 'recording'].includes(after.phase), JSON.stringify(after));
-    // While recording, opening the app shows the panel with its controls, not the bar.
+    const go = bar.locator('.rb-go');
+    await go.click();
+    await bar.locator('.rb-count').waitFor();
+    assert.equal((await bar.locator('.rb-count').textContent()).trim(), '3');
+    await shot(bar, '5-count-in');
+    await bar.keyboard.press('Escape');
+    await bar.locator('.rb-count').waitFor({ state: 'detached' });
+    await wait(1200);
+    assert.equal(await phaseNow(), 'idle', 'a cancelled count starts nothing');
+    assert.equal(await showing(), true);
+    // Counted in, it starts, and the same bar stays as the recording's controls.
+    await go.click();
+    for (let i = 0; i < 80 && (await phaseNow()) === 'idle'; i++) await wait(50);
+    assert.ok(['starting', 'recording'].includes(await phaseNow()));
+    await bar.getByRole('button', { name: 'Stop recording' }).waitFor();
+    assert.equal(await showing(), true, 'the bar stays while recording');
+    assert.equal(await bar.locator('.rb-well').count(), 1);
+    await bar.getByRole('button', { name: 'Pause', exact: true }).waitFor();
+    await wait(1300);
+    assert.match(await bar.locator('.rb-time').textContent(), /^\d+:\d\d$/);
+    await shot(bar, '6-recording');
+    // Pause and resume from the bar; opening the app again keeps the bar, not the panel.
+    await bar.getByRole('button', { name: 'Pause', exact: true }).click();
+    await bar.getByRole('button', { name: 'Resume', exact: true }).waitFor();
+    await bar.getByRole('button', { name: 'Resume', exact: true }).click();
     await app.evaluate(() => global.__bloom.showBar());
     await wait(300);
-    assert.equal(await showing(), false);
+    assert.equal(await showing(), true);
+    // Stop: the bar goes.
+    await bar.getByRole('button', { name: 'Stop recording' }).click();
+    for (let i = 0; i < 60 && (await showing()); i++) await wait(50);
+    assert.equal(await showing(), false, 'the bar goes once the recording stops');
     assert.deepEqual(errors, []);
     console.log(`Bar walkthrough passed (${theme}).`);
   } finally {

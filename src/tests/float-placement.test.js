@@ -1,9 +1,7 @@
-// Where the floating control may sit so that it is not in the recording, and where the
-// camera picture goes so that it is.
+// Where the camera picture goes so that it is in the recording.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  safeDisplay,
   cameraDisplay,
   placeOn,
   whole,
@@ -17,38 +15,6 @@ const one = [display(1)];
 const two = [display(1), display(2, 1440)];
 const recording = (sources) => ({
   sources: { screen: '', window: '', ...sources },
-});
-
-test('a window recording can have the control anywhere', () => {
-  assert.equal(
-    safeDisplay(recording({ window: 'window:a' }), one, one[0]),
-    one[0],
-  );
-});
-
-test('a display recording has it only on another display', () => {
-  assert.equal(
-    safeDisplay(recording({ screen: 'display:1' }), two, two[0]),
-    two[1],
-  );
-  assert.equal(
-    safeDisplay(recording({ screen: 'display:2' }), two, two[0]),
-    two[0],
-  );
-  assert.equal(
-    safeDisplay(recording({ screen: 'display:1' }), one, one[0]),
-    null,
-    'one display, and it is being recorded: nowhere is safe',
-  );
-});
-
-test('when the recorded display cannot be identified, the control is not shown', () => {
-  assert.equal(
-    safeDisplay(recording({ screen: 'display:77' }), two, two[0]),
-    null,
-  );
-  assert.equal(safeDisplay(recording({ screen: '' }), two, two[0]), null);
-  assert.equal(safeDisplay(recording({ window: 'window:a' }), [], null), null);
 });
 
 test('it opens on the left edge at mid-height, or where it was last put on that display', () => {

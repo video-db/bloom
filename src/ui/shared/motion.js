@@ -10,6 +10,7 @@ const GLIDES = [
   ['.seg', ':scope > button.on'],
   ['.mode-tabs', ':scope > button.on'],
   ['.tabs', ':scope > .tab.on'],
+  ['.rbp-windows', ':scope > .rbp-window.on'],
 ];
 const was = new Map(); // where each highlight was: key -> { x, y, w, h }
 const seen = new Map(); // data-enter keys already shown: element kind -> key
@@ -55,11 +56,7 @@ function enter(root) {
   for (const el of root.querySelectorAll('[data-enter]')) {
     const kind = el.dataset.enterKind || el.className.split(' ')[0];
     if (seen.get(kind) === el.dataset.enter) continue;
-    // A control that marks its state this way plays only when the state changes, not when
-    // it is first drawn.
-    const first = !seen.has(kind);
     seen.set(kind, el.dataset.enter);
-    if (first && el.dataset.enterFirst === 'skip') continue;
     if (!reduced()) el.classList.add('enter');
   }
 }

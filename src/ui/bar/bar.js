@@ -1,12 +1,16 @@
 // The recorder bar: what the next recording captures and the button that starts it, in one
 // row that floats at the foot of the screen: the display, the microphone and the camera, as
 // icons with their names in the tooltips. System audio and Practice mode stay in the tray panel.
-import { esc, keys, problems } from '../shared/dom.js';
+// The same bar stays through the recording as its controls: Record becomes Stop with the time,
+// and the section holds Pause, Mark, the microphone and the camera. Elements keep their place
+// from one state to the next, so app.js updates them in place (shared/morph.js).
+import { esc, keys, problems, clock } from '../shared/dom.js';
 import { icon } from '../shared/icons.js';
 import { chooser } from '../panel/sources.js';
 import { previews } from './previews.js';
 import { canStart } from '../panel/tray-states.js';
 import { micName, levelBars } from './level.js';
+import { counting } from './countdown.js';
 
 const chosenWindow = (s) =>
   s.sources.window && s.windows.list.find((w) => w.id === s.sources.window);
@@ -20,11 +24,6 @@ function target(s) {
     s.channels.displays[0];
   return { glyph: 'screen', name: display?.name || 'Display' };
 }
-
-// A control's state is part of data-enter, so it plays its small change once when it flips
-// (shared/motion.js) rather than on every redraw.
-const changed = (name, on) =>
-  `data-enter="${name}:${on}" data-enter-kind="bar-${name}" data-enter-first="skip"`;
 
 function pick(s) {
   const { glyph, name } = target(s);
@@ -52,7 +51,6 @@ function mic(s) {
     aria-pressed="${on}"
     aria-label="Microphone: ${on ? 'On' : 'Off'}"
     title="${esc(name)}: ${on ? 'On' : 'Off'}"
-    ${changed('mic', on)}
   >
     ${icon('microphone')}<span class="source-slash"></span>${levelBars()}
   </button>`;
@@ -71,7 +69,6 @@ function toggle({ key, glyph, label, on, command = 'setSource' }) {
     aria-pressed="${on}"
     aria-label="${label}: ${on ? 'On' : 'Off'}"
     title="${label}: ${on ? 'On' : 'Off'}"
-    ${changed(key, on)}
   >
     ${icon(glyph)}<span class="source-slash"></span>
   </button>`;
@@ -163,40 +160,151 @@ function blocker(s) {
   return '';
 }
 
+const MARK = `<span class="rb-mark" aria-hidden="true"><svg viewBox="150 126 284 228"><path d="M150 158H364V266H306L368 354H310L248 266H204V354H150Z M204 200H310V224H204Z" fill-rule="evenodd"/></svg><span class="rb-dot"></span></span>`;
+
+// The one strong button: Record, its count-in, then Stop with the running time.
+function go(s, ready) {
+  const live = ['starting', 'recording', 'paused'].includes(s.phase);
+  if (live)
+    return /* HTML */ `<button
+      class="rb-go stop ${s.phase === 'paused' ? 'paused' : ''}"
+      data-command="stop"
+      aria-label="Stop recording"
+      title="Stop recording (${keys.record})"
+    >
+      <span class="rb-square" aria-hidden="true"></span><span class="rb-time" data-clock
+        >${clock(s.elapsed || 0)}</span
+      >
+    </button>`;
+  const n = counting();
+  return /* HTML */ `<button
+    class="rb-go ${n ? 'counting' : ''}"
+    data-bar="start"
+    aria-label="${n ? `Starting in ${n}. Press to cancel` : 'Record'}"
+    title="${n ? 'Press to cancel' : `Start recording (${keys.record})`}"
+    ${ready || n ? '' : 'disabled'}
+  >
+    ${
+      n
+        ? `<span class="rb-count" data-enter="${n}" data-enter-kind="rb-count">${n}</span><span>Starting…</span>`
+        : `${MARK}<span>Record</span>`
+    }
+  </button>`;
+}
+
+// Practice mode's Coach button. With tips above the bar it shows the last tip again, mutes
+// tips while one is showing, and turns them back on; with tips in the panel it opens the panel.
+// A dot says a tip has arrived.
+function coachButton(s) {
+  const c = s.coach;
+  if (!c || c.status === 'hidden') return '';
+  const inPanel = s.prefs?.practiceTips === 'panel';
+  const [action, label] = inPanel
+    ? ['data-ui="show-panel"', 'Open the coach']
+    : c.muted
+      ? ['data-command="muteCoach" data-flag="false"', 'Turn tips back on']
+      : c.tip
+        ? ['data-command="muteCoach" data-flag="true"', 'Mute tips for this recording']
+        : ['data-command="showLastTip"', c.tips?.length ? 'Show the last tip' : 'No tips yet'];
+  const idle = !inPanel && !c.muted && !c.tip && !c.tips?.length;
+  return /* HTML */ `<button
+    class="rb icon coach ${c.muted ? 'off' : 'quiet'} ${c.fresh ? 'fresh' : ''}"
+    ${action}
+    ${!inPanel && (idle || c.status !== 'live') ? 'disabled' : ''}
+    aria-label="${label}"
+    title="${label}"
+  >
+    ${icon('coach')}<span class="source-slash"></span>${c.fresh ? '<span class="rb-fresh"></span>' : ''}
+  </button>`;
+}
+
+// While recording, the section holds what can change mid-recording.
+function liveWell(s) {
+  const paused = s.phase === 'paused';
+  const micOn = !!s.sources.mic;
+  const muted = !!s.muted?.mic;
+  return /* HTML */ `<button
+      class="rb icon quiet"
+      data-command="${paused ? 'resume' : 'pause'}"
+      aria-label="${paused ? 'Resume' : 'Pause'}"
+      title="${paused ? 'Resume' : 'Pause'}"
+    >
+      ${icon(paused ? 'play' : 'pause')}</button
+    ><button class="rb icon quiet" data-command="mark" aria-label="Mark this moment" title="Mark this moment (${keys.mark})">
+      ${icon('mark')}</button
+    ><button
+      class="rb icon ${micOn && !muted ? 'on' : 'off'}"
+      ${micOn ? `data-command="setMuted" data-key="mic" data-value="${!muted}" data-optimistic` : 'disabled'}
+      aria-pressed="${micOn && !muted}"
+      aria-label="${micOn ? (muted ? 'Unmute microphone' : 'Mute microphone') : 'Microphone: not in this recording'}"
+      title="${micOn ? (muted ? 'Unmute microphone' : 'Mute microphone') : 'The microphone is not in this recording'}"
+    >
+      ${icon('microphone')}<span class="source-slash"></span></button
+    >${toggle({
+      key: 'camera',
+      glyph: 'camera',
+      label: 'Camera',
+      on: !!s.sources.camera,
+      command: 'setCamera',
+    })}${coachButton(s)}${
+      s.sources.window
+        ? /* HTML */ `<button
+            class="rb icon ${s.windowHidden ? 'off' : 'quiet'}"
+            data-command="setWindowHidden"
+            data-flag="${!s.windowHidden}"
+            aria-label="${s.windowHidden ? 'Show window' : 'Hide window'}"
+            title="${s.windowHidden ? 'Show the window in the recording' : 'Hide the window from the recording'}"
+          >
+            ${icon('window')}<span class="source-slash"></span>
+          </button>`
+        : ''
+    }`;
+}
+
 // The bar on the desktop: a capsule with close, the sources in a section of their own (the
 // capsule around it is where it is dragged), a live microphone level and Record.
-export function recorderBar(s) {
-  const blocked = blocker(s);
+// below: the chooser opens under the bar, when there is no room above it.
+export function recorderBar(s, { below = false } = {}) {
+  const live = ['starting', 'recording', 'paused'].includes(s.phase);
+  const blocked = live ? '' : blocker(s);
   const ready = canStart(s) && !blocked;
-  const open = chooser.current() === 'display';
+  const open = !live && chooser.current() === 'display';
   const notes = problems(s);
   // Only something that stops a start is said above the bar.
   const tip = blocked
     ? `<p class="rb-tip warn" role="status">${esc(blocked)}</p>`
     : '';
   const bar = /* HTML */ `<div
-    class="rbar floating"
+    class="rbar floating ${live ? 'live' : ''}"
     role="toolbar"
-    aria-label="New recording"
+    aria-label="${live ? 'Recording' : 'New recording'}"
   >
-    <button class="rb icon quiet" data-bar="close" aria-label="Close" title="Close (Esc)">
-      ${icon('close')}</button
-    ><span class="rb-well" role="group" aria-label="What to record"
-      >${pick(s)}${mic(s)}${toggle({
-        key: 'camera',
-        glyph: 'camera',
-        label: 'Camera',
-        on: !!s.sources.camera,
-        command: 'setCamera',
-      })}</span
-    ><button class="rb-go" data-bar="start" title="Start recording (${keys.record})" ${ready ? '' : 'disabled'}>
-      <span class="rb-mark" aria-hidden="true"><svg viewBox="150 126 284 228"><path d="M150 158H364V266H306L368 354H310L248 266H204V354H150Z M204 200H310V224H204Z" fill-rule="evenodd"/></svg><span class="rb-dot"></span></span><span>Record</span>
-    </button>
+    ${
+      live
+        ? ''
+        : `<button class="rb icon quiet" data-bar="close" aria-label="Close" title="Close (Esc)">${icon('close')}</button>`
+    }<span class="rb-well" role="group" aria-label="${live ? 'Recording controls' : 'What to record'}"
+      >${
+        live
+          ? liveWell(s)
+          : `${pick(s)}${mic(s)}${toggle({
+              key: 'camera',
+              glyph: 'camera',
+              label: 'Camera',
+              on: !!s.sources.camera,
+              command: 'setCamera',
+            })}`
+      }</span
+    >${go(s, ready)}
   </div>`;
   const pop = open ? chooserPop(s) : '';
-  // The bar sits at the foot of its window, so what opens above it comes first.
-  return /* HTML */ `<section class="rb-stack floating" aria-label="Record.md">
-    ${notes ? `<div class="rb-notes">${notes}</div>` : ''}${pop}${tip}${bar}
+  // The bar is in the middle of its window; what opens beside it is above or below.
+  return /* HTML */ `<section class="rb-stack" aria-label="Record.md">
+    <div class="rb-above">
+      ${notes ? `<div class="rb-notes">${notes}</div>` : ''}${below ? '' : pop}${tip}
+    </div>
+    ${bar}
+    <div class="rb-below">${below ? pop : ''}</div>
   </section>`;
 }
 
@@ -206,4 +314,22 @@ export function outline(s) {
   return /* HTML */ `<div class="rb-outline" aria-hidden="true">
     <span class="rb-outline-name">${esc(name)}</span>
   </div>`;
+}
+
+// Folds the chooser away: after `wait` ms (a pick lights first), it shrinks out, then goes.
+// Clicking the display button again, Esc and a pick all close it this way.
+let folding = 0;
+export function foldChooser(root, render, wait = 0) {
+  const pop = root.querySelector('.rb-pop');
+  const close = () => {
+    folding = 0;
+    chooser.close();
+    render(true);
+  };
+  if (!pop || matchMedia('(prefers-reduced-motion: reduce)').matches) return close();
+  if (folding) return;
+  folding = setTimeout(() => {
+    pop.classList.add('closing');
+    folding = setTimeout(close, 170);
+  }, wait);
 }

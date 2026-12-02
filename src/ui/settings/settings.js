@@ -62,8 +62,16 @@ const recording = (s) =>
       )}
       ${row(
         'Show controls on screen while recording',
-        'A small floating control for Stop, Pause and each sound source. Shown only where it cannot appear in the recording.',
+        'While recording, the recorder bar stays as Stop, the time, Pause, Mark and the microphone.',
         toggle(s, 'floatingControl', 'Show controls on screen while recording'),
+      )}${row(
+        'Chime when recording starts',
+        'After the 3, 2, 1 on Record, a short chime says the recording has begun.',
+        toggle(s, 'startChime', 'Chime when recording starts'),
+      )}${row(
+        'Show the controls in recordings',
+        'Off: the controls stay out of the video and screenshots. On: they are recorded with the screen.',
+        toggle(s, 'controlsInRecording', 'Show the controls in recordings'),
       )}
       ${row(
         'Shortcuts',

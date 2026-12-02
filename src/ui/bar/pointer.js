@@ -1,0 +1,79 @@
+// The pointer on the recorder bar, on the rules Call.md's controls proved:
+// 1. The bar's window is larger than the bar and never resizes (a resize redraws a see-through
+//    window a frame late, which shows as flicker). Where it draws nothing, clicks pass through:
+//    main is told when the pointer is over the bar or its chooser ('bar-pointer').
+// 2. The bar is dragged from here with pointer capture, never with -webkit-app-region: a drag
+//    region swallows the mouse events rule 1 depends on.
+// 3. Hover is drawn from the pointer (.is-hover): :hover does not follow reliably while the
+//    window lets clicks through.
+const SOLID = '.rbar, .rb-pop, .rb-notes, .rb-tip';
+
+export function bindBarPointer(root) {
+  const send = (name, args) => window.bloom.ui(name, args);
+  let over = null;
+  let sentAt = 0;
+  let hover = null;
+  const hoverTo = (el) => {
+    if (el === hover) return;
+    hover?.classList.remove('is-hover');
+    hover = el;
+    hover?.classList.add('is-hover');
+  };
+  document.addEventListener(
+    'mousemove',
+    (event) => {
+      const target = event.target;
+      hoverTo(target.closest?.('button:not(:disabled)') || null);
+      const inside = !!target.closest?.(SOLID);
+      // Said again every half second while over the bar: the system can put the window back to
+      // letting clicks through behind our back (seen on Windows after a remote reconnect).
+      const now = Date.now();
+      if (inside === over && !(inside && now - sentAt > 500)) return;
+      over = inside;
+      sentAt = now;
+      send('bar-pointer', { inside });
+    },
+    { passive: true },
+  );
+  document.addEventListener('mouseleave', () => {
+    hoverTo(null);
+    if (over === false) return;
+    over = false;
+    send('bar-pointer', { inside: false });
+  });
+
+  // Drag by the capsule, anywhere that is not a button; a press that barely moves is a click.
+  let press = null;
+  root.addEventListener('pointerdown', (event) => {
+    const capsule = event.target.closest?.('.rbar');
+    if (event.button !== 0 || !capsule || event.target.closest('button')) return;
+    capsule.setPointerCapture(event.pointerId);
+    press = { capsule, x: event.screenX, y: event.screenY, moved: false };
+  });
+  root.addEventListener('pointermove', (event) => {
+    if (!press) return;
+    const dx = event.screenX - press.x;
+    const dy = event.screenY - press.y;
+    if (!press.moved && Math.hypot(dx, dy) < 4) return;
+    press.moved = true;
+    send('bar-drag', { dx, dy });
+  });
+  const release = (event) => {
+    if (!press) return;
+    const { capsule, moved } = press;
+    press = null;
+    try {
+      capsule.releasePointerCapture(event.pointerId);
+    } catch {
+      // already released
+    }
+    if (moved) send('bar-drag', { end: true });
+  };
+  root.addEventListener('pointerup', release);
+  root.addEventListener('pointercancel', release);
+}
+
+// Whether the chooser has room above the bar; below it otherwise (the bar is in the middle of
+// its window, so either side is inside the window).
+export const roomAbove = () =>
+  window.screenY + window.innerHeight / 2 - (window.screen.availTop || 0) > 440;

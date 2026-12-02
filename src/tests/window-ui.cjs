@@ -35,6 +35,7 @@ fs.mkdirSync(evidence, { recursive: true });
       const engine = global.__bloom.getEngine();
       engine.command('signIn', { key: 'k' });
       await engine.whenIdle();
+      global.__bloom.finishSetup();
       engine.command('refreshWindows');
       await engine.whenIdle();
       engine.command('chooseWindow', { id: 'window:a' });
@@ -162,29 +163,20 @@ fs.mkdirSync(evidence, { recursive: true });
       ['setWindowEnabled', false],
       ['setWindowEnabled', true],
     ]);
-    // The floating control is up while a window is recorded: it can never be in the picture.
-    assert.equal(
-      await app.evaluate(() => global.__bloom.floatingControlShowing()),
-      true,
-    );
+    // The recorder bar stays as the recording's controls (kept out of the picture).
+    assert.equal(await app.evaluate(() => global.__bloom.barShowing()), true);
     let float;
     for (let i = 0; i < 100 && !float; i++) {
-      float = app.windows().find((p) => p.url().includes('surface=control'));
+      float = app.windows().find((p) => p.url().includes('surface=recorder'));
       if (!float) await new Promise((resolve) => setTimeout(resolve, 50));
     }
     await float.emulateMedia({ colorScheme: theme });
     await float.getByRole('button', { name: 'Stop recording' }).waitFor();
     assert.deepEqual(
       await float
-        .locator('.fb')
+        .locator('.rb-well button')
         .evaluateAll((els) => els.map((el) => el.getAttribute('aria-label'))),
-      [
-        'Stop recording',
-        'Pause',
-        'Mark this moment',
-        'Mute microphone',
-        'Hide window',
-      ],
+      ['Pause', 'Mark this moment', 'Mute microphone', 'Camera: Off', 'Hide window'],
     );
     await float.getByRole('button', { name: 'Mute microphone' }).click();
     await float.getByRole('button', { name: 'Unmute microphone' }).waitFor();
@@ -210,14 +202,16 @@ fs.mkdirSync(evidence, { recursive: true });
       .getByRole('button', { name: 'Stop recording', exact: true })
       .click();
     await panel.locator('.tray-card', { hasText: 'Processing' }).waitFor();
+    for (let i = 0; i < 40 && (await app.evaluate(() => global.__bloom.barShowing())); i++)
+      await new Promise((resolve) => setTimeout(resolve, 50));
     assert.equal(
-      await app.evaluate(() => global.__bloom.floatingControlShowing()),
+      await app.evaluate(() => global.__bloom.barShowing()),
       false,
-      'the control goes when the recording stops',
+      'the bar goes when the recording stops',
     );
     assert.deepEqual(errors, []);
     console.log(
-      `Window ${theme} walkthrough passes: camera sized and dragged, named, switched, hidden, shown, floating control, paused, stopped.`,
+      `Window ${theme} walkthrough passes: camera sized and dragged, named, switched, hidden, shown, recording bar, paused, stopped.`,
     );
   } finally {
     await app

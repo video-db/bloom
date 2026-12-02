@@ -173,6 +173,7 @@ function start() {
     screen,
     surface: windows.surface,
     prefs,
+    anchor: () => windows.barBounds(),
     isQuitting: () => quitting,
     still: !real,
     // macOS asks the first time; after a refusal only System Settings can change it.
@@ -485,6 +486,8 @@ app.on('will-quit', (event) => {
 global.__bloom = {
   showPanel: () => windows.showPanel(),
   showBar: () => windows.showBar(),
+  // Walkthroughs that skip setup mark it finished, as a returning person's is.
+  finishSetup: () => prefs.set('onboardingComplete', true),
   barShowing: () => windows.barShowing(),
   openMain: (view) => windows.openMain(view),
   toggleCapture: () => shortcuts.toggleCapture(),
@@ -492,7 +495,6 @@ global.__bloom = {
   getPrefs: () => prefs.all(),
   hasTray: () => tray.isAvailable(),
   getFixture: () => (!app.isPackaged ? fixture : undefined),
-  floatingControlShowing: () => floating.isShowing(),
   // For a walkthrough that stands in for quitting: was a reopen asked for, and carry on.
   reopenAsked: () => reopen,
   stayOpen() {

@@ -219,6 +219,13 @@ async function mainHarness(prefOverrides = {}, savePreference = null) {
       return { x: 0, y: 0, width: 340, height: 480 };
     }
     moveTop() {}
+    getPosition() {
+      return [0, 0];
+    }
+    destroy() {
+      this.destroyed = true;
+      this.visible = false;
+    }
     setBackgroundColor() {}
     close() {
       let prevented = false;

@@ -20,24 +20,13 @@ body.outline {
   display: block;
   overflow: hidden;
 }
-/* The bar keeps to the foot of its window, so when what opens above it grows a moment before
-   the window does, the bar stays where it is. */
+/* The bar sits in the middle of a window that never resizes (.rb-stack). */
 body.recorder #root {
-  justify-content: flex-end;
+  display: block;
 }
 
 /* ---- the bar: a capsule; the sources sit in an inset section of their own ---- */
-/* The capsule is what is dragged; the section and the buttons are what is pressed. */
-.rbar.floating,
-.rb-stack.floating .rb-tip {
-  -webkit-app-region: drag;
-  user-select: none;
-}
-.rbar.floating button,
-.rb-well,
-.rb-pop {
-  -webkit-app-region: no-drag;
-}
+/* Dragged and hovered from the pointer itself (pointer.js): no drag region, no .is-hover. */
 .rbar {
   display: flex;
   align-items: center;
@@ -48,6 +37,10 @@ body.recorder #root {
   font-size: var(--t-body);
 }
 .rbar.floating {
+  box-sizing: border-box;
+  width: 404px; /* fixed, as CAPSULE in main/windows.js: nothing on the bar changes its size */
+  justify-content: space-between;
+  user-select: none;
   background: color-mix(in srgb, var(--paper) 94%, transparent);
   backdrop-filter: blur(24px) saturate(1.4);
   box-shadow:
@@ -105,7 +98,7 @@ body.recorder #root {
 .rb[aria-expanded='true'] > .ic + .ic {
   transform: rotate(180deg);
 }
-.rb:hover:not(:disabled) {
+.rb.is-hover:not(:disabled) {
   background: color-mix(in srgb, var(--ink) 7%, transparent);
 }
 .rb:active:not(:disabled) {
@@ -172,11 +165,30 @@ body.recorder #root {
 .rb-level {
   transition: opacity 0.2s ease;
 }
+/* Practice mode's Coach button: a ring and a dot when a tip has arrived. */
+.rb.coach.fresh {
+  box-shadow: inset 0 0 0 1.5px var(--brand);
+}
+.rb.coach:disabled {
+  opacity: 0.45;
+}
+.rb-fresh {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--brand);
+  box-shadow: 0 0 0 1.5px var(--paper);
+}
 /* Start: the one strong thing on the bar. */
 .rb-go {
   display: inline-flex;
   align-items: center;
   gap: 9px;
+  justify-content: center;
+  min-width: 136px; /* Record, the count-in and Stop are one width */
   height: 40px;
   padding: 0 20px 0 15px;
   border: 0;
@@ -185,20 +197,51 @@ body.recorder #root {
   font: var(--w-strong) var(--t-body) var(--font);
   white-space: nowrap;
   background: linear-gradient(180deg, #e44a0c, #c93700);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    0 8px 18px -10px rgba(255, 64, 0, 0.85);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
   transition:
     transform 0.14s var(--rb-ease),
-    box-shadow 0.18s ease,
+    background 0.2s ease,
     filter 0.14s ease;
 }
-.rb-go:hover:not(:disabled) {
-  transform: translateY(-1px);
-  filter: brightness(1.06);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    0 12px 22px -10px rgba(255, 64, 0, 0.9);
+.rb-go.is-hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+/* Counting in: the digit drops in, one after another. */
+.rb-count {
+  display: inline-block;
+  min-width: 14px;
+  font: var(--w-strong) 17px/1 var(--font);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.rb-count.enter {
+  animation: rb-count 0.36s var(--rb-spring) both;
+}
+@keyframes rb-count {
+  from {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+/* Recording: Stop with the running time. */
+.rb-square {
+  width: 10px;
+  height: 10px;
+  border-radius: 2.5px;
+  background: #fff;
+}
+.rb-time {
+  min-width: 4ch;
+  font: var(--w-medium) var(--t-body) / 1 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.rb-go.stop.paused .rb-time {
+  animation: rb-blink 1.4s ease-in-out infinite;
+}
+@keyframes rb-blink {
+  50% {
+    opacity: 0.45;
+  }
 }
 .rb-go:active:not(:disabled) {
   transform: scale(0.96);
@@ -216,6 +259,9 @@ body.recorder #root {
   flex: none;
   width: 18px;
   height: 14.5px;
+  /* The box holds the dot above the letter; lifted so the letter, not the box, sits level
+     with the word. */
+  transform: translateY(-1.5px);
 }
 .rb-mark svg {
   position: absolute;
@@ -255,11 +301,11 @@ body.recorder #root {
   opacity: 0;
   pointer-events: none;
 }
-.rb-go:hover:not(:disabled) .rb-mark svg {
+.rb-go.is-hover:not(:disabled) .rb-mark svg {
   transform: scale(0);
   opacity: 0;
 }
-.rb-go:hover:not(:disabled) .rb-dot {
+.rb-go.is-hover:not(:disabled) .rb-dot {
   left: 50%;
   top: 50%;
   width: 13px;
@@ -268,7 +314,7 @@ body.recorder #root {
   background: #ff2d1a;
   box-shadow: 0 0 0 2.5px #fff;
 }
-.rb-go:hover:not(:disabled) .rb-dot::after {
+.rb-go.is-hover:not(:disabled) .rb-dot::after {
   animation: rb-ping 1.3s cubic-bezier(0.2, 0.7, 0.3, 1) 0.3s infinite;
 }
 .rb-go:active:not(:disabled) .rb-dot {
@@ -318,15 +364,25 @@ body.recorder #root {
 
 /* ---- around the bar ---- */
 .rb-stack {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+  justify-items: center;
+  height: 100vh;
+}
+.rb-above,
+.rb-below {
   display: flex;
   flex-direction: column;
-}
-.rb-stack.floating {
-  width: max-content; /* the window is sized to this, not the other way round */
-  margin: 0 auto;
   align-items: center;
   gap: 8px;
-  padding: 18px 26px 30px;
+  min-height: 0;
+}
+.rb-above {
+  justify-content: flex-end;
+  padding-bottom: 10px;
+}
+.rb-below {
+  padding-top: 10px;
 }
 .rb-tip {
   margin: 0;
@@ -336,7 +392,7 @@ body.recorder #root {
   color: var(--mid);
   text-align: center;
 }
-.rb-stack.floating .rb-tip {
+.rb-tip {
   background: color-mix(in srgb, var(--paper) 86%, transparent);
   backdrop-filter: blur(16px);
 }
@@ -361,12 +417,11 @@ body.recorder #root {
   box-shadow:
     0 0 0 1px var(--line),
     0 24px 56px -20px rgba(10, 12, 20, 0.5);
-  transform-origin: 22% 100%;
+  transform-origin: 50% 100%;
   user-select: none;
 }
-.rb-stack.floating .rb-pop {
-  align-self: flex-start;
-  margin-left: 40px;
+.rb-below .rb-pop {
+  transform-origin: 50% 0;
 }
 .rbp-head {
   margin-bottom: 10px;
@@ -427,7 +482,7 @@ body.recorder #root {
   width: 26px;
   height: 26px;
 }
-.rbp-screen:hover .rbp-shot {
+.rbp-screen.is-hover .rbp-shot {
   transform: translateY(-2px);
   box-shadow:
     0 0 0 1px var(--line2),
@@ -499,11 +554,29 @@ body.recorder #root {
   text-align: left;
   transition: background 0.15s ease;
 }
-.rbp-window:hover {
+.rbp-window.is-hover {
   background: color-mix(in srgb, var(--ink) 6%, transparent);
 }
 .rbp-window.on {
   background: var(--evbg);
+}
+/* The chosen row's highlight glides to a new pick (shared/motion.js). */
+.rbp-windows.has-glide > .rbp-window.on {
+  background: transparent;
+}
+.rbp-windows > .glide {
+  border-radius: 11px;
+  background: var(--evbg);
+}
+.rbp-windows .glide.moving {
+  transition:
+    transform 0.24s var(--rb-ease),
+    width 0.24s var(--rb-ease),
+    height 0.24s var(--rb-ease);
+}
+.rbp-screen .rbp-shot,
+.rbp-window {
+  will-change: transform;
 }
 .rbp-thumb {
   position: relative;
@@ -578,7 +651,8 @@ body.recorder #root {
   animation: rb-pop-in 0.26s var(--rb-spring) both;
 }
 .rb-pop.closing {
-  animation: rb-pop-out 0.16s cubic-bezier(0.4, 0, 1, 1) both;
+  animation: rb-pop-out 0.17s cubic-bezier(0.4, 0, 0.2, 1) both;
+  pointer-events: none;
 }
 @keyframes rb-pop-out {
   to {
@@ -586,7 +660,6 @@ body.recorder #root {
     transform: scale(0.96) translateY(6px);
   }
 }
-/* A control that has just been switched gives a small press and settle. */
 /* ---- the outline round the display being recorded ---- */
 .rb-outline {
   position: fixed;
@@ -633,13 +706,15 @@ body.recorder #root {
   .leaving .rb-tip,
   .leaving .rb-pop,
   .rb-pop.enter,
+  .rb-count.enter,
+  .rb-go.stop.paused .rb-time,
   .rb-pop.closing,
   .rbp-screens.enter,
   .rbp-windows.enter,
   .rbp-tick,
   .rbp-shot img,
   .rbp-thumb img,
-  .rb-go:hover:not(:disabled) .rb-dot::after,
+  .rb-go.is-hover:not(:disabled) .rb-dot::after,
   .rb-outline,
   .rb-outline-name {
     animation: none;

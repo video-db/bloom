@@ -123,10 +123,10 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     await shot(panel, '1-panel-before');
 
     console.log('1 before recording');
-    // 2. Beside the control: the Coach button, then a tip card with its readings.
+    // 2. On the recording bar: the Coach button, then a tip card with its readings.
     await panel.getByRole('button', { name: /Start recording/ }).click();
     await until((s) => s.phase === 'recording' && s.coach, 'a practice recording');
-    const control = await windowFor('control');
+    const control = await windowFor('recorder');
     await control.getByRole('button', { name: 'No tips yet' }).waitFor();
     await advance(3);
     await until((s) => s.coach.status === 'live', 'the coach to listen');
@@ -154,14 +154,14 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     await pause(300);
     assert.equal(await visible('coach'), false);
 
-    console.log('2 beside the control');
+    console.log('2 on the recording bar');
     // 3. In the panel: no card on screen; a dot on the Coach button until the panel shows it.
     await panel.evaluate(() =>
       window.bloom.ui('set-pref', { key: 'practiceTips', value: 'panel' }),
     );
     await advance(21);
     await until((s) => s.coach.tip && s.coach.tips.length === 2, 'the second tip');
-    await control.locator('.fb.coach.fresh').waitFor();
+    await control.locator('.rb.coach.fresh').waitFor();
     assert.equal(await visible('coach'), false);
     await control.getByRole('button', { name: 'Open the coach' }).waitFor();
     await pause(1200);
@@ -169,7 +169,7 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     await showPanel();
     await panel.getByText('Longest pause').waitFor();
     await until((s) => !s.coach.fresh, 'the panel to clear the dot');
-    await control.locator('.fb.coach:not(.fresh)').waitFor();
+    await control.locator('.rb.coach:not(.fresh)').waitFor();
     assert.match(await panel.locator('.coach-checks').innerText(), /Hook in the first 10 seconds/);
     await pause(300);
     await shot(panel, '3-panel-coach');

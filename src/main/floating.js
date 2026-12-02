@@ -1,16 +1,11 @@
-// The windows that float over the person's work (ADR 0005): the recording control, Practice
-// mode's tip card beside it, and the camera picture. None takes focus from the app being
-// recorded and all stay above other windows. The control and the tip card are shown only
-// where they cannot end up in the recording; the camera picture is meant to be seen, so on
-// a display recording it is part of it.
-const {
-  safeDisplay,
-  cameraDisplay,
-  placeOn,
-  whole,
-} = require('./float-placement');
+// The windows that float over the person's work (ADR 0005), besides the recorder bar: Practice
+// mode's tip card above the bar, and the camera picture. Neither takes focus from the app being
+// recorded and both stay above other windows. The recording controls are the recorder bar's
+// (windows.js). The tip card is kept out of the recording and of screenshots unless Settings
+// says to show the controls (as Call.md does); the camera picture is meant to be seen, so on a
+// display recording it is part of it.
+const { cameraDisplay, placeOn, whole } = require('./float-placement');
 
-const CONTROL = { width: 56, height: 220 };
 const COACH = { width: 316, height: 230 }; // the tip card's window; its content is centred in it
 const CAMERA = { s: 140, m: 200, l: 280 }; // the round picture's width and height
 
@@ -19,53 +14,21 @@ function createFloating({
   surface,
   prefs,
   isQuitting,
+  anchor = () => null, // where the recorder bar is, while it shows
   still = false, // automated runs: draw the camera picture without opening the camera
   allowCamera = async () => true, // asks macOS for the camera; false when refused
   cameraRefused = () => {},
 }) {
-  let control = null;
   let coach = null; // Practice mode's tip card
   let camera = null;
   let asking = false; // macOS is being asked for the camera
   let latest = null; // the newest state, for when that answer comes back
   const alive = (window) => !!window && !window.isDestroyed();
+  // Checked on this Mac (macOS 26.5, 3 Dec 2026): ScreenCaptureKit leaves a protected window
+  // out of a display capture built as the recorder builds it. Settings can put it back in.
+  const hidden = () => !prefs.all().controlsInRecording;
 
-  function createControl() {
-    control = surface('control', {
-      ...CONTROL,
-      show: false,
-      frame: false,
-      transparent: true,
-      resizable: false,
-      fullscreenable: false,
-      skipTaskbar: true,
-      hasShadow: false,
-      focusable: false, // a click acts without taking the keyboard from the recorded app
-      alwaysOnTop: true,
-      ...(process.platform === 'darwin' ? { type: 'panel' } : {}),
-    });
-    control.setAlwaysOnTop(true, 'floating');
-    // As the tray panel does: over fullscreen apps without hiding Record.md's Dock icon.
-    control.setVisibleOnAllWorkspaces(true, {
-      visibleOnFullScreen: true,
-      skipTransformProcessType: true,
-    });
-    // Honoured by older capture paths; not by ScreenCaptureKit, hence the placement rule.
-    control.setContentProtection(true);
-    control.on('moved', () => {
-      const [x, y] = control.getPosition();
-      prefs.set('floatAt', { x, y });
-      if (alive(coach) && coach.isVisible()) placeCoach();
-    });
-    control.on('close', (event) => {
-      if (!isQuitting()) {
-        event.preventDefault();
-        control.hide();
-      }
-    });
-  }
-
-  // The tip card goes with the control: same window rules, beside it on the same display.
+  // The tip card goes with the bar: same window rules, above it on the same display.
   function createCoach() {
     coach = surface('coach', {
       ...COACH,
@@ -85,22 +48,18 @@ function createFloating({
       visibleOnFullScreen: true,
       skipTransformProcessType: true,
     });
-    coach.setContentProtection(true);
+    coach.setContentProtection(hidden());
     // Something to read, not to press: clicks go to the app beneath it.
     coach.setIgnoreMouseEvents(true);
   }
-  // On the side of the control with more room, level with its middle.
-  function placeCoach() {
-    const [x, y] = control.getPosition();
-    const [width, height] = control.getSize();
-    const area = screen.getDisplayMatching({ x, y, width, height }).workArea;
-    const right = x + width / 2 < area.x + area.width / 2;
-    const top = y + height / 2 - COACH.height / 2;
+  // Above the bar, centred on it; below it when the bar is at the top of the screen.
+  function placeCoach(bar) {
+    const area = screen.getDisplayMatching(bar).workArea;
+    const left = bar.x + bar.width / 2 - COACH.width / 2;
+    const above = bar.y - COACH.height >= area.y;
     coach.setPosition(
-      whole(right ? x + width : x - COACH.width),
-      whole(
-        Math.max(area.y, Math.min(top, area.y + area.height - COACH.height)),
-      ),
+      whole(Math.max(area.x, Math.min(left, area.x + area.width - COACH.width))),
+      whole(above ? bar.y - COACH.height : bar.y + bar.height),
     );
   }
   // A tip while one shows, or the one line before the coach listens or when it cannot;
@@ -111,15 +70,17 @@ function createFloating({
     if (c.status === 'live') return !!c.tip;
     return ['connecting', 'unavailable'].includes(c.status) && !!c.message;
   };
-  function syncCoach(state, controlShowing) {
-    if (!controlShowing || !coachWanted(state)) {
+  function syncCoach(state) {
+    const bar = anchor();
+    if (!bar || !coachWanted(state)) {
       if (alive(coach) && coach.isVisible()) coach.hide();
       return;
     }
     if (!alive(coach)) createCoach();
-    placeCoach();
+    placeCoach(bar);
     if (!coach.isVisible()) coach.showInactive();
   }
+
 
   const cameraSize = () => CAMERA[prefs.all().camSize] || CAMERA.m;
   function createCamera() {
@@ -196,32 +157,14 @@ function createFloating({
   }
 
   return {
-    // Called with every state change: show, place or hide the control and the camera.
+    // Called with every state change: show or hide the camera, and place the tip card by the bar.
     sync(state) {
       syncCamera(state);
-      const wanted =
-        prefs.all().floatingControl &&
-        ['recording', 'paused'].includes(state.phase) &&
-        safeDisplay(state, screen.getAllDisplays(), screen.getPrimaryDisplay());
-      if (!wanted) {
-        if (alive(control) && control.isVisible()) control.hide();
-        syncCoach(state, false);
-        return;
-      }
-      if (!alive(control)) createControl();
-      if (!control.isVisible()) {
-        const [width, height] = control.getSize();
-        const at = placeOn(wanted, { width, height }, prefs.all().floatAt);
-        control.setPosition(at.x, at.y);
-        control.showInactive();
-      }
-      syncCoach(state, true);
+      syncCoach(state);
     },
-    // A display was added, removed or changed. The control is placed afresh, since where
-    // it stood may now be the display being recorded; the camera is brought back if the
-    // display it was on has gone.
+    // A display was added, removed or changed. The camera is brought back if the display it
+    // was on has gone.
     displaysChanged(state) {
-      if (alive(control) && control.isVisible()) control.hide();
       if (alive(coach) && coach.isVisible()) coach.hide();
       if (alive(camera)) {
         const at = camera.getBounds();
@@ -240,15 +183,9 @@ function createFloating({
       }
       this.sync(state);
     },
-    // The control says how tall its buttons are; the window follows.
-    resize(height) {
-      if (alive(control) && Number.isFinite(height)) {
-        control.setSize(
-          CONTROL.width,
-          Math.max(120, Math.min(420, Math.round(height))),
-        );
-        if (alive(coach) && coach.isVisible()) placeCoach();
-      }
+    // Settings changed whether the controls may be in the recording.
+    applyProtection() {
+      if (alive(coach)) coach.setContentProtection(hidden());
     },
     // The camera picture follows the pointer while it is dragged, then remembers its place.
     dragCamera(dx, dy) {
@@ -281,9 +218,10 @@ function createFloating({
       this.dropCamera();
       return true;
     },
-    // The tip card has the control's role: it may read state and send what the control may.
+    // The tip card has the control role: it may read state and send the commands its few
+    // actions need (ipc.js CONTROL_COMMANDS).
     roleOf: (window) =>
-      (alive(control) && window === control) || (alive(coach) && window === coach)
+      alive(coach) && window === coach
         ? 'control'
         : alive(camera) && window === camera
           ? 'camera'
@@ -291,7 +229,6 @@ function createFloating({
     // The camera window is told its size and nothing about the account or recordings.
     cameraState: () => ({ prefs: { camSize: prefs.all().camSize } }),
     send(channel, payload) {
-      if (alive(control)) control.webContents.send(channel, payload);
       if (alive(coach)) coach.webContents.send(channel, payload);
       if (alive(camera))
         camera.webContents.send(
@@ -299,13 +236,11 @@ function createFloating({
           channel === 'bloom:state' ? this.cameraState() : payload,
         );
     },
-    isShowing: () => alive(control) && control.isVisible(),
     coachShowing: () => alive(coach) && coach.isVisible(),
     cameraShowing: () => alive(camera) && camera.isVisible(),
     dispose() {
-      for (const window of [control, coach, camera])
+      for (const window of [coach, camera])
         if (alive(window)) window.destroy();
-      control = null;
       coach = null;
       camera = null;
     },

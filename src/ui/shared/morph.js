@@ -1,8 +1,9 @@
 // Updates a live element to match new markup, changing only what differs. The recorder bar
 // redraws on every state change; replacing its whole markup restarted its animations and
 // blanked its microphone level for a frame, which showed as flicker.
-// Kept as they are: inline styles (set by code, never by markup) and the classes motion adds.
-const KEEP = new Set(['enter', 'has-glide']);
+// Kept as they are: inline styles (set by code, never by markup) and the classes that run an
+// animation or mark the pointer, so a redraw does not cut either.
+const KEEP = new Set(['enter', 'has-glide', 'closing', 'is-hover']);
 
 function syncAttributes(from, to) {
   for (const { name } of [...from.attributes])

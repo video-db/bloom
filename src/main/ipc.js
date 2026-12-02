@@ -154,11 +154,9 @@ function registerIpc({
       updates.install();
       return;
     }
-    if (name === 'bar-size' && role === 'bar')
-      windows.resizeBar(args.width, args.height);
+    if (name === 'bar-drag' && role === 'bar') windows.dragBar(args);
     if (name === 'bar-close' && role === 'bar') windows.hideBar();
-    if (name === 'float-size' && role === 'control')
-      floating.resize(args.height);
+    if (name === 'bar-pointer' && role === 'bar') windows.barPointer(!!args.inside);
     if (role === 'camera') {
       if (name === 'camera-drag') floating.dragCamera(args.dx, args.dy);
       if (name === 'camera-drop') floating.dropCamera();
@@ -192,6 +190,10 @@ function registerIpc({
       );
       if (ok) {
         if (args.key === 'floatingControl') floating?.sync(engine.getState());
+        if (args.key === 'controlsInRecording') {
+          floating?.applyProtection();
+          windows.applyProtection();
+        }
         if (
           args.key === 'openAtLogin' &&
           app.isPackaged &&

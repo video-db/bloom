@@ -183,7 +183,7 @@ function windowList(s) {
     .join('');
 }
 
-export function displayChoices(s) {
+function displayChoices(s) {
   const windows = s.windows.supported;
   const showing = windows && tab === 'windows' ? 'windows' : 'displays';
   const segment = (name, label) =>

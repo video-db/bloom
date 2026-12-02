@@ -104,8 +104,8 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.equal(controls.length, 5, controls.join(', '));
     assert.equal(controls[0], 'Close');
     assert.match(controls[1], /^Recording /);
-    assert.deepEqual(controls.slice(2), ['Microphone', 'Camera', 'Start recording']);
-    await bar.getByRole('button', { name: 'Start recording' }).hover();
+    assert.deepEqual(controls.slice(2), ['Microphone', 'Camera', 'Record']);
+    await bar.getByRole('button', { name: 'Record', exact: true }).hover();
     await wait(700);
     await shot(bar, '2-start-hover');
 
@@ -130,7 +130,7 @@ fs.mkdirSync(evidence, { recursive: true });
 
     // Start: the bar slides away and the recording begins.
     await wait(500);
-    await bar.getByRole('button', { name: 'Start recording' }).click();
+    await bar.getByRole('button', { name: 'Record', exact: true }).click();
     for (let i = 0; i < 60 && (await showing()); i++) await wait(50);
     assert.equal(await showing(), false, 'the bar goes as recording starts');
     const after = await app.evaluate(() => {

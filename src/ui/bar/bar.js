@@ -108,8 +108,8 @@ export function recorderBar(s) {
       label: 'Camera',
       on: !!s.sources.camera,
       command: 'setCamera',
-    })}<button class="rb-go" data-bar="start" ${ready ? '' : 'disabled'}>
-      <span class="rb-dot"></span><span>Start recording</span>
+    })}<button class="rb-go" data-bar="start" title="Start recording (${keys.record})" ${ready ? '' : 'disabled'}>
+      <span class="rb-dot"></span><span>Record</span>
     </button>
   </div>`;
   const pop = open

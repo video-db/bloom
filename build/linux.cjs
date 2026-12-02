@@ -48,10 +48,10 @@ async function build() {
     };
     // The password prompt names Record.md when the updater runs its helper through pkexec.
     // dpkg installs files with the mode they have here; the prompt's policy must not be writable by others.
-    fs.chmodSync(path.join(dir, 'build/linux/io.videodb.recordmd.update.policy'), 0o644);
+    fs.chmodSync(path.join(dir, 'build/linux/com.videodb.record-md.update.policy'), 0o644);
     fs.chmodSync(path.join(dir, 'build/linux/install-update'), 0o755);
     pkg.build.deb = {
-      fpm: [`${path.join(dir, 'build/linux/io.videodb.recordmd.update.policy')}=/usr/share/polkit-1/actions/io.videodb.recordmd.update.policy`],
+      fpm: [`${path.join(dir, 'build/linux/com.videodb.record-md.update.policy')}=/usr/share/polkit-1/actions/com.videodb.record-md.update.policy`],
     };
     // The checked-in Windows icon contains the approved mark as a single 256px PNG.
     const ico = fs.readFileSync(path.join(root, 'build/icon.ico'));

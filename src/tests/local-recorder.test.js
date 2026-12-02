@@ -72,7 +72,7 @@ function fixture({ managed = true, jobs = [] } = {}) {
             channelId: 'window:3',
             appName: 'Record.md',
             title: 'Record.md',
-            bundleId: 'io.videodb.recordmd',
+            bundleId: 'com.videodb.record-md',
             width: 1180,
             height: 760,
             isOnScreen: true,

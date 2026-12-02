@@ -19,7 +19,7 @@ const {
 const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519'); // a test key only
 // Stand-in apps never carry Record.md's own identity: macOS registers any app it finds, and a
 // registered copy with Record.md's id can take the permissions meant for the real one.
-const TEST_ID = 'io.videodb.recordmd.updater-test';
+const TEST_ID = 'com.videodb.record-md.updater-test';
 const sign = (payload, key = privateKey) => {
   const text = JSON.stringify(payload);
   return {

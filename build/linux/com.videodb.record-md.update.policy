@@ -5,7 +5,7 @@
 <policyconfig>
   <vendor>VideoDB</vendor>
   <vendor_url>https://videodb.io</vendor_url>
-  <action id="io.videodb.recordmd.update">
+  <action id="com.videodb.record-md.update">
     <description>Install a Record.md update</description>
     <message>Record.md needs your password to install its update.</message>
     <icon_name>record-md</icon_name>

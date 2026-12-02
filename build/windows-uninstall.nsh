@@ -2,7 +2,7 @@
 ; Not when the uninstaller runs as part of an update: the new version keeps the person's choice.
 !macro customUnInstall
   ${ifNot} ${isUpdated}
-    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "io.videodb.recordmd"
-    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "io.videodb.recordmd"
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "com.videodb.record-md"
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "com.videodb.record-md"
   ${endIf}
 !macroend

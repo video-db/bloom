@@ -26,7 +26,7 @@ const WIN_UNINSTALLER = 'Uninstall Record.md.exe';
 // Linux: the package's root-owned helper (build/linux/install-update), in /opt/Record.md/resources.
 const LINUX_HELPER = path.join('resources', 'install-update');
 const LINUX_PACKAGE = 'record-md';
-const BUNDLE_ID = 'io.videodb.recordmd';
+const BUNDLE_ID = 'com.videodb.record-md';
 const FIRST_CHECK_MS = 3 * 60 * 1000;
 const CHECK_EVERY_MS = 4 * 60 * 60 * 1000;
 const IDLE_POLL_MS = 60 * 1000;

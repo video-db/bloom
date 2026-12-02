@@ -4,7 +4,7 @@
 // permissions step can ask afresh, and setup says why. Remove once builds keep one signature.
 const { execFile } = require('node:child_process');
 
-const BUNDLE_ID = 'io.videodb.recordmd';
+const BUNDLE_ID = 'com.videodb.record-md';
 
 // True when this launch follows an update and Screen Recording no longer works, after
 // clearing the stale entry. The version run last is noted either way.

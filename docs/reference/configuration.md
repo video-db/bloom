@@ -39,7 +39,7 @@ Pass flags after `--`, for example `npm start -- --production`. Each flag can al
 
 ## Platform permissions
 
-macOS screen recording and microphone permissions are controlled in System Settings → Privacy & Security. Screen recording also covers system audio. The camera picture needs the Camera permission, which macOS asks for the first time the camera is turned on. The camera is shown on screen by Record.md; it is not a source the recorder captures. The packaged app identity is `io.videodb.recordmd`; permission behaviour can differ between development Electron and an installed Record.md build.
+macOS screen recording and microphone permissions are controlled in System Settings → Privacy & Security. Screen recording also covers system audio. The camera picture needs the Camera permission, which macOS asks for the first time the camera is turned on. The camera is shown on screen by Record.md; it is not a source the recorder captures. The packaged app identity is `com.videodb.record-md`; permission behaviour can differ between development Electron and an installed Record.md build.
 
 ## Logs and diagnostics
 

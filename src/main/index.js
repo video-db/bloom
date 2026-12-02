@@ -58,7 +58,7 @@ if (process.platform === 'linux') {
 }
 flags.separateUserData();
 // Windows shows Record.md's notifications only under the app ID its Start Menu shortcut carries.
-if (process.platform === 'win32') app.setAppUserModelId('io.videodb.recordmd');
+if (process.platform === 'win32') app.setAppUserModelId('com.videodb.record-md');
 // Automated runs stay out of the Dock and never become the active app, so opening their
 // windows cannot pull the person to another desktop.
 if (flags.automated()) app.setActivationPolicy?.('accessory');

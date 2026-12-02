@@ -19,7 +19,7 @@
     "electron-builder": "^24.6.4"
   },
   "build": {
-    "appId": "io.videodb.recordmd",
+    "appId": "com.videodb.record-md",
     "productName": "Record.md",
     "files": [
       "src/**/*",

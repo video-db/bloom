@@ -319,7 +319,7 @@ function createLocalRecorder({
           .filter(
             (w) =>
               w.isOnScreen &&
-              w.bundleId !== 'io.videodb.recordmd' &&
+              w.bundleId !== 'com.videodb.record-md' &&
               w.appName !== 'Record.md',
           )
           .map((w) => ({

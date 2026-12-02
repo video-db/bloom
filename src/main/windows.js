@@ -209,9 +209,16 @@ function createWindows({
     webPreferences,
   };
   function createBar() {
-    bar = new BrowserWindow({ ...glass, ...barSize, movable: false });
+    bar = new BrowserWindow({ ...glass, ...barSize, movable: true });
     floatOver(bar);
     load(bar, 'recorder');
+    // Dragged by its grip: it opens where it was left, kept by its foot-centre so it stays
+    // put as its chooser opens above it. Moves made here while placing it are not drags.
+    bar.on('moved', () => {
+      if (placing || !alive(bar)) return;
+      const b = bar.getBounds();
+      prefs.set('barAt', { x: Math.round(b.x + b.width / 2), y: b.y + b.height });
+    });
     bar.on('close', (event) => {
       if (!isQuitting()) {
         event.preventDefault();
@@ -231,17 +238,34 @@ function createWindows({
   }
   const barDisplay = (state = engine.getState()) =>
     cameraDisplay(state, screen.getAllDisplays(), screen.getPrimaryDisplay());
+  let placing = false;
   function placeBar() {
     const display = barDisplay();
     if (!display || !alive(bar)) return;
     const area = display.workArea;
     const width = Math.min(barSize.width, area.width);
     const height = Math.min(barSize.height, area.height);
+    // Where the person left it, if that is on this display; else the foot of the screen.
+    const at = prefs.all().barAt;
+    const left =
+      at &&
+      at.x >= area.x &&
+      at.x <= area.x + area.width &&
+      at.y > area.y &&
+      at.y <= area.y + area.height;
+    const centre = left ? at.x : area.x + area.width / 2;
+    const foot = left ? at.y : area.y + area.height - 8;
+    const within = (value, from, length, size) =>
+      Math.max(from, Math.min(value, from + length - size));
+    placing = true;
     bar.setBounds({
-      x: whole(area.x + (area.width - width) / 2),
-      y: whole(area.y + area.height - height - 8),
+      x: whole(within(centre - width / 2, area.x, area.width, width)),
+      y: whole(within(foot - height, area.y, area.height, height)),
       width: whole(width),
       height: whole(height),
+    });
+    setImmediate(() => {
+      placing = false;
     });
   }
   // The outline shows while the bar does and a display, not a window, will be recorded.

@@ -107,7 +107,7 @@ export function recorderBar(s, { floating = false } = {}) {
   >
     ${
       floating
-        ? `<button class="rb icon quiet" data-bar="close" aria-label="Close" title="Close (Esc)">${icon('close')}</button><span class="rb-sep"></span>`
+        ? `<span class="rb-grip" title="Drag to move" aria-hidden="true"></span><button class="rb icon quiet" data-bar="close" aria-label="Close" title="Close (Esc)">${icon('close')}</button><span class="rb-sep"></span>`
         : ''
     }${pick(s)}${mic(s, floating)}${toggle({
       key: 'camera',

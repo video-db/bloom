@@ -22,6 +22,27 @@ body.outline {
 }
 
 /* ---- the bar ---- */
+/* The floating bar is dragged by its grip and the space between its buttons. */
+.rbar.floating,
+.rb-stack.floating .rb-tip {
+  -webkit-app-region: drag;
+  user-select: none;
+}
+.rbar.floating button,
+.rb-pop {
+  -webkit-app-region: no-drag;
+}
+.rb-grip {
+  flex: none;
+  width: 10px;
+  height: 22px;
+  margin: 0 2px 0 4px;
+  border-radius: 3px;
+  background-image: radial-gradient(circle, var(--line2) 1.3px, transparent 1.6px);
+  background-size: 5px 5px;
+  background-position: center;
+  opacity: 0.9;
+}
 .rbar {
   display: flex;
   align-items: center;

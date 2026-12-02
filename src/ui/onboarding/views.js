@@ -39,15 +39,6 @@ function shell(step, body) {
       </div>
     </header>
     ${body}
-    <div class="setup-credit">
-      <span>Powered by</span>
-      <img
-        src="../assets/videodb-wordmark.png"
-        alt="VideoDB"
-        width="77"
-        height="12"
-      />
-    </div>
   </main>`;
 }
 

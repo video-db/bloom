@@ -1,5 +1,5 @@
-// The sidebar: what Record.md offers, as places (collections are one of them). The balance,
-// Settings and the VideoDB credit sit in its footer.
+// The sidebar: what Record.md offers, as places (collections are one of them). The balance
+// and Settings sit in its footer.
 import { logo, keys } from '../shared/dom.js';
 import { icon } from '../shared/icons.js';
 import { PLACES } from './places.js';
@@ -35,13 +35,7 @@ export const sidebar = (s, current, folded = false) =>
       ${balance(s)}
       <div class="sidebar-foot-row">
         <span class="sidebar-credit"
-          ><img
-            class="videodb-wordmark"
-            src="../assets/videodb-wordmark.png"
-            alt="VideoDB"
-            width="62"
-            height="10"
-          />${s.online ? '' : '<span>Offline</span>'}</span
+          >${s.online ? '' : '<span>Offline</span>'}</span
         ><button
           class="icon-button ${current === 'settings' ? 'on' : ''}"
           data-view="settings"

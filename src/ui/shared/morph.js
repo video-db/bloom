@@ -11,7 +11,9 @@ function syncAttributes(from, to) {
   for (const { name, value } of [...to.attributes]) {
     if (name === 'style') continue;
     if (name === 'class') {
-      const kept = [...from.classList].filter((c) => KEEP.has(c));
+      // Only while it is still the same thing (its first class), not whatever took its place.
+      const same = from.classList[0] === to.classList[0];
+      const kept = same ? [...from.classList].filter((c) => KEEP.has(c)) : [];
       const next = [...new Set([...to.classList, ...kept])].join(' ');
       if (from.getAttribute('class') !== next) from.setAttribute('class', next);
     } else if (from.getAttribute(name) !== value) from.setAttribute(name, value);

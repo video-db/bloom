@@ -44,11 +44,15 @@ function createSourcePreviews({ capturer, screen, allowed }) {
       };
     }
     const windows = {};
-    for (const w of state.windows?.list || []) {
-      const source = sources.find(
-        (s) => s.id.startsWith('window:') && s.name === w.title,
-      );
-      const image = picture(source);
+    // Matched by title, the only thing both lists share: a title that names more than one
+    // window gets no picture rather than maybe the wrong one.
+    const titled = (list, title, name) => list.filter((x) => name(x) === title);
+    const listed = state.windows?.list || [];
+    const shots = sources.filter((s) => s.id.startsWith('window:'));
+    for (const w of listed) {
+      const matches = titled(shots, w.title, (s) => s.name);
+      if (matches.length !== 1 || titled(listed, w.title, (x) => x.title).length !== 1) continue;
+      const image = picture(matches[0]);
       if (image) windows[w.id] = image;
     }
     return { screens, windows };

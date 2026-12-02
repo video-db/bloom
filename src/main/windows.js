@@ -1,9 +1,10 @@
-// The windows: the tray panel, the recorder bar, the main workspace and onboarding.
+// The windows: the tray panel, the main workspace and onboarding; the recorder bar's is in
+// bar-window.js.
 // Owns their creation, placement and visibility, and knows which of them a renderer message came from.
 const path = require('node:path');
 const { BrowserWindow, screen } = require('electron');
 const { setupReady, captureActive, controlsAvailable } = require('./access');
-const { cameraDisplay, whole } = require('./float-placement');
+const { createBarWindow } = require('./bar-window');
 
 const alive = (window) => !!window && !window.isDestroyed();
 
@@ -19,17 +20,6 @@ function createWindows({
   isQuitting,
 }) {
   let panel, mainWindow, onboarding;
-  let bar; // the recorder bar
-  let barDismissed = false; // closed by the person during this recording: it stays away
-  let barLoading = false; // the bar's page is not ready to be shown yet
-  // The bar's window never changes size: resizing a see-through window makes macOS draw the old
-  // frame at the new place for a moment, which shows as flicker (found in Call.md). The capsule
-  // sits in the middle with room for its chooser above or below; where the window draws nothing,
-  // clicks pass through (ui/bar/pointer.js says when the pointer is over the bar).
-  const BAR_WINDOW = { width: 620, height: 880 };
-  // The bar between recordings, centred in the window; it grows to the right while recording
-  // (ui/bar/bar.css .rbar). Used to keep it on screen and to place what floats beside it.
-  const CAPSULE = { width: 350, height: 54 };
   const ready = (state = engine.getState()) => setupReady(state, prefs.all());
   let hadAccess = ready();
   let mainReady = false,
@@ -70,7 +60,7 @@ function createWindows({
       if (url.split('#')[0] !== window.webContents.getURL().split('#')[0])
         event.preventDefault();
     }); // A page that crashes is loaded again rather than left blank: the tray panel and the
-    // floating control are how a recording is stopped. A few times only, never in a loop.
+    // recorder bar are how a recording is stopped. A few times only, never in a loop.
     let reloads = 0;
     window.webContents.on('render-process-gone', (_event, details) => {
       if (details?.reason === 'clean-exit' || window.isDestroyed()) return;
@@ -113,7 +103,7 @@ function createWindows({
     panel.on('show', () => seeCoach());
   }
 
-  // Practice mode with tips in the panel: the panel on screen shows the live coach, so its
+  // AI Assist mode with tips in the panel: the panel on screen shows the live coach, so its
   // latest tip has been seen and the dot on the Coach button goes. Asked of main, not the
   // panel's page, because a hidden panel still reports itself visible.
   function seeCoach(state = engine.getState()) {
@@ -158,7 +148,7 @@ function createWindows({
   function showPanel() {
     const state = engine.getState();
     // Between recordings the panel takes the bar's place; while recording the bar stays.
-    if (!recording(state)) hideBar();
+    barWindow.hideBar();
     if (!controlsAvailable(state, prefs.all())) {
       hidePanel();
       openOnboarding();
@@ -195,204 +185,25 @@ function createWindows({
     if (panel.isVisible()) placePanel();
   }
 
-  // ---- recorder bar: what opens when the person opens Record.md --------------------------
-  // It floats at the foot of the display that will be recorded and stays through the
-  // recording as its controls (ADR 0015).
-  // Kept out of recordings and screenshots unless Settings says to show the controls in them
-  // (checked on macOS 26.5: ScreenCaptureKit leaves such a window out of a display capture).
-  const hiddenFromCapture = () => !prefs.all().controlsInRecording;
-  const floatOver = (window) => {
-    window.setAlwaysOnTop(true, 'floating');
-    window.setVisibleOnAllWorkspaces(true, {
-      visibleOnFullScreen: true,
-      skipTransformProcessType: true,
-    });
-    window.setContentProtection(hiddenFromCapture());
-  };
-  const glass = {
-    show: false,
-    frame: false,
-    transparent: true,
-    resizable: false,
-    fullscreenable: false,
-    skipTaskbar: true,
-    hasShadow: false, // the bar draws its own
-    alwaysOnTop: true,
-    hiddenInMissionControl: true, // not one of the app's windows to arrange or switch to
-    ...(process.platform === 'darwin' ? { type: 'panel' } : {}),
+  // ---- recorder bar: its own module; it needs the panel and setup to make way for ----------
+  const barWindow = createBarWindow({
+    engine,
+    prefs,
     webPreferences,
-  };
-  function createBar() {
-    // Moved only from here (dragBar): the system's own window dragging is not used.
-    bar = new BrowserWindow({ ...glass, ...BAR_WINDOW, movable: false });
-    floatOver(bar);
-    bar.setIgnoreMouseEvents(true, { forward: true });
-    load(bar, 'recorder');
-    bar.on('close', (event) => {
-      if (!isQuitting()) {
-        event.preventDefault();
-        hideBar();
-      }
-    });
-  }
-  const barDisplay = (state = engine.getState()) =>
-    cameraDisplay(state, screen.getAllDisplays(), screen.getPrimaryDisplay());
-  // The capsule's centre is what is placed and remembered; the window is centred on it and
-  // may reach past the screen's edges, where it draws nothing.
-  const capsuleCentre = () => {
-    const b = bar.getBounds();
-    return { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2) };
-  };
-  // Keeps the whole capsule on the display.
-  const onDisplay = (at, area) => ({
-    x: Math.max(area.x + CAPSULE.width / 2, Math.min(at.x, area.x + area.width - CAPSULE.width / 2)),
-    y: Math.max(area.y + CAPSULE.height / 2, Math.min(at.y, area.y + area.height - CAPSULE.height / 2)),
+    load,
+    reveal,
+    ready,
+    isQuitting,
+    showPanel,
+    hidePanel,
+    openOnboarding,
   });
-  function moveBar(centre) {
-    const next = {
-      x: whole(centre.x - BAR_WINDOW.width / 2),
-      y: whole(centre.y - BAR_WINDOW.height / 2),
-    };
-    const [x, y] = bar.getPosition();
-    if (x !== next.x || y !== next.y) bar.setPosition(next.x, next.y);
-  }
-  function placeBar() {
-    if (!alive(bar)) return;
-    // Once up, the bar stays on its screen whatever is chosen to record; it opens on the
-    // screen that will be recorded, where it was last left or at the foot of the screen.
-    if (barShowing()) return;
-    const display = barDisplay();
-    if (!display) return;
-    const area = display.workArea;
-    const at = prefs.all().barAt;
-    const left =
-      at &&
-      at.x >= area.x &&
-      at.x <= area.x + area.width &&
-      at.y >= area.y &&
-      at.y <= area.y + area.height;
-    moveBar(
-      onDisplay(
-        left ? at : { x: area.x + area.width / 2, y: area.y + area.height - 16 - CAPSULE.height / 2 },
-        area,
-      ),
-    );
-  }
-  // Dragged from the page: { dx, dy } from where the drag began, then { end }.
-  let dragFrom = null;
-  function dragBar({ dx, dy, end }) {
-    if (end) {
-      if (dragFrom && barShowing()) prefs.set('barAt', capsuleCentre());
-      dragFrom = null;
-      return;
-    }
-    if (!barShowing()) return;
-    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
-    dragFrom ||= capsuleCentre();
-    const to = { x: dragFrom.x + dx, y: dragFrom.y + dy };
-    const point = { x: whole(to.x), y: whole(to.y) };
-    moveBar(onDisplay(to, screen.getDisplayNearestPoint(point).workArea));
-  }
-  const barShowing = () => alive(bar) && bar.isVisible();
-  // Between recordings, or recording: the same bar is the recorder and then the controls.
-  const between = (state) =>
-    !['starting', 'recording', 'paused', 'stopping', 'stopped'].includes(
-      state.phase,
-    );
-  const recording = (state) =>
-    ['starting', 'recording', 'paused'].includes(state.phase);
-
-  function showBar() {
-    barDismissed = false; // asked for: it comes back
-    const state = engine.getState();
-    if (!controlsAvailable(state, prefs.all())) {
-      hideBar();
-      hidePanel();
-      openOnboarding();
-      return;
-    }
-    // A recording under way shows its controls on the bar, unless Settings turned them off;
-    // a capture that needs attention is the panel's to explain.
-    if (!between(state) && !(recording(state) && prefs.all().floatingControl)) {
-      showPanel();
-      return;
-    }
-    if (!alive(bar)) {
-      createBar();
-      barLoading = true;
-      bar.once('ready-to-show', () => {
-        barLoading = false;
-        showBar();
-      });
-      return;
-    }
-    if (barLoading) return; // asked again before its page was ready: the first call shows it
-    hidePanel();
-    if (between(state)) {
-      // Fresh sources each time it opens; the open windows too, so one can be chosen.
-      if (!state.sample) engine.command('refreshSources');
-      engine.command('refreshWindows');
-    }
-    placeBar();
-    const arriving = !bar.isVisible();
-    // While recording the bar never takes the keyboard from the app being recorded.
-    const live = recording(state);
-    bar.setFocusable(!live);
-    if (live) bar.showInactive();
-    else reveal(bar);
-    if (arriving) bar.webContents.send('bloom:view', 'bar-shown');
-  }
 
   // At login: nothing to see unless setup needs the person.
   function settleAtLogin() {
     if (!controlsAvailable(engine.getState(), prefs.all())) openOnboarding();
   }
 
-  function hideBar() {
-    dragFrom = null;
-    if (!barShowing()) return;
-    bar.webContents.send('bloom:view', 'bar-hidden');
-    bar.hide();
-  }
-
-  // Over the bar or its chooser the window takes the pointer; elsewhere clicks go through.
-  // Applied every time it is said, never skipped as unchanged (see ui/bar/pointer.js).
-  function barPointer(inside) {
-    if (alive(bar)) bar.setIgnoreMouseEvents(!inside, { forward: true });
-  }
-
-  // The bar stays through a recording, as its controls, and goes once the recording stops. A
-  // recording started another way (the shortcut, the panel) brings it up, unless the person
-  // closed it during this recording or Settings turned the on-screen controls off.
-  function syncBar(state = engine.getState()) {
-    if (recording(state)) {
-      if (!prefs.all().floatingControl) return hideBar();
-      if (!barShowing()) {
-        // Not for setup's own test recording: setup is on screen and keeps the person there.
-        if (!barDismissed && ready(state)) showBar();
-        return;
-      }
-      // It can no longer take the keyboard from the app being recorded. Not blur(): on macOS
-      // that orders the window out and back, which shows as the bar vanishing for a moment.
-      if (bar.isFocusable()) bar.setFocusable(false);
-      return;
-    }
-    barDismissed = false;
-    if (!barShowing()) return;
-    if (!between(state)) return hideBar();
-    if (!bar.isFocusable()) bar.setFocusable(true);
-  }
-  // Close on the bar: between recordings it goes; during one it stays away until asked for.
-  function closeBar() {
-    barDismissed = recording(engine.getState());
-    hideBar();
-  }
-  engine.onState(syncBar);
-
-  // Settings changed whether the controls may be in the recording.
-  function applyProtection() {
-    if (alive(bar)) bar.setContentProtection(hiddenFromCapture());
-  }
 
   // ---- main window: library and editor ----------------------------------------------------
   // A requested view waits here until the renderer says it can take it.
@@ -498,13 +309,13 @@ function createWindows({
   }
 
   // ---- all windows ------------------------------------------------------------------------
-  const open = () => [panel, bar, mainWindow, onboarding].filter(alive);
+  const open = () => [panel, barWindow.window(), mainWindow, onboarding].filter(alive);
 
   // 'panel' | 'bar' | 'main' | 'onboarding', or null for anything that is not one of our live windows.
   function roleOf(window) {
     if (!alive(window)) return null;
     if (window === panel) return 'panel';
-    if (window === bar) return 'bar';
+    if (window === barWindow.window()) return 'bar';
     if (window === mainWindow) return 'main';
     if (window === onboarding) return 'onboarding';
     return null;
@@ -524,32 +335,23 @@ function createWindows({
         pendingMainView = null;
         if (alive(mainWindow)) mainWindow.close();
         hidePanel();
-        hideBar();
+        barWindow.dropBar();
         openOnboarding();
       }
       hadAccess = allowed;
     },
     createPanel,
     showPanel,
-    showBar,
-    hideBar,
-    closeBar,
-    applyProtection,
-    syncBar,
-    // Where the bar is, for what floats beside it (Practice mode's tips); null when hidden.
-    barBounds: () => {
-      if (!barShowing()) return null;
-      const c = capsuleCentre();
-      return {
-        x: Math.round(c.x - CAPSULE.width / 2),
-        y: Math.round(c.y - CAPSULE.height / 2),
-        ...CAPSULE,
-      };
-    },
-    barPointer,
-    dragBar,
+    showBar: barWindow.showBar,
+    hideBar: barWindow.hideBar,
+    closeBar: barWindow.closeBar,
+    applyProtection: barWindow.applyProtection,
+    syncBar: barWindow.syncBar,
+    barBounds: barWindow.barBounds,
+    barPointer: barWindow.barPointer,
+    dragBar: barWindow.dragBar,
+    barShowing: barWindow.barShowing,
     settleAtLogin,
-    barShowing,
     togglePanel,
     hidePanel,
     resizePanel,
@@ -575,7 +377,8 @@ function createWindows({
     },
     repaint() {
       // The bar is see-through and draws its own surface.
-      for (const w of open()) if (w !== bar) w.setBackgroundColor(theme.paper());
+      for (const w of open())
+        if (w !== barWindow.window()) w.setBackgroundColor(theme.paper());
     },
   };
 }

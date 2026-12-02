@@ -3,11 +3,6 @@
 // this file turns that into a command for the engine or a change to what the window shows.
 import { bindCollectionActions } from './workspace/collection-actions.js';
 import { chooser } from './panel/sources.js';
-import { loadPreviews } from './bar/previews.js';
-import { countIn, cancelCount } from './bar/countdown.js';
-import { foldChooser } from './bar/bar.js';
-import { chime, CHIME_MS } from './bar/chime.js';
-import { stop as stopListening } from './bar/level.js';
 import {
   seek,
   startAt,
@@ -93,35 +88,6 @@ export function bindActions(
     },
     render,
   });
-  // The recorder bar's own buttons. Closing lets the bar slide away first.
-  const floatingBar = document.body.classList.contains('recorder');
-  const leave = (then) => {
-    if (
-      !floatingBar ||
-      matchMedia('(prefers-reduced-motion: reduce)').matches
-    )
-      return then();
-    root.classList.add('leaving');
-    setTimeout(then, 150);
-  };
-  function barAction(name) {
-    if (name === 'close') leave(() => window.bloom.ui('bar-close'));
-    // Record counts in on its own button, chimes (unless Settings turned it off) and starts;
-    // the bar stays as the recording's controls. Pressed during the count, it stops the count.
-    if (name === 'start') {
-      const redraw = () => render(true);
-      if (cancelCount(redraw)) return;
-      countIn(redraw, {
-        chime() {
-          stopListening(); // the microphone is the recorder's from here
-          if (state()?.prefs?.startChime === false) return 0;
-          chime();
-          return CHIME_MS;
-        },
-        start: () => window.bloom.command('start'),
-      });
-    }
-  }
   root.addEventListener('click', async (event) => {
     const target = event.target.closest('button');
     if (!target || target.disabled) return;
@@ -131,8 +97,9 @@ export function bindActions(
       target.classList.toggle('on', on);
       target.classList.toggle('off', !on);
       target.setAttribute('aria-pressed', String(on));
+      // If the engine refuses, no state comes back: a redraw puts the truth back.
+      setTimeout(() => render(true), 600);
     }
-    if (target.dataset.bar) barAction(target.dataset.bar);
     if (target.dataset.command) {
       const args = {};
       // data-flag carries a plain true/false for commands that take only that.
@@ -173,20 +140,11 @@ export function bindActions(
       window.bloom.command('setPracticeGoal', {
         text: PRESETS[target.dataset.preset][1],
       });
-    // On the bar an open chooser folds away rather than vanishing.
-    if (target.dataset.chooser && floatingBar && chooser.isOpen()) foldChooser(root, render);
-    else if (target.dataset.chooser) {
+    // (The recorder bar opens, folds and picks from its own chooser: bar/controller.js.)
+    if (target.dataset.chooser) {
       chooser.toggle(target.dataset.chooser);
-      // The list of open windows is read fresh each time the chooser opens; on the bar the
-      // pictures of each screen and window come with it.
-      if (chooser.isOpen()) {
-        window.bloom.command('refreshWindows');
-        if (floatingBar) {
-          // It opens on what is being recorded now: a window, or the screens.
-          chooser.show(state()?.sources.window ? 'windows' : 'displays');
-          loadPreviews(() => render(true));
-        }
-      }
+      // The list of open windows is read fresh each time the chooser opens.
+      if (chooser.isOpen()) window.bloom.command('refreshWindows');
       render(true);
     }
     if (target.dataset.switchWindow) {
@@ -206,12 +164,8 @@ export function bindActions(
           key: target.dataset.pick,
           value: target.dataset.id,
         });
-      // On the bar the choice lights first, then the chooser folds away.
-      if (floatingBar) foldChooser(root, render, 550);
-      else {
-        chooser.close();
-        render(true);
-      }
+      chooser.close();
+      render(true);
     }
     if (target.dataset.record) {
       // A search result opens its recording at the moment it found.
@@ -554,8 +508,8 @@ export function bindActions(
       event.preventDefault();
       root.querySelector('[data-agent-send]')?.click();
     }
-    // (The recorder bar has its own Esc: count, chooser, then the bar. See app.js.)
-    if (event.key === 'Escape' && !floatingBar) {
+    // (The recorder bar's own Esc runs first and stops here: bar/controller.js.)
+    if (event.key === 'Escape') {
       chooser.close();
       // Esc puts a Zoom or Hide tool down.
       page.tool = null;

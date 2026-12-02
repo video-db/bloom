@@ -32,6 +32,9 @@ function button({ glyph, label, title = label, attrs = '', on, off, extra = '', 
 }
 
 // The first place in the section: what will be recorded (and its chooser), or Pause.
+// The engine changes sources only between recordings with nothing in hand.
+const settable = (s) => ['idle', 'finished'].includes(s.phase);
+
 function first(s, live) {
   if (live) {
     const paused = s.phase === 'paused';
@@ -46,7 +49,8 @@ function first(s, live) {
   const display =
     s.channels.displays.find((d) => d.id === s.sources.screen) || s.channels.displays[0];
   const name = win ? `${win.app} · ${win.title}` : display?.name || 'Display';
-  const several = s.channels.displays.length > 1 || s.windows.supported;
+  const several =
+    settable(s) && (s.channels.displays.length > 1 || s.windows.supported);
   const open = chooser.current() === 'display';
   return /* HTML */ `<button
     class="rb on first"
@@ -72,7 +76,9 @@ function mic(s, live) {
         ? 'Unmute microphone'
         : 'Mute microphone';
   const attrs = !live
-    ? `data-command="setSource" data-key="mic" data-value="${!on}" data-optimistic aria-pressed="${on}"`
+    ? settable(s)
+      ? `data-command="setSource" data-key="mic" data-value="${!on}" data-optimistic aria-pressed="${on}"`
+      : `disabled aria-pressed="${on}"`
     : inRecording
       ? `data-command="setMuted" data-key="mic" data-value="${!muted}" data-optimistic aria-pressed="${on}"`
       : 'disabled';
@@ -259,7 +265,7 @@ export function recorderBar(s, { below = false } = {}) {
   const beside = `${notes ? `<div class="rb-notes">${notes}</div>` : ''}${open ? chooserPop(s) : ''}${tip}`;
   const bar = /* HTML */ `<div
     class="rbar"
-    role="toolbar"
+    role="group"
     aria-label="${live ? 'Recording' : 'New recording'}"
   >
     ${button({
@@ -267,7 +273,6 @@ export function recorderBar(s, { below = false } = {}) {
       label: live ? 'Hide the controls' : 'Close',
       title: live ? 'Hide the controls; the recording goes on' : 'Close (Esc)',
       attrs: `data-bar="close" ${starting ? 'disabled' : ''}`,
-      extra: 'quiet',
     })}<span class="rb-well" role="group" aria-label="${live ? 'Recording controls' : 'What to record'}" ${starting ? 'inert' : ''}
       >${first(s, live)}${mic(s, live)}${camera(s)}${button({
         glyph: 'mark',
@@ -297,12 +302,13 @@ export function recorderBar(s, { below = false } = {}) {
 // Folds the chooser away: after `wait` ms (a pick lights first), it shrinks out, then goes.
 // Clicking the display button again, Esc and a pick all close it this way.
 let folding = 0;
-export function foldChooser(root, render, wait = 0) {
+export function foldChooser(root, render, wait = 0, after = () => {}) {
   const pop = root.querySelector('.rb-pop');
   const close = () => {
     folding = 0;
     chooser.close();
     render(true);
+    after();
   };
   if (!pop || matchMedia('(prefers-reduced-motion: reduce)').matches) return close();
   if (folding) return;

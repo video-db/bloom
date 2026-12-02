@@ -8,7 +8,8 @@
 //    window lets clicks through.
 const SOLID = '.rbar, .rb-pop, .rb-notes, .rb-tip';
 
-export function bindBarPointer(root) {
+// dragStart, dragEnd: called as a drag of the bar begins and ends.
+export function bindBarPointer(root, { dragStart = () => {}, dragEnd = () => {} } = {}) {
   const send = (name, args) => window.bloom.ui(name, args);
   let over = null;
   let sentAt = 0;
@@ -55,6 +56,7 @@ export function bindBarPointer(root) {
     const dx = event.screenX - press.x;
     const dy = event.screenY - press.y;
     if (!press.moved && Math.hypot(dx, dy) < 4) return;
+    if (!press.moved) dragStart();
     press.moved = true;
     send('bar-drag', { dx, dy });
   });
@@ -67,7 +69,9 @@ export function bindBarPointer(root) {
     } catch {
       // already released
     }
-    if (moved) send('bar-drag', { end: true });
+    if (!moved) return;
+    send('bar-drag', { end: true });
+    dragEnd();
   };
   root.addEventListener('pointerup', release);
   root.addEventListener('pointercancel', release);

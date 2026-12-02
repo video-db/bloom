@@ -104,14 +104,14 @@ body.recorder #root {
   flex: none;
   transition: color 0.18s ease;
 }
-.rb > .ic + .ic {
+.rb > .ic ~ .ic {
   width: 12px;
   height: 12px;
   margin-right: -3px;
   color: var(--soft);
   transition: transform 0.2s var(--rb-ease);
 }
-.rb[aria-expanded='true'] > .ic + .ic {
+.rb[aria-expanded='true'] > .ic ~ .ic {
   transform: rotate(180deg);
 }
 .rb.is-hover:not(:disabled) {
@@ -190,7 +190,7 @@ body.recorder #root {
   color: #fff;
   font: var(--w-strong) var(--t-body) var(--font);
   white-space: nowrap;
-  background: linear-gradient(180deg, #e44a0c, #c93700);
+  background: linear-gradient(180deg, #d84006, #c23500);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
   transition:
     transform 0.14s var(--rb-ease),
@@ -241,14 +241,15 @@ body.recorder #root {
   transform: scale(0.96);
 }
 .rb-go:disabled {
-  background: var(--line2);
-  color: var(--soft);
-  box-shadow: none;
+  opacity: 1; /* not the shared 0.45: its text has to stay readable */
+  background: var(--fill);
+  color: var(--mid);
+  box-shadow: inset 0 0 0 1px var(--line2);
 }
 .rb-go.counting:disabled {
-  background: linear-gradient(180deg, #e44a0c, #c93700);
+  background: linear-gradient(180deg, #d84006, #c23500);
   color: #fff;
-  opacity: 0.85;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 /* Record carries Record.md's mark. Under the pointer the R folds into its own dot, and the
    dot slides to the middle and becomes a record light: red in a white rim, sending out a soft
@@ -569,8 +570,7 @@ body.recorder #root {
     width 0.24s var(--rb-ease),
     height 0.24s var(--rb-ease);
 }
-.rbp-screen .rbp-shot,
-.rbp-window {
+.rbp-screen .rbp-shot {
   will-change: transform;
 }
 .rbp-thumb {
@@ -665,10 +665,14 @@ body.recorder #root {
   .rb-go,
   .rb-dot,
   .rb-mark svg,
-  .rb > .ic + .ic,
+  .rb > .ic ~ .ic,
   .rb .source-slash,
   .rb .ic,
-  .rb-fill {
+  .rb-fill,
+  .rbp-shot,
+  .rbp-window,
+  .rbp-seg button,
+  .rbp-windows .glide.moving {
     transition: none;
   }
   .arriving .rbar,
@@ -687,7 +691,7 @@ body.recorder #root {
   .rbp-shot img,
   .rbp-thumb img,
   .rb-go.is-hover:not(:disabled) .rb-dot::after,
-  .rbp-none {
+  .rbp-shot img {
     animation: none;
   }
 }

@@ -87,7 +87,12 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.equal(await bar.getByRole('button', { name: /^System audio/ }).count(), 0);
     const mic = bar.getByRole('button', { name: /^Microphone/ });
     assert.equal(await mic.getAttribute('aria-pressed'), 'true');
+    // Switching changes only the button: the bar keeps its size, so its window stays put.
+    const widthOf = () => bar.locator('.rbar').evaluate((el) => el.getBoundingClientRect().width);
+    const wide = await widthOf();
     await mic.click();
+    await wait(300);
+    assert.equal(await widthOf(), wide, 'the bar keeps its width when the mic goes off');
     assert.equal(await mic.getAttribute('aria-pressed'), 'false');
     await wait(150);
     assert.equal(

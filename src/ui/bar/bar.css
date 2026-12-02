@@ -142,15 +142,35 @@ body.recorder #root {
 .rb.quiet {
   color: var(--mid);
 }
+/* Switching a source changes only its button: the disc fades, the icon recolours and the
+   slash draws across. Nothing is added or removed, so the bar never changes size. */
 .rb .source-slash {
   left: 50%;
   top: 50%;
   margin: -0.75px 0 0 -11px;
   width: 22px;
-  box-shadow: 0 -2px 0 rgba(0, 0, 0, 0);
+  box-shadow: none;
+  transform: rotate(-45deg) scaleX(0);
+  transition: transform 0.22s var(--rb-ease);
+}
+.rb.off .source-slash {
+  transform: rotate(-45deg) scaleX(1);
 }
 .rb.pick.mic .source-slash {
   left: 18px;
+}
+.rb .ic {
+  transition: color 0.18s ease;
+}
+.rb.off .rb-level {
+  opacity: 0.35;
+}
+.rb.off .rb-level i {
+  transform: scaleY(0.18) !important;
+  background: var(--line2);
+}
+.rb-level {
+  transition: opacity 0.2s ease;
 }
 /* Start: the one strong thing on the bar. */
 .rb-go {
@@ -351,11 +371,6 @@ body.recorder #root {
     transform: scale(0.95) translateY(6px);
   }
 }
-@keyframes rb-flip {
-  40% {
-    transform: scale(0.9);
-  }
-}
 /* The bar arrives each time it is shown (app.js replays .arriving). */
 .arriving .rbar.floating {
   animation: rb-arrive 0.34s var(--rb-spring) both;
@@ -376,9 +391,6 @@ body.recorder #root {
   animation: rb-pop-in 0.22s var(--rb-spring) both;
 }
 /* A control that has just been switched gives a small press and settle. */
-.rb.enter {
-  animation: rb-flip 0.22s var(--rb-ease);
-}
 /* ---- the outline round the display being recorded ---- */
 .rb-outline {
   position: fixed;
@@ -411,6 +423,9 @@ body.recorder #root {
   .rb-go,
   .rb-dot,
   .rb > .ic + .ic,
+  .rb .source-slash,
+  .rb .ic,
+  .rb-level,
   .rb-level i {
     transition: none;
   }
@@ -421,7 +436,6 @@ body.recorder #root {
   .leaving .rb-tip,
   .leaving .rb-pop,
   .rb-pop.enter,
-  .rb.enter,
   .rb-go:not(:disabled) .rb-dot,
   .rb-go:hover:not(:disabled) .rb-dot::after,
   .rb-outline,

@@ -25,7 +25,7 @@ function draw(analyser, data) {
   }
   // Speech sits far below full scale; a square root and a gain make it fill the bars.
   const level = Math.min(1, Math.sqrt(sum / data.length) * 5.5);
-  for (const bars of document.querySelectorAll('.rb-level')) {
+  for (const bars of document.querySelectorAll('.rb.on .rb-level')) {
     bars.classList.toggle('live', level > 0.04);
     [...bars.children].forEach((bar, index) => {
       const lit = Math.max(0.18, Math.min(1, level * 1.6 - index * 0.22));

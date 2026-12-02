@@ -53,7 +53,7 @@ function mic(s) {
     title="${esc(name)}: ${on ? 'On' : 'Off'}"
     ${changed('mic', on)}
   >
-    ${icon('microphone')}${on ? '' : '<span class="source-slash"></span>'}${on ? levelBars() : ''}
+    ${icon('microphone')}<span class="source-slash"></span>${levelBars()}
   </button>`;
 }
 
@@ -72,7 +72,7 @@ function toggle({ key, glyph, label, on, command = 'setSource' }) {
     title="${label}: ${on ? 'On' : 'Off'}"
     ${changed(key, on)}
   >
-    ${icon(glyph)}${on ? '' : '<span class="source-slash"></span>'}
+    ${icon(glyph)}<span class="source-slash"></span>
   </button>`;
 }
 

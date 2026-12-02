@@ -626,8 +626,11 @@ button.capture-option:not(:disabled):hover {
 }
 .practice-row small {
   display: block;
+  overflow: hidden;
   color: var(--soft);
   font-size: var(--t-label);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .panel .practice-label {
   margin-top: 2px;

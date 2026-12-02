@@ -36,7 +36,7 @@ export function practiceSetup(s) {
     <div class="practice-row">
       <div>
         <b>Practice mode</b><small
-          >Live tips while you record · never in the video</small
+          >Live tips, only you see them</small
         >
       </div>
       <button

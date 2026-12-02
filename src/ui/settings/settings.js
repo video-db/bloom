@@ -75,7 +75,7 @@ const practice = (s) =>
         <div class="card">
           ${row(
             'Show tips',
-            'Where live tips appear when Practice mode is on for a recording. Only you see them.',
+            'Where live tips appear. Only you see them.',
             choice(s, 'practiceTips', 'Show tips', [
               ['control', 'Beside the controls'],
               ['panel', 'In the panel'],
@@ -83,7 +83,7 @@ const practice = (s) =>
           )}
           ${row(
             'Live transcription uses more credit',
-            'Practice recordings are transcribed while you speak, so tips can follow what you say. Other recordings are transcribed afterwards, as today.',
+            'Practice recordings are transcribed while you speak.',
             '<button class="page-link set-link" data-ui="get-api-key">Credit use</button>',
           )}
         </div>`

@@ -956,3 +956,60 @@ test('a take recorded from a moment is joined to its recording, which stays as i
   await f.command('recordTake', { id: original.id, from: 99 });
   assert.equal(f.engine.getState().phase === 'recording', false);
 });
+
+test('the agent turns a request into a plan held to what the editor can do', async (t) => {
+  const { checkPlan, linesOf, checkCurrent } = require('../engine/videodb/agent');
+  const current = checkCurrent({ captions: { on: true, style: 'clean' } }, 'Demo');
+  const plan = checkPlan(
+    {
+      summary: 'x',
+      cut: { silences: 'yes', trim: { from: -3, to: 99 }, stretches: [{ from: 5, to: 5.1 }, { from: 2, to: 4, why: 'um' }] },
+      captions: { on: true, style: 'neon', size: 'XL', position: 'bottom', highlight: 'green' },
+      text: { title: '', endCard: 'Thanks' },
+      look: { frame: true, background: 'gold' },
+      zooms: [{ from: 1, to: 3, box: [0.1, 0.1, 0.5, 0.5] }, { from: 4, to: 6, box: [0.2, 0.2] }],
+      hides: [{ from: 1, to: 2, box: [0, 0, 0.01, 0.01] }],
+      notes: ['no music', 7],
+    },
+    10,
+    current,
+  );
+  assert.equal(plan.cut.silences, false, 'not a boolean: kept as it was');
+  assert.deepEqual(plan.cut.trim, { from: 0, to: 10 }, 'held to the recording');
+  assert.deepEqual(plan.cut.stretches, [{ from: 2, to: 4, why: 'um' }], 'too short goes');
+  assert.equal(plan.captions.style, 'clean', 'unknown style: kept as it was');
+  assert.equal(plan.captions.size, 'M');
+  assert.equal(plan.captions.highlight, 'green');
+  assert.equal(plan.text.title, null, 'an empty title is none');
+  assert.equal(plan.text.endCard, 'Thanks');
+  assert.equal(plan.look.background, 'graphite');
+  assert.equal(plan.zooms.length, 1, 'a zoom without a whole box goes');
+  assert.equal(plan.hides.length, 0, 'a box too small to see goes');
+  assert.deepEqual(plan.notes, ['no music']);
+  // Long recordings are sent in coarser lines.
+  const words = Array.from({ length: 30000 }, (_, i) => ({ word: `word${i}.`, start: i, end: i + 0.5 }));
+  const lines = linesOf(words);
+  assert.ok(lines.reduce((n, l) => n + l.text.length + 14, 0) <= 60000);
+  assert.equal(lines[0].start, 0);
+  assert.equal(lines.at(-1).end, 29999.5);
+
+  // In the engine: working, then a plan on the recording; Stop puts it away.
+  const f = await recorded(t);
+  const id = f.record().id;
+  await f.command('askAgent', { id, request: 'Tighten it and zoom on the second thought', current: {} });
+  const agent = f.record().agent;
+  assert.equal(agent.status, 'ready');
+  assert.equal(agent.plan.captions.style, 'karaoke');
+  assert.equal(agent.plan.zooms[0].from, 4);
+  assert.equal(f.calls.find(([n]) => n === 'generateText')[1].model, 'pro');
+  await f.command('closeAgent', { id });
+  assert.equal(f.record().agent, null);
+  f.service.agentReply = new Error('model down');
+  await f.command('askAgent', { id, request: 'Again', current: {} });
+  assert.equal(f.record().agent.status, 'error');
+  assert.match(f.record().agent.message, /could not work out a plan/);
+  // An empty request is refused before it reaches the engine's work.
+  const asked = f.calls.filter(([n]) => n === 'generateText').length;
+  await f.command('askAgent', { id, request: '  ', current: {} });
+  assert.equal(f.calls.filter(([n]) => n === 'generateText').length, asked);
+});

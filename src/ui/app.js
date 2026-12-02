@@ -49,6 +49,10 @@ const freshPage = () => ({
   tool: null, // the Zoom or Hide tool, while one is chosen
   manual: [], // stretches the person cut: { id, from, to }
   trim: null, // { from, to }: what the version keeps of the start and the end
+  panel: 'edit', // the Make column: 'edit' (the cards) or 'agent'
+  agentDraft: '', // what is typed in the Agent box
+  agentSkip: [], // rows of the plan left out
+  agentUndo: null, // what the last applied plan changed, for Undo
   choices: {
     silences: true,
     subtitles: true,

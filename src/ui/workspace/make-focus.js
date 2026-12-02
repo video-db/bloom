@@ -290,7 +290,8 @@ export function focusOverlay(page) {
 
 // The Zoom and Hidden lanes, always there in Make: a block for each, moved by dragging and
 // stretched by its ends; an empty spot adds one at that moment.
-export function focusLanes(page, total, lane) {
+// extra: blocks a plan would add, drawn dashed (make-agent.js).
+export function focusLanes(page, total, lane, extra = { zooms: '', hides: '' }) {
   const blocks = (list, kind) =>
     list
       .map(
@@ -303,12 +304,12 @@ export function focusLanes(page, total, lane) {
   return (
     lane(
       'Zoom',
-      blocks(page.zooms, 'z') + empty(page.zooms, 'a zoom'),
+      blocks(page.zooms, 'z') + extra.zooms + (extra.zooms ? '' : empty(page.zooms, 'a zoom')),
       'data-lane-add="zoom"',
     ) +
     lane(
       'Hidden',
-      blocks(page.hides, 'h') + empty(page.hides, 'a hidden part'),
+      blocks(page.hides, 'h') + extra.hides + (extra.hides ? '' : empty(page.hides, 'a hidden part')),
       'data-lane-add="hide"',
     )
   );

@@ -9,6 +9,7 @@ const { createExploreCommands } = require('./explore-commands');
 const { createUnderstandCommands } = require('./understand-commands');
 const { createMakeCommands } = require('./make-commands');
 const { createTakes } = require('./takes');
+const { createAgent } = require('./agent');
 const { createWindowSource } = require('./window-source');
 const { createPractice } = require('./practice');
 const { validCommand } = require('./validate');
@@ -169,6 +170,7 @@ function createVideoDBEngine({
   });
   const commands = {
     ...takes.commands,
+    ...createAgent(ctx, service).commands,
     ...access.commands,
     ...library.commands,
     refresh: library.refresh,

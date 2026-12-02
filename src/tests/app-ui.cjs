@@ -909,6 +909,39 @@ fs.mkdirSync(evidence, { recursive: true });
     await main.screenshot({ path: path.join(evidence, `${theme}-make-take.png`) });
     await main.getByRole('button', { name: 'Use the original' }).click();
     await main.locator('.take-card').waitFor({ state: 'detached' });
+    // The Agent: a suggestion becomes a plan of changes; one is left out; the rest apply in
+    // one step and undo in one step.
+    await main.getByRole('tab', { name: /Agent/ }).click();
+    assert.equal(await main.locator('.prompt-list button').count(), 4);
+    await main.screenshot({ path: path.join(evidence, `${theme}-agent-ask.png`) });
+    await main.locator('[data-agent-input]').fill('Tighten it and zoom on the second thought');
+    await main.keyboard.press('Enter');
+    await main.locator('.plan .prows').waitFor();
+    const planRows = await main
+      .locator('.prow .chg-text b')
+      .allInnerTexts();
+    assert.ok(planRows.some((t) => /^Cut 0:01–0:03/.test(t)), planRows.join(' | '));
+    assert.ok(planRows.some((t) => /^Captions: Karaoke · bottom/.test(t)));
+    assert.ok(planRows.some((t) => /^Zoom /.test(t)));
+    assert.equal(await main.locator('.lane i.proposed').count(), 2, 'the cut and the zoom, dashed');
+    await main.screenshot({ path: path.join(evidence, `${theme}-agent-plan.png`) });
+    await main.locator('.prow').filter({ hasText: 'Zoom' }).locator('[data-agent-skip]').click();
+    assert.equal(await main.locator('.prow.left-out').count(), 1);
+    const zoomsBefore = await main.locator('.lane .span-block.z').count();
+    await main.locator('[data-agent-apply]').click();
+    await main.locator('.applied').waitFor();
+    assert.equal(await main.locator('.lane .span-block.z').count(), zoomsBefore, 'the zoom was left out');
+    await main.getByRole('tab', { name: 'Edit' }).click();
+    assert.match(
+      await main.locator('.sec-head', { hasText: 'Captions' }).innerText(),
+      /Karaoke · bottom/,
+    );
+    const cutsAfter = await main.locator('.lane .span-block.m').count();
+    assert.ok(cutsAfter >= 1, 'the cut is a block of its own');
+    await main.getByRole('tab', { name: /Agent/ }).click();
+    await main.locator('[data-agent-undo]').click();
+    assert.equal(await main.locator('.lane .span-block.m').count(), cutsAfter - 1);
+    await main.getByRole('tab', { name: 'Edit' }).click();
     await main.getByRole('button', { name: 'Watch', exact: true }).click();
     await main.getByRole('tab', { name: 'Transcript' }).click();
     await main.locator('.para').first().waitFor();

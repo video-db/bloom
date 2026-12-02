@@ -136,6 +136,24 @@ function createFixture({
         playerUrl: joined.playerUrl,
       };
     },
+    // The agent's model: a plan that cuts the pause, sets karaoke captions and zooms at 4 s.
+    // A test can set service.agentReply to answer something else.
+    generateText: async (prompt, options) => {
+      calls.push(['generateText', { model: options?.model, length: prompt.length }]);
+      if (service.agentReply instanceof Error) throw service.agentReply;
+      return (
+        service.agentReply || {
+          summary: 'Cuts the pause, adds karaoke captions and zooms in on the second thought.',
+          cut: { silences: true, trim: null, stretches: [{ from: 1, to: 3.5, why: 'the pause' }] },
+          captions: { on: true, style: 'karaoke', size: 'M', position: 'bottom', highlight: 'yellow' },
+          text: { title: 'Two thoughts', titleStyle: 'over', endCard: null },
+          look: { frame: false, background: 'graphite' },
+          zooms: [{ from: 4, to: 6, box: [0.5, 0.2, 0.9, 0.6], why: 'the second thought' }],
+          hides: [],
+          notes: ['Music isn’t something this editor can add.'],
+        }
+      );
+    },
     usage: async () => ({ credits: 316.28 }),
     listCollections: async () => structuredClone(collections),
     renameCollection: async (id, title) => {

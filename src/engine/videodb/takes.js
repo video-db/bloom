@@ -3,15 +3,19 @@
 // joins the recording up to that point with the whole take into a new video, which Make then
 // works on as it would on the recording itself. The recording is never changed; "Use the
 // original" lets the joined take go.
-const { quiet } = require('./make');
-const { paragraphs } = require('./paragraphs');
-const { safeError } = require('./errors');
+const { quiet } = require("./make");
+const { paragraphs } = require("./paragraphs");
+const { safeError } = require("./errors");
 
 const TRANSCRIPT_TRIES = 36; // about three minutes for VideoDB to transcribe the joined take
 const TRANSCRIPT_WAIT = 5000;
 
 // start: the engine's own start, which asks the recorder and makes the take's record.
-function createTakes(ctx, service, { start, newRecording, wait = TRANSCRIPT_WAIT }) {
+function createTakes(
+  ctx,
+  service,
+  { start, newRecording, wait = TRANSCRIPT_WAIT },
+) {
   const joining = new Set();
 
   // The joined take's transcript, when VideoDB has it: what Make needs to cut and caption.
@@ -43,11 +47,20 @@ function createTakes(ctx, service, { start, newRecording, wait = TRANSCRIPT_WAIT
     const onto = base && original.take?.videoId === base ? original.take : null;
     const baseLength = onto ? onto.duration : original.duration;
     // Already joined, or let go: nothing to do.
-    if (original.take?.takeId === takeRecord.id && original.take.status !== 'error') return;
+    if (
+      original.take?.takeId === takeRecord.id &&
+      original.take.status !== "error"
+    )
+      return;
     joining.add(takeRecord.id);
     const scope = ctx.scope();
-    const kept = { from, takeId: takeRecord.id, takeLength: takeRecord.duration, baseLength };
-    ctx.update(originalId, { take: { status: 'joining', ...kept } });
+    const kept = {
+      from,
+      takeId: takeRecord.id,
+      takeLength: takeRecord.duration,
+      baseLength,
+    };
+    ctx.update(originalId, { take: { status: "joining", ...kept } });
     try {
       const made = await service.joinTake({
         videoId: onto ? onto.videoId : original.videoId,
@@ -59,13 +72,16 @@ function createTakes(ctx, service, { start, newRecording, wait = TRANSCRIPT_WAIT
       if (scope !== ctx.scope()) return;
       if (ctx.find(originalId)?.take?.takeId !== takeRecord.id) return;
       ctx.update(originalId, {
-        take: { status: 'ready', ...kept, ...made },
+        take: { status: "ready", ...kept, ...made },
       });
       await transcribe(originalId, made.videoId);
     } catch (error) {
       console.warn(`[take] the take was not joined: ${safeError(error).code}`);
-      if (scope === ctx.scope() && ctx.find(originalId)?.take?.takeId === takeRecord.id)
-        ctx.update(originalId, { take: { status: 'error', ...kept } });
+      if (
+        scope === ctx.scope() &&
+        ctx.find(originalId)?.take?.takeId === takeRecord.id
+      )
+        ctx.update(originalId, { take: { status: "error", ...kept } });
     } finally {
       joining.delete(takeRecord.id);
     }
@@ -82,14 +98,21 @@ function createTakes(ctx, service, { start, newRecording, wait = TRANSCRIPT_WAIT
       // onTake: from a moment of the joined take Make is showing, not of the recording.
       async recordTake({ id, from, onTake = false }) {
         const record = ctx.find(id);
-        if (!record?.videoId || record.readOnly || record.status !== 'ready') return;
-        const base = onTake && record.take?.status === 'ready' ? record.take : null;
+        if (!record?.videoId || record.readOnly || record.status !== "ready")
+          return;
+        const base =
+          onTake && record.take?.status === "ready" ? record.take : null;
         if (!(from >= 0 && from < ((base || record).duration || 0))) return;
         const { phase } = ctx.get();
-        if (!['idle', 'finished'].includes(phase)) return;
-        if (phase === 'finished') await newRecording();
+        if (!["idle", "finished"].includes(phase)) return;
+        if (phase === "finished") await newRecording();
         ctx.set({
-          take: { of: id, from, title: record.title, ...(base ? { base: base.videoId } : {}) },
+          take: {
+            of: id,
+            from,
+            title: record.title,
+            ...(base ? { base: base.videoId } : {}),
+          },
         });
         try {
           await start();
@@ -105,7 +128,8 @@ function createTakes(ctx, service, { start, newRecording, wait = TRANSCRIPT_WAIT
       retryTake({ id }) {
         const take = ctx.find(id)?.take;
         const takeRecord = take && ctx.find(take.takeId);
-        if (take?.status === 'error' && takeRecord?.videoId) return join(takeRecord);
+        if (take?.status === "error" && takeRecord?.videoId)
+          return join(takeRecord);
       },
     },
   };

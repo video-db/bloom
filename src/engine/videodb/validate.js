@@ -148,6 +148,16 @@ const commandArgs = {
     a.from >= 0 &&
     (a.onTake === undefined || typeof a.onTake === 'boolean'),
   useOriginal: (a) => id(a.id),
+  askAgent: (a) =>
+    id(a.id) &&
+    text(a.request, 1000) &&
+    !!a.request.trim() &&
+    a.current !== null &&
+    typeof a.current === 'object' &&
+    JSON.stringify(a.current).length < 20000 &&
+    (a.playhead === undefined || (Number.isFinite(a.playhead) && a.playhead >= 0)) &&
+    (a.onTake === undefined || typeof a.onTake === 'boolean'),
+  closeAgent: (a) => id(a.id),
   retryTake: (a) => id(a.id),
   retryRecording: (a) => id(a.id),
   resumeUpload: (a) => id(a.id),

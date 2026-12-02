@@ -18,6 +18,8 @@ import { chosen, RECIPES } from './workspace/make.js';
 import { PRESETS } from './panel/practice.js';
 import { bindCropDrag } from './workspace/crop-drag.js';
 import { bindLaneDrag } from './workspace/lane-drag.js';
+import { configOf, applyPlan, undoPlan } from './workspace/make-agent.js';
+import { working } from './workspace/versions.js';
 import {
   addZoom,
   addHide,
@@ -272,6 +274,56 @@ export function bindActions(
       page.focus = null;
       render(true);
     }
+    // The Make column: the cards, or the Agent.
+    if (target.dataset.makePanel) {
+      page.panel = target.dataset.makePanel;
+      render(true);
+    }
+    // The Agent: ask, put a plan away, leave a row out, apply, undo.
+    if (target.dataset.agentAsk !== undefined || target.dataset.agentSend !== undefined) {
+      const record = openRecord();
+      const box = root.querySelector('[data-agent-input]');
+      const request = (target.dataset.agentAsk ?? box?.value ?? '').trim();
+      if (record && request) {
+        const at = playhead();
+        page.agentDraft = '';
+        page.agentSkip = [];
+        // A follow-up changes the plan on the table: it is part of the request.
+        const before = record.agent?.status === 'ready' ? `${record.agent.request}. Then: ` : '';
+        window.bloom.command('askAgent', {
+          id: record.id,
+          request: `${before}${request}`.slice(0, 1000),
+          playhead: Math.round(at * 10) / 10,
+          current: configOf(working(record), page),
+          onTake: record.take?.status === 'ready',
+        });
+        render(true);
+      }
+    }
+    if (target.dataset.agentClose !== undefined) {
+      const record = openRecord();
+      if (record) window.bloom.command('closeAgent', { id: record.id });
+      page.agentSkip = [];
+    }
+    if (target.dataset.agentSkip) {
+      const key = target.dataset.agentSkip;
+      page.agentSkip = page.agentSkip.includes(key)
+        ? page.agentSkip.filter((k) => k !== key)
+        : [...page.agentSkip, key];
+      render(true);
+    }
+    if (target.dataset.agentApply !== undefined) {
+      const record = openRecord();
+      if (record?.agent?.status === 'ready') {
+        page.agentUndo = applyPlan(working(record), page, record.agent.plan);
+        window.bloom.command('closeAgent', { id: record.id });
+        render(true);
+      }
+    }
+    if (target.dataset.agentUndo !== undefined) {
+      undoPlan(page);
+      render(true);
+    }
     // Re-record from the playhead: a take of the recording, or of the joined take Make shows.
     if (target.dataset.takeRecord !== undefined) {
       const record = openRecord();
@@ -400,6 +452,8 @@ export function bindActions(
       page.titleText = event.target.value;
     if (event.target.dataset.endText !== undefined)
       page.endText = event.target.value;
+    if (event.target.dataset.agentInput !== undefined)
+      page.agentDraft = event.target.value;
     // The goal is the engine's, so the next take and the coach use what was typed.
     if (event.target.dataset.practiceGoal !== undefined)
       window.bloom.command('setPracticeGoal', {
@@ -414,6 +468,18 @@ export function bindActions(
     }
   });
   document.addEventListener('keydown', (event) => {
+    // ⌘K opens the Agent in Make, with the cursor in its box.
+    if ((event.metaKey || event.ctrlKey) && event.key === 'k' && page.mode === 'make') {
+      event.preventDefault();
+      page.panel = 'agent';
+      render(true);
+      root.querySelector('[data-agent-input]')?.focus();
+    }
+    // Enter sends what is typed to the Agent; Shift+Enter starts a new line.
+    if (event.key === 'Enter' && !event.shiftKey && event.target?.dataset?.agentInput !== undefined) {
+      event.preventDefault();
+      root.querySelector('[data-agent-send]')?.click();
+    }
     if (event.key === 'Escape') {
       chooser.close();
       // Esc puts a Zoom or Hide tool down.

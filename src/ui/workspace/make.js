@@ -14,6 +14,7 @@ import {
 } from './make-look.js';
 import { focusChoices, focusSummary, focusLanes } from './make-focus.js';
 import { toggle, seg, actions } from './make-controls.js';
+import { agentPanel, makeTabs, proposed, proposedBlocks } from './make-agent.js';
 
 // How long each title shows; the engine's editing.js and make.js agree.
 const TITLE_SECONDS = 2.5; // over the first seconds
@@ -257,6 +258,8 @@ export function lanes(r, page) {
       <div class="lane" ${attrs}>${content}</div>
     </div>`;
   const take = takeParts(r, total, lane);
+  // A plan not yet applied: what it would add, dashed on the lanes.
+  const plan = proposed(r, page);
   const card = cutCard(
     all.find((q) =>
       q.kind === 'manual' ? q.id === page.selected : q.from === page.selected,
@@ -268,7 +271,7 @@ export function lanes(r, page) {
     data-total="${total}"
   >
     ${take.row}
-    ${lane('Cuts', cutBlocks(all, total, page.selected), 'data-lane-add="cut"')}
+    ${lane('Cuts', cutBlocks(all, total, page.selected) + proposedBlocks(plan.cuts, 'x', total), 'data-lane-add="cut"')}
     ${lane(
       'Subtitles',
       on.subtitles && r.transcript ? blocks('s', said, total) : '',
@@ -295,7 +298,10 @@ export function lanes(r, page) {
           : ''
       }${on.end ? '<i class="t card" style="right:0"></i>' : ''}`,
     )}
-    ${focusLanes(page, total, lane)}
+    ${focusLanes(page, total, lane, {
+      zooms: proposedBlocks(plan.zooms, 'z', total),
+      hides: proposedBlocks(plan.hides, 'h', total),
+    })}
   </div>
   ${take.card}${card}`;
 }
@@ -406,7 +412,12 @@ export function makePanel(r, page, signedIn) {
     ]
       .filter(Boolean)
       .join(' · ') || 'Off';
+  if (page.panel === 'agent')
+    return /* HTML */ `<aside class="make-panel agent-mode" aria-label="Ask VideoDB">
+      ${agentPanel(r, page, { length, from: r.duration, playheadText: 'At the playhead' })}
+    </aside>`;
   return /* HTML */ `<aside class="make-panel" aria-label="Make a video">
+    ${makeTabs(r, page)}
     <div class="make-choices" data-scroll="make">
       ${recipes(page)}
       ${section(

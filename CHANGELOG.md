@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Windows and Linux updates are zips, as VideoDB's artifacts publisher requires: `latest-win.json` and `latest-linux.json` name `record.md-<version>-win-x64.zip` and `record.md-<version>-linux-x64.zip`, each holding the installer or the package alone. The bare installer and package still ship for people to download.
+
+- Practice feedback: length and filler-word checks always come from Record.md's own counts.
+
 - Make, the recording page's editor, is rebuilt as a column of cards with more room for the video: the recording's header joins the title bar and the sidebar folds to icons while editing. **Cut** removes silences (the 600 longest on long recordings, which VideoDB can join), trims the start and end on the timeline, cuts any stretch dragged across the Cuts lane, and keeps any silence you click. **Captions** come in six styles (Clean, Boxed, Karaoke, Highlight, Bold pop, Supersize) with size, position and highlight colour. **Look** puts the recording on a coloured background and crops it to part of the screen. **Focus** adds zooms and blurs: choose Zoom or Hide on the video and drag a box, or zoom at your marks; each is a block on its own lane, moved and stretched there, and the player zooms and blurs while it plays as the version will. **Re-record from here** records a new take from a paused moment; VideoDB joins it to the recording, and Make works on the joined video while the original stays as it was.
 
 - Make's **Agent** tab (⌘K, Ctrl+K on Windows and Linux): ask in plain words ("start at the demo, add karaoke captions and zoom in on the pricing table") and VideoDB works out a plan, one row per change, from what was said and, for recordings up to 30 minutes, what is on screen. Leave out any row, then apply the rest in one step and undo them in one step without touching your own edits. Nothing is made until you press Make video; asking uses VideoDB credit.

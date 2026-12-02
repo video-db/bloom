@@ -113,35 +113,42 @@ if (!ONLY) {
   shipped.push('latest-mac.json');
 }
 
-// Linux: the package itself is the update; the helper checks it again before apt installs it.
+// VideoDB's artifacts publisher takes only zips as update packages, so on Windows and Linux the
+// update is a zip holding the installer or the package alone; the bare file ships too, for people
+// to download.
+function updateZip(shipped) {
+  const zip = shipped.replace(/\.(exe|deb)$/, '.zip');
+  fs.rmSync(zip, { force: true });
+  execFileSync('/usr/bin/zip', ['-j', '-X', '-q', zip, shipped]);
+  return {
+    x64: {
+      url: `${HOST}/v${version}/${path.basename(zip)}`,
+      sha256: checksum(zip),
+      size: fs.statSync(zip).size,
+    },
+  };
+}
+
+// Linux: the package, zipped, is the update; the helper checks the package again before apt
+// installs it.
 const deb = path.join(DIST, `record.md-${version}-linux-x64.deb`);
 if ((!ONLY || ONLY === 'linux') && fs.existsSync(deb)) {
   const shippedDeb = path.join(FOLDER, path.basename(deb));
   fs.copyFileSync(deb, shippedDeb);
-  writeFeed('latest-linux.json', 'linux', {
-    x64: {
-      url: `${HOST}/v${version}/${path.basename(deb)}`,
-      sha256: checksum(shippedDeb),
-      size: fs.statSync(shippedDeb).size,
-    },
-  });
+  checksum(shippedDeb);
+  writeFeed('latest-linux.json', 'linux', updateZip(shippedDeb));
   shipped.push('latest-linux.json');
 } else if (ONLY === 'linux') {
   throw new Error(`No Linux package at ${deb}; build it on Ubuntu with build/linux.cjs.`);
 }
 
-// Windows: the installer itself is the update; it runs silently over the installed Record.md on quit.
+// Windows: the installer, zipped, is the update; it runs silently over the installed Record.md on quit.
 const exe = path.join(DIST, `record.md-${version}-win-x64.exe`);
 if ((!ONLY || ONLY === 'win32') && fs.existsSync(exe)) {
   const shippedExe = path.join(FOLDER, path.basename(exe));
   fs.copyFileSync(exe, shippedExe);
-  writeFeed('latest-win.json', 'win32', {
-    x64: {
-      url: `${HOST}/v${version}/${path.basename(exe)}`,
-      sha256: checksum(shippedExe),
-      size: fs.statSync(shippedExe).size,
-    },
-  });
+  checksum(shippedExe);
+  writeFeed('latest-win.json', 'win32', updateZip(shippedExe));
   shipped.push('latest-win.json');
 } else if (ONLY === 'win32') {
   throw new Error(`No Windows installer at ${exe}; build it with build/windows.cjs.`);

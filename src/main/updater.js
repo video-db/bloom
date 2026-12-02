@@ -189,6 +189,9 @@ function createUpdater({
   execPath = process.execPath, // Linux: what opens Record.md again after an update
   pkexecPath = '/usr/bin/pkexec',
   rootUid = 0,
+  // Windows' own tar.exe reads zips; Ubuntu has no unzip by default, so Python reads it there.
+  tarPath = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'),
+  pythonPath = '/usr/bin/python3',
   debFields = (deb) =>
     run('/usr/bin/dpkg-deb', ['-f', deb, 'Package', 'Version', 'Architecture']),
   publicKey = PUBLIC_KEY,
@@ -198,8 +201,11 @@ function createUpdater({
 }) {
   const LINUX = platform === 'linux';
   const WIN = platform === 'win32';
-  // The file the feed names: the Mac's update zip, the Linux package or the Windows installer.
-  const updateFile = LINUX ? 'update.deb' : WIN ? 'update.exe' : 'update.zip';
+  // The file the feed names is a zip on every system: VideoDB's artifacts publisher takes only
+  // zips as update packages. On Windows it holds the installer, on Linux the package.
+  const updateFile = 'update.zip';
+  const winInstaller = (v) => `record.md-${v}-win-x64.exe`;
+  const linuxPackage = (v) => `record.md-${v}-linux-x64.deb`;
   let ready = null; // { version, app, dir } once a checked update is waiting
   let busy = null; // the check in progress
   let installing = false;
@@ -348,23 +354,46 @@ function createUpdater({
       (await sha256Of(zip)) !== file.sha256
     )
       throw new Error('the downloaded update does not match the feed');
-    // Windows: the feed names the installer itself. There is no Windows certificate yet, so the
-    // signed feed and its SHA-256, checked again just now, are what is trusted.
+    // Windows: the zip holds this version's installer alone. There is no Windows certificate yet,
+    // so the signed feed and the zip's SHA-256, checked again just now, are what is trusted.
     if (WIN) {
-      if (!fs.lstatSync(zip).isFile()) throw new Error('the update is not a file');
-      return zip;
+      const unpacked = path.join(dir, 'unpacked');
+      fs.rmSync(unpacked, { recursive: true, force: true });
+      fs.mkdirSync(unpacked, { recursive: true });
+      await run(tarPath, ['-xf', zip, '-C', unpacked]);
+      const name = winInstaller(payload.version);
+      const exe = path.join(unpacked, name);
+      const entries = fs.readdirSync(unpacked);
+      if (entries.length !== 1 || entries[0] !== name || !fs.lstatSync(exe).isFile())
+        throw new Error(`the update holds no single ${name}`);
+      return exe;
     }
-    // Linux: the feed names the package itself; it must be Record.md, for amd64, this version.
+    // Linux: the zip holds this version's package alone; it must be Record.md, for amd64, this version.
     if (LINUX) {
-      if (!fs.lstatSync(zip).isFile()) throw new Error('the update is not a file');
-      const [pkg, ver, archName] = String(await debFields(zip))
+      const unpacked = path.join(dir, 'unpacked');
+      fs.rmSync(unpacked, { recursive: true, force: true });
+      fs.mkdirSync(unpacked, { recursive: true });
+      const name = linuxPackage(payload.version);
+      // Anything but the package alone at the zip's top is refused before a byte is written.
+      await run(pythonPath, [
+        '-I',
+        '-c',
+        'import sys, zipfile\nz = zipfile.ZipFile(sys.argv[1])\nif z.namelist() != [sys.argv[3]]: sys.exit("unexpected entries")\nz.extract(sys.argv[3], sys.argv[2])',
+        zip,
+        unpacked,
+        name,
+      ]);
+      const deb = path.join(unpacked, name);
+      if (fs.readdirSync(unpacked).length !== 1 || !fs.lstatSync(deb).isFile())
+        throw new Error(`the update holds no single ${name}`);
+      const [pkg, ver, archName] = String(await debFields(deb))
         .split('\n')
         .map((line) => line.replace(/^[^:]*:\s*/, '').trim());
       if (pkg !== LINUX_PACKAGE) throw new Error('the update is not Record.md');
       if (ver !== payload.version)
         throw new Error('the update is not the version the feed says');
       if (archName !== 'amd64') throw new Error('the update is not for amd64');
-      return zip;
+      return deb;
     }
     const unpacked = path.join(dir, 'unpacked');
     fs.rmSync(unpacked, { recursive: true, force: true });
@@ -495,7 +524,8 @@ function createUpdater({
             path.join(appPath, LINUX_HELPER),
             app,
             ready.payload.version,
-            ready.file.sha256,
+            // The helper checks the package itself; the feed's SHA-256 is the zip's.
+            await sha256Of(app),
             execPath,
             relaunch ? '1' : '0',
             path.join(ready.dir, 'result'),

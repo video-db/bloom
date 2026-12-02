@@ -433,7 +433,16 @@ signedAppTest('Check for updates reports up to date, a failed check, and a Recor
 
 // Linux: the feed names the Debian package itself; the package's root-owned helper installs it
 // through pkexec once Record.md has quit. Stand-ins play pkexec, dpkg-deb and Record.md.
-async function linuxSetup(t, { fields = 'Package: record-md\nVersion: 2.4.1\nArchitecture: amd64', helperMode = 0o755 } = {}) {
+// An update zip, as the publish script makes it: one file, alone at the top.
+function zipOf(root, name, bytes) {
+  const dir = fs.mkdtempSync(path.join(root, 'zip-'));
+  fs.writeFileSync(path.join(dir, name), bytes);
+  const zip = path.join(dir, 'out.zip');
+  execFileSync('/usr/bin/zip', ['-j', '-X', '-q', zip, path.join(dir, name)]);
+  return fs.readFileSync(zip);
+}
+
+async function linuxSetup(t, { fields = 'Package: record-md\nVersion: 2.4.1\nArchitecture: amd64', helperMode = 0o755, extraName = null } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-linux-update-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const appPath = path.join(root, 'opt', 'Record.md');
@@ -445,20 +454,22 @@ async function linuxSetup(t, { fields = 'Package: record-md\nVersion: 2.4.1\nArc
   fs.writeFileSync(pkexec, `#!/bin/sh\necho "pkexec $*" >> "${calls}"\n`, { mode: 0o755 });
   const bloom = path.join(root, 'bloom');
   fs.writeFileSync(bloom, `#!/bin/sh\necho "reopened" >> "${calls}"\n`, { mode: 0o755 });
-  const deb = Buffer.from('a stand-in Debian package');
-  const sha = crypto.createHash('sha256').update(deb).digest('hex');
+  const debBytes = Buffer.from('a stand-in Debian package');
+  const sha = crypto.createHash('sha256').update(debBytes).digest('hex'); // the package's, for the helper
+  const deb = zipOf(root, extraName || 'record.md-2.4.1-linux-x64.deb', debBytes);
+  const zipSha = crypto.createHash('sha256').update(deb).digest('hex');
   const feed = (payload) => JSON.stringify(sign(payload));
   const base = await serve(t, {
-    '/record.md-2.4.1-linux-x64.deb': deb,
+    '/record.md-2.4.1-linux-x64.zip': deb,
     get '/latest-linux.json'() {
       return feed({
         version: '2.4.1',
         platform: 'linux',
-        files: { x64: { url: `${base}/record.md-2.4.1-linux-x64.deb`, sha256: sha, size: deb.length } },
+        files: { x64: { url: `${base}/record.md-2.4.1-linux-x64.zip`, sha256: zipSha, size: deb.length } },
       });
     },
     get '/mac-feed.json'() {
-      return feed({ version: '2.4.1', files: { x64: { url: `${base}/record.md-2.4.1-linux-x64.deb`, sha256: sha, size: deb.length } } });
+      return feed({ version: '2.4.1', files: { x64: { url: `${base}/record.md-2.4.1-linux-x64.zip`, sha256: zipSha, size: deb.length } } });
     },
   });
   const updater = (extra = {}) =>
@@ -475,6 +486,7 @@ async function linuxSetup(t, { fields = 'Package: record-md\nVersion: 2.4.1\nArc
       execPath: bloom,
       rootUid: process.getuid(),
       debFields: async () => fields,
+      pythonPath: '/usr/bin/python3',
       ...extra,
     });
   return { root, appPath, calls, sha, base, updater };
@@ -495,7 +507,7 @@ test('Linux: a signed package goes in through the helper and pkexec once Record.
   const [pk] = fs.readFileSync(s.calls, 'utf8').trim().split('\n');
   assert.equal(
     pk,
-    `pkexec ${path.join(s.appPath, 'resources', 'install-update')} ${path.join(s.root, 'updates', '2.4.1', 'update.deb')} 2.4.1 ${s.sha}`,
+    `pkexec ${path.join(s.appPath, 'resources', 'install-update')} ${path.join(s.root, 'updates', '2.4.1', 'unpacked', 'record.md-2.4.1-linux-x64.deb')} 2.4.1 ${s.sha}`,
   );
 });
 
@@ -515,6 +527,11 @@ test('Linux: no update without a safe helper, and never a package that is not th
     await updater.check({ manual: true });
     assert.equal(updater.shown().state, 'failed', fields);
   }
+  // A zip holding anything but this version's package is refused.
+  const other = await linuxSetup(t, { extraName: 'record.md-2.4.0-linux-x64.deb' });
+  const wrong = other.updater();
+  await wrong.check({ manual: true });
+  assert.equal(wrong.shown().state, 'failed', 'a zip with another file in it');
   // A feed without platform: linux is the Mac's, and Linux does not take it.
   const s = await linuxSetup(t);
   const macFeed = s.updater({ feedUrl: `${s.base}/mac-feed.json` });
@@ -537,14 +554,15 @@ test('Windows: the signed installer is downloaded and checked, only for Record.m
   const appPath = path.join(root, 'Programs', 'Record.md');
   fs.mkdirSync(appPath, { recursive: true });
   const exe = Buffer.from('a stand-in installer');
+  const zip = zipOf(root, 'record.md-2.4.91-win-x64.exe', exe);
   const base = await serve(t, {
-    '/record.md-2.4.91-win-x64.exe': exe,
+    '/record.md-2.4.91-win-x64.zip': zip,
     get '/latest-win.json'() {
       return JSON.stringify(
         sign({
           version: '2.4.91',
           platform: 'win32',
-          files: { x64: { url: `${base}/record.md-2.4.91-win-x64.exe`, sha256: crypto.createHash('sha256').update(exe).digest('hex'), size: exe.length } },
+          files: { x64: { url: `${base}/record.md-2.4.91-win-x64.zip`, sha256: crypto.createHash('sha256').update(zip).digest('hex'), size: zip.length } },
         }),
       );
     },
@@ -559,6 +577,7 @@ test('Windows: the signed installer is downloaded and checked, only for Record.m
       getState: () => ({ phase: 'idle', pending: [], recordings: [] }),
       feedUrl: `${base}/latest-win.json`,
       publicKey,
+      tarPath: '/usr/bin/tar', // reads zips, as Windows' own tar.exe does
     });
   // A copy run from somewhere else has no uninstaller beside it: it does not update itself.
   const loose = updater();
@@ -568,7 +587,7 @@ test('Windows: the signed installer is downloaded and checked, only for Record.m
   const installed = updater();
   await installed.check({ manual: true });
   assert.deepEqual(installed.shown(), { state: 'ready', version: '2.4.91' });
-  assert.deepEqual(fs.readFileSync(path.join(root, 'updates', '2.4.91', 'update.exe')), exe);
+  assert.deepEqual(fs.readFileSync(path.join(root, 'updates', '2.4.91', 'unpacked', 'record.md-2.4.91-win-x64.exe')), exe);
   assert.equal(installed.hasUpdate(), true);
 });
 

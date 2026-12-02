@@ -104,6 +104,13 @@ let quitting = false,
 
 function start() {
   prefs = createPrefs(flags.prefsFile());
+  // Windows: the login item carries the argument that tells a login launch from the person's
+  // own (openedAtLogin), so it is written again for copies set up before that argument existed.
+  if (app.isPackaged && process.platform === 'win32' && prefs.all().onboardingComplete)
+    app.setLoginItemSettings({
+      openAtLogin: prefs.all().openAtLogin,
+      args: ['--opened-at-login'],
+    });
   // After an update Screen Recording may need turning on again; setup will say so.
   const updated = afterUpdate({
     version: app.getVersion?.() || '',
@@ -246,16 +253,21 @@ function start() {
     fullscreen: ['main'],
     'clipboard-sanitized-write': ['main', 'panel', 'onboarding'],
   };
-  const may = (contents, permission) => {
+  // kinds: what a media request is for ('audio', 'video'), when the system says.
+  const may = (contents, permission, kinds = []) => {
     const window = contents && BrowserWindow.fromWebContents(contents);
     const role = window && (windows.roleOf(window) || floating.roleOf(window));
-    return !!role && (MAY[permission] || []).includes(role);
+    if (!role || !(MAY[permission] || []).includes(role)) return false;
+    // The bar listens to the microphone and never needs the camera.
+    return !(role === 'bar' && permission === 'media' && kinds.includes('video'));
   };
   session.defaultSession.setPermissionRequestHandler(
-    (contents, permission, answer) => answer(may(contents, permission)),
+    (contents, permission, answer, details) =>
+      answer(may(contents, permission, details?.mediaTypes)),
   );
-  session.defaultSession.setPermissionCheckHandler((contents, permission) =>
-    may(contents, permission),
+  session.defaultSession.setPermissionCheckHandler(
+    (contents, permission, _origin, details) =>
+      may(contents, permission, [details?.mediaType]),
   );
   // Displays come and go: the control must not be left on one that is now being recorded,
   // nor the camera on one that is no longer there.
@@ -431,7 +443,8 @@ function openedAtLogin() {
   } catch {
     // not answered on this system
   }
-  return require('node:os').uptime() < 120;
+  // Only when Record.md is set to open at login: otherwise the person opened it.
+  return !!prefs?.all().openAtLogin && require('node:os').uptime() < 120;
 }
 
 // macOS reopens a running app through activation rather than a second process: the person

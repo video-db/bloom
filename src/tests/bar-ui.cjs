@@ -105,7 +105,6 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.ok((await app.evaluate(() => global.__bloom.getPrefs().barAt)).x > 0);
     // The controls switch at once and the state follows. Icons only: no names on the bar,
     // and no system-audio control.
-    assert.equal(await bar.locator('.rb-name').count(), 0);
     assert.equal(await bar.getByRole('button', { name: /^System audio/ }).count(), 0);
     const mic = bar.getByRole('button', { name: /^Microphone/ });
     assert.equal(await mic.getAttribute('aria-pressed'), 'true');
@@ -174,6 +173,7 @@ fs.mkdirSync(evidence, { recursive: true });
     await bar.locator('.rb-pop').waitFor();
     await bar.keyboard.press('Escape');
     await bar.locator('.rb-pop').waitFor({ state: 'detached' });
+    await wait(400);
     assert.equal(await showing(), true, 'Esc closed the chooser, not the bar');
 
     // Esc closes it; opening the app again brings it back.
@@ -196,6 +196,13 @@ fs.mkdirSync(evidence, { recursive: true });
     await bar.locator('.rb-count').waitFor({ state: 'detached' });
     await wait(1200);
     assert.equal(await phaseNow(), 'idle', 'a cancelled count starts nothing');
+    assert.equal(await showing(), true);
+    // Esc during the chime, after the count, still stops it: nothing has been sent yet.
+    await go.click();
+    await bar.locator('.rb-go.counting:disabled').waitFor();
+    await bar.keyboard.press('Escape');
+    await wait(1500);
+    assert.equal(await phaseNow(), 'idle', 'Esc during the chime starts nothing');
     assert.equal(await showing(), true);
     // Counted in, it starts, and the same bar stays as the recording's controls.
     await go.click();

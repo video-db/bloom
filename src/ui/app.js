@@ -11,11 +11,9 @@ import { playable } from './workspace/versions.js';
 import { freshCaption, freshLook } from './workspace/make-look.js';
 import { bindActions } from './actions.js';
 import { motion as animate } from './shared/motion.js';
-import { recorderBar, outline, foldChooser } from './bar/bar.js';
-import { listen, stop as stopListening } from './bar/level.js';
-import { cancelCount, endCount } from './bar/countdown.js';
-import { bindBarPointer, roomAbove } from './bar/pointer.js';
-import { chooser } from './panel/sources.js';
+import { recorderBar, outline } from './bar/bar.js';
+import { createBarController } from './bar/controller.js';
+import { roomAbove } from './bar/pointer.js';
 import { morph } from './shared/morph.js';
 
 // Which system draws the windows: Windows and Linux get small adjustments (shared/platform.css).
@@ -77,9 +75,6 @@ const firstRun = surface === 'onboarding' ? createOnboarding(root) : null;
 const cameraView = surface === 'camera' ? mountCamera(root) : null;
 
 let redrawAfterFullScreen = false;
-// The recorder bar: whether it is on screen. It is updated in place rather than redrawn
-// (shared/morph.js), so a state change mid-entrance or mid-hover does not flicker.
-let barShown = false;
 function render(force = false) {
   if (!state) return;
   // A redraw would take the video out of full screen; it waits until full screen ends.
@@ -232,40 +227,12 @@ bindActions(root, {
   activeId: () => activeId,
   render,
 });
-// The bar is told when it is shown and hidden: it arrives each time, and listens to the
-// microphone only while it is on screen.
-function barView(name) {
-  if (name === 'bar-shown') {
-    barShown = true;
-    root.classList.remove('leaving');
-    chooser.close();
-    render(true);
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      root.classList.remove('arriving');
-      void root.offsetWidth; // play the entrance again
-      root.classList.add('arriving');
-      setTimeout(() => root.classList.remove('arriving'), 460);
-    }
-    if (state?.sources.mic && state.permissions?.mic !== false)
-      listen(() => render(true));
-  }
-  if (name === 'bar-hidden') {
-    barShown = false;
-    endCount();
-    stopListening();
-    chooser.close();
-    root.classList.remove('leaving', 'arriving');
-  }
-}
-window.bloom.onView(surface === 'recorder' ? barView : go);
-if (surface === 'recorder') bindBarPointer(root);
-if (surface === 'recorder')
-  document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape') return;
-    if (cancelCount(() => render(true))) return;
-    if (chooser.isOpen()) foldChooser(root, render);
-    else root.querySelector('[data-bar="close"]')?.click();
-  });
+// The recorder bar's window has its own controller; every other window takes a view to go to.
+const bar =
+  surface === 'recorder'
+    ? createBarController(root, { state: () => state, render })
+    : null;
+window.bloom.onView(bar ? bar.view : go);
 const receive = (next) => {
   if (!next) return;
   if (firstRun) return firstRun.receive(next);
@@ -299,14 +266,7 @@ const receive = (next) => {
     page.selected = null;
   }
   state = next;
-  // The level follows the microphone switch while the bar is up.
-  // Only between recordings: while recording the microphone is the recorder's.
-  if (surface === 'recorder' && barShown) {
-    const between = !['starting', 'recording', 'paused', 'stopping'].includes(next.phase);
-    if (!between) endCount(); // the recording began: the button is Stop now
-    if (next.sources.mic && between) listen(() => render(true));
-    else stopListening();
-  }
+  bar?.stateChanged();
   render();
 };
 window.bloom.onState(receive);

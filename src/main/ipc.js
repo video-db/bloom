@@ -16,16 +16,9 @@ const { mediaUrl } = require('../engine/videodb/library');
 const copyLink = () =>
   clipboard.writeText('https://example.invalid/sample-recording'); // sample data: there is no real link yet
 
-const CONTROL_COMMANDS = [
-  'stop',
-  'pause',
-  'resume',
-  'mark',
-  'setMuted',
-  'setWindowHidden',
-  'muteCoach',
-  'showLastTip',
-];
+// Windows that only show something (the camera picture, the screen outline, Practice mode's
+// tip card) may read what they draw and send nothing that acts.
+const DISPLAY_ONLY = ['camera', 'outline', 'coach'];
 
 // One of Record.md's own recordings, or one in the collection being browsed.
 const findRecord = (state, id) =>
@@ -41,7 +34,7 @@ function registerIpc({
   appState,
   floating,
   screenPreview,
-  sourcePreviews = { capture: async () => null },
+  sourcePreviews = { capture: async () => null, clear() {} },
   restart,
   updates = { check() {}, install() {} },
 }) {
@@ -88,9 +81,7 @@ function registerIpc({
     const from = BrowserWindow.fromWebContents(event.sender);
     const role = roleOf(from);
     // The camera window only shows a picture, and the outline only a frame.
-    if (!role || role === 'camera' || role === 'outline') return;
-    // The floating control has six buttons; it may send those commands and no others.
-    if (role === 'control' && !CONTROL_COMMANDS.includes(name)) return;
+    if (!role || DISPLAY_ONLY.includes(role)) return;
     const previousSession = engine.getState().sessionId;
     engine.command(name, args);
     if (name === 'setSource' && args?.key === 'screen') rememberDisplay(args.value);
@@ -154,8 +145,11 @@ function registerIpc({
       updates.install();
       return;
     }
+    // The outline and the tip card send nothing that acts (reduced-motion is theirs to say).
+    if (['outline', 'coach'].includes(role) && name !== 'reduced-motion') return;
     if (name === 'bar-drag' && role === 'bar') windows.dragBar(args);
     if (name === 'bar-close' && role === 'bar') windows.hideBar();
+    if (name === 'bar-hidden' && role === 'bar') sourcePreviews.clear();
     if (name === 'bar-pointer' && role === 'bar') windows.barPointer(!!args.inside);
     if (role === 'camera') {
       if (name === 'camera-drag') floating.dragCamera(args.dx, args.dy);
@@ -189,11 +183,8 @@ function registerIpc({
           : 'Could not save this preference. Check available disk space and try again.',
       );
       if (ok) {
-        if (args.key === 'floatingControl') floating?.sync(engine.getState());
-        if (args.key === 'controlsInRecording') {
-          floating?.applyProtection();
-          windows.applyProtection();
-        }
+        if (args.key === 'floatingControl') windows.syncBar();
+        if (args.key === 'controlsInRecording') windows.applyProtection();
         if (
           args.key === 'openAtLogin' &&
           app.isPackaged &&

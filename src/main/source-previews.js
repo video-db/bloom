@@ -8,7 +8,13 @@ const FRESH_MS = 4000;
 function createSourcePreviews({ capturer, screen, allowed }) {
   let latest = null;
   let takenAt = 0;
+  let takenOf = ''; // which screens and windows the pictures are of
   let inFlight = null;
+  const listOf = (state) =>
+    JSON.stringify([
+      (state.channels?.displays || []).map((d) => d.id),
+      (state.windows?.list || []).map((w) => w.id),
+    ]);
 
   async function take(state) {
     const empty = { screens: {}, windows: {} };
@@ -50,17 +56,24 @@ function createSourcePreviews({ capturer, screen, allowed }) {
 
   return {
     capture(state) {
-      if (latest && Date.now() - takenAt < FRESH_MS) return Promise.resolve(latest);
+      const of = listOf(state);
+      if (latest && of === takenOf && Date.now() - takenAt < FRESH_MS)
+        return Promise.resolve(latest);
       inFlight ||= take(state)
         .then((result) => {
           latest = result;
           takenAt = Date.now();
+          takenOf = of;
           return result;
         })
         .finally(() => {
           inFlight = null;
         });
       return inFlight;
+    },
+    // The bar has gone: the pictures are not kept.
+    clear() {
+      latest = null;
     },
   };
 }

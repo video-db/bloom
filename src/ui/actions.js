@@ -7,6 +7,7 @@ import { loadPreviews } from './bar/previews.js';
 import { countIn, cancelCount } from './bar/countdown.js';
 import { foldChooser } from './bar/bar.js';
 import { chime, CHIME_MS } from './bar/chime.js';
+import { stop as stopListening } from './bar/level.js';
 import {
   seek,
   startAt,
@@ -110,12 +111,14 @@ export function bindActions(
     if (name === 'start') {
       const redraw = () => render(true);
       if (cancelCount(redraw)) return;
-      countIn(redraw, () => {
-        const start = () => window.bloom.command('start');
-        if (state()?.prefs?.startChime === false) return start();
-        // The chime ends before the recording begins, so it is not in the recording.
-        chime();
-        setTimeout(start, CHIME_MS);
+      countIn(redraw, {
+        chime() {
+          stopListening(); // the microphone is the recorder's from here
+          if (state()?.prefs?.startChime === false) return 0;
+          chime();
+          return CHIME_MS;
+        },
+        start: () => window.bloom.command('start'),
       });
     }
   }
@@ -551,7 +554,8 @@ export function bindActions(
       event.preventDefault();
       root.querySelector('[data-agent-send]')?.click();
     }
-    if (event.key === 'Escape') {
+    // (The recorder bar has its own Esc: count, chooser, then the bar. See app.js.)
+    if (event.key === 'Escape' && !floatingBar) {
       chooser.close();
       // Esc puts a Zoom or Hide tool down.
       page.tool = null;

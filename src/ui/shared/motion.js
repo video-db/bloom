@@ -53,12 +53,20 @@ function glide(root) {
 // An element marked data-enter="<what it shows>" plays its entrance once per change of what it
 // shows, not on every redraw of the same thing.
 function enter(root) {
+  const present = new Set();
   for (const el of root.querySelectorAll('[data-enter]')) {
     const kind = el.dataset.enterKind || el.className.split(' ')[0];
+    present.add(kind);
     if (seen.get(kind) === el.dataset.enter) continue;
     seen.set(kind, el.dataset.enter);
-    if (!reduced()) el.classList.add('enter');
+    if (reduced()) continue;
+    // Removed and added again, so it plays on an element that has played before.
+    el.classList.remove('enter');
+    void el.offsetWidth;
+    el.classList.add('enter');
   }
+  // What is no longer shown plays again when it comes back.
+  for (const kind of seen.keys()) if (!present.has(kind)) seen.delete(kind);
 }
 
 export function motion(root) {

@@ -10,7 +10,7 @@ const DEFAULTS = {
   controlsInRecording: false, // the recording controls are kept out of the video unless this is on
   camSize: 'm', // the floating camera's size: s | m | l
   camAt: { x: -1, y: -1 }, // where the camera picture was last dragged to
-  barAt: { x: -1, y: -1 }, // the foot-centre of the recorder bar where it was last left
+  barAt: null, // the centre of the recorder bar where it was last left; null until it is moved
   openAtLogin: true, // a menu-bar app that is gone after a restart is confusing; setup shows the switch
   defaultMic: true,
   autoTranscribe: true, // transcribe a new recording once it has been processed
@@ -52,6 +52,7 @@ function createPrefs(file) {
   function valid(key, value) {
     if (!Object.hasOwn(DEFAULTS, key)) return false;
     if (CHOICES[key]) return CHOICES[key].includes(value);
+    if (key === 'barAt' && value === null) return true;
     if (key === 'camAt' || key === 'barAt')
       return !!value && Number.isFinite(value.x) && Number.isFinite(value.y);
     if (key === 'lastDisplay')
@@ -71,7 +72,7 @@ function createPrefs(file) {
     all: () => ({ ...values }),
     set(key, value) {
       if (!valid(key, value)) return false;
-      if (key === 'camAt' || key === 'barAt')
+      if ((key === 'camAt' || key === 'barAt') && value)
         value = { x: value.x, y: value.y };
       if (key === 'lastDisplay') value = { id: value.id, name: value.name };
       const next = { ...values, [key]: value };

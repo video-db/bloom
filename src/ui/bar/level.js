@@ -1,6 +1,7 @@
 // The microphone's live level in the recorder bar, so a person sees the mic hears them before
-// they start. It listens only while the bar is on screen with the mic on, and lets go of the
-// microphone the moment the bar hides, before the recorder opens it. Nothing is recorded or sent.
+// they start. It listens only while the bar is on screen with the mic on, between recordings,
+// and lets go of the microphone before the recorder is asked to start (the count-in stops it).
+// Nothing is recorded or sent.
 let stream = null;
 let context = null;
 let frame = 0;
@@ -8,10 +9,6 @@ let name = ''; // the system's default microphone, as the system names it
 let opening = null;
 
 export const micName = () => name;
-
-// Four bars whose heights follow the level; drawn by the bar, moved here without a redraw.
-export const levelBars = () =>
-  '<span class="rb-level" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
 
 const reduced = () =>
   globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -25,19 +22,16 @@ function draw(analyser, data) {
   }
   // Speech sits far below full scale; a square root and a gain make it fill the bars.
   const level = Math.min(1, Math.sqrt(sum / data.length) * 5.5);
-  for (const bars of document.querySelectorAll('.rb.on .rb-level')) {
-    bars.classList.toggle('live', level > 0.04);
-    [...bars.children].forEach((bar, index) => {
-      const lit = Math.max(0.18, Math.min(1, level * 1.6 - index * 0.22));
-      bar.style.transform = `scaleY(${lit.toFixed(2)})`;
-    });
-  }
+  // The level shows inside the microphone's button, as a fill that rises with the voice.
+  for (const button of document.querySelectorAll('.rb.mic'))
+    button.style.setProperty('--level', level.toFixed(2));
   frame = requestAnimationFrame(() => draw(analyser, data));
 }
 
 // onName: called once the microphone's name is known, so the bar can show it.
 export async function listen(onName = () => {}) {
-  if (stream || opening) return;
+  // With reduced motion there is no level to show, so the microphone is not opened at all.
+  if (stream || opening || reduced()) return;
   opening = (async () => {
     try {
       const media = await navigator.mediaDevices.getUserMedia({
@@ -62,7 +56,6 @@ export async function listen(onName = () => {}) {
         name = clean;
         onName();
       }
-      if (reduced()) return; // the bars stay still
       context = new AudioContext();
       const analyser = context.createAnalyser();
       analyser.fftSize = 512;
@@ -85,4 +78,6 @@ export function stop() {
   stream = null;
   context?.close().catch(() => {});
   context = null;
+  for (const button of document.querySelectorAll('.rb.mic'))
+    button.style.removeProperty('--level');
 }

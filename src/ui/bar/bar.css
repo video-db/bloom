@@ -26,7 +26,8 @@ body.recorder #root {
 }
 
 /* ---- the bar: a capsule; the sources sit in an inset section of their own ---- */
-/* Dragged and hovered from the pointer itself (pointer.js): no drag region, no .is-hover. */
+/* Dragged and hovered from the pointer itself (pointer.js): no drag region, and .is-hover
+   in place of the hover pseudo-class. */
 .rbar {
   display: flex;
   align-items: center;
@@ -82,6 +83,9 @@ body.recorder #root {
     color 0.16s ease,
     box-shadow 0.16s ease,
     transform 0.12s var(--rb-ease);
+}
+.rb[hidden] {
+  display: none;
 }
 .rb .ic {
   width: 18px;
@@ -149,21 +153,8 @@ body.recorder #root {
 .rb.off .source-slash {
   transform: rotate(-45deg) scaleX(1);
 }
-.rb.pick.mic .source-slash {
-  left: 18px;
-}
 .rb .ic {
   transition: color 0.18s ease;
-}
-.rb.off .rb-level {
-  opacity: 0.35;
-}
-.rb.off .rb-level i {
-  transform: scaleY(0.18) !important;
-  background: var(--line2);
-}
-.rb-level {
-  transition: opacity 0.2s ease;
 }
 /* Practice mode's Coach button: a ring and a dot when a tip has arrived. */
 .rb.coach.fresh {
@@ -344,27 +335,29 @@ body.recorder #root {
   background: var(--soft);
 }
 
-/* The microphone's level: four bars that follow the voice (level.js). */
-.rb-level {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 13px;
-  margin-left: 1px;
+/* The microphone's level, inside its button: a soft fill that rises with the voice (level.js
+   sets --level). */
+.rb.mic {
+  overflow: hidden;
 }
-.rb-level i {
-  width: 3px;
-  height: 100%;
-  border-radius: 2px;
-  background: var(--line2);
-  transform: scaleY(0.18);
+.rb-fill {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--ok) 34%, transparent);
+  transform: scaleY(var(--level, 0));
   transform-origin: bottom;
-  transition:
-    transform 0.07s linear,
-    background 0.2s ease;
+  transition: transform 0.08s linear;
+  pointer-events: none;
 }
-.rb-level.live i {
-  background: var(--ok);
+.rb.mic.off .rb-fill {
+  transform: scaleY(0);
+}
+.rb.mic > .ic,
+.rb.mic > .source-slash {
+  z-index: 1;
+}
+.rb.mic > .ic {
+  position: relative;
 }
 
 /* ---- around the bar ---- */
@@ -605,7 +598,6 @@ body.recorder #root {
   color: var(--soft);
   font-size: var(--t-label);
 }
-.rbp-list-enter,
 .rbp-screens.enter,
 .rbp-windows.enter {
   animation: rb-fade 0.22s var(--rb-ease) both;
@@ -700,8 +692,7 @@ body.recorder #root {
   .rb > .ic + .ic,
   .rb .source-slash,
   .rb .ic,
-  .rb-level,
-  .rb-level i {
+  .rb-fill {
     transition: none;
   }
   .arriving .rbar.floating,

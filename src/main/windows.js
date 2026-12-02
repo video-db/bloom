@@ -20,6 +20,7 @@ function createWindows({
 }) {
   let panel, mainWindow, onboarding;
   let bar, outline; // the recorder bar, and the outline round the display it will record
+  let barLoading = false; // the bar's page is not ready to be shown yet
   // The bar's window never changes size: resizing a see-through window makes macOS draw the old
   // frame at the new place for a moment, which shows as flicker (found in Call.md). The capsule
   // sits in the middle with room for its chooser above or below; where the window draws nothing,
@@ -192,8 +193,8 @@ function createWindows({
   }
 
   // ---- recorder bar: what opens when the person opens Record.md --------------------------
-  // It floats at the foot of the display that will be recorded, with that display outlined.
-  // It is hidden from capture where macOS allows, and goes as a recording starts.
+  // It floats at the foot of the display that will be recorded, with that display outlined,
+  // and stays through the recording as its controls (ADR 0015).
   // Kept out of recordings and screenshots unless Settings says to show the controls in them
   // (checked on macOS 26.5: ScreenCaptureKit leaves such a window out of a display capture).
   const hiddenFromCapture = () => !prefs.all().controlsInRecording;
@@ -286,16 +287,17 @@ function createWindows({
   // Dragged from the page: { dx, dy } from where the drag began, then { end }.
   let dragFrom = null;
   function dragBar({ dx, dy, end }) {
-    if (!barShowing()) return;
     if (end) {
+      if (dragFrom && barShowing()) prefs.set('barAt', capsuleCentre());
       dragFrom = null;
-      prefs.set('barAt', capsuleCentre());
       return;
     }
+    if (!barShowing()) return;
     if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
     dragFrom ||= capsuleCentre();
     const to = { x: dragFrom.x + dx, y: dragFrom.y + dy };
-    moveBar(onDisplay(to, screen.getDisplayNearestPoint(to).workArea));
+    const point = { x: whole(to.x), y: whole(to.y) };
+    moveBar(onDisplay(to, screen.getDisplayNearestPoint(point).workArea));
   }
   // The outline shows while the bar does, between recordings, when a display (not a window)
   // will be recorded.
@@ -306,8 +308,13 @@ function createWindows({
       if (alive(outline) && outline.isVisible()) outline.hide();
       return;
     }
-    const display = barDisplay(state);
-    if (!display) return;
+    // Only round the display that is known to be the one recorded, never a guess.
+    const recorded = String(state.sources.screen || '').split(':')[1];
+    const display = screen.getAllDisplays().find((d) => String(d.id) === recorded);
+    if (!display) {
+      if (alive(outline) && outline.isVisible()) outline.hide();
+      return;
+    }
     if (!alive(outline)) createOutline();
     const area = display.workArea;
     const now = outline.getBounds();
@@ -343,14 +350,27 @@ function createWindows({
     }
     if (!alive(bar)) {
       createBar();
-      bar.once('ready-to-show', showBar);
+      barLoading = true;
+      bar.once('ready-to-show', () => {
+        barLoading = false;
+        showBar();
+      });
       return;
     }
+    if (barLoading) return; // asked again before its page was ready: the first call shows it
     hidePanel();
-    if (!state.sample && between(state)) engine.command('refreshSources');
+    if (between(state)) {
+      // Fresh sources each time it opens; the open windows too, so one can be chosen.
+      if (!state.sample) engine.command('refreshSources');
+      engine.command('refreshWindows');
+    }
     placeBar();
     const arriving = !bar.isVisible();
-    reveal(bar);
+    // While recording the bar never takes the keyboard from the app being recorded.
+    const live = recording(state);
+    bar.setFocusable(!live);
+    if (live) bar.showInactive();
+    else reveal(bar);
     syncOutline(state);
     if (arriving) bar.webContents.send('bloom:view', 'bar-shown');
   }
@@ -361,6 +381,7 @@ function createWindows({
   }
 
   function hideBar() {
+    dragFrom = null;
     if (alive(outline) && outline.isVisible()) outline.hide();
     if (!barShowing()) return;
     bar.webContents.send('bloom:view', 'bar-hidden');
@@ -375,17 +396,28 @@ function createWindows({
 
   // The bar stays through a recording, as its controls, and goes once the recording stops. A
   // recording started another way (the shortcut, the panel) brings it up; the outline goes.
-  engine.onState((state) => {
+  // Settings ▸ "Show controls on screen while recording" off: no bar while recording.
+  function syncBar(state = engine.getState()) {
     if (recording(state)) {
+      if (!prefs.all().floatingControl) return hideBar();
       // Not for setup's own test recording: setup is on screen and keeps the person there.
-      if (prefs.all().floatingControl && ready(state) && !barShowing()) showBar();
-      else if (barShowing()) syncOutline(state);
-      return;
+      if (!barShowing()) {
+        if (ready(state)) showBar();
+        return;
+      }
+      // It gives the keyboard back to the app being recorded.
+      if (bar.isFocusable()) {
+        bar.setFocusable(false);
+        bar.blur();
+      }
+      return syncOutline(state);
     }
     if (!barShowing()) return;
     if (!between(state)) return hideBar();
+    if (!bar.isFocusable()) bar.setFocusable(true);
     syncOutline(state);
-  });
+  }
+  engine.onState(syncBar);
 
   // Settings changed whether the controls may be in the recording.
   function applyProtection() {
@@ -533,6 +565,7 @@ function createWindows({
     showBar,
     hideBar,
     applyProtection,
+    syncBar,
     // Where the bar is, for what floats beside it (Practice mode's tips); null when hidden.
     barBounds: () => {
       if (!barShowing()) return null;

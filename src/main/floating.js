@@ -1,9 +1,8 @@
 // The windows that float over the person's work (ADR 0005), besides the recorder bar: Practice
 // mode's tip card above the bar, and the camera picture. Neither takes focus from the app being
 // recorded and both stay above other windows. The recording controls are the recorder bar's
-// (windows.js). The tip card is kept out of the recording and of screenshots unless Settings
-// says to show the controls (as Call.md does); the camera picture is meant to be seen, so on a
-// display recording it is part of it.
+// (windows.js). The tip card is always kept out of the recording and of screenshots; the camera
+// picture is meant to be seen, so on a display recording it is part of it.
 const { cameraDisplay, placeOn, whole } = require('./float-placement');
 
 const COACH = { width: 316, height: 230 }; // the tip card's window; its content is centred in it
@@ -24,10 +23,6 @@ function createFloating({
   let asking = false; // macOS is being asked for the camera
   let latest = null; // the newest state, for when that answer comes back
   const alive = (window) => !!window && !window.isDestroyed();
-  // Checked on this Mac (macOS 26.5, 3 Dec 2026): ScreenCaptureKit leaves a protected window
-  // out of a display capture built as the recorder builds it. Settings can put it back in.
-  const hidden = () => !prefs.all().controlsInRecording;
-
   // The tip card goes with the bar: same window rules, above it on the same display.
   function createCoach() {
     coach = surface('coach', {
@@ -48,7 +43,8 @@ function createFloating({
       visibleOnFullScreen: true,
       skipTransformProcessType: true,
     });
-    coach.setContentProtection(hidden());
+    // Always kept out of recordings: it says "only you see this".
+    coach.setContentProtection(true);
     // Something to read, not to press: clicks go to the app beneath it.
     coach.setIgnoreMouseEvents(true);
   }
@@ -183,10 +179,6 @@ function createFloating({
       }
       this.sync(state);
     },
-    // Settings changed whether the controls may be in the recording.
-    applyProtection() {
-      if (alive(coach)) coach.setContentProtection(hidden());
-    },
     // The camera picture follows the pointer while it is dragged, then remembers its place.
     dragCamera(dx, dy) {
       if (!alive(camera) || !Number.isFinite(dx) || !Number.isFinite(dy))
@@ -218,11 +210,9 @@ function createFloating({
       this.dropCamera();
       return true;
     },
-    // The tip card has the control role: it may read state and send the commands its few
-    // actions need (ipc.js CONTROL_COMMANDS).
     roleOf: (window) =>
       alive(coach) && window === coach
-        ? 'control'
+        ? 'coach'
         : alive(camera) && window === camera
           ? 'camera'
           : null,
@@ -236,7 +226,6 @@ function createFloating({
           channel === 'bloom:state' ? this.cameraState() : payload,
         );
     },
-    coachShowing: () => alive(coach) && coach.isVisible(),
     cameraShowing: () => alive(camera) && camera.isVisible(),
     dispose() {
       for (const window of [coach, camera])

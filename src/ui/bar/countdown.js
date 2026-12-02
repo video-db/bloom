@@ -1,16 +1,19 @@
-// Record counts in on its own button, 3, 2, 1, then chimes and starts, as Loom does. Pressing
-// it again, or Esc, during the count stops it. Once the count is done the button says
-// "Starting…" until the recording begins, so it never flashes back to Record.
+// Record counts in on its own button: 3, 2, 1, a short chime, then the recording starts.
+// Pressing it again, or Esc, stops it at any point before the start is sent. After that the
+// button says "Starting…" until the recording begins, so it never flashes back to Record.
 export const STARTING = -1;
 let count = 0; // 3, 2, 1, then STARTING, then 0 again
 let timer = 0;
+let sent = false; // the start has gone to the recorder: too late to cancel
 
 export const counting = () => count;
 
-// onTick: redraw. onDone: start the recording.
-export function countIn(onTick, onDone) {
+// onTick: redraw. chime: play the chime, returning how long it sounds (0 for none).
+// start: begin the recording.
+export function countIn(onTick, { chime, start }) {
   if (count) return;
   count = 3;
+  sent = false;
   onTick();
   timer = setInterval(() => {
     count -= 1;
@@ -18,15 +21,19 @@ export function countIn(onTick, onDone) {
     clearInterval(timer);
     count = STARTING;
     onTick();
-    onDone();
-    // A start that is refused never changes the phase: the button comes back.
-    timer = setTimeout(() => endCount(onTick), 3000);
+    // The chime ends before the recording begins, so it is not in the recording.
+    timer = setTimeout(() => {
+      sent = true;
+      start();
+      // A start that is refused never changes the phase: the button comes back.
+      timer = setTimeout(() => endCount(onTick), 3000);
+    }, chime());
   }, 800);
 }
 
-// Stops a count that is still counting. False when there was none, or it had already started.
+// Stops the count. False when there is none, or the start has already been sent.
 export function cancelCount(onTick) {
-  if (count <= 0) return false;
+  if (!count || sent) return false;
   endCount(onTick);
   return true;
 }

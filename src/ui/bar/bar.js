@@ -9,7 +9,7 @@ import { icon } from '../shared/icons.js';
 import { chooser } from '../panel/sources.js';
 import { previews } from './previews.js';
 import { canStart } from '../panel/tray-states.js';
-import { micName, levelBars } from './level.js';
+import { micName } from './level.js';
 import { counting, STARTING } from './countdown.js';
 
 const chosenWindow = (s) =>
@@ -43,7 +43,7 @@ function mic(s) {
   const on = !!s.sources.mic;
   const name = micName() || 'Microphone';
   return /* HTML */ `<button
-    class="rb pick mic ${on ? 'on' : 'off'}"
+    class="rb icon mic ${on ? 'on' : 'off'}"
     data-command="setSource"
     data-key="mic"
     data-value="${!on}"
@@ -52,7 +52,9 @@ function mic(s) {
     aria-label="Microphone: ${on ? 'On' : 'Off'}"
     title="${esc(name)}: ${on ? 'On' : 'Off'}"
   >
-    ${icon('microphone')}<span class="source-slash"></span>${levelBars()}
+    <span class="rb-fill" aria-hidden="true"></span>${icon('microphone')}<span
+      class="source-slash"
+    ></span>
   </button>`;
 }
 
@@ -164,8 +166,7 @@ const MARK = `<span class="rb-mark" aria-hidden="true"><svg viewBox="150 126 284
 
 // The one strong button: Record, its count-in, then Stop with the running time.
 function go(s, ready) {
-  const live = ['starting', 'recording', 'paused'].includes(s.phase);
-  if (live)
+  if (['recording', 'paused'].includes(s.phase))
     return /* HTML */ `<button
       class="rb-go stop ${s.phase === 'paused' ? 'paused' : ''}"
       data-command="stop"
@@ -177,7 +178,8 @@ function go(s, ready) {
       >
     </button>`;
   const n = counting();
-  if (n === STARTING)
+  // The count is done, or the recorder is opening: nothing to press until it records.
+  if (n === STARTING || s.phase === 'starting')
     return '<button class="rb-go counting" disabled aria-label="Starting"><span>Starting…</span></button>';
   return /* HTML */ `<button
     class="rb-go ${n ? 'counting' : ''}"
@@ -267,10 +269,11 @@ function liveWell(s) {
 // capsule around it is where it is dragged), a live microphone level and Record.
 // below: the chooser opens under the bar, when there is no room above it.
 export function recorderBar(s, { below = false } = {}) {
-  const live = ['starting', 'recording', 'paused'].includes(s.phase);
-  const blocked = live ? '' : blocker(s);
+  const live = ['recording', 'paused'].includes(s.phase);
+  const starting = s.phase === 'starting' || counting() === STARTING;
+  const blocked = live || starting ? '' : blocker(s);
   const ready = canStart(s) && !blocked;
-  const open = !live && chooser.current() === 'display';
+  const open = !live && !starting && chooser.current() === 'display';
   const notes = problems(s);
   // Only something that stops a start is said above the bar.
   const tip = blocked
@@ -281,11 +284,19 @@ export function recorderBar(s, { below = false } = {}) {
     role="toolbar"
     aria-label="${live ? 'Recording' : 'New recording'}"
   >
-    ${
-      live
-        ? ''
-        : `<button class="rb icon quiet" data-bar="close" aria-label="Close" title="Close (Esc)">${icon('close')}</button>`
-    }<span class="rb-well" role="group" aria-label="${live ? 'Recording controls' : 'What to record'}"
+    <button
+      class="rb icon quiet"
+      data-bar="close"
+      aria-label="Close"
+      title="Close (Esc)"
+      ${live || starting ? 'hidden' : ''}
+    >
+      ${icon('close')}</button
+    ><span
+      class="rb-well"
+      role="group"
+      aria-label="${live ? 'Recording controls' : 'What to record'}"
+      ${starting ? 'inert' : ''}
       >${
         live
           ? liveWell(s)
@@ -299,14 +310,14 @@ export function recorderBar(s, { below = false } = {}) {
       }</span
     >${go(s, ready)}
   </div>`;
-  const pop = open ? chooserPop(s) : '';
-  // The bar is in the middle of its window; what opens beside it is above or below.
+  // What shows beside the bar: anything that needs saying, and the chooser.
+  const beside = `${notes ? `<div class="rb-notes">${notes}</div>` : ''}${open ? chooserPop(s) : ''}${tip}`;
+  // The bar is in the middle of its window; what shows beside it is above, or below when
+  // the bar is near the top of the screen.
   return /* HTML */ `<section class="rb-stack" aria-label="Record.md">
-    <div class="rb-above">
-      ${notes ? `<div class="rb-notes">${notes}</div>` : ''}${below ? '' : pop}${tip}
-    </div>
+    <div class="rb-above">${below ? '' : beside}</div>
     ${bar}
-    <div class="rb-below">${below ? pop : ''}</div>
+    <div class="rb-below">${below ? beside : ''}</div>
   </section>`;
 }
 

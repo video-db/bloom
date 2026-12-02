@@ -85,7 +85,8 @@ function blocker(s) {
   return '';
 }
 
-// The bar on the desktop: a close button, the sources, a live microphone level and Start.
+// The bar on the desktop: a capsule with close, the sources in a section of their own (the
+// capsule around it is where it is dragged), a live microphone level and Record.
 export function recorderBar(s) {
   const blocked = blocker(s);
   const ready = canStart(s) && !blocked;
@@ -100,16 +101,17 @@ export function recorderBar(s) {
     role="toolbar"
     aria-label="New recording"
   >
-    <span class="rb-grip" title="Drag to move" aria-hidden="true"></span
-    ><button class="rb icon quiet" data-bar="close" aria-label="Close" title="Close (Esc)">
+    <button class="rb icon quiet" data-bar="close" aria-label="Close" title="Close (Esc)">
       ${icon('close')}</button
-    ><span class="rb-sep"></span>${pick(s)}${mic(s)}${toggle({
-      key: 'camera',
-      glyph: 'camera',
-      label: 'Camera',
-      on: !!s.sources.camera,
-      command: 'setCamera',
-    })}<button class="rb-go" data-bar="start" title="Start recording (${keys.record})" ${ready ? '' : 'disabled'}>
+    ><span class="rb-well" role="group" aria-label="What to record"
+      >${pick(s)}${mic(s)}${toggle({
+        key: 'camera',
+        glyph: 'camera',
+        label: 'Camera',
+        on: !!s.sources.camera,
+        command: 'setCamera',
+      })}</span
+    ><button class="rb-go" data-bar="start" title="Start recording (${keys.record})" ${ready ? '' : 'disabled'}>
       <span class="rb-dot"></span><span>Record</span>
     </button>
   </div>`;

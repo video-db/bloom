@@ -98,13 +98,15 @@ fs.mkdirSync(evidence, { recursive: true });
     await wait(150);
 
     // Only the display, the microphone and the camera, with close and Start.
-    const controls = await bar.locator('.rbar > button').evaluateAll((list) =>
+    const controls = await bar.locator('.rbar button').evaluateAll((list) =>
       list.map((b) => (b.getAttribute('aria-label') || b.textContent).trim().split(/[.:]/)[0]),
     );
     assert.equal(controls.length, 5, controls.join(', '));
     assert.equal(controls[0], 'Close');
     assert.match(controls[1], /^Recording /);
     assert.deepEqual(controls.slice(2), ['Microphone', 'Camera', 'Record']);
+    // The sources sit together in their own section; the capsule round it is what is dragged.
+    assert.equal(await bar.locator('.rb-well button').count(), 3);
     await bar.getByRole('button', { name: 'Record', exact: true }).hover();
     await wait(700);
     await shot(bar, '2-start-hover');

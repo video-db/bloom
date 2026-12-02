@@ -157,7 +157,7 @@
   padding: 18px 8px 5px;
   background: linear-gradient(transparent, rgba(0, 0, 0, 0.62));
   color: #fff;
-  font: 500 var(--t-caption) / 1 var(--mono);
+  font: var(--w-medium) var(--t-caption) / 1 var(--mono);
   transition: opacity 0.15s;
 }
 /* While it plays the bar steps aside until the pointer or the keyboard comes back. */
@@ -295,7 +295,7 @@
   text-overflow: ellipsis;
 }
 .tl-chapter b {
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 .tl-chapter:hover,
 .tl-chapter.now {
@@ -326,7 +326,7 @@
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 78%, #000);
 }
 .version b {
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 .version .chip {
   font-size: var(--t-caption);
@@ -479,7 +479,7 @@
   place-items: center;
   padding: 0 8%;
   color: #fff;
-  font-weight: 600;
+  font-weight: var(--w-strong);
   font-size: clamp(14px, 2.2vw, 26px);
   letter-spacing: -0.01em;
   text-align: center;
@@ -588,7 +588,7 @@
   border-bottom: 2px solid transparent;
   background: none;
   color: var(--mid);
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 .tab:hover {
   color: var(--ink);
@@ -645,7 +645,7 @@
 }
 .feedback-score b {
   font-size: var(--t-read);
-  font-weight: 600;
+  font-weight: var(--w-strong);
 }
 .feedback-score small {
   overflow: hidden;
@@ -734,7 +734,7 @@
 }
 .feedback-totals b {
   font-size: var(--t-read);
-  font-weight: 600;
+  font-weight: var(--w-strong);
 }
 .feedback-totals small {
   color: var(--soft);
@@ -851,7 +851,7 @@
   flex: 1;
 }
 .cut-card b {
-  font-weight: 550;
+  font-weight: calc((var(--w-medium) + var(--w-strong)) / 2);
 }
 /* Editing: no header row above, so the video takes the height that is left. */
 .watch.make {
@@ -891,7 +891,7 @@
   padding: 0.15em 0.5em;
   border-radius: 0.2em;
   background: rgba(0, 0, 0, 0.75);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   text-shadow: none;
 }
 .cap.karaoke .w,
@@ -1038,7 +1038,7 @@
   background: #ffb35c;
   color: #1a1a1a;
   font-size: var(--t-caption);
-  font-weight: 600;
+  font-weight: var(--w-strong);
 }
 .hide-box {
   position: absolute;
@@ -1095,7 +1095,7 @@
 }
 .make-length b {
   font-size: var(--t-page);
-  font-weight: 600;
+  font-weight: var(--w-strong);
   letter-spacing: -0.02em;
 }
 /* Where to start: two tiles, the name over what it is for. */
@@ -1121,7 +1121,7 @@
 }
 .recipe b {
   font-size: var(--t-body);
-  font-weight: 600;
+  font-weight: var(--w-strong);
   color: var(--ink);
 }
 .recipe span {
@@ -1183,7 +1183,7 @@
 }
 .sec-title b {
   font-size: var(--t-body);
-  font-weight: 600;
+  font-weight: var(--w-strong);
 }
 .sec-title .caption {
   overflow: hidden;
@@ -1212,7 +1212,7 @@
 }
 .make-set-name {
   font-size: var(--t-label);
-  font-weight: 600;
+  font-weight: var(--w-strong);
   color: var(--mid);
 }
 .make-set-detail {
@@ -1247,7 +1247,7 @@
 }
 .opt-name {
   font-size: var(--t-body);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   color: var(--ink);
 }
 .opt-row:disabled .opt-name {
@@ -1303,7 +1303,7 @@
 .seg-full button.on {
   background: var(--paper);
   color: var(--ink);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   box-shadow: 0 1px 2px rgba(20, 20, 30, 0.1);
 }
 .seg-full button:focus-visible {
@@ -1358,7 +1358,7 @@
   display: grid;
   padding: 6px 9px 7px;
   font-size: var(--t-label);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   color: var(--ink);
 }
 .cap-style .cap.pop {
@@ -1396,7 +1396,7 @@
   background: none;
   color: #fff;
   font-size: var(--t-label);
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 .focus-tools button:hover {
   background: rgba(255, 255, 255, 0.12);
@@ -1454,7 +1454,7 @@
   background: #ffb35c;
   color: #1a1a1a;
   font-size: var(--t-caption);
-  font-weight: 600;
+  font-weight: var(--w-strong);
   white-space: nowrap;
 }
 .zoom-frame .crop-handle {
@@ -1529,7 +1529,7 @@
 }
 .focus-steps em {
   font-style: normal;
-  font-weight: 600;
+  font-weight: var(--w-strong);
 }
 .focus-list {
   display: grid;
@@ -1552,7 +1552,7 @@
 }
 .frow b {
   font-size: var(--t-body);
-  font-weight: 600;
+  font-weight: var(--w-strong);
   color: var(--ink);
 }
 .frow:hover,
@@ -1715,7 +1715,7 @@
 }
 .lane i.take.new b {
   font-size: 10.5px;
-  font-weight: 600;
+  font-weight: var(--w-strong);
   font-style: normal;
   color: #fff;
 }
@@ -1743,7 +1743,7 @@
   border-radius: 8px;
   background: none;
   font-size: var(--t-body);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   color: var(--mid);
 }
 .mode-tabs button.on {
@@ -1764,7 +1764,7 @@
 }
 .mode-tabs kbd {
   margin: 0 6px 0 4px;
-  font: 500 10.5px var(--font);
+  font: var(--w-medium) 10.5px var(--font);
   color: var(--soft);
 }
 .agent-thread {
@@ -1818,7 +1818,7 @@
 .agent-hello b {
   display: block;
   font-size: var(--t-read);
-  font-weight: 600;
+  font-weight: var(--w-strong);
 }
 .agent-empty p {
   margin: 0;
@@ -1829,7 +1829,7 @@
 .agent-empty .label {
   margin-top: 4px;
   font-size: var(--t-label);
-  font-weight: 600;
+  font-weight: var(--w-strong);
   color: var(--mid);
 }
 .prompt-list {
@@ -1877,7 +1877,7 @@
 }
 .chg-text b {
   font-size: var(--t-body);
-  font-weight: 600;
+  font-weight: var(--w-strong);
 }
 .chg-text .caption {
   overflow: hidden;
@@ -1960,7 +1960,7 @@
   border-radius: 6px;
   background: var(--fill);
   font-size: var(--t-caption);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   color: var(--mid);
 }
 .ctx svg {
@@ -1999,7 +1999,7 @@
   border-radius: 8px;
   background: none;
   font-size: var(--t-label);
-  font-weight: 600;
+  font-weight: var(--w-strong);
   color: var(--ink);
 }
 .agent-pick .amark {
@@ -2054,7 +2054,7 @@
 }
 .make-foot.slim .len b {
   font-size: var(--t-read);
-  font-weight: 600;
+  font-weight: var(--w-strong);
 }
 .make-foot.slim .make-go {
   height: 34px;
@@ -2116,7 +2116,7 @@
 }
 .plan-head b {
   font-size: var(--t-read);
-  font-weight: 600;
+  font-weight: var(--w-strong);
 }
 .plan-sum {
   margin: 0;
@@ -2130,7 +2130,7 @@
 }
 .pgroup .label {
   font-size: var(--t-caption);
-  font-weight: 600;
+  font-weight: var(--w-strong);
   color: var(--soft);
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -2150,7 +2150,7 @@
   gap: 5px;
   margin-top: 3px;
   font-size: var(--t-caption);
-  font-weight: 600;
+  font-weight: var(--w-strong);
   color: var(--warn);
 }
 .prow .check::before {
@@ -2191,7 +2191,7 @@
   border-color: transparent;
   background: var(--ink);
   color: var(--on);
-  font-weight: 600;
+  font-weight: var(--w-strong);
 }
 .plan-cost {
   text-align: right;

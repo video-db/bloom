@@ -21,6 +21,7 @@ body {
 }
 body {
   font: var(--t-body)/1.5 var(--font);
+  font-weight: var(--w-text);
   letter-spacing: -0.006em;
   color: var(--ink);
   background: var(--page);
@@ -37,7 +38,7 @@ input {
 }
 b,
 strong {
-  font-weight: 600;
+  font-weight: var(--w-strong);
 }
 .soft {
   color: var(--soft);
@@ -58,7 +59,7 @@ strong {
   border-radius: 8px;
   height: var(--control-height);
   padding: 0 12px;
-  font-weight: 500;
+  font-weight: var(--w-medium);
   font-size: var(--t-body);
   white-space: nowrap;
   display: inline-flex;
@@ -111,16 +112,16 @@ strong {
   border-color: var(--okline);
   background: var(--okbg);
   color: var(--ok);
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 .chip.warn {
   border-color: var(--warnline);
   background: var(--warnbg);
   color: var(--warn);
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 .ts {
-  font: 500 var(--t-caption)/1 var(--mono);
+  font: var(--w-medium) var(--t-caption)/1 var(--mono);
   color: var(--ev);
   background: var(--evbg);
   border-radius: 5px;
@@ -164,7 +165,7 @@ strong {
   border-radius: 6px;
   padding: 4px 11px;
   font-size: var(--t-label);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   color: var(--mid);
 }
 .seg button.on {
@@ -181,11 +182,11 @@ strong {
 }
 .label {
   font-size: var(--t-label);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   color: var(--soft);
 }
 kbd {
-  font: 500 var(--t-caption)/1 var(--mono);
+  font: var(--w-medium) var(--t-caption)/1 var(--mono);
   border: 1px solid var(--line);
   border-radius: 5px;
   padding: 2px 5px;
@@ -311,7 +312,7 @@ select {
   gap: 8px;
   border: 0;
   color: #fff;
-  font-weight: 600;
+  font-weight: var(--w-strong);
   letter-spacing: -0.01em;
   opacity: 1;
   background: linear-gradient(180deg, #d84006, #c93700);
@@ -415,7 +416,7 @@ select {
   border-radius: 50%;
   background: var(--fill);
   color: var(--soft);
-  font: 600 var(--t-caption) / 1 var(--font);
+  font: var(--w-strong) var(--t-caption) / 1 var(--font);
 }
 .check-mark .ic {
   width: 12px;

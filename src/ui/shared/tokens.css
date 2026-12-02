@@ -10,6 +10,10 @@
   --t-hero: 26px; /* setup only */
   --font:
     'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Weights: text, medium, strong. Windows and Linux set them heavier (platform.css). */
+  --w-text: 400;
+  --w-medium: 500;
+  --w-strong: 600;
   --mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --page: #f6f6f8; /* app background */
   --paper: #fff; /* surface */

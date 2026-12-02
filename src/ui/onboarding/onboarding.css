@@ -27,7 +27,7 @@
 }
 .setup-header .brandname {
   font-size: var(--t-read);
-  font-weight: 600;
+  font-weight: var(--w-strong);
 }
 .setup-progress {
   display: flex;
@@ -62,7 +62,7 @@
 .setup h1 {
   margin: 0 0 8px;
   font-size: var(--t-hero);
-  font-weight: 600;
+  font-weight: var(--w-strong);
   line-height: 1.2;
   letter-spacing: -0.035em;
 }
@@ -86,7 +86,7 @@
   background: var(--setup-action);
   border-color: transparent;
   color: #fff;
-  font-weight: 600;
+  font-weight: var(--w-strong);
 }
 .setup .btn.pri:hover {
   background: color-mix(in srgb, var(--brand) 70%, #000);
@@ -119,7 +119,7 @@
   padding: 0;
   background: none;
   font-size: var(--t-label);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   color: var(--ev);
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -150,7 +150,7 @@
 }
 .setup-form label {
   font-size: var(--t-label);
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 .setup-field {
   position: relative;
@@ -182,7 +182,7 @@
   border-radius: 7px;
   background: var(--sub);
   font-size: var(--t-label);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   color: var(--mid);
 }
 .setup-paste:hover {
@@ -261,7 +261,7 @@
 .setup-row b {
   display: block;
   font-size: var(--t-body);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   white-space: nowrap;
 }
 .setup-row small {
@@ -320,7 +320,7 @@
   color: #fff;
   font-size: 8.5px; /* drawn on the thumbnail; outside the type scale */
   font-style: normal;
-  font-weight: 600;
+  font-weight: var(--w-strong);
 }
 .setup-preview[data-preview='mic'].live {
   display: inline-flex;
@@ -352,7 +352,7 @@
   border-radius: 9px;
   background: var(--fill);
   font-size: var(--t-label);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   color: var(--mid);
 }
 .setup-menubar-mark {
@@ -376,7 +376,7 @@
   margin: 0 0 18px;
   padding-right: 50px;
   font-size: var(--t-label);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   color: var(--ev);
 }
 .setup-line {

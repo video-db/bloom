@@ -13,13 +13,13 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-weight: 600;
+  font-weight: var(--w-strong);
   font-size: var(--t-body);
 }
 .ph.warn {
   background: var(--warnbg);
   color: var(--warn);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   border-bottom-color: var(--warnline);
 }
 .pb {
@@ -55,7 +55,7 @@
 }
 .link {
   color: var(--ev);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   background: none;
   border: 0;
   padding: 0;
@@ -75,7 +75,7 @@ body.panel {
   line-height: 20px;
 }
 .timer {
-  font: 600 var(--t-page)/1 var(--mono);
+  font: var(--w-strong) var(--t-page)/1 var(--mono);
   letter-spacing: -0.02em;
 }
 .rc {
@@ -121,7 +121,7 @@ body.panel {
 }
 .perm b {
   display: block;
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 .perm small {
   display: block;
@@ -252,7 +252,7 @@ button.capture-option:not(:disabled):hover {
   top: 0;
   border-radius: 4px;
   background: var(--paper);
-  font: 600 9px/13px var(--mono); /* drawn inside the icon; outside the type scale */
+  font: var(--w-strong) 9px/13px var(--mono); /* drawn inside the icon; outside the type scale */
   min-width: 12px;
   text-align: center;
 }
@@ -297,7 +297,7 @@ button.capture-option:not(:disabled):hover {
   box-shadow: 0 4px 0 -2px var(--line2);
 }
 .mini-desktop > span {
-  font: 500 var(--t-page) var(--mono);
+  font: var(--w-medium) var(--t-page) var(--mono);
   opacity: 0.65;
 }
 .mini-desktop > i {
@@ -319,7 +319,7 @@ button.capture-option:not(:disabled):hover {
 .display-tile b {
   display: block;
   font-size: var(--t-caption);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -360,7 +360,7 @@ button.capture-option:not(:disabled):hover {
   background: var(--evbg);
   color: var(--ev);
   font-size: var(--t-label);
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 /* A source with a choice: the icon turns it on or off, the arrow beside it opens the list. */
 .source {
@@ -452,14 +452,14 @@ button.capture-option:not(:disabled):hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 /* ---- tray panel while a session exists ---- */
 .tray-live {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 .tray-live .bl {
   width: 18px;
@@ -467,7 +467,7 @@ button.capture-option:not(:disabled):hover {
 }
 .tray-live .mid {
   font-size: var(--t-body);
-  font-weight: 400;
+  font-weight: var(--w-text);
 }
 .panel .pb p {
   margin: 0;
@@ -543,7 +543,7 @@ button.capture-option:not(:disabled):hover {
 .window-app {
   margin: 8px 2px 2px;
   font-size: var(--t-caption);
-  font-weight: 400;
+  font-weight: var(--w-text);
   color: var(--soft);
 }
 .window-app:first-child {
@@ -602,7 +602,7 @@ button.capture-option:not(:disabled):hover {
 }
 .source-what b {
   color: var(--ink);
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 
 /* ---- Practice mode: the switch and goal before a recording ---- */
@@ -622,7 +622,7 @@ button.capture-option:not(:disabled):hover {
 }
 .practice-row b {
   display: block;
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 .practice-row small {
   display: block;
@@ -654,7 +654,7 @@ button.capture-option:not(:disabled):hover {
 .practice-presets .chip.on {
   border-color: var(--ink);
   color: var(--ink);
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 
 /* ---- Practice mode: the live coach in the panel ---- */
@@ -668,7 +668,7 @@ button.capture-option:not(:disabled):hover {
 }
 .coach-goal b {
   color: var(--ink);
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 .coach-metrics {
   display: grid;
@@ -687,7 +687,7 @@ button.capture-option:not(:disabled):hover {
 }
 .coach-value {
   font-size: var(--t-page);
-  font-weight: 600;
+  font-weight: var(--w-strong);
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
@@ -698,7 +698,7 @@ button.capture-option:not(:disabled):hover {
   margin-left: 4px;
   color: var(--soft);
   font-size: var(--t-label);
-  font-weight: 400;
+  font-weight: var(--w-text);
   letter-spacing: 0;
 }
 .pace-bar {
@@ -751,7 +751,7 @@ button.capture-option:not(:disabled):hover {
   background: var(--recbg);
 }
 .coach-tip b {
-  font-weight: 600;
+  font-weight: var(--w-strong);
 }
 .coach-tip span {
   color: var(--mid);

@@ -51,7 +51,7 @@
   border: 0;
   background: none;
   color: inherit;
-  font-weight: 600;
+  font-weight: var(--w-strong);
   padding: 0;
   text-decoration: underline;
 }
@@ -78,7 +78,7 @@
   gap: 0.3em;
   padding: 4px 9px 10px;
   font-size: var(--t-body);
-  font-weight: 600;
+  font-weight: var(--w-strong);
 }
 .place {
   display: flex;
@@ -92,7 +92,7 @@
   background: none;
   color: var(--ink2);
   font-size: var(--t-body);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   text-align: left;
 }
 .place .ic {
@@ -116,7 +116,7 @@
 .place-count {
   margin-left: auto;
   font-size: var(--t-caption);
-  font-weight: 400;
+  font-weight: var(--w-text);
   color: var(--soft);
 }
 .sidebar-footer {
@@ -178,7 +178,7 @@
 .page-head h1 {
   margin: 0;
   font-size: var(--t-page);
-  font-weight: 600;
+  font-weight: var(--w-strong);
   letter-spacing: -0.025em;
   white-space: nowrap;
   overflow: hidden;
@@ -213,7 +213,7 @@
   justify-content: space-between;
   padding: 9px 13px;
   border-bottom: 1px solid var(--line);
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 .page-empty {
   padding: 28px 13px;
@@ -222,7 +222,7 @@
 }
 .page-empty b {
   color: var(--ink);
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 .page-empty p {
   margin: 4px 0 0;
@@ -351,7 +351,7 @@ dialog .field {
   background: var(--paper);
   box-shadow: 0 0 0 1px var(--line);
   color: var(--ink);
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 .balance {
   display: flex;
@@ -363,7 +363,7 @@ dialog .field {
 }
 .balance strong {
   color: var(--ink2);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   font-variant-numeric: tabular-nums;
 }
 .sidebar-foot-row {
@@ -413,7 +413,7 @@ dialog .field {
   min-width: 0;
   overflow: hidden;
   font-size: var(--t-body);
-  font-weight: 600;
+  font-weight: var(--w-strong);
   letter-spacing: -0.01em;
   white-space: nowrap;
   text-overflow: ellipsis;

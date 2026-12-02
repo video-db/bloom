@@ -62,7 +62,7 @@ body.control {
   transform: rotate(-45deg);
 }
 .float-time {
-  font: 500 var(--t-caption) / 1 var(--mono);
+  font: var(--w-medium) var(--t-caption) / 1 var(--mono);
   color: rgba(255, 255, 255, 0.86);
   user-select: none;
 }
@@ -121,7 +121,7 @@ body.coach #root {
   gap: 6px;
   color: var(--soft);
   font-size: var(--t-caption);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -133,7 +133,7 @@ body.coach #root {
 }
 .coach-text {
   font-size: var(--t-read);
-  font-weight: 600;
+  font-weight: var(--w-strong);
 }
 .coach-reason {
   color: var(--mid);

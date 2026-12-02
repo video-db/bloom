@@ -38,7 +38,7 @@
   text-overflow: ellipsis;
 }
 .tile b {
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 .tile small {
   font-size: var(--t-caption);

@@ -7,13 +7,13 @@
 }
 .set h1 {
   font-size: var(--t-page);
-  font-weight: 600;
+  font-weight: var(--w-strong);
   letter-spacing: -0.025em;
   margin: 0 0 4px;
 }
 .set h2 {
   font-size: var(--t-label);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   color: var(--soft);
   margin: 22px 0 8px;
 }
@@ -30,7 +30,7 @@
 }
 .srow b {
   display: block;
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 .srow small {
   display: block;

@@ -18,6 +18,7 @@ import { chosen, RECIPES } from './workspace/make.js';
 import { PRESETS } from './panel/practice.js';
 import { bindCropDrag } from './workspace/crop-drag.js';
 import { bindLaneDrag } from './workspace/lane-drag.js';
+import { bindMakeSplit } from './workspace/make-split.js';
 import { configOf, applyPlan, undoPlan } from './workspace/make-agent.js';
 import { working } from './workspace/versions.js';
 import {
@@ -44,6 +45,7 @@ export function bindActions(
     return (r?.take?.status === 'ready' ? r.take.duration : r?.duration) || 0;
   };
   bindCropDrag(root, { page, render, now: playhead, duration });
+  bindMakeSplit(root, { render });
   // Zooms, hidden parts and the person's own cuts are blocks on the lanes.
   const findSpan = (id) =>
     [...page.zooms, ...page.hides, ...page.manual].find((item) => item.id === id);

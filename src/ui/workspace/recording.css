@@ -377,7 +377,7 @@
 
 /* ---- Make: lanes under the timeline, choices beside the video ---- */
 .watch.make {
-  grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template-columns: minmax(0, 1fr) var(--make-w, 340px);
 }
 .tl-cut {
   position: absolute;
@@ -1063,7 +1063,7 @@
   margin: 0;
 }
 /* Not ready, or no transcript: the message alone. */
-.make-panel > :not(.make-choices):not(.make-foot) {
+.make-panel > :not(.make-choices):not(.make-foot):not(.make-divider) {
   margin: 16px 16px 0;
 }
 /* The cards scroll; the length and the button stay in view under them. Each card keeps
@@ -2333,4 +2333,41 @@ textarea.composer-input::placeholder {
   background: none;
   outline: 2px dashed var(--ev);
   outline-offset: -2px;
+}
+
+/* The divider between the video and the Make column (make-split.js). */
+.make-panel {
+  position: relative;
+}
+.make-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  z-index: 5;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.make-divider::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  background: transparent;
+  transition: background 0.12s;
+}
+.make-divider:hover::after,
+.make-divider:focus-visible::after,
+.resizing .make-divider::after {
+  background: var(--ev);
+}
+.make-divider:focus-visible {
+  outline: none;
+}
+body.resizing {
+  cursor: col-resize;
+  user-select: none;
 }

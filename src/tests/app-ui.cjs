@@ -487,6 +487,32 @@ fs.mkdirSync(evidence, { recursive: true });
     // and the lanes under the timeline show it.
     await main.getByRole('button', { name: 'Make', exact: true }).click();
     await main.locator('.make-panel .recipe.on').waitFor();
+    // The divider between the video and the column: dragged, it widens the column; Edit and
+    // Agent keep their own widths; double-click puts it back.
+    const panelWidth = () =>
+      main
+        .locator('.watch.make')
+        .evaluate((el) => parseInt(getComputedStyle(el).gridTemplateColumns.split(' ').pop(), 10));
+    await main.locator('[data-make-divider]').dblclick();
+    assert.equal(await panelWidth(), 340);
+    const bar = await main.locator('[data-make-divider]').boundingBox();
+    await main.mouse.move(bar.x + bar.width / 2, bar.y + 200);
+    await main.mouse.down();
+    await main.mouse.move(bar.x + bar.width / 2 - 100, bar.y + 200, { steps: 5 });
+    await main.mouse.up();
+    assert.ok(Math.abs((await panelWidth()) - 440) <= 2, `edit width ${await panelWidth()}`);
+    await main.locator('[data-make-divider]').hover();
+    await main.screenshot({ path: path.join(evidence, `${theme}-make-wide.png`) });
+    await main.getByRole('tab', { name: /Agent/ }).click();
+    await main.locator('[data-make-divider="agent"]').dblclick();
+    assert.equal(await panelWidth(), 340, 'the Agent keeps its own width');
+    await main.getByRole('tab', { name: 'Edit' }).click();
+    assert.ok(Math.abs((await panelWidth()) - 440) <= 2);
+    await main.locator('[data-make-divider]').focus();
+    await main.keyboard.press('ArrowRight');
+    assert.ok(Math.abs((await panelWidth()) - 420) <= 2, 'the arrow keys move it too');
+    await main.locator('[data-make-divider]').dblclick();
+    assert.equal(await panelWidth(), 340);
     // Editing has the window: the header is in the title bar, the sidebar is icons.
     assert.equal(await main.locator('.sidebar.folded').count(), 1);
     assert.equal(await main.locator('.sidebar.folded .collections').count(), 0);

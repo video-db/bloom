@@ -15,6 +15,7 @@ import {
 import { focusChoices, focusSummary, focusLanes } from './make-focus.js';
 import { toggle, seg, actions } from './make-controls.js';
 import { agentPanel, makeTabs, proposed, proposedBlocks } from './make-agent.js';
+import { divider } from './make-split.js';
 
 // How long each title shows; the engine's editing.js and make.js agree.
 const TITLE_SECONDS = 2.5; // over the first seconds
@@ -414,10 +415,10 @@ export function makePanel(r, page, signedIn) {
       .join(' · ') || 'Off';
   if (page.panel === 'agent')
     return /* HTML */ `<aside class="make-panel agent-mode" aria-label="Ask VideoDB">
-      ${agentPanel(r, page, { length, from: r.duration, playheadText: 'At the playhead' })}
+      ${divider('agent')}${agentPanel(r, page, { length, from: r.duration, playheadText: 'At the playhead' })}
     </aside>`;
   return /* HTML */ `<aside class="make-panel" aria-label="Make a video">
-    ${makeTabs(r, page)}
+    ${divider('edit')}${makeTabs(r, page)}
     <div class="make-choices" data-scroll="make">
       ${recipes(page)}
       ${section(

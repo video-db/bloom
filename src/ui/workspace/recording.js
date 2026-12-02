@@ -13,6 +13,7 @@ import { playingRow, playingVersion, timed, working } from './versions.js';
 import { lanes, makePanel, cutsFor, chosen, titlePreview } from './make.js';
 import { playerLook, captionPreview, cropEditor } from './make-look.js';
 import { focusOverlay, focusTools } from './make-focus.js';
+import { widthFor } from './make-split.js';
 import { feedback, checkMoments } from './feedback.js';
 
 // What can be done with a recording, as tabs. Adding one is an entry here and its view;
@@ -207,7 +208,10 @@ function make(original, page, signedIn) {
   const r = working(original);
   return /* HTML */ `<section class="page recording">
       ${notices(r)}
-      <div class="watch make">
+      <div
+        class="watch make"
+        style="--make-w:${widthFor(page.panel === 'agent' ? 'agent' : 'edit')}px"
+      >
         <div class="watch-stage">
           <div class="watch-video">
             ${player(

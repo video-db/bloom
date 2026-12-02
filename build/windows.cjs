@@ -51,6 +51,7 @@ async function build() {
       shortcutName: 'Record.md',
       // The person's recordings and sign-in stay unless they remove them.
       deleteAppDataOnUninstall: false,
+      include: 'build/windows-uninstall.nsh', // removes the Open at login entry on uninstall
       artifactName: name,
     };
     fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify(pkg, null, 2));

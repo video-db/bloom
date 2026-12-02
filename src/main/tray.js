@@ -1,7 +1,6 @@
 // The tray icon is the status light: its image, animation and title follow the capture phase.
 const path = require('node:path');
 const { Tray, nativeImage } = require('electron');
-const { clock } = require('./clock');
 
 function createTray({ assets }) {
   const img = (file) =>
@@ -55,8 +54,8 @@ function createTray({ assets }) {
     const title =
       {
         starting: ' Starting',
-        recording: ` ${clock(state.elapsed)}${state.ask ? '  Stop?' : ''}`,
-        paused: ` ${clock(state.elapsed)}`,
+        // The icon alone while recording: the time is on the recording control.
+        recording: state.ask ? ' Stop?' : '',
         saving: ' Processing',
       }[state.phase] || '';
     tray.setTitle(title, { fontType: 'monospacedDigit' });

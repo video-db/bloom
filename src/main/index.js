@@ -240,7 +240,7 @@ function start() {
   // every permission to every page: the camera to the camera picture, the microphone to
   // setup's voice check, full screen to the player, and copying where there is a Copy.
   const MAY = {
-    media: ['camera', 'onboarding'],
+    media: ['camera', 'onboarding', 'bar'], // the bar shows the microphone's level
     fullscreen: ['main'],
     'clipboard-sanitized-write': ['main', 'panel', 'onboarding'],
   };
@@ -329,7 +329,13 @@ app
     if (!primaryInstance) return;
     start();
     if (await commandLineToggle(process.argv)) return;
-    return openFirstWindow({ engine, prefs, windows, flag: flags.flag });
+    return openFirstWindow({
+      engine,
+      prefs,
+      windows,
+      flag: flags.flag,
+      atLogin: openedAtLogin,
+    });
   })
   .catch((error) => {
     // To the log only: what went wrong is for whoever is looking into it.
@@ -406,8 +412,23 @@ app.on('before-quit', (event) => {
     return event.preventDefault();
   quitting = true;
 });
-// macOS reopens a running app through activation rather than a second process.
-app.on('activate', () => windows?.showPanel());
+// Whether this launch is the system opening Record.md at login rather than the person. macOS
+// says so when it can; Windows passes the argument given with the login item. A launch in the
+// first two minutes after start-up counts too, since newer macOS login items do not always say.
+function openedAtLogin() {
+  if (process.argv.includes('--opened-at-login')) return true;
+  if (process.platform !== 'darwin' || !app.isPackaged) return false;
+  try {
+    if (app.getLoginItemSettings().wasOpenedAtLogin) return true;
+  } catch {
+    // not answered on this system
+  }
+  return require('node:os').uptime() < 120;
+}
+
+// macOS reopens a running app through activation rather than a second process: the person
+// opened Record.md, so the recorder bar comes up.
+app.on('activate', () => windows?.showBar());
 // GNOME desktops without the GlobalShortcuts portal can run these commands
 // from their own keyboard settings while another application has focus.
 // `--toggle-recording` and `--mark-recording` (`record-md` on Linux, `Record.md.exe` on Windows): on Linux what a desktop's custom keyboard
@@ -423,7 +444,7 @@ async function commandLineToggle(argv = []) {
   return true;
 }
 app.on('second-instance', async (_event, argv) => {
-  if (!(await commandLineToggle(argv))) windows?.showPanel();
+  if (!(await commandLineToggle(argv))) windows?.showBar();
 });
 app.on('window-all-closed', () => {}); // a tray app keeps running with no windows
 app.on('will-quit', (event) => {
@@ -456,6 +477,8 @@ app.on('will-quit', (event) => {
 // Test hook: lets automation reach the tray panel, which has no window chrome to click.
 global.__bloom = {
   showPanel: () => windows.showPanel(),
+  showBar: () => windows.showBar(),
+  barShowing: () => windows.barShowing(),
   openMain: (view) => windows.openMain(view),
   toggleCapture: () => shortcuts.toggleCapture(),
   getEngine: () => engine,

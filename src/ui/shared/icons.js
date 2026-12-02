@@ -18,6 +18,7 @@ const SHAPES = {
   recordings:
     '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/>',
   back: '<path d="M11 6l-6 6 6 6M5 12h14"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
   down: '<path d="M6 9.5l6 6 6-6"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',

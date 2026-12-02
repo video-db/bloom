@@ -1,0 +1,450 @@
+/* The recorder bar (bar.js): floating at the foot of the screen, or as the strip at the head of
+   Home. One ease for everything that moves, after Loom's own: short, eased out, a slight
+   settle on arrival; nothing moves with reduced motion. */
+:root {
+  --rb-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --rb-spring: cubic-bezier(0.3, 1.32, 0.5, 1);
+}
+
+/* ---- the windows: transparent, the bar draws its own surface ---- */
+html:has(body.recorder),
+body.recorder,
+body.recorder #root,
+html:has(body.outline),
+body.outline,
+body.outline #root {
+  background: transparent;
+}
+body.recorder,
+body.outline {
+  display: block;
+  overflow: hidden;
+}
+
+/* ---- the bar ---- */
+.rbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 16px;
+  color: var(--ink);
+  font-size: var(--t-body);
+}
+.rbar.floating {
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+  backdrop-filter: blur(24px) saturate(1.4);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 22px 50px -18px rgba(10, 12, 20, 0.5);
+}
+.rbar.strip {
+  gap: 4px;
+  padding: 8px;
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 18px 40px -30px rgba(10, 12, 20, 0.45);
+}
+.rb {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink);
+  font: var(--w-medium) var(--t-body) var(--font);
+  white-space: nowrap;
+  transition:
+    background 0.14s ease,
+    color 0.14s ease,
+    transform 0.12s var(--rb-ease);
+}
+.rbar.strip .rb {
+  height: 40px;
+}
+.rb .ic {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.rb > .ic + .ic {
+  width: 12px;
+  height: 12px;
+  color: var(--soft);
+  transition: transform 0.2s var(--rb-ease);
+}
+.rb[aria-expanded='true'] > .ic + .ic {
+  transform: rotate(180deg);
+}
+.rb:hover:not(:disabled) {
+  background: var(--fill);
+}
+.rb:active:not(:disabled) {
+  transform: scale(0.95);
+}
+.rb:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.rb.pick {
+  background: var(--fill);
+}
+.rb.pick:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fill) 70%, var(--line2));
+}
+.rb.on > .ic:first-child {
+  color: var(--ev);
+}
+.rb.off {
+  color: var(--soft);
+}
+.rb.icon {
+  width: 36px;
+  padding: 0;
+  justify-content: center;
+}
+.rbar.strip .rb.icon {
+  width: 40px;
+}
+.rb.quiet {
+  color: var(--mid);
+}
+.rb .source-slash {
+  left: 50%;
+  top: 50%;
+  margin: -0.75px 0 0 -11.5px;
+  width: 21px;
+  box-shadow: 0 -2px 0 color-mix(in srgb, var(--paper) 94%, transparent);
+}
+.rb.pick.mic .source-slash {
+  left: 19px;
+}
+.rb-sep {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin: 0 5px;
+  background: var(--line);
+}
+/* Start: the one strong thing on the bar. */
+.rb-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 38px;
+  margin-left: 6px;
+  padding: 0 16px 0 14px;
+  border: 0;
+  border-radius: 11px;
+  color: #fff;
+  font: var(--w-strong) var(--t-body) var(--font);
+  white-space: nowrap;
+  background: linear-gradient(180deg, #e44a0c, #c93700);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 8px 18px -10px rgba(255, 64, 0, 0.85);
+  transition:
+    transform 0.14s var(--rb-ease),
+    box-shadow 0.18s ease,
+    filter 0.14s ease;
+}
+.rbar.strip .rb-go {
+  height: 42px;
+  padding: 0 20px 0 17px;
+  font-size: 14px;
+}
+.rb-go:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 12px 22px -10px rgba(255, 64, 0, 0.9);
+}
+.rb-go:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.rb-go:disabled {
+  background: var(--line2);
+  color: var(--soft);
+  box-shadow: none;
+}
+.rb-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.28);
+}
+/* At rest the dot breathes; under the pointer it reads as a record light: it swells, turns
+   the brand red inside a white rim, and sends out a soft ring while the pointer stays. */
+.rb-dot {
+  position: relative;
+  transition:
+    transform 0.22s var(--rb-spring),
+    background 0.18s ease,
+    box-shadow 0.18s ease;
+}
+.rb-dot::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  opacity: 0;
+  pointer-events: none;
+}
+.rb-go:not(:disabled) .rb-dot {
+  animation: rb-breathe 2.4s ease-in-out infinite;
+}
+.rb-go:hover:not(:disabled) .rb-dot {
+  animation: none;
+  transform: scale(1.25);
+  background: #ff2d1a;
+  box-shadow: 0 0 0 2.5px #fff;
+}
+.rb-go:hover:not(:disabled) .rb-dot::after {
+  animation: rb-ping 1.3s cubic-bezier(0.2, 0.7, 0.3, 1) 0.1s infinite;
+}
+.rb-go:active:not(:disabled) .rb-dot {
+  transform: scale(1.05);
+}
+@keyframes rb-ping {
+  0% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+  80%,
+  100% {
+    opacity: 0;
+    transform: scale(2.3);
+  }
+}
+.rb-go:disabled .rb-dot {
+  background: var(--soft);
+  box-shadow: none;
+}
+@keyframes rb-breathe {
+  50% {
+    box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.16);
+  }
+}
+
+/* The microphone's level: four bars that follow the voice (level.js). */
+.rb-level {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 13px;
+  margin-left: 1px;
+}
+.rb-level i {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--line2);
+  transform: scaleY(0.18);
+  transform-origin: bottom;
+  transition:
+    transform 0.07s linear,
+    background 0.2s ease;
+}
+.rb-level.live i {
+  background: var(--ok);
+}
+
+/* ---- around the bar ---- */
+.rb-stack {
+  display: flex;
+  flex-direction: column;
+}
+.rb-stack.floating {
+  width: max-content; /* the window is sized to this, not the other way round */
+  margin: 0 auto;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 26px 30px;
+}
+.rb-stack.strip {
+  position: relative;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0 4px;
+}
+.rbar.strip {
+  width: max-content;
+}
+.rb-tip {
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: var(--t-label);
+  color: var(--mid);
+  text-align: center;
+}
+.rb-stack.floating .rb-tip {
+  background: color-mix(in srgb, var(--paper) 86%, transparent);
+  backdrop-filter: blur(16px);
+}
+.rb-tip.warn {
+  color: var(--warn);
+}
+.rb-tip kbd {
+  padding: 1px 4px;
+}
+.rb-also {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 2px 0 0;
+  font-size: var(--t-label);
+  color: var(--soft);
+}
+.rb-also .bloom-logo {
+  height: 10px;
+  width: auto;
+}
+.rb-notes {
+  width: 420px;
+}
+.rb-notes .note {
+  margin: 0;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.rb-pop {
+  width: 360px;
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 20px 44px -18px rgba(10, 12, 20, 0.45);
+  transform-origin: 30% 100%;
+}
+.rb-stack.floating .rb-pop {
+  align-self: flex-start;
+  margin-left: 52px;
+}
+.rb-stack.strip .rb-pop {
+  position: absolute;
+  top: 74px;
+  left: 50%;
+  margin-left: -180px;
+  z-index: 5;
+  transform-origin: 50% 0;
+}
+.rb-pop .display-choices {
+  margin: 0;
+  border: 0;
+  background: none;
+}
+
+/* ---- motion ---- */
+@keyframes rb-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+}
+@keyframes rb-leave {
+  to {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+}
+@keyframes rb-fade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes rb-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(6px);
+  }
+}
+@keyframes rb-flip {
+  40% {
+    transform: scale(0.9);
+  }
+}
+/* The bar arrives each time it is shown (app.js replays .arriving). */
+.arriving .rbar.floating {
+  animation: rb-arrive 0.34s var(--rb-spring) both;
+}
+.arriving .rbar.floating > * {
+  animation: rb-fade 0.28s var(--rb-ease) both;
+  animation-delay: calc(60ms + var(--i, 0) * 16ms);
+}
+.arriving .rb-tip {
+  animation: rb-fade 0.3s var(--rb-ease) 0.12s both;
+}
+.leaving .rbar.floating,
+.leaving .rb-tip,
+.leaving .rb-pop {
+  animation: rb-leave 0.16s cubic-bezier(0.4, 0, 1, 1) both;
+}
+.rb-pop.enter {
+  animation: rb-pop-in 0.22s var(--rb-spring) both;
+}
+/* A control that has just been switched gives a small press and settle. */
+.rb.enter {
+  animation: rb-flip 0.22s var(--rb-ease);
+}
+/* ---- the outline round the display being recorded ---- */
+.rb-outline {
+  position: fixed;
+  inset: 0;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 3px rgba(255, 64, 0, 0.82);
+  animation: rb-fade-plain 0.3s ease both;
+}
+.rb-outline-name {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  transform: translateX(-50%);
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(255, 64, 0, 0.94);
+  color: #fff;
+  font: var(--w-medium) var(--t-label) var(--font);
+  white-space: nowrap;
+  animation: rb-fade 0.3s var(--rb-ease) 0.08s both;
+}
+@keyframes rb-fade-plain {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rb,
+  .rb-go,
+  .rb-dot,
+  .rb > .ic + .ic,
+  .rb-level i {
+    transition: none;
+  }
+  .arriving .rbar.floating,
+  .arriving .rbar.floating > *,
+  .arriving .rb-tip,
+  .leaving .rbar.floating,
+  .leaving .rb-tip,
+  .leaving .rb-pop,
+  .rb-pop.enter,
+  .rb.enter,
+  .rb-go:not(:disabled) .rb-dot,
+  .rb-go:hover:not(:disabled) .rb-dot::after,
+  .rb-outline,
+  .rb-outline-name {
+    animation: none;
+  }
+}

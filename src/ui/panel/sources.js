@@ -19,6 +19,7 @@ export const chooser = {
     tab = name;
   },
   isOpen: () => open !== null,
+  current: () => open,
 };
 
 const chosenWindow = (s) =>
@@ -181,7 +182,7 @@ function windowList(s) {
     .join('');
 }
 
-function displayChoices(s) {
+export function displayChoices(s) {
   const windows = s.windows.supported;
   const showing = windows && tab === 'windows' ? 'windows' : 'displays';
   const segment = (name, label) =>

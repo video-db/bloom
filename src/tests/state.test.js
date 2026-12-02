@@ -211,6 +211,11 @@ async function mainHarness(prefOverrides = {}, savePreference = null) {
     setSize() {}
     setPosition() {}
     setVisibleOnAllWorkspaces() {}
+    setAlwaysOnTop() {}
+    setContentProtection() {}
+    setIgnoreMouseEvents() {}
+    setBounds() {}
+    moveTop() {}
     setBackgroundColor() {}
     close() {
       let prevented = false;

@@ -1,8 +1,9 @@
-// The three windows: the tray panel, the main workspace and onboarding.
+// The windows: the tray panel, the recorder bar, the main workspace and onboarding.
 // Owns their creation, placement and visibility, and knows which of them a renderer message came from.
 const path = require('node:path');
 const { BrowserWindow, screen } = require('electron');
 const { setupReady, captureActive, controlsAvailable } = require('./access');
+const { cameraDisplay, whole } = require('./float-placement');
 
 const alive = (window) => !!window && !window.isDestroyed();
 
@@ -18,6 +19,8 @@ function createWindows({
   isQuitting,
 }) {
   let panel, mainWindow, onboarding;
+  let bar, outline; // the recorder bar, and the outline round the display it will record
+  let barSize = { width: 760, height: 120 };
   const ready = (state = engine.getState()) => setupReady(state, prefs.all());
   let hadAccess = ready();
   let mainReady = false,
@@ -144,6 +147,7 @@ function createWindows({
   }
 
   function showPanel() {
+    hideBar();
     const state = engine.getState();
     if (!controlsAvailable(state, prefs.all())) {
       hidePanel();
@@ -180,6 +184,161 @@ function createWindows({
     );
     if (panel.isVisible()) placePanel();
   }
+
+  // ---- recorder bar: what opens when the person opens Record.md --------------------------
+  // It floats at the foot of the display that will be recorded, with that display outlined.
+  // It is hidden from capture where macOS allows, and goes as a recording starts.
+  const floatOver = (window) => {
+    window.setAlwaysOnTop(true, 'floating');
+    window.setVisibleOnAllWorkspaces(true, {
+      visibleOnFullScreen: true,
+      skipTransformProcessType: true,
+    });
+    window.setContentProtection(true);
+  };
+  const glass = {
+    show: false,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    hasShadow: false, // the bar draws its own
+    alwaysOnTop: true,
+    ...(process.platform === 'darwin' ? { type: 'panel' } : {}),
+    webPreferences,
+  };
+  function createBar() {
+    bar = new BrowserWindow({ ...glass, ...barSize, movable: false });
+    floatOver(bar);
+    load(bar, 'recorder');
+    bar.on('close', (event) => {
+      if (!isQuitting()) {
+        event.preventDefault();
+        hideBar();
+      }
+    });
+  }
+  function createOutline() {
+    outline = new BrowserWindow({
+      ...glass,
+      focusable: false,
+      enableLargerThanScreen: true,
+    });
+    floatOver(outline);
+    outline.setIgnoreMouseEvents(true); // something to see, not to press
+    load(outline, 'outline');
+  }
+  const barDisplay = (state = engine.getState()) =>
+    cameraDisplay(state, screen.getAllDisplays(), screen.getPrimaryDisplay());
+  function placeBar() {
+    const display = barDisplay();
+    if (!display || !alive(bar)) return;
+    const area = display.workArea;
+    const width = Math.min(barSize.width, area.width);
+    const height = Math.min(barSize.height, area.height);
+    bar.setBounds({
+      x: whole(area.x + (area.width - width) / 2),
+      y: whole(area.y + area.height - height - 8),
+      width: whole(width),
+      height: whole(height),
+    });
+  }
+  // The outline shows while the bar does and a display, not a window, will be recorded.
+  function syncOutline(state = engine.getState()) {
+    const wanted = alive(bar) && bar.isVisible() && !state.sources.window;
+    if (!wanted) {
+      if (alive(outline) && outline.isVisible()) outline.hide();
+      return;
+    }
+    const display = barDisplay(state);
+    if (!display) return;
+    if (!alive(outline)) createOutline();
+    const { x, y, width, height } = display.workArea;
+    outline.setBounds({ x, y, width, height });
+    if (!outline.isVisible()) outline.showInactive();
+    bar.moveTop();
+  }
+  const barShowing = () => alive(bar) && bar.isVisible();
+  // Between recordings only: once one is under way, its controls are in the panel.
+  const between = (state) =>
+    !['starting', 'recording', 'paused', 'stopping', 'stopped'].includes(
+      state.phase,
+    );
+
+  function showBar() {
+    const state = engine.getState();
+    if (!controlsAvailable(state, prefs.all())) {
+      hideBar();
+      hidePanel();
+      openOnboarding();
+      return;
+    }
+    if (!between(state)) {
+      showPanel();
+      return;
+    }
+    if (!alive(bar)) {
+      createBar();
+      bar.once('ready-to-show', showBar);
+      return;
+    }
+    hidePanel();
+    if (!state.sample) engine.command('refreshSources');
+    placeBar();
+    const arriving = !bar.isVisible();
+    reveal(bar);
+    syncOutline(state);
+    if (arriving) bar.webContents.send('bloom:view', 'bar-shown');
+  }
+
+  // At login: nothing to see unless setup needs the person.
+  function settleAtLogin() {
+    if (!controlsAvailable(engine.getState(), prefs.all())) openOnboarding();
+  }
+
+  function hideBar() {
+    if (alive(outline) && outline.isVisible()) outline.hide();
+    if (!barShowing()) return;
+    bar.webContents.send('bloom:view', 'bar-hidden');
+    bar.hide();
+  }
+
+  // The bar's page says how big it is; the window follows, its foot staying put.
+  function resizeBar(width, height) {
+    if (!Number.isFinite(width) || !Number.isFinite(height)) return;
+    barSize = {
+      width: Math.max(320, Math.min(1400, Math.round(width))),
+      height: Math.max(60, Math.min(900, Math.round(height))),
+    };
+    if (barShowing()) placeBar();
+    else if (alive(bar)) bar.setSize(barSize.width, barSize.height);
+  }
+
+  // A recording that starts by any route takes the bar away; a new source choice moves the
+  // bar and the outline to the display that will be recorded.
+  let lastScreen = null;
+  let leftForStart = false; // the bar went because a recording was starting
+  engine.onState((state) => {
+    if (leftForStart && between(state)) {
+      // The start was refused: the bar comes back, saying why.
+      leftForStart = false;
+      if (state.problem) showBar();
+      return;
+    }
+    if (leftForStart && state.phase !== 'starting') leftForStart = false;
+    if (!barShowing()) return;
+    if (!between(state)) {
+      leftForStart = state.phase === 'starting';
+      return hideBar();
+    }
+    const screenKey = `${state.sources.screen}|${state.sources.window || ''}`;
+    if (screenKey !== lastScreen) {
+      lastScreen = screenKey;
+      placeBar();
+    }
+    syncOutline(state);
+  });
 
   // ---- main window: library and editor ----------------------------------------------------
   // A requested view waits here until the renderer says it can take it.
@@ -285,12 +444,14 @@ function createWindows({
   }
 
   // ---- all windows ------------------------------------------------------------------------
-  const open = () => [panel, mainWindow, onboarding].filter(alive);
+  const open = () => [panel, bar, outline, mainWindow, onboarding].filter(alive);
 
-  // 'panel' | 'main' | 'onboarding', or null for anything that is not one of our live windows.
+  // 'panel' | 'bar' | 'outline' | 'main' | 'onboarding', or null for anything that is not one of our live windows.
   function roleOf(window) {
     if (!alive(window)) return null;
     if (window === panel) return 'panel';
+    if (window === bar) return 'bar';
+    if (window === outline) return 'outline';
     if (window === mainWindow) return 'main';
     if (window === onboarding) return 'onboarding';
     return null;
@@ -299,6 +460,7 @@ function createWindows({
   // True when the user cannot currently see Record.md, so a notification is worth sending.
   const outOfSight = () =>
     !(alive(panel) && panel.isVisible()) &&
+    !barShowing() &&
     !(alive(mainWindow) && mainWindow.isFocused()) &&
     !(alive(onboarding) && onboarding.isFocused());
 
@@ -309,12 +471,18 @@ function createWindows({
         pendingMainView = null;
         if (alive(mainWindow)) mainWindow.close();
         hidePanel();
+        hideBar();
         openOnboarding();
       }
       hadAccess = allowed;
     },
     createPanel,
     showPanel,
+    showBar,
+    hideBar,
+    settleAtLogin,
+    resizeBar,
+    barShowing,
     togglePanel,
     hidePanel,
     resizePanel,
@@ -339,7 +507,9 @@ function createWindows({
       for (const w of open()) w.webContents.send(channel, payload);
     },
     repaint() {
-      for (const w of open()) w.setBackgroundColor(theme.paper());
+      // The bar and the outline are see-through and draw their own surfaces.
+      for (const w of open())
+        if (w !== bar && w !== outline) w.setBackgroundColor(theme.paper());
     },
   };
 }

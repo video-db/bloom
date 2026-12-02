@@ -88,9 +88,38 @@ export function bindActions(
     },
     render,
   });
+  // The recorder bar's own buttons. On the floating bar, closing and starting let it slide
+  // away first; Start is a moment later than the click, which is the bar leaving the screen.
+  const floatingBar = document.body.classList.contains('recorder');
+  const leave = (then) => {
+    if (
+      !floatingBar ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches
+    )
+      return then();
+    root.classList.add('leaving');
+    setTimeout(then, 150);
+  };
+  function barAction(name) {
+    if (name === 'close') leave(() => window.bloom.ui('bar-close'));
+    if (name === 'start')
+      leave(() => {
+        window.bloom.command('start');
+        // A start that is refused leaves the bar up, so it comes back with the reason.
+        setTimeout(() => root.classList.remove('leaving'), 1200);
+      });
+  }
   root.addEventListener('click', async (event) => {
     const target = event.target.closest('button');
     if (!target || target.disabled) return;
+    // A switch shows its new state at once; the state that comes back confirms it.
+    if (target.hasAttribute('data-optimistic')) {
+      const on = target.getAttribute('aria-pressed') !== 'true';
+      target.classList.toggle('on', on);
+      target.classList.toggle('off', !on);
+      target.setAttribute('aria-pressed', String(on));
+    }
+    if (target.dataset.bar) barAction(target.dataset.bar);
     if (target.dataset.command) {
       const args = {};
       // data-flag carries a plain true/false for commands that take only that.

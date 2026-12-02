@@ -55,7 +55,11 @@ function enter(root) {
   for (const el of root.querySelectorAll('[data-enter]')) {
     const kind = el.dataset.enterKind || el.className.split(' ')[0];
     if (seen.get(kind) === el.dataset.enter) continue;
+    // A control that marks its state this way plays only when the state changes, not when
+    // it is first drawn.
+    const first = !seen.has(kind);
     seen.set(kind, el.dataset.enter);
+    if (first && el.dataset.enterFirst === 'skip') continue;
     if (!reduced()) el.classList.add('enter');
   }
 }

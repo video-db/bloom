@@ -80,7 +80,8 @@ function registerIpc({
   ipcMain.on('bloom:command', (event, name, args) => {
     const from = BrowserWindow.fromWebContents(event.sender);
     const role = roleOf(from);
-    if (!role || role === 'camera') return; // the camera window only shows a picture
+    // The camera window only shows a picture, and the outline only a frame.
+    if (!role || role === 'camera' || role === 'outline') return;
     // The floating control has six buttons; it may send those commands and no others.
     if (role === 'control' && !CONTROL_COMMANDS.includes(name)) return;
     const previousSession = engine.getState().sessionId;
@@ -146,6 +147,9 @@ function registerIpc({
       updates.install();
       return;
     }
+    if (name === 'bar-size' && role === 'bar')
+      windows.resizeBar(args.width, args.height);
+    if (name === 'bar-close' && role === 'bar') windows.hideBar();
     if (name === 'float-size' && role === 'control')
       floating.resize(args.height);
     if (role === 'camera') {
@@ -168,6 +172,7 @@ function registerIpc({
     if (name === 'preview-help') app.showAboutPanel();
     if (name === 'open-preferences') {
       windows.hidePanel();
+      windows.hideBar();
       windows.openMain('settings');
     }
     if (name === 'close-panel') windows.hidePanel();
@@ -185,7 +190,10 @@ function registerIpc({
           app.isPackaged &&
           !engine.getState().sample
         )
-          app.setLoginItemSettings({ openAtLogin: !!args.value });
+          app.setLoginItemSettings({
+            openAtLogin: !!args.value,
+            args: ['--opened-at-login'], // Windows: so a login launch stays in the tray
+          });
         if (args.key === 'appearance') theme.releaseForced();
         appState.applyPrefs();
       }
@@ -197,6 +205,7 @@ function registerIpc({
       (args.id === undefined || typeof args.id === 'string')
     ) {
       windows.hidePanel();
+      windows.hideBar();
       windows.openMain(args.id ? `recording/${args.id}` : args.view);
     }
     if (name === 'copy-link') {
@@ -271,7 +280,10 @@ function registerIpc({
       }
       appState.setPrefError('');
       if (app.isPackaged && !engine.getState().sample)
-        app.setLoginItemSettings({ openAtLogin: prefs.all().openAtLogin });
+        app.setLoginItemSettings({
+          openAtLogin: prefs.all().openAtLogin,
+          args: ['--opened-at-login'],
+        });
       appState.setHint('first-recording');
       appState.broadcast(engine.getState());
       windows.closeOnboarding();
@@ -283,6 +295,7 @@ function registerIpc({
     if (name === 'show-panel') windows.showPanel();
     if (name === 'open-onboarding') {
       windows.hidePanel();
+      windows.hideBar();
       windows.openOnboarding();
     }
     if (name === 'quit') app.quit();

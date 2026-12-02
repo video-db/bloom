@@ -12,6 +12,9 @@ import { playable } from './workspace/versions.js';
 import { freshCaption, freshLook } from './workspace/make-look.js';
 import { bindActions } from './actions.js';
 import { motion as animate } from './shared/motion.js';
+import { recorderBar, outline } from './bar/bar.js';
+import { listen, stop as stopListening } from './bar/level.js';
+import { chooser } from './panel/sources.js';
 
 // Which system draws the windows: Windows and Linux get small adjustments (shared/platform.css).
 const platform = globalThis.navigator?.platform || '';
@@ -72,8 +75,27 @@ const firstRun = surface === 'onboarding' ? createOnboarding(root) : null;
 const cameraView = surface === 'camera' ? mountCamera(root) : null;
 
 let redrawAfterFullScreen = false;
+// The recorder bar: whether it is on screen, and until when it is arriving. A redraw while
+// it arrives would restart its entrance, so it waits for the end of it.
+let barShown = false;
+// The bar's window is exactly the size of what it shows, whenever that changes.
+const barSizer = new ResizeObserver(([entry]) => {
+  const box = entry?.target.getBoundingClientRect();
+  if (box)
+    window.bloom.ui('bar-size', {
+      width: Math.ceil(box.width),
+      height: Math.ceil(box.height),
+    });
+});
+let arrivingUntil = 0;
+let arrivalWait = 0;
 function render(force = false) {
   if (!state) return;
+  if (surface === 'recorder' && Date.now() < arrivingUntil) {
+    clearTimeout(arrivalWait);
+    arrivalWait = setTimeout(() => render(force), arrivingUntil - Date.now());
+    return;
+  }
   // A redraw would take the video out of full screen; it waits until full screen ends.
   if (document.fullscreenElement) {
     redrawAfterFullScreen = true;
@@ -123,7 +145,11 @@ function render(force = false) {
     root.innerHTML =
       surface === 'panel'
         ? panel(state)
-        : surface === 'control'
+        : surface === 'recorder'
+          ? recorderBar(state, { floating: true })
+          : surface === 'outline'
+            ? outline(state)
+            : surface === 'control'
           ? control(state)
           : surface === 'coach'
             ? coachCard(state)
@@ -171,6 +197,15 @@ function render(force = false) {
       window.bloom.ui('float-size', {
         height: (root.firstElementChild?.offsetHeight || 0) + 8,
       });
+    if (surface === 'recorder') {
+      // Its controls come in one after another; the window is exactly the size of the bar.
+      root
+        .querySelectorAll('.rbar > *')
+        .forEach((el, index) => el.style.setProperty('--i', index));
+      const stack = root.querySelector('.rb-stack');
+      barSizer.disconnect();
+      if (stack) barSizer.observe(stack);
+    }
     if (surface === 'panel') {
       const header = root.querySelector('.ph'),
         body = root.querySelector('.pb'),
@@ -223,7 +258,40 @@ bindActions(root, {
   activeId: () => activeId,
   render,
 });
-window.bloom.onView(go);
+// The bar is told when it is shown and hidden: it arrives each time, and listens to the
+// microphone only while it is on screen.
+function barView(name) {
+  if (name === 'bar-shown') {
+    barShown = true;
+    root.classList.remove('leaving');
+    chooser.close();
+    render(true);
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      root.classList.remove('arriving');
+      void root.offsetWidth; // play the entrance again
+      root.classList.add('arriving');
+      arrivingUntil = Date.now() + 420;
+      setTimeout(() => root.classList.remove('arriving'), 460);
+    }
+    if (state?.sources.mic && state.permissions?.mic !== false)
+      listen(() => render(true));
+  }
+  if (name === 'bar-hidden') {
+    barShown = false;
+    stopListening();
+    chooser.close();
+    root.classList.remove('leaving', 'arriving');
+  }
+}
+window.bloom.onView(surface === 'recorder' ? barView : go);
+if (surface === 'recorder')
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    if (chooser.isOpen()) {
+      chooser.close();
+      render(true);
+    } else root.querySelector('[data-bar="close"]')?.click();
+  });
 const receive = (next) => {
   if (!next) return;
   if (firstRun) return firstRun.receive(next);
@@ -257,6 +325,11 @@ const receive = (next) => {
     page.selected = null;
   }
   state = next;
+  // The level follows the microphone switch while the bar is up.
+  if (surface === 'recorder' && barShown) {
+    if (next.sources.mic) listen(() => render(true));
+    else stopListening();
+  }
   render();
 };
 window.bloom.onState(receive);

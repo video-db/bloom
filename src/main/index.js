@@ -35,6 +35,7 @@ const {
   settledWithin,
 } = require('./quit-guard');
 const { createScreenPreview } = require('./screen-preview');
+const { createSourcePreviews } = require('./source-previews');
 const { openFirstWindow } = require('./first-window');
 
 // A Linux machine with no GPU render node (a cloud VM, some remote desktops) cannot start
@@ -281,6 +282,12 @@ function start() {
     appState,
     floating,
     screenPreview,
+    sourcePreviews: createSourcePreviews({
+      capturer: desktopCapturer,
+      screen,
+      allowed: () =>
+        real && systemPreferences.getMediaAccessStatus?.('screen') === 'granted',
+    }),
     restart: restartForPermission,
     // Settings' Check for updates and Restart to update; nothing in a build that does not update.
     updates: {

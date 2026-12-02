@@ -58,6 +58,8 @@ fs.mkdirSync(evidence, { recursive: true });
       const engine = global.__bloom.getEngine();
       engine.command('signIn', { key: 'k' });
       await engine.whenIdle();
+      engine.command('refreshWindows'); // so the chooser offers windows too
+      await engine.whenIdle();
     });
     // Setup finished, as a returning person's is.
     const setup = await windowFor('onboarding');
@@ -116,16 +118,40 @@ fs.mkdirSync(evidence, { recursive: true });
     await wait(700);
     await shot(bar, '2-start-hover');
 
-    // The chooser opens above the bar and the window grows to hold it.
+    // The chooser opens above the bar, the bar stays where it is, and the window grows.
     const pick = bar.locator('[data-chooser="display"]');
-    if (await pick.count()) {
-      await pick.click();
-      await bar.locator('.rb-pop').waitFor();
-      await wait(350);
-      await shot(bar, '3-chooser');
-      await bar.keyboard.press('Escape');
-      await bar.locator('.rb-pop').waitFor({ state: 'detached' });
-    }
+    assert.equal(await pick.isEnabled(), true);
+    const barTop = () => bar.locator('.rbar').evaluate((el) => el.getBoundingClientRect().bottom - window.innerHeight);
+    const before = await barTop();
+    await pick.click();
+    await bar.locator('.rb-pop').waitFor();
+    await wait(450);
+    assert.equal(await barTop(), before, 'the bar keeps to the foot of its window');
+    // Screens as cards, the chosen one ticked; then the windows as rows.
+    assert.ok((await bar.locator('.rbp-screen').count()) >= 1);
+    assert.equal(await bar.locator('.rbp-screen.on .rbp-tick').count(), 1);
+    await shot(bar, '3-chooser-screens');
+    await bar.getByRole('button', { name: 'Window', exact: true }).click();
+    await bar.locator('.rbp-window').first().waitFor();
+    await wait(350);
+    await shot(bar, '4-chooser-windows');
+    // Picking a window lights it, then the chooser folds away and the bar says what it records.
+    await bar.locator('.rbp-window').first().click();
+    await bar.locator('.rb-pop').waitFor({ state: 'detached' });
+    assert.ok(await app.evaluate(() => global.__bloom.getEngine().getState().sources.window));
+    assert.match(await pick.getAttribute('aria-label'), /^Recording .+ · /);
+    // And back to the whole screen; Esc closes an open chooser before the bar.
+    await pick.click();
+    await bar.locator('.rbp-window.on').waitFor(); // it opens on the window being recorded
+    await bar.getByRole('button', { name: 'Screen', exact: true }).click();
+    await bar.locator('.rbp-screen').first().click();
+    await bar.locator('.rb-pop').waitFor({ state: 'detached' });
+    assert.ok(!(await app.evaluate(() => global.__bloom.getEngine().getState().sources.window)));
+    await pick.click();
+    await bar.locator('.rb-pop').waitFor();
+    await bar.keyboard.press('Escape');
+    await bar.locator('.rb-pop').waitFor({ state: 'detached' });
+    assert.equal(await showing(), true, 'Esc closed the chooser, not the bar');
 
     // Esc closes it; opening the app again brings it back.
     await bar.keyboard.press('Escape');

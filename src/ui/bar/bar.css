@@ -327,23 +327,186 @@ body.recorder #root {
   background: var(--paper);
   box-shadow: 0 0 0 1px var(--line);
 }
+/* ---- the chooser: screens as pictures, windows as rows ---- */
 .rb-pop {
-  width: 360px;
-  border-radius: 14px;
-  background: var(--paper);
+  width: 392px;
+  padding: 10px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--paper) 96%, transparent);
+  backdrop-filter: blur(24px) saturate(1.4);
   box-shadow:
     0 0 0 1px var(--line),
-    0 20px 44px -18px rgba(10, 12, 20, 0.45);
-  transform-origin: 30% 100%;
+    0 24px 56px -20px rgba(10, 12, 20, 0.5);
+  transform-origin: 22% 100%;
+  user-select: none;
 }
 .rb-stack.floating .rb-pop {
   align-self: flex-start;
-  margin-left: 52px;
+  margin-left: 40px;
 }
-.rb-pop .display-choices {
-  margin: 0;
+.rbp-head {
+  margin-bottom: 10px;
+}
+.rbp-seg {
+  display: flex;
+  width: 100%;
+  padding: 3px;
+  border-radius: 999px;
+}
+.rbp-seg button {
+  flex: 1;
+  height: 28px;
+  border-radius: 999px;
+  font-size: var(--t-body);
+  transition: color 0.18s ease;
+}
+.seg.rbp-seg > .glide {
+  border-radius: 999px;
+}
+.rbp-screens {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 10px;
+}
+.rbp-screen {
+  display: grid;
+  gap: 7px;
+  padding: 0;
   border: 0;
   background: none;
+  text-align: left;
+  color: var(--ink);
+}
+.rbp-shot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+  border-radius: 11px;
+  overflow: hidden;
+  background: var(--fill);
+  color: var(--soft);
+  box-shadow: 0 0 0 1px var(--line);
+  transition:
+    box-shadow 0.18s ease,
+    transform 0.18s var(--rb-ease);
+}
+.rbp-shot img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: rb-fade-plain 0.25s ease both;
+}
+.rbp-shot > .ic {
+  width: 26px;
+  height: 26px;
+}
+.rbp-screen:hover .rbp-shot {
+  transform: translateY(-2px);
+  box-shadow:
+    0 0 0 1px var(--line2),
+    0 10px 20px -12px rgba(10, 12, 20, 0.45);
+}
+.rbp-screen.on .rbp-shot {
+  box-shadow:
+    0 0 0 2px var(--brand),
+    0 10px 22px -12px rgba(255, 64, 0, 0.55);
+}
+.rbp-meta {
+  display: grid;
+  min-width: 0;
+  line-height: 1.3;
+}
+.rbp-meta b {
+  overflow: hidden;
+  font-size: var(--t-body);
+  font-weight: var(--w-medium);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rbp-meta small {
+  overflow: hidden;
+  color: var(--soft);
+  font-size: var(--t-label);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rbp-tick {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  animation: rb-pop-in 0.22s var(--rb-spring) both;
+}
+.rbp-tick .ic {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.6;
+}
+.rbp-shot .rbp-tick {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  box-shadow: 0 0 0 2px #fff;
+}
+.rbp-windows {
+  display: grid;
+  gap: 2px;
+  max-height: 300px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line2) transparent;
+}
+.rbp-window {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  padding: 6px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  transition: background 0.15s ease;
+}
+.rbp-window:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.rbp-window.on {
+  background: var(--evbg);
+}
+.rbp-thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 40px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--fill);
+  color: var(--soft);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.rbp-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: rb-fade-plain 0.25s ease both;
+}
+.rbp-none {
+  margin: 6px 4px;
+  color: var(--soft);
+  font-size: var(--t-label);
+}
+.rbp-list-enter,
+.rbp-screens.enter,
+.rbp-windows.enter {
+  animation: rb-fade 0.22s var(--rb-ease) both;
 }
 
 /* ---- motion ---- */
@@ -388,7 +551,16 @@ body.recorder #root {
   animation: rb-leave 0.16s cubic-bezier(0.4, 0, 1, 1) both;
 }
 .rb-pop.enter {
-  animation: rb-pop-in 0.22s var(--rb-spring) both;
+  animation: rb-pop-in 0.26s var(--rb-spring) both;
+}
+.rb-pop.closing {
+  animation: rb-pop-out 0.16s cubic-bezier(0.4, 0, 1, 1) both;
+}
+@keyframes rb-pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
 }
 /* A control that has just been switched gives a small press and settle. */
 /* ---- the outline round the display being recorded ---- */
@@ -436,6 +608,12 @@ body.recorder #root {
   .leaving .rb-tip,
   .leaving .rb-pop,
   .rb-pop.enter,
+  .rb-pop.closing,
+  .rbp-screens.enter,
+  .rbp-windows.enter,
+  .rbp-tick,
+  .rbp-shot img,
+  .rbp-thumb img,
   .rb-go:not(:disabled) .rb-dot,
   .rb-go:hover:not(:disabled) .rb-dot::after,
   .rb-outline,

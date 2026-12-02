@@ -3,7 +3,8 @@
 // icons with their names in the tooltips. System audio and Practice mode stay in the tray panel.
 import { esc, keys, problems } from '../shared/dom.js';
 import { icon } from '../shared/icons.js';
-import { chooser, displayChoices } from '../panel/sources.js';
+import { chooser } from '../panel/sources.js';
+import { previews } from './previews.js';
 import { canStart } from '../panel/tray-states.js';
 import { micName, levelBars } from './level.js';
 
@@ -76,6 +77,83 @@ function toggle({ key, glyph, label, on, command = 'setSource' }) {
   </button>`;
 }
 
+// What to record, chosen by picture: the screens as cards, or the open windows as rows,
+// behind a Screen / Window switch whose highlight glides (shared/motion.js).
+const tick = `<span class="rbp-tick" aria-hidden="true">${icon('check')}</span>`;
+
+function screenCards(s) {
+  const pics = previews().screens;
+  return s.channels.displays
+    .map((d) => {
+      const on = !s.sources.window && d.id === s.sources.screen;
+      const pic = pics[d.id];
+      return /* HTML */ `<button
+        class="rbp-screen ${on ? 'on' : ''}"
+        data-pick="screen"
+        data-id="${esc(d.id)}"
+        aria-pressed="${on}"
+      >
+        <span class="rbp-shot"
+          >${pic?.image ? `<img src="${pic.image}" alt="" />` : icon('screen')}${on ? tick : ''}</span
+        ><span class="rbp-meta"
+          ><b>${esc(d.name)}</b>${pic?.size ? `<small>${esc(pic.size)}</small>` : ''}</span
+        >
+      </button>`;
+    })
+    .join('');
+}
+
+function windowRows(s) {
+  if (!s.windows.list.length)
+    return '<p class="rbp-none">No windows to record. Open one and look again.</p>';
+  const pics = previews().windows;
+  return s.windows.list
+    .map((w) => {
+      const on = w.id === s.sources.window;
+      return /* HTML */ `<button
+        class="rbp-window ${on ? 'on' : ''}"
+        data-pick="window"
+        data-id="${esc(w.id)}"
+        aria-pressed="${on}"
+        title="${esc(w.title)}"
+      >
+        <span class="rbp-thumb"
+          >${pics[w.id] ? `<img src="${pics[w.id]}" alt="" />` : icon('window')}</span
+        ><span class="rbp-meta"><b>${esc(w.app)}</b><small>${esc(w.title)}</small></span
+        >${on ? tick : ''}
+      </button>`;
+    })
+    .join('');
+}
+
+function chooserPop(s) {
+  const windows = s.windows.supported;
+  const showing = windows && chooser.tab() === 'windows' ? 'windows' : 'displays';
+  const segment = (name, label) =>
+    `<button class="${showing === name ? 'on' : ''}" aria-pressed="${showing === name}" data-source-tab="${name}">${label}</button>`;
+  return /* HTML */ `<div
+    class="rb-pop"
+    id="source-chooser"
+    role="dialog"
+    aria-label="Choose what to record"
+    data-enter="pop"
+    data-enter-kind="rb-pop"
+  >
+    ${
+      windows
+        ? `<div class="rbp-head"><span class="seg rbp-seg" role="group" aria-label="Screen or window">${segment('displays', 'Screen')}${segment('windows', 'Window')}</span></div>`
+        : ''
+    }
+    <div
+      class="${showing === 'windows' ? 'rbp-windows' : 'rbp-screens'}"
+      data-enter="${showing}"
+      data-enter-kind="rbp-list"
+    >
+      ${showing === 'windows' ? windowRows(s) : screenCards(s)}
+    </div>
+  </div>`;
+}
+
 // Why Start is not available right now, in the bar's own words.
 function blocker(s) {
   if (s.account.status !== 'signed-in') return 'Finish setup to start recording.';
@@ -115,9 +193,7 @@ export function recorderBar(s) {
       <span class="rb-dot"></span><span>Record</span>
     </button>
   </div>`;
-  const pop = open
-    ? `<div class="rb-pop" data-enter="pop" data-enter-kind="rb-pop">${displayChoices(s)}</div>`
-    : '';
+  const pop = open ? chooserPop(s) : '';
   // The bar sits at the foot of its window, so what opens above it comes first.
   return /* HTML */ `<section class="rb-stack floating" aria-label="Record.md">
     ${notes ? `<div class="rb-notes">${notes}</div>` : ''}${pop}${tip}${bar}

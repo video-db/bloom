@@ -3,6 +3,7 @@
 // this file turns that into a command for the engine or a change to what the window shows.
 import { bindCollectionActions } from './workspace/collection-actions.js';
 import { chooser } from './panel/sources.js';
+import { loadPreviews } from './bar/previews.js';
 import {
   seek,
   startAt,
@@ -162,8 +163,16 @@ export function bindActions(
       });
     if (target.dataset.chooser) {
       chooser.toggle(target.dataset.chooser);
-      // The list of open windows is read fresh each time the chooser opens.
-      if (chooser.isOpen()) window.bloom.command('refreshWindows');
+      // The list of open windows is read fresh each time the chooser opens; on the bar the
+      // pictures of each screen and window come with it.
+      if (chooser.isOpen()) {
+        window.bloom.command('refreshWindows');
+        if (floatingBar) {
+          // It opens on what is being recorded now: a window, or the screens.
+          chooser.show(state()?.sources.window ? 'windows' : 'displays');
+          loadPreviews(() => render(true));
+        }
+      }
       render(true);
     }
     if (target.dataset.switchWindow) {
@@ -183,8 +192,17 @@ export function bindActions(
           key: target.dataset.pick,
           value: target.dataset.id,
         });
-      chooser.close();
-      render(true);
+      // On the bar the choice lights first and the chooser then folds away.
+      if (floatingBar && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        root.querySelector('.rb-pop')?.classList.add('closing');
+        setTimeout(() => {
+          chooser.close();
+          render(true);
+        }, 170);
+      } else {
+        chooser.close();
+        render(true);
+      }
     }
     if (target.dataset.record) {
       // A search result opens its recording at the moment it found.

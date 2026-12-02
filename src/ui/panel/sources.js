@@ -20,6 +20,7 @@ export const chooser = {
   },
   isOpen: () => open !== null,
   current: () => open,
+  tab: () => tab,
 };
 
 const chosenWindow = (s) =>

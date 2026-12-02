@@ -41,6 +41,7 @@ function registerIpc({
   appState,
   floating,
   screenPreview,
+  sourcePreviews = { capture: async () => null },
   restart,
   updates = { check() {}, install() {} },
 }) {
@@ -57,6 +58,12 @@ function registerIpc({
   );
   ipcMain.handle('bloom:screen-preview', (event) =>
     fromOnboarding(event) ? screenPreview.capture() : null,
+  );
+  // Pictures of the screens and windows, for the recorder bar's chooser only.
+  ipcMain.handle('bloom:source-previews', (event) =>
+    roleOf(BrowserWindow.fromWebContents(event.sender)) === 'bar'
+      ? sourcePreviews.capture(engine.getState())
+      : null,
   );
   ipcMain.handle('bloom:get-state', (event) => {
     const role = roleOf(BrowserWindow.fromWebContents(event.sender));

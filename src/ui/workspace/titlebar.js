@@ -15,8 +15,8 @@ const capture = {
   saving: () => '<span class="badge">Processing…</span>',
 };
 
-// Search, in the middle, opens the Search page. New recording is the one branded action;
-// Home has its own recorder strip, so it is not repeated there.
+// Search, in the middle, opens the Search page. New recording is the one branded action: it
+// brings up the recorder bar (the tray panel while a recording runs).
 const find = /* HTML */ `<button
   class="bar-search nodrag"
   data-view="search"
@@ -26,19 +26,15 @@ const find = /* HTML */ `<button
   ${icon('search')}<span>Search recordings and what was said</span>
 </button>`;
 
-// middle: the open recording's header while it is being edited. home: Home is showing.
-export const titleBar = (s, middle = '', home = false) =>
+// middle: the open recording's header while it is being edited.
+export const titleBar = (s, middle = '') =>
   /* HTML */ `<header class="bar drag">
     ${middle || find}
     <span class="right nodrag">${capture[s.phase]?.(s) || ''}</span>
-    ${
-      home
-        ? ''
-        : /* HTML */ `<button
-            class="btn pri capture-start bar-record nodrag"
-            data-ui="show-panel"
-          >
-            ${logo}<span>New recording</span>
-          </button>`
-    }
+    <button
+      class="btn pri capture-start bar-record nodrag"
+      data-ui="show-bar"
+    >
+      ${logo}<span>New recording</span>
+    </button>
   </header>`;

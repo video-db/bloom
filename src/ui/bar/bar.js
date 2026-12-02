@@ -1,8 +1,7 @@
 // The recorder bar: what the next recording captures and the button that starts it, in one
-// row: the display, the microphone and the camera, as icons with their names in the tooltips.
-// System audio and Practice mode stay in the tray panel. It floats at the foot of the screen when the person opens Record.md (floating), and
-// heads Home in the main window (strip). Both draw the same controls from the same state.
-import { esc, keys, trayPlace, logo, problems } from '../shared/dom.js';
+// row that floats at the foot of the screen: the display, the microphone and the camera, as
+// icons with their names in the tooltips. System audio and Practice mode stay in the tray panel.
+import { esc, keys, problems } from '../shared/dom.js';
 import { icon } from '../shared/icons.js';
 import { chooser, displayChoices } from '../panel/sources.js';
 import { canStart } from '../panel/tray-states.js';
@@ -40,9 +39,9 @@ function pick(s) {
   </button>`;
 }
 
-function mic(s, floating) {
+function mic(s) {
   const on = !!s.sources.mic;
-  const name = (floating && micName()) || 'Microphone';
+  const name = micName() || 'Microphone';
   return /* HTML */ `<button
     class="rb pick mic ${on ? 'on' : 'off'}"
     data-command="setSource"
@@ -54,9 +53,7 @@ function mic(s, floating) {
     title="${esc(name)}: ${on ? 'On' : 'Off'}"
     ${changed('mic', on)}
   >
-    ${icon('microphone')}${on ? '' : '<span class="source-slash"></span>'}${
-      on && floating ? levelBars() : ''
-    }
+    ${icon('microphone')}${on ? '' : '<span class="source-slash"></span>'}${on ? levelBars() : ''}
   </button>`;
 }
 
@@ -88,53 +85,40 @@ function blocker(s) {
   return '';
 }
 
-// floating: the bar on the desktop (a close button and a live microphone level);
-// otherwise the strip at the head of Home.
-export function recorderBar(s, { floating = false } = {}) {
+// The bar on the desktop: a close button, the sources, a live microphone level and Start.
+export function recorderBar(s) {
   const blocked = blocker(s);
   const ready = canStart(s) && !blocked;
   const open = chooser.current() === 'display';
-  const notes = floating ? problems(s) : '';
+  const notes = problems(s);
   const tip = blocked
     ? `<p class="rb-tip warn" role="status">${esc(blocked)}</p>`
-    : floating
-      ? `<p class="rb-tip">${s.sources.window ? 'Recording one window' : 'Recording the whole screen'} · <kbd>${keys.record}</kbd> starts from anywhere</p>`
-      : '';
+    : `<p class="rb-tip">${s.sources.window ? 'Recording one window' : 'Recording the whole screen'} · <kbd>${keys.record}</kbd> starts from anywhere</p>`;
   const bar = /* HTML */ `<div
-    class="rbar ${floating ? 'floating' : 'strip'}"
+    class="rbar floating"
     role="toolbar"
     aria-label="New recording"
   >
-    ${
-      floating
-        ? `<span class="rb-grip" title="Drag to move" aria-hidden="true"></span><button class="rb icon quiet" data-bar="close" aria-label="Close" title="Close (Esc)">${icon('close')}</button><span class="rb-sep"></span>`
-        : ''
-    }${pick(s)}${mic(s, floating)}${toggle({
+    <span class="rb-grip" title="Drag to move" aria-hidden="true"></span
+    ><button class="rb icon quiet" data-bar="close" aria-label="Close" title="Close (Esc)">
+      ${icon('close')}</button
+    ><span class="rb-sep"></span>${pick(s)}${mic(s)}${toggle({
       key: 'camera',
       glyph: 'camera',
       label: 'Camera',
       on: !!s.sources.camera,
       command: 'setCamera',
-    })}<button
-      class="rb-go"
-      data-bar="start"
-      ${ready ? '' : 'disabled'}
-    >
+    })}<button class="rb-go" data-bar="start" ${ready ? '' : 'disabled'}>
       <span class="rb-dot"></span><span>Start recording</span>
     </button>
   </div>`;
   const pop = open
     ? `<div class="rb-pop" data-enter="pop" data-enter-kind="rb-pop">${displayChoices(s)}</div>`
     : '';
-  // The floating bar sits at the foot of its window, so what opens above it comes first.
-  return floating
-    ? /* HTML */ `<section class="rb-stack floating" aria-label="Record.md">
-        ${notes ? `<div class="rb-notes">${notes}</div>` : ''}${pop}${tip}${bar}
-      </section>`
-    : /* HTML */ `<section class="rb-stack strip" aria-label="New recording">
-        ${bar}${pop}${tip}
-        <p class="rb-also">${logo} Also in the ${trayPlace} · <kbd>${keys.record}</kbd> from anywhere</p>
-      </section>`;
+  // The bar sits at the foot of its window, so what opens above it comes first.
+  return /* HTML */ `<section class="rb-stack floating" aria-label="Record.md">
+    ${notes ? `<div class="rb-notes">${notes}</div>` : ''}${pop}${tip}${bar}
+  </section>`;
 }
 
 // The outline round the display that will be recorded, drawn by its own click-through window.

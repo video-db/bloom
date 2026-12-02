@@ -1,6 +1,6 @@
-/* The recorder bar (bar.js): floating at the foot of the screen, or as the strip at the head of
-   Home. One ease for everything that moves, after Loom's own: short, eased out, a slight
-   settle on arrival; nothing moves with reduced motion. */
+/* The recorder bar (bar.js), floating at the foot of the screen. One ease for everything
+   that moves, after Loom's own: short, eased out, a slight settle on arrival; nothing moves
+   with reduced motion. */
 :root {
   --rb-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --rb-spring: cubic-bezier(0.3, 1.32, 0.5, 1);
@@ -59,15 +59,6 @@ body.outline {
     0 0 0 1px var(--line),
     0 22px 50px -18px rgba(10, 12, 20, 0.5);
 }
-.rbar.strip {
-  gap: 4px;
-  padding: 8px;
-  border-radius: 16px;
-  background: var(--paper);
-  box-shadow:
-    0 0 0 1px var(--line),
-    0 18px 40px -30px rgba(10, 12, 20, 0.45);
-}
 .rb {
   position: relative;
   display: inline-flex;
@@ -85,9 +76,6 @@ body.outline {
     background 0.14s ease,
     color 0.14s ease,
     transform 0.12s var(--rb-ease);
-}
-.rbar.strip .rb {
-  height: 40px;
 }
 .rb .ic {
   width: 17px;
@@ -130,9 +118,6 @@ body.outline {
   padding: 0;
   justify-content: center;
 }
-.rbar.strip .rb.icon {
-  width: 40px;
-}
 .rb.quiet {
   color: var(--mid);
 }
@@ -174,11 +159,6 @@ body.outline {
     transform 0.14s var(--rb-ease),
     box-shadow 0.18s ease,
     filter 0.14s ease;
-}
-.rbar.strip .rb-go {
-  height: 42px;
-  padding: 0 20px 0 17px;
-  font-size: 14px;
 }
 .rb-go:hover:not(:disabled) {
   transform: translateY(-1px);
@@ -291,15 +271,6 @@ body.outline {
   gap: 8px;
   padding: 18px 26px 30px;
 }
-.rb-stack.strip {
-  position: relative;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 0 4px;
-}
-.rbar.strip {
-  width: max-content;
-}
 .rb-tip {
   margin: 0;
   padding: 4px 10px;
@@ -317,19 +288,6 @@ body.outline {
 }
 .rb-tip kbd {
   padding: 1px 4px;
-}
-.rb-also {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  margin: 2px 0 0;
-  font-size: var(--t-label);
-  color: var(--soft);
-}
-.rb-also .bloom-logo {
-  height: 10px;
-  width: auto;
 }
 .rb-notes {
   width: 420px;
@@ -351,14 +309,6 @@ body.outline {
 .rb-stack.floating .rb-pop {
   align-self: flex-start;
   margin-left: 52px;
-}
-.rb-stack.strip .rb-pop {
-  position: absolute;
-  top: 74px;
-  left: 50%;
-  margin-left: -180px;
-  z-index: 5;
-  transform-origin: 50% 0;
 }
 .rb-pop .display-choices {
   margin: 0;

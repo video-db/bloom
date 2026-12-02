@@ -146,7 +146,7 @@ function render(force = false) {
       surface === 'panel'
         ? panel(state)
         : surface === 'recorder'
-          ? recorderBar(state, { floating: true })
+          ? recorderBar(state)
           : surface === 'outline'
             ? outline(state)
             : surface === 'control'

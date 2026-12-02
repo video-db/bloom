@@ -1045,16 +1045,23 @@ fs.mkdirSync(evidence, { recursive: true });
       0,
     );
     await main.getByRole('button', { name: 'Home', exact: true }).click();
-    // Home has no heading: the recorder strip, then the latest recordings as tiles.
-    await main.locator('.home .rbar.strip').waitFor();
+    // Home has no heading and no second recorder: the latest recordings as tiles.
+    await main.locator('.home .tile').first().waitFor();
     assert.equal(await main.locator('.view h1').count(), 0);
-    assert.equal(await main.locator('.stat').count(), 0);
+    assert.equal(await main.locator('.stat, .rbar').count(), 0);
     assert.equal(await main.locator('.home .tile').count(), 1);
-    // New recording is not repeated on Home; search sits in the title bar.
-    assert.equal(
-      await main.getByRole('button', { name: 'New recording', exact: true }).count(),
-      0,
-    );
+    // New recording, in the title bar, brings up the recorder bar; search sits beside it.
+    await main.getByRole('button', { name: 'New recording', exact: true }).click();
+    for (let i = 0; i < 40 && !(await app.evaluate(() => global.__bloom.barShowing())); i++)
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(await app.evaluate(() => global.__bloom.barShowing()), true);
+    await app
+      .windows()
+      .find((p) => p.url().includes('surface=recorder'))
+      .evaluate(() => window.bloom.ui('bar-close'));
+    for (let i = 0; i < 40 && (await app.evaluate(() => global.__bloom.barShowing())); i++)
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    await app.evaluate(() => global.__bloom.openMain('home'));
     assert.equal(await main.locator('.bar .bar-search').count(), 1);
     await main.screenshot({ path: path.join(evidence, `${theme}-home.png`) });
     await main.locator('.sidebar .place', { hasText: 'Recordings' }).click();

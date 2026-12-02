@@ -293,6 +293,7 @@ function registerIpc({
     // on the same step, because the account is saved and the step follows from state.
     if (name === 'relaunch' && role === 'onboarding') restart();
     if (name === 'show-panel') windows.showPanel();
+    if (name === 'show-bar' && role === 'main') windows.showBar();
     if (name === 'open-onboarding') {
       windows.hidePanel();
       windows.hideBar();

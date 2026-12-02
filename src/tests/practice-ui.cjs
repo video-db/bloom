@@ -101,9 +101,9 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     await showPanel();
 
     // 1. Before recording: off by default, one switch, then the goal and its presets.
-    await panel.getByRole('button', { name: 'Practice mode' }).waitFor();
+    await panel.getByRole('button', { name: 'AI Assist mode' }).waitFor();
     assert.equal(await panel.locator('[data-practice-goal]').count(), 0, 'no goal while off');
-    await panel.getByRole('button', { name: 'Practice mode' }).click();
+    await panel.getByRole('button', { name: 'AI Assist mode' }).click();
     await panel.getByLabel('Your goal').waitFor();
     assert.equal((await state()).practice.on, true);
     await panel.getByRole('button', { name: 'Pitch', exact: true }).click();
@@ -201,13 +201,13 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     console.log('4 feedback');
     // 5. Settings: where tips appear, and what live transcription costs.
     await app.evaluate(() => global.__bloom.openMain('settings'));
-    await main.getByRole('heading', { name: 'Practice mode' }).waitFor();
+    await main.getByRole('heading', { name: 'AI Assist mode' }).waitFor();
     await main.getByRole('button', { name: 'Beside the controls' }).click();
     assert.equal(
       await app.evaluate(() => global.__bloom.getPrefs().practiceTips),
       'control',
     );
-    await main.getByRole('heading', { name: 'Practice mode' }).scrollIntoViewIfNeeded();
+    await main.getByRole('heading', { name: 'AI Assist mode' }).scrollIntoViewIfNeeded();
     await pause(300);
     await shot(main, '5-settings');
     await main.getByRole('button', { name: 'In the panel' }).click();

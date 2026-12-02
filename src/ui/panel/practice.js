@@ -1,4 +1,5 @@
-// Practice mode in the tray panel. Before a recording: the switch under the sources, the goal
+// AI Assist mode in the tray panel (called Practice mode until 3 Dec 2026; the code keeps the
+// name `practice`). Before a recording: the switch under the sources, the goal
 // in the person's words and presets for common jobs. While one runs with tips "In the panel":
 // the goal, live readings, the goal checklist and the latest tip, above the usual buttons.
 import { esc, clock } from '../shared/dom.js';
@@ -16,12 +17,12 @@ export const PRESETS = [
 
 // Between recordings: one switch, then the goal and presets once it is on.
 export function practiceSetup(s) {
-  if (!s.practice) return ''; // an engine without Practice mode
+  if (!s.practice) return ''; // an engine without AI Assist mode
   const { on, goal } = s.practice;
-  return /* HTML */ `<section class="practice" aria-label="Practice mode">
+  return /* HTML */ `<section class="practice" aria-label="AI Assist mode">
     <div class="practice-row">
       <div>
-        <b>Practice mode</b><small
+        <b>AI Assist mode</b><small
           >Live tips, only you see them</small
         >
       </div>
@@ -29,7 +30,7 @@ export function practiceSetup(s) {
         class="tgl ${on ? 'on' : ''}"
         data-practice="${!on}"
         aria-pressed="${on}"
-        aria-label="Practice mode"
+        aria-label="AI Assist mode"
       ></button>
     </div>
     ${

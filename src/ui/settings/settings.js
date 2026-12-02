@@ -84,7 +84,7 @@ const recording = (s) =>
 // itself is in the tray panel, per recording. Only with an engine that has Practice mode.
 const practice = (s) =>
   s.practice
-    ? /* HTML */ `<h2>Practice mode</h2>
+    ? /* HTML */ `<h2>AI Assist mode</h2>
         <div class="card">
           ${row(
             'Show tips',
@@ -96,7 +96,7 @@ const practice = (s) =>
           )}
           ${row(
             'Live transcription uses more credit',
-            'Practice recordings are transcribed while you speak.',
+            'AI Assist recordings are transcribed while you speak.',
             '<button class="page-link set-link" data-ui="get-api-key">Credit use</button>',
           )}
         </div>`

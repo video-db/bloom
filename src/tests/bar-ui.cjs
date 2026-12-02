@@ -147,7 +147,16 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.deepEqual(errors, []);
     console.log(`Bar walkthrough passed (${theme}).`);
   } finally {
-    await app.close().catch(() => {});
+    // The recording this run started is stopped first, so quitting asks nothing.
+    await app
+      .evaluate(async () => {
+        const engine = global.__bloom.getEngine();
+        engine.command('stop');
+        await engine.whenIdle();
+        global.__bloom.getFixture()?.recorder?.finish?.();
+      })
+      .catch(() => {});
+    await Promise.race([app.close().catch(() => {}), wait(8000)]);
   }
 })().catch((error) => {
   console.error(error);

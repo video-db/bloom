@@ -215,6 +215,9 @@ async function mainHarness(prefOverrides = {}, savePreference = null) {
     setContentProtection() {}
     setIgnoreMouseEvents() {}
     setBounds() {}
+    getBounds() {
+      return { x: 0, y: 0, width: 340, height: 480 };
+    }
     moveTop() {}
     setBackgroundColor() {}
     close() {

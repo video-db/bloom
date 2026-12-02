@@ -257,13 +257,16 @@ function createWindows({
     const foot = left ? at.y : area.y + area.height - 8;
     const within = (value, from, length, size) =>
       Math.max(from, Math.min(value, from + length - size));
-    placing = true;
-    bar.setBounds({
+    const bounds = {
       x: whole(within(centre - width / 2, area.x, area.width, width)),
       y: whole(within(foot - height, area.y, area.height, height)),
       width: whole(width),
       height: whole(height),
-    });
+    };
+    const now = bar.getBounds();
+    if (Object.keys(bounds).every((k) => bounds[k] === now[k])) return;
+    placing = true;
+    bar.setBounds(bounds);
     setImmediate(() => {
       placing = false;
     });
@@ -278,10 +281,14 @@ function createWindows({
     const display = barDisplay(state);
     if (!display) return;
     if (!alive(outline)) createOutline();
-    const { x, y, width, height } = display.workArea;
-    outline.setBounds({ x, y, width, height });
-    if (!outline.isVisible()) outline.showInactive();
-    bar.moveTop();
+    const area = display.workArea;
+    const now = outline.getBounds();
+    if (['x', 'y', 'width', 'height'].some((k) => area[k] !== now[k]))
+      outline.setBounds({ x: area.x, y: area.y, width: area.width, height: area.height });
+    if (!outline.isVisible()) {
+      outline.showInactive();
+      bar.moveTop();
+    }
   }
   const barShowing = () => alive(bar) && bar.isVisible();
   // Between recordings only: once one is under way, its controls are in the panel.
@@ -331,10 +338,13 @@ function createWindows({
   // The bar's page says how big it is; the window follows, its foot staying put.
   function resizeBar(width, height) {
     if (!Number.isFinite(width) || !Number.isFinite(height)) return;
-    barSize = {
+    const next = {
       width: Math.max(320, Math.min(1400, Math.round(width))),
       height: Math.max(60, Math.min(900, Math.round(height))),
     };
+    // Setting a window to where it already is still redraws it on macOS: a flicker.
+    if (next.width === barSize.width && next.height === barSize.height) return;
+    barSize = next;
     if (barShowing()) placeBar();
     else if (alive(bar)) bar.setSize(barSize.width, barSize.height);
   }

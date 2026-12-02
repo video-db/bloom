@@ -15,6 +15,7 @@ import { motion as animate } from './shared/motion.js';
 import { recorderBar, outline } from './bar/bar.js';
 import { listen, stop as stopListening } from './bar/level.js';
 import { chooser } from './panel/sources.js';
+import { morph } from './shared/morph.js';
 
 // Which system draws the windows: Windows and Linux get small adjustments (shared/platform.css).
 const platform = globalThis.navigator?.platform || '';
@@ -75,10 +76,11 @@ const firstRun = surface === 'onboarding' ? createOnboarding(root) : null;
 const cameraView = surface === 'camera' ? mountCamera(root) : null;
 
 let redrawAfterFullScreen = false;
-// The recorder bar: whether it is on screen, and until when it is arriving. A redraw while
-// it arrives would restart its entrance, so it waits for the end of it.
+// The recorder bar: whether it is on screen. It is updated in place rather than redrawn
+// (shared/morph.js), so a state change mid-entrance or mid-hover does not flicker.
 let barShown = false;
 // The bar's window is exactly the size of what it shows, whenever that changes.
+let sized = null; // the element being measured
 const barSizer = new ResizeObserver(([entry]) => {
   const box = entry?.target.getBoundingClientRect();
   if (box)
@@ -87,15 +89,8 @@ const barSizer = new ResizeObserver(([entry]) => {
       height: Math.ceil(box.height),
     });
 });
-let arrivingUntil = 0;
-let arrivalWait = 0;
 function render(force = false) {
   if (!state) return;
-  if (surface === 'recorder' && Date.now() < arrivingUntil) {
-    clearTimeout(arrivalWait);
-    arrivalWait = setTimeout(() => render(force), arrivingUntil - Date.now());
-    return;
-  }
   // A redraw would take the video out of full screen; it waits until full screen ends.
   if (document.fullscreenElement) {
     redrawAfterFullScreen = true;
@@ -142,12 +137,11 @@ function render(force = false) {
       (el) => el.dataset.keep,
     );
     releasePlayer();
-    root.innerHTML =
+    if (surface === 'recorder') morph(root, recorderBar(state));
+    else root.innerHTML =
       surface === 'panel'
         ? panel(state)
-        : surface === 'recorder'
-          ? recorderBar(state)
-          : surface === 'outline'
+        : surface === 'outline'
             ? outline(state)
             : surface === 'control'
           ? control(state)
@@ -203,8 +197,11 @@ function render(force = false) {
         .querySelectorAll('.rbar > *')
         .forEach((el, index) => el.style.setProperty('--i', index));
       const stack = root.querySelector('.rb-stack');
-      barSizer.disconnect();
-      if (stack) barSizer.observe(stack);
+      if (stack && stack !== sized) {
+        barSizer.disconnect();
+        barSizer.observe(stack);
+        sized = stack;
+      }
     }
     if (surface === 'panel') {
       const header = root.querySelector('.ph'),
@@ -270,7 +267,6 @@ function barView(name) {
       root.classList.remove('arriving');
       void root.offsetWidth; // play the entrance again
       root.classList.add('arriving');
-      arrivingUntil = Date.now() + 420;
       setTimeout(() => root.classList.remove('arriving'), 460);
     }
     if (state?.sources.mic && state.permissions?.mic !== false)

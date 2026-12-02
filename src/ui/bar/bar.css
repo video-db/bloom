@@ -20,6 +20,11 @@ body.outline {
   display: block;
   overflow: hidden;
 }
+/* The bar keeps to the foot of its window, so when what opens above it grows a moment before
+   the window does, the bar stays where it is. */
+body.recorder #root {
+  justify-content: flex-end;
+}
 
 /* ---- the bar: a capsule; the sources sit in an inset section of their own ---- */
 /* The capsule is what is dragged; the section and the buttons are what is pressed. */

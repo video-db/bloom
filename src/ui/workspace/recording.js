@@ -167,7 +167,7 @@ const player = (playing, over = '', look = {}) =>
     : '<div class="player player-empty">Playback is not ready yet.</div>';
 
 const back = (s) =>
-  /* HTML */ `<button class="crumb" data-view="recordings">
+  /* HTML */ `<button class="crumb" data-view="${s.browsing ? 'collections' : 'recordings'}">
     ${icon('back')}<span
       >${s.browsing ? esc(s.browsing.name) : 'Recordings'}</span
     >

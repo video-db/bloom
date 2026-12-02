@@ -307,52 +307,7 @@ dialog .field {
   opacity: 1;
 }
 
-/* ---- sidebar: collections and the balance ---- */
-.sidebar-group {
-  flex: none;
-  padding: 14px 9px 4px;
-  font-size: var(--t-caption);
-  color: var(--soft);
-}
-.collections {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-height: 0;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line2) transparent;
-}
-.collection {
-  display: flex;
-  align-items: center;
-  flex: none;
-  gap: 8px;
-  height: 28px;
-  padding: 0 9px 0 34px;
-  border: 0;
-  border-radius: 7px;
-  background: none;
-  color: var(--ink2);
-  font-size: var(--t-label);
-  text-align: left;
-}
-.collection > span:first-child {
-  flex: 1;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.collection:hover {
-  background: var(--fill);
-}
-.collection.on {
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line);
-  color: var(--ink);
-  font-weight: var(--w-medium);
-}
+/* ---- sidebar: the balance ---- */
 .balance {
   display: flex;
   align-items: center;
@@ -438,4 +393,69 @@ dialog .field {
 .sidebar.folded .sidebar-foot-row {
   justify-content: center;
   padding-left: 0;
+}
+
+/* ---- Collections: the account's collections as cards ---- */
+.collection-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+.collection-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 12px;
+  row-gap: 2px;
+  align-items: center;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
+}
+.collection-card:hover {
+  border-color: var(--line2);
+  box-shadow: 0 4px 14px -8px rgba(0, 0, 0, 0.25);
+  transform: translateY(-1px);
+}
+.collection-card .collection-icon {
+  grid-row: 1 / span 2;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--fill);
+  color: var(--soft);
+}
+.collection-card.own .collection-icon {
+  background: color-mix(in srgb, var(--brand) 14%, transparent);
+  color: var(--brand);
+}
+.collection-card b {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: var(--w-medium);
+}
+.collection-card small {
+  color: var(--soft);
+  font-size: var(--t-label);
+}
+.collection-card:not(:has(small)) b {
+  grid-row: 1 / span 2;
+}
+.collection-back {
+  padding: 18px 28px 0;
+}
+.collection-back .btn {
+  gap: 6px;
 }

@@ -411,8 +411,15 @@ export function bindActions(
       go(target.dataset.place);
     }
     if (target.dataset.collection) {
-      window.bloom.command('openCollection', { id: target.dataset.collection });
-      go('recordings');
+      // Record.md's own collection is Recordings; any other opens in Collections.
+      const own = state()?.collections?.find((c) => c.id === target.dataset.collection)?.bloom;
+      if (own) {
+        if (state()?.browsing) window.bloom.command('closeCollection');
+        go('recordings');
+      } else {
+        window.bloom.command('openCollection', { id: target.dataset.collection });
+        go('collections');
+      }
     }
     if (target.dataset.browse) {
       browse[target.dataset.browse] = target.dataset.value;

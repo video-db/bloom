@@ -27,11 +27,14 @@ export function workspace(s, route, browse, tab, page) {
             s,
             browse,
           );
-  // An open recording belongs to Recordings.
-  const current = route.place === 'recording' ? 'recordings' : route.place;
+  // An open recording belongs to Recordings, or to Collections when it is another collection's.
+  const current =
+    route.place === 'recording'
+      ? s.browsing
+        ? 'collections'
+        : 'recordings'
+      : route.place;
   const known = PLACES.some((p) => p.id === current) || current === 'settings';
-  // A collection other than Record.md's own is showing in Recordings (or one of its videos is open).
-  const browsing = !!s.browsing && current === 'recordings';
   // Editing a recording: its header joins the title bar and the sidebar folds to icons,
   // so the video, timeline and panel have the window.
   const edit =
@@ -39,7 +42,7 @@ export function workspace(s, route, browse, tab, page) {
   return /* HTML */ `<div class="app">
     ${titleBar(s, edit ? barHead(s, edit, page) : '')}
     <div class="body ${edit ? 'folded' : ''}">
-      ${sidebar(s, known ? current : PLACES[0].id, browsing, !!edit)}
+      ${sidebar(s, known ? current : PLACES[0].id, !!edit)}
       <main class="view">${problems(s)}${content}</main>
     </div>
   </div>`;

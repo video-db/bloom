@@ -4,6 +4,7 @@
 import { home } from './home.js';
 import { recordings } from './recordings.js';
 import { search } from './search.js';
+import { collections } from './collections.js';
 
 export const PLACES = [
   { id: 'home', label: 'Home', icon: 'home', view: home },
@@ -13,6 +14,13 @@ export const PLACES = [
     icon: 'recordings',
     view: recordings,
     count: (s) => s.recordings.length,
+  },
+  {
+    id: 'collections',
+    label: 'Collections',
+    icon: 'collections',
+    view: collections,
+    count: (s) => s.collections.length,
   },
   { id: 'search', label: 'Search', icon: 'search', view: search },
 ];

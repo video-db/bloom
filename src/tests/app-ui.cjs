@@ -1015,29 +1015,15 @@ fs.mkdirSync(evidence, { recursive: true });
       await main
         .locator('.sidebar .place > span:first-of-type')
         .allInnerTexts(),
-      ['Home', 'Recordings', 'Search'],
+      ['Home', 'Recordings', 'Collections', 'Search'],
     );
-    // The account's collections and balance, from VideoDB.
-    const collections = await main
-      .locator('.collection > span:first-child')
-      .allInnerTexts();
-    assert.deepEqual(collections.slice(0, 2), [
-      'Record.md Recordings',
-      'Product reviews',
-    ]);
-    assert.equal(collections.length, 32);
-    // A long list scrolls by itself; it never squeezes the places above it.
+    // Collections are a place: the sidebar lists none of them.
+    assert.equal(await main.locator('.sidebar [data-collection]').count(), 0);
     assert.deepEqual(
       await main
         .locator('.sidebar .place')
         .evaluateAll((els) => els.map((el) => el.offsetHeight)),
-      [32, 32, 32],
-    );
-    assert.equal(
-      await main
-        .locator('.collections')
-        .evaluate((el) => el.scrollHeight > el.clientHeight),
-      true,
+      [32, 32, 32, 32],
     );
     assert.match(
       await main.locator('.balance').innerText(),
@@ -1132,8 +1118,15 @@ fs.mkdirSync(evidence, { recursive: true });
         body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="#557080"/></svg>',
       }),
     );
+    // Collections opens a page of the account's collections, Record.md's own first.
+    await main.locator('.sidebar .place', { hasText: 'Collections' }).click();
+    await main.getByRole('heading', { name: 'Collections', exact: true }).waitFor();
+    const cards = await main.locator('.collection-card b').allInnerTexts();
+    assert.deepEqual(cards.slice(0, 2), ['Record.md Recordings', 'Product reviews']);
+    assert.equal(cards.length, 32);
+    await main.screenshot({ path: path.join(evidence, `${theme}-collections.png`) });
     // Another collection opens read-only: its videos can be played and read, not changed.
-    await main.locator('.collection', { hasText: 'Product reviews' }).click();
+    await main.locator('.collection-card', { hasText: 'Product reviews' }).click();
     await main
       .getByRole('heading', { name: 'Product reviews', exact: true })
       .waitFor();
@@ -1147,10 +1140,11 @@ fs.mkdirSync(evidence, { recursive: true });
     );
     assert.equal(await main.locator('.tile .shot').count(), 2);
     assert.equal(
-      await main.locator('.sidebar .place.on').count(),
-      0,
-      'no place is lit while a collection is browsed',
+      await main.locator('.sidebar .place.on > span:first-of-type').innerText(),
+      'Collections',
+      'Collections stays lit while a collection is browsed',
     );
+    assert.equal(await main.locator('.collection-back .btn').count(), 1);
     await main.screenshot({
       path: path.join(evidence, `${theme}-collection.png`),
     });
@@ -1185,6 +1179,9 @@ fs.mkdirSync(evidence, { recursive: true });
         global.__collectionMenu.find((item) => item.label === label).click();
       }, label);
     };
+    // Back to the list: a collection is renamed and removed from its card.
+    await main.locator('.sidebar .place', { hasText: 'Collections' }).click();
+    await main.locator('.collection-card').first().waitFor();
     await main
       .locator('[data-collection="collection-2"]')
       .click({ button: 'right' });
@@ -1195,7 +1192,7 @@ fs.mkdirSync(evidence, { recursive: true });
       path: path.join(evidence, `${theme}-rename-collection.png`),
     });
     await main.getByRole('button', { name: 'Save', exact: true }).click();
-    await main.locator('.collection', { hasText: 'Reviewed demos' }).waitFor();
+    await main.locator('.collection-card', { hasText: 'Reviewed demos' }).waitFor();
     await main
       .locator('[data-collection="collection-2"]')
       .click({ button: 'right' });

@@ -10,7 +10,14 @@ export const esc = (value = '') =>
 export const clock = (seconds = 0) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 // Shortcut names as this computer writes them: the Mac's symbols, or Ctrl on Windows and Linux.
-const MAC = /Mac/i.test(globalThis.navigator?.platform || '');
+const PLATFORM = globalThis.navigator?.platform || '';
+export const MAC = /Mac/i.test(PLATFORM);
+// Where Record.md's icon sits: the Mac's menu bar, Windows' taskbar, Ubuntu's top bar.
+export const trayPlace = MAC
+  ? 'menu bar'
+  : /Win/i.test(PLATFORM)
+    ? 'taskbar'
+    : 'top bar';
 export const keys = MAC
   ? { record: '⇧⌘R', mark: '⇧⌘M', settings: '⌘,', agent: '⌘K' }
   : {

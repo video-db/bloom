@@ -1,6 +1,6 @@
 // Settings in the main window: grouped cards of rows, each a name, a one-line hint and its
 // control. Only rows the running app can honour are shown.
-import { esc, keys } from '../shared/dom.js';
+import { esc, keys, MAC } from '../shared/dom.js';
 
 const row = (name, hint, control) =>
   /* HTML */ `<div class="srow">
@@ -47,7 +47,9 @@ const recording = (s) =>
       )}
       ${row(
         'Include system audio by default',
-        'Meetings and app sound. Covered by the same macOS permission as the screen.',
+        MAC
+          ? 'Meetings and app sound. Covered by the same macOS permission as the screen.'
+          : 'Meetings and app sound.',
         toggle(s, 'defaultSystemAudio', 'Include system audio by default'),
       )}
       ${row(
@@ -189,7 +191,9 @@ const general = (s) =>
     <div class="card">
       ${row(
         'Appearance',
-        'Follows macOS unless you choose.',
+        MAC
+          ? 'Follows macOS unless you choose.'
+          : 'Follows the system unless you choose.',
         choice(s, 'appearance', 'Appearance', [
           ['system', 'System'],
           ['light', 'Light'],
@@ -219,7 +223,9 @@ export function settings(s) {
       </button>
       <h1>Settings</h1>
     </div>
-    <span class="soft set-note">Preferences are saved on this Mac.</span>
-    ${recording(s)}${practice(s)}${notifications(s)}${permissions(s)}${account(s)}${general(s)}
+    <span class="soft set-note"
+      >Preferences are saved on this ${MAC ? 'Mac' : 'computer'}.</span
+    >
+    ${recording(s)}${practice(s)}${notifications(s)}${MAC ? permissions(s) : ''}${account(s)}${general(s)}
   </section>`;
 }

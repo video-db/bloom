@@ -2,9 +2,10 @@
 /* Shared by every window: fonts, page defaults, buttons, fields, the Record.md mark, thumbnails
    and the Start button. Surface styles live beside their views. */
 @font-face {
-  font-family: 'Geist';
-  src: url('../../assets/fonts/Geist-latin-variable.woff2') format('woff2');
-  font-weight: 100 900;
+  font-family: 'Figtree';
+  src: url('../../assets/fonts/Figtree-variable.woff2') format('woff2');
+  font-weight: 300 900;
+  font-display: block; /* no flash of another font while it loads */
 }
 @font-face {
   font-family: 'Geist Mono';

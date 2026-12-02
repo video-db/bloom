@@ -8,12 +8,13 @@
   --t-read: 15px; /* transcript and summary text */
   --t-page: 20px; /* page titles */
   --t-hero: 26px; /* setup only */
+  /* One bundled font on every system, as Call.md: Figtree, at the same weights everywhere. */
   --font:
-    'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  /* Weights: text, medium, strong. Windows and Linux set them heavier (platform.css). */
-  --w-text: 400;
-  --w-medium: 500;
-  --w-strong: 600;
+    'Figtree', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Weights: text, medium, strong (Call.md's 480 / 600 / 720, so nothing draws thin). */
+  --w-text: 480;
+  --w-medium: 600;
+  --w-strong: 720;
   --mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --page: #f6f6f8; /* app background */
   --paper: #fff; /* surface */

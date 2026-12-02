@@ -1,14 +1,7 @@
 /* Windows and Linux. Loaded last so it can adjust any surface; the Mac is untouched.
-   Every system draws Record.md in its bundled Geist, so text has the same shapes and widths
-   everywhere. Windows and Linux draw it lighter than the Mac at the same weight (no Mac font
-   smoothing, most screens at 1x), so their weights are a step heavier, as Call.md found.
+   Text is the bundled Figtree at the same weights on every system (tokens.css).
    Shortcut names there are words (Ctrl+Shift+R), so keys use the text font and sit after the
    label rather than over it. Scrollbars are slim with no arrows, close to the Mac's. */
-:root:not([data-os='mac']) {
-  --w-text: 450;
-  --w-medium: 550;
-  --w-strong: 650;
-}
 :root:not([data-os='mac']) kbd {
   font-family: var(--font);
   font-weight: var(--w-medium);

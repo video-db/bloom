@@ -1,0 +1,149 @@
+// The recorder bar without a window: its count-in, its markup in each state, the chooser's
+// pictures and the place it remembers.
+const { test, mock } = require('node:test');
+const assert = require('node:assert/strict');
+const { createSourcePreviews } = require('../main/source-previews');
+const { createPrefs } = require('../main/prefs');
+
+// A state with what the bar reads; `over` replaces parts of it.
+const state = (over = {}) => ({
+  phase: 'idle',
+  elapsed: 0,
+  account: { status: 'signed-in' },
+  permissions: { screen: true, mic: true },
+  sources: { screen: 'display:1', window: '', mic: true, camera: false },
+  channels: { displays: [{ id: 'display:1', name: 'Built-in' }] },
+  windows: { supported: true, list: [] },
+  muted: {},
+  recordings: [],
+  ...over,
+});
+const count = (html, text) => html.split(text).length - 1;
+
+test('the count goes 3, 2, 1, chimes, then starts; it can be stopped until the start is sent', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const { countIn, counting, cancelCount, endCount, STARTING } = await import(
+      '../ui/bar/countdown.js'
+    );
+    const went = [];
+    // Time passes in small steps, so a timer set by a timer is run in its turn.
+    const pass = (ms) => {
+      for (let t = 0; t < ms; t += 100) mock.timers.tick(100);
+    };
+    const begin = (chimeMs) =>
+      countIn(() => {}, { chime: () => (went.push('chime'), chimeMs), start: () => went.push('start') });
+    begin(560);
+    assert.equal(counting(), 3);
+    pass(800);
+    assert.equal(counting(), 2);
+    assert.equal(cancelCount(() => {}), true, 'stopped while counting');
+    assert.equal(counting(), 0);
+    pass(5000);
+    assert.deepEqual(went, [], 'a stopped count starts nothing');
+
+    begin(560);
+    pass(2400);
+    assert.equal(counting(), STARTING);
+    assert.deepEqual(went, ['chime']);
+    assert.equal(cancelCount(() => {}), true, 'stopped during the chime');
+    pass(5000);
+    assert.deepEqual(went, ['chime'], 'nothing was sent');
+
+    begin(0); // the chime is off: the start follows the count at once
+    pass(2500);
+        assert.deepEqual(went, ['chime', 'chime', 'start']);
+    assert.equal(cancelCount(() => {}), false, 'too late once the start is sent');
+    assert.equal(counting(), STARTING);
+    pass(3000);
+    assert.equal(counting(), 0, 'a start that is refused gives the button back');
+    endCount();
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('the bar has the same buttons in every state, and the unused ones do nothing', async () => {
+  const { recorderBar } = await import('../ui/bar/bar.js');
+  const idle = recorderBar(state());
+  const live = recorderBar(state({ phase: 'recording', elapsed: 5 }));
+  const starting = recorderBar(state({ phase: 'starting' }));
+  for (const html of [idle, live, starting])
+    assert.equal(count(html, '<button'), 8, 'close, six in the section, the main button');
+  // Before a recording: the chooser, the microphone, the camera; three collapsed.
+  assert.equal(count(idle, 'gone'), 3);
+  assert.match(idle, /data-chooser="display"/);
+  assert.match(idle, /data-bar="start"/);
+  // A collapsed button carries no command and is out of the tab order.
+  for (const gone of idle.match(/<button[^>]*gone[^>]*>/g))
+    assert.ok(!/data-command|data-ui/.test(gone) && /tabindex="-1"/.test(gone), gone);
+  // Recording: Pause in the first place, Mark shown, Stop with the time.
+  assert.match(live, /data-command="pause"/);
+  assert.match(live, /data-command="mark"/);
+  assert.match(live, /data-command="stop"[\s\S]*0:05/);
+  assert.equal(count(live, 'gone'), 2, 'the coach and Hide window, with neither in use');
+  // While the recorder opens nothing can be pressed.
+  assert.match(starting, /class="rb-go counting" disabled/);
+  assert.match(starting, /inert/);
+});
+
+test('sources are switched only when the engine will take it, and names are escaped', async () => {
+  const { recorderBar } = await import('../ui/bar/bar.js');
+  const stuck = recorderBar(state({ phase: 'processing-error' }));
+  assert.doesNotMatch(stuck, /data-chooser/);
+  assert.doesNotMatch(stuck, /data-command="setSource"/);
+  const named = recorderBar(
+    state({ channels: { displays: [{ id: 'display:1', name: '<b>"x"</b>' }] } }),
+  );
+  assert.doesNotMatch(named, /<b>"x"<\/b>/);
+  // What needs saying goes under the bar when there is no room above.
+  const blocked = state({ permissions: { screen: false, mic: true } });
+  assert.match(recorderBar(blocked), /rb-above">\s*<p class="rb-tip warn"/);
+  assert.match(recorderBar(blocked, { below: true }), /rb-below"><p class="rb-tip warn"/);
+});
+
+test("the chooser's pictures: none unless allowed, kept a few seconds, none for a shared title", async () => {
+  let asked = 0;
+  const shot = { isEmpty: () => false, toDataURL: () => 'data:image/png;base64,AA' };
+  const capturer = {
+    async getSources() {
+      asked += 1;
+      return [
+        { id: 'screen:1:0', display_id: '1', name: 'Screen', thumbnail: shot },
+        { id: 'window:1:0', name: 'Notes', thumbnail: shot },
+        { id: 'window:2:0', name: 'New Tab', thumbnail: shot },
+        { id: 'window:3:0', name: 'New Tab', thumbnail: shot },
+      ];
+    },
+  };
+  const screen = {
+    getAllDisplays: () => [{ id: 1, size: { width: 1440, height: 900 }, scaleFactor: 2 }],
+  };
+  const list = (...titles) => ({
+    channels: { displays: [{ id: 'display:1' }] },
+    windows: { list: titles.map((title, i) => ({ id: `w${i}`, title })) },
+  });
+  let allowed = false;
+  const previews = createSourcePreviews({ capturer, screen, allowed: () => allowed });
+  assert.deepEqual(await previews.capture(list('Notes')), { screens: {}, windows: {} });
+  allowed = true;
+  previews.clear();
+  const first = await previews.capture(list('Notes', 'New Tab'));
+  assert.equal(first.screens['display:1'].size, '2880 × 1800');
+  assert.deepEqual(Object.keys(first.windows), ['w0'], 'two windows share "New Tab"');
+  const before = asked;
+  await previews.capture(list('Notes', 'New Tab'));
+  assert.equal(asked, before, 'the same list within a few seconds is not taken again');
+  await previews.capture(list('Notes'));
+  assert.equal(asked, before + 1, 'a new list is');
+});
+
+test("the bar's place is a point or nothing", () => {
+  const prefs = createPrefs(null);
+  assert.equal(prefs.all().barAt, null);
+  assert.equal(prefs.set('barAt', { x: 700.4, y: 820, extra: 1 }), true);
+  assert.deepEqual(prefs.all().barAt, { x: 700.4, y: 820 });
+  for (const bad of ['left', { x: 'a', y: 1 }, { x: NaN, y: 1 }, 7])
+    assert.equal(prefs.set('barAt', bad), false, JSON.stringify(bad));
+  assert.equal(prefs.set('barAt', null), true);
+});

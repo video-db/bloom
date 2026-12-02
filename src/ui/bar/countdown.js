@@ -15,10 +15,14 @@ export function countIn(onTick, { chime, start }) {
   count = 3;
   sent = false;
   onTick();
-  timer = setInterval(() => {
+  // One timer at a time, each setting the next, so stopping is always one clearTimeout.
+  const next = () => {
     count -= 1;
-    if (count > 0) return onTick();
-    clearInterval(timer);
+    if (count > 0) {
+      onTick();
+      timer = setTimeout(next, 800);
+      return;
+    }
     count = STARTING;
     onTick();
     // The chime ends before the recording begins, so it is not in the recording.
@@ -28,7 +32,8 @@ export function countIn(onTick, { chime, start }) {
       // A start that is refused never changes the phase: the button comes back.
       timer = setTimeout(() => endCount(onTick), 3000);
     }, chime());
-  }, 800);
+  };
+  timer = setTimeout(next, 800);
 }
 
 // Stops the count. False when there is none, or the start has already been sent.
@@ -41,7 +46,6 @@ export function cancelCount(onTick) {
 // The recording began, or the bar went: nothing is counting any more.
 export function endCount(onTick = () => {}) {
   if (!count) return;
-  clearInterval(timer);
   clearTimeout(timer);
   count = 0;
   onTick();

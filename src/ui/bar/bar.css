@@ -208,21 +208,43 @@ body.recorder #root {
   color: var(--soft);
   box-shadow: none;
 }
+/* Record carries Record.md's mark. Under the pointer the R folds into its own dot, and the
+   dot slides to the middle and becomes a record light: red in a white rim, sending out a soft
+   ring while the pointer stays. It unfolds when the pointer leaves. */
+.rb-mark {
+  position: relative;
+  flex: none;
+  width: 18px;
+  height: 14.5px;
+}
+.rb-mark svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: #fff;
+  transform-origin: 91.5% 10.5%;
+  transition:
+    transform 0.34s var(--rb-spring),
+    opacity 0.2s ease;
+}
 .rb-dot {
-  width: 10px;
-  height: 10px;
+  position: absolute;
+  left: 91.5%;
+  top: 10.5%;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.28);
-}
-/* At rest the dot breathes; under the pointer it reads as a record light: it swells, turns
-   the brand red inside a white rim, and sends out a soft ring while the pointer stays. */
-.rb-dot {
-  position: relative;
   transition:
-    transform 0.22s var(--rb-spring),
-    background 0.18s ease,
-    box-shadow 0.18s ease;
+    left 0.34s var(--rb-spring),
+    top 0.34s var(--rb-spring),
+    width 0.34s var(--rb-spring),
+    height 0.34s var(--rb-spring),
+    margin 0.34s var(--rb-spring),
+    background 0.2s ease 0.08s,
+    box-shadow 0.2s ease 0.08s;
 }
 .rb-dot::after {
   content: '';
@@ -233,20 +255,26 @@ body.recorder #root {
   opacity: 0;
   pointer-events: none;
 }
-.rb-go:not(:disabled) .rb-dot {
-  animation: rb-breathe 2.4s ease-in-out infinite;
+.rb-go:hover:not(:disabled) .rb-mark svg {
+  transform: scale(0);
+  opacity: 0;
 }
 .rb-go:hover:not(:disabled) .rb-dot {
-  animation: none;
-  transform: scale(1.25);
+  left: 50%;
+  top: 50%;
+  width: 13px;
+  height: 13px;
+  margin: -6.5px 0 0 -6.5px;
   background: #ff2d1a;
   box-shadow: 0 0 0 2.5px #fff;
 }
 .rb-go:hover:not(:disabled) .rb-dot::after {
-  animation: rb-ping 1.3s cubic-bezier(0.2, 0.7, 0.3, 1) 0.1s infinite;
+  animation: rb-ping 1.3s cubic-bezier(0.2, 0.7, 0.3, 1) 0.3s infinite;
 }
 .rb-go:active:not(:disabled) .rb-dot {
-  transform: scale(1.05);
+  width: 11px;
+  height: 11px;
+  margin: -5.5px 0 0 -5.5px;
 }
 @keyframes rb-ping {
   0% {
@@ -259,14 +287,10 @@ body.recorder #root {
     transform: scale(2.3);
   }
 }
+.rb-go:disabled .rb-mark svg,
 .rb-go:disabled .rb-dot {
+  fill: var(--soft);
   background: var(--soft);
-  box-shadow: none;
-}
-@keyframes rb-breathe {
-  50% {
-    box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.16);
-  }
 }
 
 /* The microphone's level: four bars that follow the voice (level.js). */
@@ -594,6 +618,7 @@ body.recorder #root {
   .rb,
   .rb-go,
   .rb-dot,
+  .rb-mark svg,
   .rb > .ic + .ic,
   .rb .source-slash,
   .rb .ic,
@@ -614,7 +639,6 @@ body.recorder #root {
   .rbp-tick,
   .rbp-shot img,
   .rbp-thumb img,
-  .rb-go:not(:disabled) .rb-dot,
   .rb-go:hover:not(:disabled) .rb-dot::after,
   .rb-outline,
   .rb-outline-name {

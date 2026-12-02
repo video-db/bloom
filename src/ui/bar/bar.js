@@ -190,7 +190,7 @@ export function recorderBar(s) {
         command: 'setCamera',
       })}</span
     ><button class="rb-go" data-bar="start" title="Start recording (${keys.record})" ${ready ? '' : 'disabled'}>
-      <span class="rb-dot"></span><span>Record</span>
+      <span class="rb-mark" aria-hidden="true"><svg viewBox="150 126 284 228"><path d="M150 158H364V266H306L368 354H310L248 266H204V354H150Z M204 200H310V224H204Z" fill-rule="evenodd"/></svg><span class="rb-dot"></span></span><span>Record</span>
     </button>
   </div>`;
   const pop = open ? chooserPop(s) : '';

@@ -225,6 +225,11 @@ export const focusTools = (page) =>
     </button>
     ${
       page.tool
+        ? ''
+        : '<span class="tool-sep"></span><button class="rr" data-take-record><i></i>Re-record from here</button>'
+    }
+    ${
+      page.tool
         ? `<span class="tool-hint">${page.tool === 'zoom' ? 'Drag over what to show bigger' : 'Drag over what to blur'}<kbd>Esc</kbd></span>`
         : ''
     }

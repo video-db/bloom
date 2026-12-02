@@ -881,8 +881,8 @@ fs.mkdirSync(evidence, { recursive: true });
     // Re-record from here: a take from the playhead, recorded with the same sources; the
     // panel says where it starts; once joined, Make shows it on a Takes row.
     await main.getByRole('button', { name: 'Make', exact: true }).click();
-    await main.locator('.rr-pill button').waitFor();
-    await main.locator('.rr-pill button').click();
+    await main.locator('.focus-tools [data-take-record]').waitFor();
+    await main.locator('.focus-tools [data-take-record]').click();
     await phase('recording');
     await app.evaluate(() => global.__bloom.showPanel());
     await recorder.locator('.take-cue').waitFor();

@@ -216,10 +216,7 @@ function make(original, page, signedIn) {
                 captionPreview(r, page, chosen(r, page).subtitles) +
                 cropEditor(page) +
                 focusOverlay(page) +
-                (page.cropping ? '' : focusTools(page)) +
-                (page.cropping || page.tool
-                  ? ''
-                  : '<div class="rr-pill"><button data-take-record>Re-record from here</button></div>'),
+                (page.cropping ? '' : focusTools(page)),
               playerLook(page),
             )}${timeline(r, {
               cuts: cutsFor(r, page).list,

@@ -44,3 +44,9 @@
 :root:not([data-os='mac']) ::-webkit-scrollbar-thumb:hover {
   background-color: var(--soft);
 }
+
+/* The system draws the window's title bar here, so the app's bar needs no room for the
+   window buttons. */
+:root:not([data-os='mac']) .bar {
+  padding-left: 16px;
+}

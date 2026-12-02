@@ -1482,7 +1482,7 @@
 .zbadge {
   position: absolute;
   top: 10px;
-  left: 10px;
+  right: 10px;
   z-index: 5;
   display: none;
   padding: 4px 10px;
@@ -1689,34 +1689,13 @@
 }
 
 /* ---- Make: re-record from here, and the take ---- */
-.rr-pill {
-  position: absolute;
-  left: 50%;
-  bottom: 46px;
-  z-index: 6;
-  transform: translateX(-50%);
-  transition: opacity 0.15s;
+.focus-tools .tool-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.2);
 }
-.player.playing .rr-pill {
-  opacity: 0;
-  pointer-events: none;
-}
-.rr-pill button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 32px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 16px;
-  background: rgba(23, 23, 28, 0.86);
-  color: #fff;
-  font-size: var(--t-label);
-  font-weight: 600;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
-}
-.rr-pill button::before {
-  content: '';
+.focus-tools .rr i {
   width: 9px;
   height: 9px;
   border-radius: 50%;

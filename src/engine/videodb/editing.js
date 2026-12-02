@@ -215,7 +215,7 @@ function createEditing({ account, assertCurrent, editor, ensureCollection }) {
         Position,
         Offset,
       } = editor;
-      const { Crop, Motion, Keyframe } = editor;
+      const { Crop, Motion, Keyframe, EditorImageAsset } = editor;
       const timeline = new EditorTimeline(scope.conn);
       const backdrop = look.frame
         ? BACKDROPS[look.background] || BACKDROPS.graphite
@@ -282,20 +282,31 @@ function createEditing({ account, assertCurrent, editor, ensureCollection }) {
         at += duration;
       }
       timeline.addTrack(video);
-      // A hidden part: the same moment, cropped to the box and blurred, laid over it.
+      // A hidden part: a still of its first moment, cropped to the box, blurred and laid over
+      // it, under the captions. A still and not the video: VideoDB captions every video on the
+      // timeline, so a second copy of the recording repeated every caption (dev, 2 Dec).
       const hidden = hiddenClips(kept, hides, crop ? look.crop : null, base, lead);
       if (hidden.length) {
+        const source = await request(
+          async () => {
+            const coll = await scope.conn.getCollection(
+              typeof ensureCollection === 'function' ? await ensureCollection() : undefined,
+            );
+            return coll.getVideo(videoId);
+          },
+          { timeoutMs: 60000 },
+        );
         const blurred = new Track();
-        for (const h of hidden)
+        for (const h of hidden) {
+          const still = await request(() => source.generateThumbnail(h.sourceStart), {
+            timeoutMs: 60000,
+          });
+          if (!still?.id)
+            throw new ServiceError('invalid-response', 'VideoDB did not make the still to blur. Try again.');
           blurred.addClip(
             h.at,
             new Clip({
-              asset: new EditorVideoAsset({
-                id: videoId,
-                start: h.sourceStart,
-                volume: 0,
-                crop: new Crop(h.crop),
-              }),
+              asset: new EditorImageAsset({ id: still.id, crop: new Crop(h.crop) }),
               duration: h.duration,
               fit: 'contain',
               filter: 'blur',
@@ -303,6 +314,7 @@ function createEditing({ account, assertCurrent, editor, ensureCollection }) {
               offset: new Offset(h.offset),
             }),
           );
+        }
         timeline.addTrack(blurred);
       }
       const total = Number(at.toFixed(2));

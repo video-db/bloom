@@ -1027,3 +1027,53 @@ test('a zoom shorter than its two ramps still has keyframes that move on in time
   for (const list of Object.values(zoomKeyframes(tiny, 1, picture(null, 1))))
     assert.ok(list.every((k, i) => !i || k.time > list[i - 1].time));
 });
+
+test('a hidden part is a blurred still of its first moment, so captions are not repeated', async () => {
+  const SDK = require('videodb-capture');
+  let made;
+  const stills = [];
+  const conn = {
+    getCollection: async () => ({
+      getVideo: async () => ({
+        generateThumbnail: async (at) => {
+          stills.push(at);
+          return { id: `img-${at}` };
+        },
+      }),
+    }),
+  };
+  const editor = {
+    ...SDK,
+    EditorTimeline: class extends SDK.EditorTimeline {
+      async generateStream() {
+        made = this.toJSON().timeline;
+        return 'https://stream.example/v.m3u8';
+      }
+    },
+  };
+  const editing = createEditing({
+    account: () => ({ conn }),
+    assertCurrent: () => {},
+    editor,
+    ensureCollection: async () => 'c-1',
+  });
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    await editing.makeVersion({
+      videoId: 'm-1',
+      ranges: [{ start: 0, end: 10 }],
+      subtitles: true,
+      title: '',
+      hides: [{ from: 2, to: 4, box: { top: 0, left: 0, right: 0, bottom: 0.9 } }],
+    });
+  } finally {
+    console.warn = warn;
+  }
+  assert.deepEqual(stills, [2]);
+  const kinds = made.tracks.map((t) => t.clips[0].clip.asset.type);
+  assert.deepEqual(kinds, ['video', 'image', 'caption'], 'one video, the still under the captions');
+  const still = made.tracks[1].clips[0].clip;
+  assert.equal(still.filter, 'blur');
+  assert.equal(still.asset.id, 'img-2');
+});

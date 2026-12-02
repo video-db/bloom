@@ -9,6 +9,7 @@ const {
   dialog,
   Menu,
 } = require('electron');
+const { cameraDevices } = require('./camera-menu');
 const { collectionMenu } = require('./collection-menu');
 const { createDownloads } = require('./downloads');
 const { mediaUrl } = require('../engine/videodb/library');
@@ -61,8 +62,8 @@ function registerIpc({
   ipcMain.handle('bloom:get-state', (event) => {
     const role = roleOf(BrowserWindow.fromWebContents(event.sender));
     if (!role) return null;
-    // The camera window needs its size and nothing about the account or recordings.
-    if (role === 'camera') return floating.cameraState();
+    // The camera window gets what it draws and nothing about the account or recordings.
+    if (role === 'camera') return floating.camera.state();
     return appState.withPrefs(engine.getState());
   });
 
@@ -151,11 +152,17 @@ function registerIpc({
     if (name === 'bar-close' && role === 'bar') windows.closeBar();
     if (name === 'bar-hidden' && role === 'bar') sourcePreviews.clear();
     if (name === 'bar-pointer' && role === 'bar') windows.barPointer(!!args.inside);
+    // The camera window moves and sets up its own picture, and nothing else.
     if (role === 'camera') {
-      if (name === 'camera-drag') floating.dragCamera(args.dx, args.dy);
-      if (name === 'camera-drop') floating.dropCamera();
-      if (name === 'camera-size' && floating.resizeCamera(args.size))
-        appState.broadcast(engine.getState());
+      const { camera } = floating;
+      if (name === 'camera-drag') camera.drag(args.dx, args.dy);
+      if (name === 'camera-drop') camera.drop();
+      if (name === 'camera-size') camera.set('camSize', args.size);
+      if (name === 'camera-menu') {
+        const devices = cameraDevices(args.devices);
+        if (devices)
+          Menu.buildFromTemplate(camera.menu(devices)).popup({ window: from });
+      }
       return;
     }
     if (

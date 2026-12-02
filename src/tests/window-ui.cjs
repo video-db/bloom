@@ -9,7 +9,9 @@ const { _electron } = require(
 const root = path.resolve(__dirname, '../..');
 const evidence =
   process.env.RECORD_MD_UI_EVIDENCE || path.join(root, '.context/window-ui');
-fs.mkdirSync(evidence, { recursive: true });
+const cameraEvidence = path.join(root, '.context/camera-ui');
+for (const folder of [evidence, cameraEvidence])
+  fs.mkdirSync(folder, { recursive: true });
 
 (async () => {
   const theme = process.argv[2] || 'light';
@@ -55,14 +57,19 @@ fs.mkdirSync(evidence, { recursive: true });
             ['switchWindow', 'setWindowEnabled'].includes(name),
           ),
       );
-    // The camera: a round picture that floats on screen, in three sizes.
+    // The camera: a picture that floats on screen, in three sizes and four shapes.
     await panel.getByRole('button', { name: 'Camera: Off' }).click();
     await panel.getByRole('button', { name: 'Camera: On' }).waitFor();
-    let cam;
-    for (let i = 0; i < 100 && !cam; i++) {
-      cam = app.windows().find((p) => p.url().includes('surface=camera'));
-      if (!cam) await new Promise((resolve) => setTimeout(resolve, 50));
-    }
+    const cameraWindow = async () => {
+      for (let i = 0; i < 100; i++) {
+        const page = app
+          .windows()
+          .find((p) => !p.isClosed() && p.url().includes('surface=camera'));
+        if (page) return page;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    };
+    let cam = await cameraWindow();
     await cam.locator('.cam-note').waitFor();
     assert.equal(
       await app.evaluate(() => global.__bloom.floatingCameraShowing()),
@@ -88,37 +95,193 @@ fs.mkdirSync(evidence, { recursive: true });
       });
     assert.equal(await camera(cam), 'allowed');
     assert.equal(await camera(panel), 'NotAllowedError');
+    // Waits for something the main process does after a message, then checks it.
+    const settles = async (read, wanted, why) => {
+      let got;
+      for (let i = 0; i < 40; i++) {
+        got = await read();
+        if (JSON.stringify(got) === JSON.stringify(wanted)) break;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      assert.deepEqual(got, wanted, why);
+    };
     const camSize = () =>
       cam.evaluate(() => [window.innerWidth, window.innerHeight]);
-    assert.deepEqual(await camSize(), [200, 200]);
+    await settles(camSize, [200, 200]);
     await cam.getByRole('button', { name: 'Large' }).dispatchEvent('click');
-    for (let i = 0; i < 40 && (await camSize())[0] !== 280; i++)
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    assert.deepEqual(await camSize(), [280, 280]);
+    await settles(camSize, [280, 280]);
     await cam.locator('.cam-sizes button.on[data-size="l"]').waitFor({
       state: 'attached',
     });
+    // Where the picture is, and the part of its display it can sit on.
+    const camBounds = () =>
+      app.evaluate(({ BrowserWindow, screen }) => {
+        const at = BrowserWindow.getAllWindows()
+          .find((w) => w.webContents.getURL().includes('surface=camera'))
+          .getBounds();
+        return { ...at, area: screen.getDisplayMatching(at).workArea };
+      });
+    const camAt = async () => {
+      const { x, y } = await camBounds();
+      return [x, y];
+    };
+    const corner = async () => {
+      const { x, y, height } = await camBounds();
+      return [x, y + height]; // bottom left
+    };
+    const { area } = await camBounds();
+    const dragTo = async (x, y) => {
+      const [fromX, fromY] = await camAt();
+      await cam.evaluate((by) => window.bloom.ui('camera-drag', by), {
+        dx: x - fromX,
+        dy: y - fromY,
+      });
+    };
+    const drop = () => cam.evaluate(() => window.bloom.ui('camera-drop'));
     // Dragged to a fraction left of the screen's edge: Electron refuses that position as
     // it stands (it rounds to negative zero), which used to stop the app with an error.
-    const camAt = () =>
-      app.evaluate(({ BrowserWindow }) =>
-        BrowserWindow.getAllWindows()
-          .find((w) => w.webContents.getURL().includes('surface=camera'))
-          .getPosition(),
-      );
-    const [fromX] = await camAt();
-    await cam.evaluate(
-      (dx) => window.bloom.ui('camera-drag', { dx, dy: 0 }),
-      -fromX - 0.3,
+    const [, startY] = await camAt();
+    await dragTo(area.x - 0.3, startY);
+    await settles(camAt, [area.x, startY]);
+    // Let go by an edge it settles a margin in from it; by two, in the corner; in the open
+    // it stays where it was put.
+    await drop();
+    await settles(camAt, [area.x + 24, startY], 'left edge');
+    await dragTo(area.x + area.width - 280 - 10, area.y + 30);
+    await drop();
+    await settles(
+      camAt,
+      [area.x + area.width - 280 - 24, area.y + 24],
+      'top-right corner',
     );
-    await cam.evaluate(() => window.bloom.ui('camera-drop'));
-    for (let i = 0; i < 40 && (await camAt())[0] !== 0; i++)
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    assert.equal((await camAt())[0], 0);
-    await cam.screenshot({
-      path: path.join(evidence, `camera-${theme}.png`),
-      omitBackground: true,
+    const open = [area.x + 300, area.y + 200];
+    await dragTo(...open);
+    await drop();
+    await settles(camAt, open, 'in the open');
+    assert.deepEqual(
+      await app.evaluate(() => global.__bloom.getPrefs().camAt),
+      { x: open[0], y: open[1] },
+    );
+
+    // Its menu is a native one, which cannot be clicked from here: the same menu is built
+    // in the main process, as for someone with two cameras, read, and an item of it chosen.
+    const menu = (...choose) =>
+      app.evaluate((_electron, choose) => {
+        const items = global.__bloom.cameraMenu([
+          { id: 'built-in', label: 'FaceTime HD Camera' },
+          { id: 'desk', label: 'Desk camera' },
+        ]);
+        const outline = items.map((item) =>
+          item.submenu
+            ? `${item.label}: ${item.submenu.map((i) => (i.checked ? `[${i.label}]` : i.label)).join(', ')}`
+            : item.type === 'checkbox'
+              ? `${item.label}: ${item.checked ? 'on' : 'off'}`
+              : item.label || '—',
+        );
+        const [first, second] = choose;
+        if (first) {
+          const top = items.find((item) => item.label === first);
+          (second ? top.submenu.find((i) => i.label === second) : top).click();
+        }
+        return outline;
+      }, choose);
+    assert.deepEqual(await menu(), [
+      'Shape: [Circle], Rounded, Wide, Tall',
+      'Size: Small, Medium, [Large]',
+      'Mirror: on',
+      'Camera: [System default], FaceTime HD Camera, Desk camera',
+      '—',
+      'Turn camera off',
+    ]);
+    // Each shape: the window takes its size with the bottom-left corner kept, and the
+    // controls show under the pointer.
+    const kept = await corner();
+    for (const [shape, label, box] of [
+      ['circle', 'Circle', [280, 280]],
+      ['rounded', 'Rounded', [280, 280]],
+      ['wide', 'Wide', [280, 158]],
+      ['tall', 'Tall', [210, 280]],
+    ]) {
+      await menu('Shape', label);
+      await settles(camSize, box, label);
+      await cam.locator(`.cam[data-shape="${shape}"]`).waitFor();
+      assert.deepEqual(await corner(), kept, `${label} keeps its corner`);
+      await cam.mouse.move(box[0] / 2, box[1] / 2);
+      await settles(
+        () =>
+          cam
+            .locator('.cam-controls')
+            .evaluate((controls) => getComputedStyle(controls).opacity),
+        '1',
+        `${label} shows its controls under the pointer`,
+      );
+      await cam.screenshot({
+        path: path.join(cameraEvidence, `${shape}-${theme}.png`),
+        omitBackground: true,
+      });
+    }
+    assert.equal((await menu())[0], 'Shape: Circle, Rounded, Wide, [Tall]');
+    // Mirrored until Mirror is unticked.
+    const flipped = () =>
+      cam
+        .locator('video')
+        .evaluate((video) => getComputedStyle(video).transform);
+    assert.equal(await flipped(), 'matrix(-1, 0, 0, 1, 0, 0)');
+    await menu('Mirror');
+    await settles(flipped, 'none');
+    assert.equal((await menu())[2], 'Mirror: off');
+    // A camera chosen by name is the one kept (this run opens none).
+    await menu('Camera', 'Desk camera');
+    assert.equal(
+      (await menu())[3],
+      'Camera: System default, FaceTime HD Camera, [Desk camera]',
+    );
+    assert.equal(
+      await app.evaluate(() => global.__bloom.getPrefs().camDevice),
+      'desk',
+    );
+    // The "more" button and a right-click both ask the main process for the menu. What
+    // would pop up is kept instead, so that no real menu is left open on the screen.
+    await app.evaluate(({ Menu }) => {
+      global.poppedUp = [];
+      Menu.prototype.popup = function () {
+        global.poppedUp.push(this.items.map((item) => item.label));
+      };
     });
+    await cam
+      .getByRole('button', { name: 'Camera options' })
+      .dispatchEvent('click');
+    await cam.locator('.cam').dispatchEvent('contextmenu');
+    const offered = ['Shape', 'Size', 'Mirror', '', 'Turn camera off'];
+    await settles(
+      () => app.evaluate(() => global.poppedUp),
+      [offered, offered],
+    );
+    // A camera window that sends anything but a short list of cameras gets no menu.
+    await cam.evaluate(() => {
+      window.bloom.ui('camera-menu', { devices: 'all of them' });
+      window.bloom.ui('camera-menu', {
+        devices: Array.from({ length: 13 }, (_, i) => ({
+          id: `c${i}`,
+          label: '',
+        })),
+      });
+      window.bloom.ui('camera-menu', { devices: [] });
+    });
+    await settles(
+      () => app.evaluate(() => global.poppedUp.length),
+      3,
+      'only the last of the three is a list the main process takes',
+    );
+    // Turned off from its menu, and on again from the panel: it comes back as it was left.
+    const [left, foot] = await corner();
+    await menu('Turn camera off');
+    await panel.getByRole('button', { name: 'Camera: Off' }).click();
+    await panel.getByRole('button', { name: 'Camera: On' }).waitFor();
+    cam = await cameraWindow();
+    await cam.locator('.cam[data-shape="tall"]:not(.mirror)').waitFor();
+    await settles(camSize, [210, 280]);
+    await settles(camAt, [left, foot - 280]);
     await panel.getByRole('button', { name: /Start recording/ }).click();
     await panel.locator('.ph .timer').waitFor();
     // The camera can be turned off in the middle of a recording.
@@ -211,7 +374,7 @@ fs.mkdirSync(evidence, { recursive: true });
     );
     assert.deepEqual(errors, []);
     console.log(
-      `Window ${theme} walkthrough passes: camera sized and dragged, named, switched, hidden, shown, recording bar, paused, stopped.`,
+      `Window ${theme} walkthrough passes: camera sized, dragged, settled by an edge, shaped, mirrored and turned off from its menu, named, switched, hidden, shown, recording bar, paused, stopped.`,
     );
   } finally {
     await app

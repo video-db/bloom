@@ -2,8 +2,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
+  cameraBox,
   cameraDisplay,
   placeOn,
+  reboxed,
+  snapTo,
   whole,
 } = require('../main/float-placement');
 
@@ -71,4 +74,69 @@ test('a window position is always a plain whole number', () => {
     { x: -0, y: -0 },
   );
   assert.ok(Object.is(at.x, 0) && Object.is(at.y, 0));
+});
+
+test('the camera window is as large as its size and shape say', () => {
+  // The size is the picture's longer side.
+  for (const [size, shape, width, height] of [
+    ['s', 'circle', 140, 140],
+    ['m', 'circle', 200, 200],
+    ['l', 'rounded', 280, 280],
+    ['s', 'wide', 140, 79],
+    ['m', 'wide', 200, 113],
+    ['l', 'wide', 280, 158],
+    ['s', 'tall', 105, 140],
+    ['m', 'tall', 150, 200],
+    ['l', 'tall', 210, 280],
+  ])
+    assert.deepEqual(
+      cameraBox(size, shape),
+      { width, height },
+      `${size} ${shape}`,
+    );
+  assert.deepEqual(
+    cameraBox('huge', 'star'),
+    { width: 200, height: 200 },
+    'anything unknown is the medium circle',
+  );
+});
+
+test('a picture dropped near an edge settles a margin away from it', () => {
+  const area = { x: 1440, y: 25, width: 1440, height: 875 };
+  const box = (x, y) => ({ x, y, width: 200, height: 113 });
+  const right = 1440 + 1440 - 200; // touching the right edge
+  const bottom = 25 + 875 - 113;
+  for (const [x, y, wanted, why] of [
+    [1900, 400, { x: 1900, y: 400 }, 'in the open it stays'],
+    [1440 + 32, 400, { x: 1464, y: 400 }, 'left'],
+    [1440 + 33, 400, { x: 1473, y: 400 }, 'just out of reach'],
+    [right - 10, 400, { x: right - 24, y: 400 }, 'right'],
+    [1900, 30, { x: 1900, y: 49 }, 'top'],
+    [1900, bottom, { x: 1900, y: bottom - 24 }, 'bottom'],
+    [1450, bottom - 5, { x: 1464, y: bottom - 24 }, 'two edges make a corner'],
+    [1430, 400, { x: 1464, y: 400 }, 'a little over the edge comes back'],
+    [1300, 400, { x: 1300, y: 400 }, 'half way to the next display is left'],
+    [1450.4, 400.6, { x: 1464, y: 401 }, 'whole pixels'],
+  ])
+    assert.deepEqual(snapTo(area, box(x, y)), wanted, why);
+});
+
+test('a new size or shape keeps the bottom-left corner, on the display', () => {
+  const area = { x: 0, y: 25, width: 1440, height: 875 };
+  const was = { x: 300, y: 400, width: 200, height: 200 };
+  assert.deepEqual(reboxed(area, was, { width: 280, height: 158 }), {
+    x: 300,
+    y: 442,
+    width: 280,
+    height: 158,
+  });
+  assert.deepEqual(
+    reboxed(
+      area,
+      { x: 1240, y: 25, width: 200, height: 113 },
+      { width: 280, height: 280 },
+    ),
+    { x: 1160, y: 25, width: 280, height: 280 },
+    'growing at the right or top edge moves it in rather than off the display',
+  );
 });

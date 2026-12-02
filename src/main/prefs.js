@@ -9,6 +9,9 @@ const DEFAULTS = {
   startChime: true, // a short chime as a recording starts, after the count-in
   controlsInRecording: false, // the recording controls are kept out of the video unless this is on
   camSize: 'm', // the floating camera's size: s | m | l
+  camShape: 'circle', // its shape: circle | rounded | wide | tall
+  camMirror: true, // shown as in a mirror
+  camDevice: '', // which camera it shows, by the device's ID; '' is the system's default
   camAt: { x: -1, y: -1 }, // where the camera picture was last dragged to
   barAt: null, // the centre of the recorder bar where it was last left; null until it is moved
   openAtLogin: true, // a menu-bar app that is gone after a restart is confusing; setup shows the switch
@@ -32,6 +35,7 @@ const DEFAULTS = {
 const CHOICES = {
   appearance: ['system', 'light', 'dark'],
   camSize: ['s', 'm', 'l'],
+  camShape: ['circle', 'rounded', 'wide', 'tall'],
   nudgeMinutes: [0, 30, 45, 60],
   practiceTips: ['control', 'panel'],
 };
@@ -65,6 +69,8 @@ function createPrefs(file) {
       );
     if (key === 'practiceGoal')
       return typeof value === 'string' && value.length <= 500;
+    if (key === 'camDevice')
+      return typeof value === 'string' && value.length <= 200;
     return typeof value === typeof DEFAULTS[key];
   }
 

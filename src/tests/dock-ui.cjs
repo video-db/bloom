@@ -15,10 +15,11 @@ if (process.versions.electron) {
       preload: path.resolve(__dirname, '../preload.js'),
       keepOpen: true,
       background: true,
-      theme: { paper: () => '#ffffff' },
+      theme: { paper: () => '#ffffff', titleBar: () => ({}) },
       engine: {
         getState: () => ({ sample: true, phase: 'idle' }),
         command() {},
+        onState() {},
       },
       prefs: { all: () => ({ onboardingComplete: true }) },
       tray: { getBounds: () => ({ x: 40, y: 0, width: 22, height: 22 }) },

@@ -1045,9 +1045,17 @@ fs.mkdirSync(evidence, { recursive: true });
       0,
     );
     await main.getByRole('button', { name: 'Home', exact: true }).click();
-    await main.getByRole('heading', { name: 'Home', exact: true }).waitFor();
-    assert.equal(await main.locator('.stat').count(), 2);
-    assert.equal(await main.locator('.recent-row').count(), 1);
+    // Home has no heading: the recorder strip, then the latest recordings as tiles.
+    await main.locator('.home .rbar.strip').waitFor();
+    assert.equal(await main.locator('.view h1').count(), 0);
+    assert.equal(await main.locator('.stat').count(), 0);
+    assert.equal(await main.locator('.home .tile').count(), 1);
+    // New recording is not repeated on Home; search sits in the title bar.
+    assert.equal(
+      await main.getByRole('button', { name: 'New recording', exact: true }).count(),
+      0,
+    );
+    assert.equal(await main.locator('.bar .bar-search').count(), 1);
     await main.screenshot({ path: path.join(evidence, `${theme}-home.png`) });
     await main.locator('.sidebar .place', { hasText: 'Recordings' }).click();
     await main

@@ -455,6 +455,8 @@ export function bindActions(
       render(true);
     }
     if (target.dataset.view && !target.dataset.ui) go(target.dataset.view);
+    if (target.dataset.find !== undefined)
+      root.querySelector('[data-focus="search"]')?.focus();
     if (target.dataset.seek !== undefined) seek(Number(target.dataset.seek));
     if (target.dataset.dialog) {
       const record = state().recordings.find((r) => r.id === target.dataset.id);

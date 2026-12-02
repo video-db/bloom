@@ -9,12 +9,47 @@
 
 /* ---- title bar ---- */
 .bar {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 0 16px 0 78px; /* clear of the window buttons */
   border-bottom: 1px solid var(--line);
   background: var(--sub);
+}
+.bar-search {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(420px, 40%);
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--fill);
+  color: var(--soft);
+  font-size: var(--t-body);
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+.bar-search:hover {
+  border-color: var(--line2);
+  background: var(--paper);
+}
+.bar-search .ic {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.bar-search span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .bar > .right {
   display: flex;

@@ -34,7 +34,7 @@ const tile = (r) =>
   </button>`;
 
 // The tiles, under a heading for each stretch of time when they are in date order.
-function tiles(shown, byDate) {
+export function tiles(shown, byDate) {
   if (!byDate) return `<div class="tiles">${shown.map(tile).join('')}</div>`;
   // Videos with no date (another collection's) are one plain grid, with no heading.
   if (!shown.some((r) => r.createdAt))

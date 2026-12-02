@@ -40,7 +40,7 @@ export function workspace(s, route, browse, tab, page) {
   const edit =
     route.place === 'recording' ? editing(s, route.id, page) : null;
   return /* HTML */ `<div class="app">
-    ${titleBar(s, edit ? barHead(s, edit, page) : '')}
+    ${titleBar(s, edit ? barHead(s, edit, page) : '', route.place === 'home')}
     <div class="body ${edit ? 'folded' : ''}">
       ${sidebar(s, known ? current : PLACES[0].id, !!edit)}
       <main class="view" data-enter="${esc(route.place === 'recording' ? `recording/${route.id}` : route.place)}" data-enter-kind="view">${problems(s)}${content}</main>

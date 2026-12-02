@@ -251,6 +251,11 @@ body.recorder #root {
   color: var(--soft);
   box-shadow: none;
 }
+.rb-go.counting:disabled {
+  background: linear-gradient(180deg, #e44a0c, #c93700);
+  color: #fff;
+  opacity: 0.85;
+}
 /* Record carries Record.md's mark. Under the pointer the R folds into its own dot, and the
    dot slides to the middle and becomes a record light: red in a white rim, sending out a soft
    ring while the pointer stays. It unfolds when the pointer leaves. */

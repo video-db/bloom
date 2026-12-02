@@ -13,7 +13,7 @@ import { bindActions } from './actions.js';
 import { motion as animate } from './shared/motion.js';
 import { recorderBar, outline, foldChooser } from './bar/bar.js';
 import { listen, stop as stopListening } from './bar/level.js';
-import { cancelCount } from './bar/countdown.js';
+import { cancelCount, endCount } from './bar/countdown.js';
 import { bindBarPointer, roomAbove } from './bar/pointer.js';
 import { chooser } from './panel/sources.js';
 import { morph } from './shared/morph.js';
@@ -251,7 +251,7 @@ function barView(name) {
   }
   if (name === 'bar-hidden') {
     barShown = false;
-    cancelCount(() => {});
+    endCount();
     stopListening();
     chooser.close();
     root.classList.remove('leaving', 'arriving');
@@ -303,6 +303,7 @@ const receive = (next) => {
   // Only between recordings: while recording the microphone is the recorder's.
   if (surface === 'recorder' && barShown) {
     const between = !['starting', 'recording', 'paused', 'stopping'].includes(next.phase);
+    if (!between) endCount(); // the recording began: the button is Stop now
     if (next.sources.mic && between) listen(() => render(true));
     else stopListening();
   }

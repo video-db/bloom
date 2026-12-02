@@ -10,7 +10,7 @@ import { chooser } from '../panel/sources.js';
 import { previews } from './previews.js';
 import { canStart } from '../panel/tray-states.js';
 import { micName, levelBars } from './level.js';
-import { counting } from './countdown.js';
+import { counting, STARTING } from './countdown.js';
 
 const chosenWindow = (s) =>
   s.sources.window && s.windows.list.find((w) => w.id === s.sources.window);
@@ -177,6 +177,8 @@ function go(s, ready) {
       >
     </button>`;
   const n = counting();
+  if (n === STARTING)
+    return '<button class="rb-go counting" disabled aria-label="Starting"><span>Starting…</span></button>';
   return /* HTML */ `<button
     class="rb-go ${n ? 'counting' : ''}"
     data-bar="start"

@@ -6,7 +6,7 @@ import { chooser } from './panel/sources.js';
 import { loadPreviews } from './bar/previews.js';
 import { countIn, cancelCount } from './bar/countdown.js';
 import { foldChooser } from './bar/bar.js';
-import { chime } from './bar/chime.js';
+import { chime, CHIME_MS } from './bar/chime.js';
 import {
   seek,
   startAt,
@@ -111,8 +111,11 @@ export function bindActions(
       const redraw = () => render(true);
       if (cancelCount(redraw)) return;
       countIn(redraw, () => {
-        if (state()?.prefs?.startChime !== false) chime();
-        window.bloom.command('start');
+        const start = () => window.bloom.command('start');
+        if (state()?.prefs?.startChime === false) return start();
+        // The chime ends before the recording begins, so it is not in the recording.
+        chime();
+        setTimeout(start, CHIME_MS);
       });
     }
   }

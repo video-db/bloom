@@ -286,9 +286,6 @@ body.outline {
 .rb-tip.warn {
   color: var(--warn);
 }
-.rb-tip kbd {
-  padding: 1px 4px;
-}
 .rb-notes {
   width: 420px;
 }

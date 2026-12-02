@@ -91,9 +91,10 @@ export function recorderBar(s) {
   const ready = canStart(s) && !blocked;
   const open = chooser.current() === 'display';
   const notes = problems(s);
+  // Only something that stops a start is said above the bar.
   const tip = blocked
     ? `<p class="rb-tip warn" role="status">${esc(blocked)}</p>`
-    : `<p class="rb-tip">${s.sources.window ? 'Recording one window' : 'Recording the whole screen'} · <kbd>${keys.record}</kbd> starts from anywhere</p>`;
+    : '';
   const bar = /* HTML */ `<div
     class="rbar floating"
     role="toolbar"

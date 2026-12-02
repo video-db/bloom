@@ -629,7 +629,7 @@ function reviewPrompt({ goal = '', segments = [], length = null, checks = [] } =
     '',
     `Make one check for each thing the goal asks for, up to ${MAX_CHECKS}; merge the smallest if it asks for more.${prev.length ? ` The live coach used these labels; keep them: ${prev.map((l) => `"${l}"`).join(', ')}.` : ''} For a check about length or filler words, use the numbers above, not your own count.`,
     'Reply with JSON only, in exactly this shape:',
-    '{"checks": [{"label": "a few words", "status": "met|missed", "detail": "one line on what happened", "quote": "their exact words", "at": 8}]}',
+    '{"checks": [{"label": "<2 to 5 words naming the goal item>", "status": "met|missed", "detail": "one line on what happened", "quote": "their exact words", "at": 8}]}',
     '"detail" is one plain, encouraging line of at most 18 words with the number or moment. "quote" is their exact words from the transcript, at most 120 characters, or "" when the check is about something that never happened. "at" is the second in the recording the check is about (a number), or null. Write in the language of the goal.',
   ];
   return lines.join('\n');
@@ -1022,6 +1022,9 @@ function ruleChecks(goal, segments, { seconds = 0, done = true } = {}) {
  * review, or one with no checks, the checks come from the rules only, so
  * feedback works without AI.
  */
+// Labels of checks the rules count (length, filler words), and the prompt's example label.
+const COUNTED_LABEL = /filler|^\s*(keep it to|under|within|at most|no more than|max(imum)?|length|duration)\b/i;
+const PLACEHOLDER_LABEL = /^\s*(a few words|label)\s*$/i;
 function feedbackFrom({ goal = '', segments = [], durationSeconds = 0, tips = [], review = null } = {}) {
   const segs = finals(segments);
   const lastEnd = segs.reduce((n, s) => Math.max(n, s.end), 0);
@@ -1034,9 +1037,16 @@ function feedbackFrom({ goal = '', segments = [], durationSeconds = 0, tips = []
   }
   const { total, top } = fillerCounts(segments);
   const said = tipKey(segs.map((s) => s.text).join(' '));
-  const reviewed = review && Array.isArray(review.checks) ? review.checks : [];
-  const checks = reviewed.length
-    ? reviewed.slice(0, MAX_REVIEW_CHECKS).map((c) => {
+  // Length and filler words are counted, not judged: those checks always come from the rules,
+  // and the review's own versions of them are dropped (seen 2 Dec: the model labelled a length
+  // check with the prompt's example label and left filler words out).
+  const rules = ruleChecks(goal, segments, { seconds, done: true });
+  const counted = rules.filter((c) => COUNTED_LABEL.test(c.label));
+  const reviewed = (review && Array.isArray(review.checks) ? review.checks : []).filter(
+    (c) => c && clean(c.label) && !COUNTED_LABEL.test(clean(c.label)) && !PLACEHOLDER_LABEL.test(clean(c.label)),
+  );
+  const judged = reviewed.length
+    ? reviewed.slice(0, Math.max(0, MAX_REVIEW_CHECKS - counted.length)).map((c) => {
         const quote = clean(c.quote, 120);
         const at = Number.isFinite(num(c.at)) && c.at !== null ? Math.min(Math.max(0, num(c.at)), seconds || Infinity) : null;
         return {
@@ -1048,7 +1058,8 @@ function feedbackFrom({ goal = '', segments = [], durationSeconds = 0, tips = []
           at,
         };
       })
-    : ruleChecks(goal, segments, { seconds, done: true });
+    : rules.filter((c) => !counted.includes(c));
+  const checks = [...counted, ...judged];
   return {
     status: 'ready',
     goal: String(goal == null ? '' : goal),

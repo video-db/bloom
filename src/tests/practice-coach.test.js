@@ -326,7 +326,9 @@ test('feedbackFrom: with a review', () => {
       checks: [
         { label: 'Hook in 10 s', status: 'met', detail: 'A sharp opening.', quote: 'You lost the last recording you made.', at: 1 },
         { label: 'Ended with link below', status: 'met', detail: 'Clean close.', quote: 'Link below', at: 66 },
-        { label: 'No filler words', status: 'missed', detail: '3 filler words.', quote: 'a line they never said', at: 999 },
+        { label: 'Clear call to action', status: 'missed', detail: 'No clear ask.', quote: 'a line they never said', at: 999 },
+        { label: 'No filler words', status: 'met', detail: 'None.', quote: '', at: null },
+        { label: 'a few words', status: 'missed', detail: 'Over the target.', quote: '', at: 70 },
       ],
     })
   );
@@ -334,10 +336,21 @@ test('feedbackFrom: with a review', () => {
   const f = feedbackFrom({ goal: GOAL, segments: TAKE, durationSeconds: 72, tips, review });
   assert.equal(f.status, 'ready');
   assert.equal(f.goal, GOAL);
+  // Length and filler words are counted by the rules; the review's versions and its example label go.
+  assert.deepEqual(
+    f.checks.map((c) => [c.label, c.status]),
+    [
+      ['Keep it to 60 seconds', 'missed'],
+      ['No filler words', 'missed'],
+      ['Hook in 10 s', 'met'],
+      ['Ended with link below', 'met'],
+      ['Clear call to action', 'missed'],
+    ],
+  );
   assert.equal(f.met, 2);
-  assert.equal(f.total, 3);
-  assert.equal(f.checks[2].quote, '', 'a quote they never said is dropped');
-  assert.equal(f.checks[2].at, 72, 'times stay inside the recording');
+  assert.equal(f.total, 5);
+  assert.equal(f.checks[4].quote, '', 'a quote they never said is dropped');
+  assert.equal(f.checks[4].at, 72, 'times stay inside the recording');
   assert.deepEqual(f.pace.range, [140, 160]);
   assert.ok(f.pace.average > 0);
   assert.deepEqual(f.pace.series.map((s) => s.at), [0, 15, 30, 45, 60]);

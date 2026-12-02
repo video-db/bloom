@@ -282,5 +282,6 @@ test('the review falls back to the standard model when the larger one is not off
   assert(prompts.length);
   const feedback = f.engine.getState().recordings[0].feedback;
   assert.equal(feedback.status, 'ready');
-  assert.equal(feedback.checks[0].label, 'Under one minute');
+  // The review's length check gives way to the counted one.
+  assert.deepEqual(feedback.checks.map((c) => c.label), ['Keep it to 60 seconds', 'Few filler words']);
 });

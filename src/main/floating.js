@@ -36,6 +36,7 @@ function createFloating({
       hasShadow: false,
       focusable: false,
       alwaysOnTop: true,
+      hiddenInMissionControl: true,
       ...(process.platform === 'darwin' ? { type: 'panel' } : {}),
     });
     coach.setAlwaysOnTop(true, 'floating');
@@ -96,6 +97,7 @@ function createFloating({
         hasShadow: false,
         focusable: false,
         alwaysOnTop: true,
+        hiddenInMissionControl: true,
         ...(process.platform === 'darwin' ? { type: 'panel' } : {}),
       },
       still ? { hash: 'still' } : {},

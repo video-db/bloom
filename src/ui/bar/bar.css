@@ -6,17 +6,13 @@
   --rb-spring: cubic-bezier(0.3, 1.32, 0.5, 1);
 }
 
-/* ---- the windows: transparent, the bar draws its own surface ---- */
+/* ---- the window: transparent, the bar draws its own surface ---- */
 html:has(body.recorder),
 body.recorder,
-body.recorder #root,
-html:has(body.outline),
-body.outline,
-body.outline #root {
+body.recorder #root {
   background: transparent;
 }
-body.recorder,
-body.outline {
+body.recorder {
   display: block;
   overflow: hidden;
 }
@@ -27,20 +23,22 @@ body.recorder #root {
 
 /* ---- the bar: a capsule; the sources sit in an inset section of their own ---- */
 /* Dragged and hovered from the pointer itself (pointer.js): no drag region, and .is-hover
-   in place of the hover pseudo-class. */
+   in place of the hover pseudo-class. Every button is always in the markup and keeps its
+   place; the ones a state does not use are collapsed (.gone), so the bar grows and shrinks
+   smoothly, to the right, and nothing else moves. */
 .rbar {
   display: flex;
   align-items: center;
   gap: 8px;
+  justify-self: start;
+  width: max-content;
+  /* Between recordings it is 350 wide (CAPSULE in main/windows.js) and centred in the 620
+     window; it keeps this left edge as it grows. */
+  margin-left: 135px;
   padding: 7px 7px 7px 9px;
   border-radius: 999px;
   color: var(--ink);
   font-size: var(--t-body);
-}
-.rbar.floating {
-  box-sizing: border-box;
-  width: 404px; /* fixed, as CAPSULE in main/windows.js: nothing on the bar changes its size */
-  justify-content: space-between;
   user-select: none;
   background: color-mix(in srgb, var(--paper) 94%, transparent);
   backdrop-filter: blur(24px) saturate(1.4);
@@ -51,7 +49,6 @@ body.recorder #root {
 .rb-well {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
   padding: 4px;
   border-radius: 999px;
   background: rgba(20, 20, 30, 0.06);
@@ -66,31 +63,46 @@ body.recorder #root {
 .rb {
   position: relative;
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-width: 36px;
+  width: 36px;
   height: 36px;
-  padding: 0 11px;
+  padding: 0;
   border: 0;
   border-radius: 999px;
   background: none;
   color: var(--mid);
-  font: var(--w-medium) var(--t-body) var(--font);
-  white-space: nowrap;
+  overflow: hidden;
   transition:
     background 0.16s ease,
     color 0.16s ease,
     box-shadow 0.16s ease,
+    width 0.26s var(--rb-ease),
+    margin 0.26s var(--rb-ease),
+    opacity 0.2s ease,
     transform 0.12s var(--rb-ease);
 }
-.rb[hidden] {
-  display: none;
+.rb-well > .rb + .rb {
+  margin-left: 4px;
+}
+/* The first place holds the screen chooser, then Pause: one width for both. */
+.rb.first {
+  width: 58px;
+}
+/* A button this state does not use: no width, so its neighbours close up. */
+.rb-well > .rb.gone {
+  width: 0;
+  margin-left: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 .rb .ic {
   width: 18px;
   height: 18px;
   flex: none;
+  transition: color 0.18s ease;
 }
 .rb > .ic + .ic {
   width: 12px;
@@ -126,24 +138,18 @@ body.recorder #root {
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   }
 }
-.rb.on > .ic:first-child {
+.rb.on > .ic:first-of-type {
   color: var(--ev);
 }
 .rb.off {
   color: var(--soft);
 }
-.rb.icon {
-  width: 36px;
-  padding: 0;
-}
-.rb.quiet {
-  color: var(--mid);
-}
 /* Switching a source changes only its button: the disc fades, the icon recolours and the
-   slash draws across. Nothing is added or removed, so the bar never changes size. */
+   slash draws across. */
 .rb .source-slash {
   left: 50%;
   top: 50%;
+  z-index: 1;
   margin: -0.75px 0 0 -11px;
   width: 22px;
   box-shadow: none;
@@ -153,10 +159,7 @@ body.recorder #root {
 .rb.off .source-slash {
   transform: rotate(-45deg) scaleX(1);
 }
-.rb .ic {
-  transition: color 0.18s ease;
-}
-/* Practice mode's Coach button: a ring and a dot when a tip has arrived. */
+/* AI Assist mode's Coach button: a ring and a dot when a tip has arrived. */
 .rb.coach.fresh {
   box-shadow: inset 0 0 0 1.5px var(--brand);
 }
@@ -337,9 +340,6 @@ body.recorder #root {
 
 /* The microphone's level, inside its button: a soft fill that rises with the voice (level.js
    sets --level). */
-.rb.mic {
-  overflow: hidden;
-}
 .rb-fill {
   position: absolute;
   inset: 0;
@@ -352,12 +352,9 @@ body.recorder #root {
 .rb.mic.off .rb-fill {
   transform: scaleY(0);
 }
-.rb.mic > .ic,
-.rb.mic > .source-slash {
-  z-index: 1;
-}
 .rb.mic > .ic {
   position: relative;
+  z-index: 1;
 }
 
 /* ---- around the bar ---- */
@@ -629,17 +626,17 @@ body.recorder #root {
   }
 }
 /* The bar arrives each time it is shown (app.js replays .arriving). */
-.arriving .rbar.floating {
+.arriving .rbar {
   animation: rb-arrive 0.34s var(--rb-spring) both;
 }
-.arriving .rbar.floating > * {
+.arriving .rbar > * {
   animation: rb-fade 0.28s var(--rb-ease) both;
   animation-delay: calc(60ms + var(--i, 0) * 16ms);
 }
 .arriving .rb-tip {
   animation: rb-fade 0.3s var(--rb-ease) 0.12s both;
 }
-.leaving .rbar.floating,
+.leaving .rbar,
 .leaving .rb-tip,
 .leaving .rb-pop {
   animation: rb-leave 0.16s cubic-bezier(0.4, 0, 1, 1) both;
@@ -656,27 +653,6 @@ body.recorder #root {
     opacity: 0;
     transform: scale(0.96) translateY(6px);
   }
-}
-/* ---- the outline round the display being recorded ---- */
-.rb-outline {
-  position: fixed;
-  inset: 0;
-  border-radius: 10px;
-  box-shadow: inset 0 0 0 3px rgba(255, 64, 0, 0.82);
-  animation: rb-fade-plain 0.3s ease both;
-}
-.rb-outline-name {
-  position: absolute;
-  left: 50%;
-  top: 10px;
-  transform: translateX(-50%);
-  padding: 4px 11px;
-  border-radius: 999px;
-  background: rgba(255, 64, 0, 0.94);
-  color: #fff;
-  font: var(--w-medium) var(--t-label) var(--font);
-  white-space: nowrap;
-  animation: rb-fade 0.3s var(--rb-ease) 0.08s both;
 }
 @keyframes rb-fade-plain {
   from {
@@ -695,10 +671,10 @@ body.recorder #root {
   .rb-fill {
     transition: none;
   }
-  .arriving .rbar.floating,
-  .arriving .rbar.floating > *,
+  .arriving .rbar,
+  .arriving .rbar > *,
   .arriving .rb-tip,
-  .leaving .rbar.floating,
+  .leaving .rbar,
   .leaving .rb-tip,
   .leaving .rb-pop,
   .rb-pop.enter,
@@ -711,8 +687,7 @@ body.recorder #root {
   .rbp-shot img,
   .rbp-thumb img,
   .rb-go.is-hover:not(:disabled) .rb-dot::after,
-  .rb-outline,
-  .rb-outline-name {
+  .rbp-none {
     animation: none;
   }
 }

@@ -174,9 +174,9 @@ fs.mkdirSync(evidence, { recursive: true });
     await float.getByRole('button', { name: 'Stop recording' }).waitFor();
     assert.deepEqual(
       await float
-        .locator('.rb-well button')
+        .locator('.rb-well button:not(.gone)')
         .evaluateAll((els) => els.map((el) => el.getAttribute('aria-label'))),
-      ['Pause', 'Mark this moment', 'Mute microphone', 'Camera: Off', 'Hide window'],
+      ['Pause', 'Mute microphone', 'Camera: Off', 'Mark this moment', 'Hide window'],
     );
     await float.getByRole('button', { name: 'Mute microphone' }).click();
     await float.getByRole('button', { name: 'Unmute microphone' }).waitFor();

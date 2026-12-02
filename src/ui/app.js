@@ -11,7 +11,7 @@ import { playable } from './workspace/versions.js';
 import { freshCaption, freshLook } from './workspace/make-look.js';
 import { bindActions } from './actions.js';
 import { motion as animate } from './shared/motion.js';
-import { recorderBar, outline } from './bar/bar.js';
+import { recorderBar } from './bar/bar.js';
 import { createBarController } from './bar/controller.js';
 import { roomAbove } from './bar/pointer.js';
 import { morph } from './shared/morph.js';
@@ -125,7 +125,6 @@ function render(force = false) {
     releasePlayer();
     // The floating bars are updated in place, so a change does not replay their entrance.
     if (surface === 'recorder') morph(root, recorderBar(state, { below: !roomAbove() }));
-    else if (surface === 'outline') morph(root, outline(state));
     else root.innerHTML =
       surface === 'panel'
         ? panel(state)

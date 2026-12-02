@@ -51,7 +51,7 @@ src/
     videodb/          real state engine, SDK adapter, credentials, receipts and recording cache
     sample/           sample engine: records nothing; backs the main-process tests
   ui/
-    app.html          the one page; ?surface=panel|recorder|outline|workspace|onboarding|coach|camera says which window it is
+    app.html          the one page; ?surface=panel|recorder|workspace|onboarding|coach|camera says which window it is
     app.js            state in, markup out: which view shows, redraw, focus kept across redraws
     actions.js        every click, form and key, turned into an engine command or a view change
     shared/           tokens, base styles, DOM helpers, icons, the Record.md mark, motion (motion.js)

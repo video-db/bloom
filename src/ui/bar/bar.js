@@ -1,9 +1,12 @@
-// The recorder bar: what the next recording captures and the button that starts it, in one
-// row that floats at the foot of the screen: the display, the microphone and the camera, as
-// icons with their names in the tooltips. System audio and Practice mode stay in the tray panel.
-// The same bar stays through the recording as its controls: Record becomes Stop with the time,
-// and the section holds Pause, Mark, the microphone and the camera. Elements keep their place
-// from one state to the next, so app.js updates them in place (shared/morph.js).
+// The recorder bar: one capsule that floats on the screen, first to choose what a recording
+// captures and start it, then as that recording's controls. Its layout is the same in every
+// state, so nothing changes place: Close, then a section whose first place is the screen
+// chooser before a recording and Pause during one, then the microphone and the camera in the
+// same places throughout; Mark, the coach and Hide window join after the camera while
+// recording (collapsed otherwise, so the bar grows smoothly); then the one strong button:
+// Record, its count-in, Stop with the time. Every element is always in the markup, so app.js
+// can update it in place (shared/morph.js). System audio and AI Assist mode's switch stay in
+// the tray panel.
 import { esc, keys, problems, clock } from '../shared/dom.js';
 import { icon } from '../shared/icons.js';
 import { chooser } from '../panel/sources.js';
@@ -15,65 +18,112 @@ import { counting, STARTING } from './countdown.js';
 const chosenWindow = (s) =>
   s.sources.window && s.windows.list.find((w) => w.id === s.sources.window);
 
-// What will be recorded, as the display or window's name.
-function target(s) {
-  const win = chosenWindow(s);
-  if (win) return { glyph: 'window', name: `${win.app} · ${win.title}` };
-  const display =
-    s.channels.displays.find((d) => d.id === s.sources.screen) ||
-    s.channels.displays[0];
-  return { glyph: 'screen', name: display?.name || 'Display' };
+// A round button. on: lit (a source that is on); off: struck through; neither: a plain action.
+// shown: false keeps its place in the markup but collapses it to nothing.
+function button({ glyph, label, title = label, attrs = '', on, off, extra = '', shown = true, inner = '' }) {
+  return /* HTML */ `<button
+    class="rb ${on ? 'on' : ''} ${off ? 'off' : ''} ${extra} ${shown ? '' : 'gone'}"
+    ${shown ? attrs : 'tabindex="-1" aria-hidden="true"'}
+    aria-label="${esc(label)}"
+    title="${esc(title)}"
+  >
+    ${inner}${icon(glyph)}<span class="source-slash"></span>
+  </button>`;
 }
 
-function pick(s) {
-  const { glyph, name } = target(s);
+// The first place in the section: what will be recorded (and its chooser), or Pause.
+function first(s, live) {
+  if (live) {
+    const paused = s.phase === 'paused';
+    return button({
+      glyph: paused ? 'play' : 'pause',
+      label: paused ? 'Resume' : 'Pause',
+      attrs: `data-command="${paused ? 'resume' : 'pause'}"`,
+      extra: 'first',
+    });
+  }
+  const win = chosenWindow(s);
+  const display =
+    s.channels.displays.find((d) => d.id === s.sources.screen) || s.channels.displays[0];
+  const name = win ? `${win.app} · ${win.title}` : display?.name || 'Display';
   const several = s.channels.displays.length > 1 || s.windows.supported;
   const open = chooser.current() === 'display';
   return /* HTML */ `<button
-    class="rb pick on"
+    class="rb on first"
     ${several ? `data-chooser="display" aria-expanded="${open}" aria-controls="source-chooser"` : 'disabled'}
     aria-label="Recording ${esc(name)}${several ? '. Choose what to record' : ''}"
     title="${esc(name)}"
   >
-    ${icon(glyph)}${several ? icon('down') : ''}
+    ${icon(win ? 'window' : 'screen')}<span class="source-slash"></span>${several ? icon('down') : ''}
   </button>`;
 }
 
-function mic(s) {
-  const on = !!s.sources.mic;
-  const name = micName() || 'Microphone';
-  return /* HTML */ `<button
-    class="rb icon mic ${on ? 'on' : 'off'}"
-    data-command="setSource"
-    data-key="mic"
-    data-value="${!on}"
-    data-optimistic
-    aria-pressed="${on}"
-    aria-label="Microphone: ${on ? 'On' : 'Off'}"
-    title="${esc(name)}: ${on ? 'On' : 'Off'}"
-  >
-    <span class="rb-fill" aria-hidden="true"></span>${icon('microphone')}<span
-      class="source-slash"
-    ></span>
-  </button>`;
+// The microphone: on or off before a recording; muted or not during one. Its level shows
+// inside it (level.js).
+function mic(s, live) {
+  const inRecording = !!s.sources.mic;
+  const muted = live && !!s.muted?.mic;
+  const on = inRecording && !muted;
+  const label = !live
+    ? `Microphone: ${on ? 'On' : 'Off'}`
+    : !inRecording
+      ? 'Microphone: not in this recording'
+      : muted
+        ? 'Unmute microphone'
+        : 'Mute microphone';
+  const attrs = !live
+    ? `data-command="setSource" data-key="mic" data-value="${!on}" data-optimistic aria-pressed="${on}"`
+    : inRecording
+      ? `data-command="setMuted" data-key="mic" data-value="${!muted}" data-optimistic aria-pressed="${on}"`
+      : 'disabled';
+  return button({
+    glyph: 'microphone',
+    label,
+    title: live ? label : `${micName() || 'Microphone'}: ${on ? 'On' : 'Off'}`,
+    attrs,
+    on,
+    off: !on,
+    extra: 'mic',
+    inner: '<span class="rb-fill" aria-hidden="true"></span>',
+  });
 }
 
-function toggle({ key, glyph, label, on, command = 'setSource' }) {
-  const args =
-    command === 'setCamera'
-      ? `data-flag="${!on}"`
-      : `data-key="${key}" data-value="${!on}"`;
-  return /* HTML */ `<button
-    class="rb icon ${on ? 'on' : 'off'}"
-    data-command="${command}"
-    ${args}
-    data-optimistic
-    aria-pressed="${on}"
-    aria-label="${label}: ${on ? 'On' : 'Off'}"
-    title="${label}: ${on ? 'On' : 'Off'}"
-  >
-    ${icon(glyph)}<span class="source-slash"></span>
-  </button>`;
+function camera(s) {
+  const on = !!s.sources.camera;
+  return button({
+    glyph: 'camera',
+    label: `Camera: ${on ? 'On' : 'Off'}`,
+    attrs: `data-command="setCamera" data-flag="${!on}" data-optimistic aria-pressed="${on}"`,
+    on,
+    off: !on,
+  });
+}
+
+// AI Assist mode's Coach button. With tips above the bar it shows the last tip again, mutes
+// tips while one is showing, and turns them back on; with tips in the panel it opens the panel.
+// A dot says a tip has arrived.
+function coach(s, live) {
+  const c = s.coach;
+  const shown = live && !!c && c.status !== 'hidden';
+  if (!shown) return button({ glyph: 'coach', label: 'Coach', shown: false });
+  const inPanel = s.prefs?.practiceTips === 'panel';
+  const [action, label] = inPanel
+    ? ['data-ui="show-panel"', 'Open the coach']
+    : c.muted
+      ? ['data-command="muteCoach" data-flag="false"', 'Turn tips back on']
+      : c.tip
+        ? ['data-command="muteCoach" data-flag="true"', 'Mute tips for this recording']
+        : ['data-command="showLastTip"', c.tips?.length ? 'Show the last tip' : 'No tips yet'];
+  const idle = !inPanel && !c.muted && !c.tip && !c.tips?.length;
+  const disabled = !inPanel && (idle || c.status !== 'live');
+  return button({
+    glyph: 'coach',
+    label,
+    attrs: `${action} ${disabled ? 'disabled' : ''}`,
+    off: c.muted,
+    extra: `coach ${c.fresh ? 'fresh' : ''}`,
+    inner: c.fresh ? '<span class="rb-fresh"></span>' : '',
+  });
 }
 
 // What to record, chosen by picture: the screens as cards, or the open windows as rows,
@@ -164,9 +214,9 @@ function blocker(s) {
 
 const MARK = `<span class="rb-mark" aria-hidden="true"><svg viewBox="150 126 284 228"><path d="M150 158H364V266H306L368 354H310L248 266H204V354H150Z M204 200H310V224H204Z" fill-rule="evenodd"/></svg><span class="rb-dot"></span></span>`;
 
-// The one strong button: Record, its count-in, then Stop with the running time.
-function go(s, ready) {
-  if (['recording', 'paused'].includes(s.phase))
+// The one strong button: Record, its count-in, "Starting…", then Stop with the running time.
+function go(s, { live, starting, ready }) {
+  if (live)
     return /* HTML */ `<button
       class="rb-go stop ${s.phase === 'paused' ? 'paused' : ''}"
       data-command="stop"
@@ -177,10 +227,10 @@ function go(s, ready) {
         >${clock(s.elapsed || 0)}</span
       >
     </button>`;
-  const n = counting();
   // The count is done, or the recorder is opening: nothing to press until it records.
-  if (n === STARTING || s.phase === 'starting')
+  if (starting)
     return '<button class="rb-go counting" disabled aria-label="Starting"><span>Starting…</span></button>';
+  const n = counting();
   return /* HTML */ `<button
     class="rb-go ${n ? 'counting' : ''}"
     data-bar="start"
@@ -196,78 +246,7 @@ function go(s, ready) {
   </button>`;
 }
 
-// Practice mode's Coach button. With tips above the bar it shows the last tip again, mutes
-// tips while one is showing, and turns them back on; with tips in the panel it opens the panel.
-// A dot says a tip has arrived.
-function coachButton(s) {
-  const c = s.coach;
-  if (!c || c.status === 'hidden') return '';
-  const inPanel = s.prefs?.practiceTips === 'panel';
-  const [action, label] = inPanel
-    ? ['data-ui="show-panel"', 'Open the coach']
-    : c.muted
-      ? ['data-command="muteCoach" data-flag="false"', 'Turn tips back on']
-      : c.tip
-        ? ['data-command="muteCoach" data-flag="true"', 'Mute tips for this recording']
-        : ['data-command="showLastTip"', c.tips?.length ? 'Show the last tip' : 'No tips yet'];
-  const idle = !inPanel && !c.muted && !c.tip && !c.tips?.length;
-  return /* HTML */ `<button
-    class="rb icon coach ${c.muted ? 'off' : 'quiet'} ${c.fresh ? 'fresh' : ''}"
-    ${action}
-    ${!inPanel && (idle || c.status !== 'live') ? 'disabled' : ''}
-    aria-label="${label}"
-    title="${label}"
-  >
-    ${icon('coach')}<span class="source-slash"></span>${c.fresh ? '<span class="rb-fresh"></span>' : ''}
-  </button>`;
-}
-
-// While recording, the section holds what can change mid-recording.
-function liveWell(s) {
-  const paused = s.phase === 'paused';
-  const micOn = !!s.sources.mic;
-  const muted = !!s.muted?.mic;
-  return /* HTML */ `<button
-      class="rb icon quiet"
-      data-command="${paused ? 'resume' : 'pause'}"
-      aria-label="${paused ? 'Resume' : 'Pause'}"
-      title="${paused ? 'Resume' : 'Pause'}"
-    >
-      ${icon(paused ? 'play' : 'pause')}</button
-    ><button class="rb icon quiet" data-command="mark" aria-label="Mark this moment" title="Mark this moment (${keys.mark})">
-      ${icon('mark')}</button
-    ><button
-      class="rb icon ${micOn && !muted ? 'on' : 'off'}"
-      ${micOn ? `data-command="setMuted" data-key="mic" data-value="${!muted}" data-optimistic` : 'disabled'}
-      aria-pressed="${micOn && !muted}"
-      aria-label="${micOn ? (muted ? 'Unmute microphone' : 'Mute microphone') : 'Microphone: not in this recording'}"
-      title="${micOn ? (muted ? 'Unmute microphone' : 'Mute microphone') : 'The microphone is not in this recording'}"
-    >
-      ${icon('microphone')}<span class="source-slash"></span></button
-    >${toggle({
-      key: 'camera',
-      glyph: 'camera',
-      label: 'Camera',
-      on: !!s.sources.camera,
-      command: 'setCamera',
-    })}${coachButton(s)}${
-      s.sources.window
-        ? /* HTML */ `<button
-            class="rb icon ${s.windowHidden ? 'off' : 'quiet'}"
-            data-command="setWindowHidden"
-            data-flag="${!s.windowHidden}"
-            aria-label="${s.windowHidden ? 'Show window' : 'Hide window'}"
-            title="${s.windowHidden ? 'Show the window in the recording' : 'Hide the window from the recording'}"
-          >
-            ${icon('window')}<span class="source-slash"></span>
-          </button>`
-        : ''
-    }`;
-}
-
-// The bar on the desktop: a capsule with close, the sources in a section of their own (the
-// capsule around it is where it is dragged), a live microphone level and Record.
-// below: the chooser opens under the bar, when there is no room above it.
+// below: what shows beside the bar goes under it, when there is no room above.
 export function recorderBar(s, { below = false } = {}) {
   const live = ['recording', 'paused'].includes(s.phase);
   const starting = s.phase === 'starting' || counting() === STARTING;
@@ -275,43 +254,37 @@ export function recorderBar(s, { below = false } = {}) {
   const ready = canStart(s) && !blocked;
   const open = !live && !starting && chooser.current() === 'display';
   const notes = problems(s);
-  // Only something that stops a start is said above the bar.
-  const tip = blocked
-    ? `<p class="rb-tip warn" role="status">${esc(blocked)}</p>`
-    : '';
+  // Only something that stops a start is said beside the bar.
+  const tip = blocked ? `<p class="rb-tip warn" role="status">${esc(blocked)}</p>` : '';
+  const beside = `${notes ? `<div class="rb-notes">${notes}</div>` : ''}${open ? chooserPop(s) : ''}${tip}`;
   const bar = /* HTML */ `<div
-    class="rbar floating ${live ? 'live' : ''}"
+    class="rbar"
     role="toolbar"
     aria-label="${live ? 'Recording' : 'New recording'}"
   >
-    <button
-      class="rb icon quiet"
-      data-bar="close"
-      aria-label="Close"
-      title="Close (Esc)"
-      ${live || starting ? 'hidden' : ''}
-    >
-      ${icon('close')}</button
-    ><span
-      class="rb-well"
-      role="group"
-      aria-label="${live ? 'Recording controls' : 'What to record'}"
-      ${starting ? 'inert' : ''}
-      >${
-        live
-          ? liveWell(s)
-          : `${pick(s)}${mic(s)}${toggle({
-              key: 'camera',
-              glyph: 'camera',
-              label: 'Camera',
-              on: !!s.sources.camera,
-              command: 'setCamera',
-            })}`
-      }</span
-    >${go(s, ready)}
+    ${button({
+      glyph: 'close',
+      label: live ? 'Hide the controls' : 'Close',
+      title: live ? 'Hide the controls; the recording goes on' : 'Close (Esc)',
+      attrs: `data-bar="close" ${starting ? 'disabled' : ''}`,
+      extra: 'quiet',
+    })}<span class="rb-well" role="group" aria-label="${live ? 'Recording controls' : 'What to record'}" ${starting ? 'inert' : ''}
+      >${first(s, live)}${mic(s, live)}${camera(s)}${button({
+        glyph: 'mark',
+        label: 'Mark this moment',
+        title: `Mark this moment (${keys.mark})`,
+        attrs: 'data-command="mark"',
+        shown: live,
+      })}${coach(s, live)}${button({
+        glyph: 'window',
+        label: s.windowHidden ? 'Show window' : 'Hide window',
+        title: s.windowHidden ? 'Show the window in the recording' : 'Hide the window from the recording',
+        attrs: `data-command="setWindowHidden" data-flag="${!s.windowHidden}"`,
+        off: !!s.windowHidden,
+        shown: live && !!s.sources.window,
+      })}</span
+    >${go(s, { live, starting, ready })}
   </div>`;
-  // What shows beside the bar: anything that needs saying, and the chooser.
-  const beside = `${notes ? `<div class="rb-notes">${notes}</div>` : ''}${open ? chooserPop(s) : ''}${tip}`;
   // The bar is in the middle of its window; what shows beside it is above, or below when
   // the bar is near the top of the screen.
   return /* HTML */ `<section class="rb-stack" aria-label="Record.md">
@@ -319,14 +292,6 @@ export function recorderBar(s, { below = false } = {}) {
     ${bar}
     <div class="rb-below">${below ? beside : ''}</div>
   </section>`;
-}
-
-// The outline round the display that will be recorded, drawn by its own click-through window.
-export function outline(s) {
-  const { name } = target(s);
-  return /* HTML */ `<div class="rb-outline" aria-hidden="true">
-    <span class="rb-outline-name">${esc(name)}</span>
-  </div>`;
 }
 
 // Folds the chooser away: after `wait` ms (a pick lights first), it shrinks out, then goes.

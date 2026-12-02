@@ -16,9 +16,9 @@ const { mediaUrl } = require('../engine/videodb/library');
 const copyLink = () =>
   clipboard.writeText('https://example.invalid/sample-recording'); // sample data: there is no real link yet
 
-// Windows that only show something (the camera picture, the screen outline, Practice mode's
-// tip card) may read what they draw and send nothing that acts.
-const DISPLAY_ONLY = ['camera', 'outline', 'coach'];
+// Windows that only show something (the camera picture, AI Assist mode's tip card) may read
+// what they draw and send nothing that acts.
+const DISPLAY_ONLY = ['camera', 'coach'];
 
 // One of Record.md's own recordings, or one in the collection being browsed.
 const findRecord = (state, id) =>
@@ -80,7 +80,7 @@ function registerIpc({
   ipcMain.on('bloom:command', (event, name, args) => {
     const from = BrowserWindow.fromWebContents(event.sender);
     const role = roleOf(from);
-    // The camera window only shows a picture, and the outline only a frame.
+    // The camera window only shows a picture.
     if (!role || DISPLAY_ONLY.includes(role)) return;
     const previousSession = engine.getState().sessionId;
     engine.command(name, args);
@@ -145,10 +145,10 @@ function registerIpc({
       updates.install();
       return;
     }
-    // The outline and the tip card send nothing that acts (reduced-motion is theirs to say).
-    if (['outline', 'coach'].includes(role) && name !== 'reduced-motion') return;
+    // The tip card sends nothing that acts (reduced-motion is its to say).
+    if (role === 'coach' && name !== 'reduced-motion') return;
     if (name === 'bar-drag' && role === 'bar') windows.dragBar(args);
-    if (name === 'bar-close' && role === 'bar') windows.hideBar();
+    if (name === 'bar-close' && role === 'bar') windows.closeBar();
     if (name === 'bar-hidden' && role === 'bar') sourcePreviews.clear();
     if (name === 'bar-pointer' && role === 'bar') windows.barPointer(!!args.inside);
     if (role === 'camera') {

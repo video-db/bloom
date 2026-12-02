@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- The recorder bar. Opening Record.md (Spotlight, the Dock, or opening it again) puts one bar on the screen, with the screen it will record outlined: choose a screen or a window by its picture, switch the microphone (its level shows in the button) and the camera, and press Record. It counts 3, 2, 1 on the button, chimes and starts; Esc or another press cancels. The same bar stays through the recording as Stop with the time, Pause, Mark, the microphone and the camera, and replaces the separate floating control. It can be dragged, remembers its place, and is left out of recordings and screenshots unless Settings ▸ Show the controls in recordings is on. Opened at login, Record.md stays in the menu bar. Settings ▸ Chime when recording starts.
+- The recorder bar. Opening Record.md (Spotlight, the Dock, or opening it again) puts one bar on the screen: choose a screen or a window by its picture, switch the microphone (its level shows in the button) and the camera, and press Record. It counts 3, 2, 1 on the button, chimes and starts; Esc or another press cancels. The same bar stays through the recording, with nothing changing place: the screen chooser becomes Pause, the microphone and the camera stay where they are, Mark joins them, and Record becomes Stop with the time. It replaces the separate floating control, and Close hides it while the recording goes on. It can be dragged, remembers its place, and is left out of recordings and screenshots unless Settings ▸ Show the controls in recordings is on. Opened at login, Record.md stays in the menu bar. Settings ▸ Chime when recording starts.
 
 - The menu bar shows the icon alone while recording; the time is on the recorder bar.
 

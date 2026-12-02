@@ -69,7 +69,7 @@ fs.mkdirSync(evidence, { recursive: true });
       await wait(50);
     await app.evaluate(() => global.__bloom.showBar());
     const bar = await windowFor('recorder');
-    await bar.locator('.rbar.floating').waitFor();
+    await bar.locator('.rbar').waitFor();
     for (let i = 0; i < 40 && !(await showing()); i++) await wait(50);
     assert.equal(await showing(), true, 'the bar is on screen after launch');
     await wait(500); // its entrance
@@ -86,7 +86,7 @@ fs.mkdirSync(evidence, { recursive: true });
       };
     });
     assert.equal(fit.inside, true);
-    assert.equal(fit.width, 404);
+    assert.equal(fit.width, 350);
     assert.notEqual(fit.region, 'drag');
     // Dragged from the page, it moves and remembers where it was left.
     const at = () =>
@@ -125,7 +125,7 @@ fs.mkdirSync(evidence, { recursive: true });
     await wait(150);
 
     // Only the display, the microphone and the camera, with close and Start.
-    const controls = await bar.locator('.rbar button').evaluateAll((list) =>
+    const controls = await bar.locator('.rbar button:not(.gone)').evaluateAll((list) =>
       list.map((b) => (b.getAttribute('aria-label') || b.textContent).trim().split(/[.:]/)[0]),
     );
     assert.equal(controls.length, 5, controls.join(', '));
@@ -133,7 +133,7 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.match(controls[1], /^Recording /);
     assert.deepEqual(controls.slice(2), ['Microphone', 'Camera', 'Record']);
     // The sources sit together in their own section; the capsule round it is what is dragged.
-    assert.equal(await bar.locator('.rb-well button').count(), 3);
+    assert.equal(await bar.locator('.rb-well button:not(.gone)').count(), 3);
     await bar.getByRole('button', { name: 'Record', exact: true }).hover();
     await wait(700);
     await shot(bar, '2-start-hover');
@@ -185,6 +185,19 @@ fs.mkdirSync(evidence, { recursive: true });
     for (let i = 0; i < 40 && !(await showing()); i++) await wait(50);
     assert.equal(await showing(), true);
 
+    // Where things are before a recording, to compare with during one.
+    const places = () =>
+      bar.evaluate(() => {
+        const x = (q) => Math.round(document.querySelector(q).getBoundingClientRect().left);
+        return {
+          first: x('.rb.first'),
+          mic: x('.rb.mic'),
+          camera: x('.rb-well > .rb:nth-child(3)'),
+          width: Math.round(document.querySelector('.rbar').getBoundingClientRect().width),
+        };
+      });
+    await wait(600); // its entrance has finished
+    const placesBefore = await places();
     // Record counts in on its own button; pressed again (or Esc) the count stops.
     const phaseNow = () => app.evaluate(() => global.__bloom.getEngine().getState().phase);
     await wait(500);
@@ -205,13 +218,40 @@ fs.mkdirSync(evidence, { recursive: true });
     await wait(1500);
     assert.equal(await phaseNow(), 'idle', 'Esc during the chime starts nothing');
     assert.equal(await showing(), true);
-    // Counted in, it starts, and the same bar stays as the recording's controls.
+    // Counted in, it starts, and the same bar stays as the recording's controls: the window
+    // is never hidden and the very same elements carry on (marked here, checked after).
+    await app.evaluate(({ BrowserWindow }) => {
+      global.__barHides = 0;
+      BrowserWindow.getAllWindows()
+        .find((w) => w.webContents.getURL().includes('surface=recorder'))
+        .on('hide', () => (global.__barHides += 1));
+    });
+    await bar.evaluate(() => {
+      for (const el of document.querySelectorAll('.rbar, .rb.mic, .rb-go')) el.__kept = true;
+    });
     await go.click();
     for (let i = 0; i < 80 && (await phaseNow()) === 'idle'; i++) await wait(50);
     assert.ok(['starting', 'recording'].includes(await phaseNow()));
     await bar.getByRole('button', { name: 'Stop recording' }).waitFor();
     assert.equal(await showing(), true, 'the bar stays while recording');
-    assert.equal(await bar.locator('.rb-well').count(), 1);
+    assert.equal(await app.evaluate(() => global.__barHides), 0, 'the bar never went away');
+    assert.deepEqual(
+      await bar.evaluate(() =>
+        ['.rbar', '.rb.mic', '.rb-go'].map((q) => document.querySelector(q).__kept === true),
+      ),
+      [true, true, true],
+      'the same elements, updated in place',
+    );
+    // Nothing changes place: the microphone and the camera are where they were, the first
+    // place is Pause, and the bar has grown to hold Mark.
+    await wait(400);
+    const placesNow = await places();
+    assert.deepEqual([placesNow.mic, placesNow.camera, placesNow.first], [placesBefore.mic, placesBefore.camera, placesBefore.first]);
+    assert.ok(placesNow.width > placesBefore.width, 'the bar grows while recording');
+    assert.deepEqual(
+      await bar.locator('.rb-well button:not(.gone)').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label'))),
+      ['Pause', 'Mute microphone', 'Camera: Off', 'Mark this moment'],
+    );
     await bar.getByRole('button', { name: 'Pause', exact: true }).waitFor();
     await wait(1300);
     assert.match(await bar.locator('.rb-time').textContent(), /^\d+:\d\d$/);
@@ -223,6 +263,17 @@ fs.mkdirSync(evidence, { recursive: true });
     await app.evaluate(() => global.__bloom.showBar());
     await wait(300);
     assert.equal(await showing(), true);
+    // Close while recording hides the controls; the recording goes on and they stay away
+    // until asked for.
+    await bar.getByRole('button', { name: 'Hide the controls' }).click();
+    for (let i = 0; i < 40 && (await showing()); i++) await wait(50);
+    assert.equal(await showing(), false);
+    await app.evaluate(() => global.__bloom.getEngine().command('mark'));
+    await wait(300);
+    assert.equal(await showing(), false, 'a state change does not bring it back');
+    assert.equal(await phaseNow(), 'recording');
+    await app.evaluate(() => global.__bloom.showBar());
+    for (let i = 0; i < 40 && !(await showing()); i++) await wait(50);
     // Stop: the bar goes.
     await bar.getByRole('button', { name: 'Stop recording' }).click();
     for (let i = 0; i < 60 && (await showing()); i++) await wait(50);

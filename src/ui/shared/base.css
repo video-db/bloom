@@ -337,16 +337,6 @@ select {
   transform: translateY(0.5px) scale(0.995);
   filter: brightness(0.97);
 }
-/* The mark opens and closes under the pointer: a preview of what recording looks like. */
-.capture-start kbd {
-  position: absolute;
-  right: 8px;
-  margin: 0;
-  color: #fff;
-  opacity: 1;
-  background: rgba(255, 255, 255, 0.16);
-  border-color: rgba(255, 255, 255, 0.3);
-}
 .btn.danger {
   background: var(--badbg);
   border-color: var(--bad);

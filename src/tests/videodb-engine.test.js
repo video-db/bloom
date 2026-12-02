@@ -1177,7 +1177,7 @@ test('a recorder held by another VideoDB app is named, and Record.md is ready by
   const busy = f.engine.getState().recorder;
   assert.equal(busy.status, 'failed');
   assert.equal(busy.busy, true);
-  assert.match(busy.message, /Another recording app, such as Call\.md, is running\. Quit it before you record/);
+  assert.equal(busy.message, "Another recording app is running. Quit it to record.");
   assert.doesNotMatch(busy.message, /connection/);
   await new Promise((r) => setTimeout(r, 60));
   assert.equal(f.engine.getState().recorder.status, 'failed', 'still held: still waiting');

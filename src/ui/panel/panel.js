@@ -62,7 +62,7 @@ function ready(s) {
       data-command="start"
       ${s.account.status !== 'signed-in' || blocked ? 'disabled' : ''}
     >
-      ${logo}<span>Start recording</span><kbd>${keys.record}</kbd>
+      <span class="brandname">${logo}<span>Start recording</span></span>
     </button>`;
 }
 

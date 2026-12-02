@@ -7,10 +7,6 @@
   font-weight: var(--w-medium);
   letter-spacing: 0;
 }
-:root:not([data-os='mac']) .capture-start kbd {
-  position: static;
-  margin-left: 2px;
-}
 :root:not([data-os='mac']) * {
   scrollbar-width: auto;
   scrollbar-color: auto;

@@ -302,7 +302,9 @@ export function pausePlayer() {
 }
 
 // Where the original is now, for Make's "Here".
-export const playhead = () => kept?.video?.currentTime || 0;
+// Before the video has loaded, the place kept for it is where it will start.
+export const playhead = () =>
+  kept?.video?.currentTime || (kept && positions.get(kept.id)) || 0;
 
 // Play from a moment of the original: Make's "Play around it".
 export function playFrom(seconds) {

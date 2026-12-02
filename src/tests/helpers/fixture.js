@@ -114,6 +114,28 @@ function createFixture({
         playerUrl: `https://player.example/version-${serial}`,
       };
     },
+    // A take joined to its recording becomes a new video of the two lengths.
+    joinTake: async (args) => {
+      calls.push(['joinTake', args]);
+      if (service.failNextTake) {
+        service.failNextTake = false;
+        throw new Error('join failed');
+      }
+      const joined = {
+        id: `joined-${++serial}`,
+        title: args.title,
+        duration: args.from + args.takeDuration,
+        streamUrl: `https://stream.example/joined-${serial}.m3u8`,
+        playerUrl: `https://player.example/joined-${serial}`,
+      };
+      remote.set(joined.id, joined);
+      return {
+        videoId: joined.id,
+        duration: joined.duration,
+        streamUrl: joined.streamUrl,
+        playerUrl: joined.playerUrl,
+      };
+    },
     usage: async () => ({ credits: 316.28 }),
     listCollections: async () => structuredClone(collections),
     renameCollection: async (id, title) => {

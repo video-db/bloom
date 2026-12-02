@@ -111,8 +111,56 @@ function captionLook(editor, { style, size, position, colour }) {
 // silences, so a version stays under this with the person's own cuts and zooms.
 const MAX_CLIPS = 800;
 
-function createEditing({ account, assertCurrent, editor }) {
+function createEditing({ account, assertCurrent, editor, ensureCollection }) {
   return {
+    // Re-recording from a point: the recording up to `from`, then the whole take, made into a
+    // new video in Record.md's collection so every edit works on it as on any recording. Its
+    // transcript is asked for at once. -> { videoId, duration, streamUrl, playerUrl }
+    async joinTake({ videoId, from, takeVideoId, takeDuration, title, wait = 5000, tries = 120 }) {
+      if (!editor?.EditorTimeline || typeof ensureCollection !== 'function')
+        throw new ServiceError('unavailable', 'Joining a take is not available in this build.');
+      const scope = account();
+      const { EditorTimeline, Track, Clip, EditorVideoAsset } = editor;
+      const timeline = new EditorTimeline(scope.conn);
+      const video = new Track();
+      const before = Math.floor(from * 100) / 100;
+      const after = Math.floor(takeDuration * 100) / 100;
+      if (before > 0)
+        video.addClip(0, new Clip({ asset: new EditorVideoAsset({ id: videoId, start: 0 }), duration: before }));
+      video.addClip(before, new Clip({ asset: new EditorVideoAsset({ id: takeVideoId, start: 0 }), duration: after }));
+      timeline.addTrack(video);
+      const stream = await request(() => timeline.generateStream(), {
+        timeoutMs: RENDER_DEADLINE_MS,
+        mutation: true,
+      });
+      assertCurrent(scope);
+      // VideoDB prepares a file of the stream; when it is ready it has an address.
+      const asked = await request(() => timeline.downloadStream(stream), { timeoutMs: 60000 });
+      let file = mediaUrl(asked?.downloadUrl || asked?.download_url);
+      for (let i = 0; !file && asked?.output_url && i < tries; i++) {
+        await new Promise((done) => setTimeout(done, wait));
+        const status = await fetch(asked.output_url).then((r) => r.json()).catch(() => null);
+        file = mediaUrl(status?.data?.download_url || status?.data?.downloadUrl);
+      }
+      if (!file)
+        throw new ServiceError('invalid-response', 'VideoDB did not finish joining the take. Try again.');
+      const collectionId = await ensureCollection();
+      const coll = await scope.conn.getCollection(collectionId);
+      const made = await request(() => coll.uploadURL({ url: file, mediaType: 'video', name: title }), {
+        timeoutMs: RENDER_DEADLINE_MS,
+        mutation: true,
+      });
+      assertCurrent(scope);
+      if (!made?.id)
+        throw new ServiceError('invalid-response', 'VideoDB did not keep the joined take. Try again.');
+      await request(() => made.indexSpokenWords(), { timeoutMs: RENDER_DEADLINE_MS }).catch(() => {});
+      return {
+        videoId: made.id,
+        duration: Number(made.length) || before + after,
+        streamUrl: mediaUrl(made.streamUrl),
+        playerUrl: mediaUrl(made.playerUrl),
+      };
+    },
     // ranges: [{ start, end }] of the original, in order. subtitles: boolean.
     // title: the title's words, or '' for none. titleStyle: 'over' the first seconds,
     // an opening 'card' before the recording, or a lower 'third' in the corner.

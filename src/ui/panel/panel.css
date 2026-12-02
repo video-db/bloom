@@ -757,3 +757,22 @@ button.capture-option:not(:disabled):hover {
   color: var(--mid);
   font-size: var(--t-label);
 }
+
+/* Recording a take: where it starts and the last words said before it. */
+.take-cue {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--recbg);
+}
+.take-cue .label {
+  color: var(--rect);
+}
+.take-cue p {
+  margin: 0;
+  font-size: var(--t-label);
+  line-height: 1.45;
+  color: var(--ink2);
+}

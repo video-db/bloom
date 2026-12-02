@@ -164,6 +164,46 @@ const cutBlocks = (all, total, selected) =>
     })
     .join('');
 
+// A take: the row that shows where it starts, and its card. r is what Make works on
+// (versions.js, working()): the joined take once it is ready.
+function takeParts(r, total, lane) {
+  const take = r.take;
+  if (!take) return { row: '', card: '' };
+  const at = (take.from / total) * 100;
+  const row =
+    take.status === 'ready'
+      ? lane(
+          'Takes',
+          `<i class="take orig" style="left:0;width:${at}%"></i><i class="take new" style="left:${at}%;right:0"><b>Take</b></i>`,
+        )
+      : '';
+  const replaced = Math.max(0, (take.baseLength || 0) - take.from);
+  const text = {
+    joining: ['Joining the take…', 'Usually about a minute. You can keep working.', ''],
+    ready: [
+      `Take · from ${clock(take.from)}`,
+      `Replaces ${clock(take.from)}–${clock(take.baseLength || 0)} (${clock(replaced)}) with ${clock(take.takeLength || 0)}`,
+      `<button class="btn" data-play-from="${Math.max(0, take.from - 3)}">Play the join</button>`,
+    ],
+    error: [
+      'The take could not be joined',
+      'The recording and the take are both kept.',
+      `<button class="btn" data-command="retryTake" data-id="${esc(r.id)}">Try again</button>`,
+    ],
+  }[take.status];
+  if (!text) return { row, card: '' };
+  return {
+    row,
+    card: /* HTML */ `<div class="cut-card take-card" role="group" aria-label="Take">
+      <span><b>${text[0]}</b><span class="caption">${text[1]}</span></span>
+      ${text[2]}
+      <button class="btn" data-command="useOriginal" data-id="${esc(r.id)}">
+        Use the original
+      </button>
+    </div>`,
+  };
+}
+
 // The chosen cut: what it is, and keep it or cut it again, or hear it in place.
 const cutCard = (q) => {
   if (!q) return '';
@@ -216,6 +256,7 @@ export function lanes(r, page) {
       <span>${name}</span>
       <div class="lane" ${attrs}>${content}</div>
     </div>`;
+  const take = takeParts(r, total, lane);
   const card = cutCard(
     all.find((q) =>
       q.kind === 'manual' ? q.id === page.selected : q.from === page.selected,
@@ -226,6 +267,7 @@ export function lanes(r, page) {
     aria-label="What will change"
     data-total="${total}"
   >
+    ${take.row}
     ${lane('Cuts', cutBlocks(all, total, page.selected), 'data-lane-add="cut"')}
     ${lane(
       'Subtitles',
@@ -255,7 +297,7 @@ export function lanes(r, page) {
     )}
     ${focusLanes(page, total, lane)}
   </div>
-  ${card}`;
+  ${take.card}${card}`;
 }
 
 const option = (o) => toggle(o);
@@ -391,6 +433,11 @@ export function makePanel(r, page, signedIn) {
           'Cut a stretch',
           'Or drag across the Cuts lane. Drag either end of the timeline to trim the start or the end.',
           `<button class="btn" data-cut-add>Cut at the playhead</button>${page.trim ? '<button class="btn" data-trim-reset>Undo trim</button>' : ''}`,
+        )}
+        ${actions(
+          'Re-record from here',
+          'Record again from the playhead; the new take replaces the rest.',
+          '<button class="btn" data-take-record>Re-record from the playhead</button>',
         )}`,
       )}
       ${section(

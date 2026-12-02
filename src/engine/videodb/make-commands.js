@@ -7,6 +7,15 @@ const { plan, chaptersFor, CARD_SECONDS } = require('./make');
 const RECIPES = { walkthrough: 'Walkthrough', tidy: 'Just tidy' };
 const MAX_VERSIONS = 20;
 
+const before = (record, at) => ({
+  ...record,
+  marks: (record.marks || []).filter((m) => m.at < at),
+  summary: record.summary && {
+    ...record.summary,
+    chapters: (record.summary.chapters || []).filter((c) => c.at < at),
+  },
+});
+
 function createMakeCommands(ctx, service) {
   const nameFor = (record, recipe) => {
     const base = RECIPES[recipe];
@@ -25,6 +34,7 @@ function createMakeCommands(ctx, service) {
   async function makeVersion({
     id,
     recipe = 'walkthrough',
+    onTake = false,
     silences,
     keep = [],
     captionStyle = 'clean',
@@ -48,7 +58,18 @@ function createMakeCommands(ctx, service) {
     endText = '',
   }) {
     const scope = ctx.scope();
-    const record = ctx.find(id);
+    const own = ctx.find(id);
+    // Made from the joined take when Make was showing it: its video, length and silences.
+    const take = onTake && own?.take?.status === 'ready' ? own.take : null;
+    const record = take
+      ? {
+          ...own,
+          videoId: take.videoId,
+          duration: take.duration,
+          quiet: take.quiet || [],
+          transcript: take.transcript || '',
+        }
+      : own;
     if (
       !record?.videoId ||
       record.readOnly ||
@@ -139,7 +160,10 @@ function createMakeCommands(ctx, service) {
       cuts: made.cuts,
       subtitles: !!subtitles,
       titled: !!title,
-      chapters: chapters ? chaptersFor(current, made.cuts, lead) : [],
+      // From a take, only marks and chapters before it still hold.
+      chapters: chapters
+        ? chaptersFor(take ? before(current, take.from) : current, made.cuts, lead)
+        : [],
     };
     ctx.update(id, {
       versions: [...(current.versions || []), version],

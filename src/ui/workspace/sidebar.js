@@ -25,7 +25,7 @@ function collections(s, browsing) {
   const row = (c) => {
     const on = browsing ? s.browsing.id === c.id : false;
     const count = c.bloom
-      ? s.recordings.length
+      ? s.recordings.filter((r) => !r.takeOf).length
       : on && s.browsing.status === 'ready'
         ? s.browsing.recordings.length
         : '';

@@ -36,7 +36,11 @@ export function bindActions(
   const openRecord = () =>
     state()?.recordings.find((r) => r.id === activeId()) || null;
   bindCollectionActions(root, { state, go });
-  const duration = () => openRecord()?.duration || 0;
+  // The length of what Make shows: the recording, or its joined take.
+  const duration = () => {
+    const r = openRecord();
+    return (r?.take?.status === 'ready' ? r.take.duration : r?.duration) || 0;
+  };
   bindCropDrag(root, { page, render, now: playhead, duration });
   // Zooms, hidden parts and the person's own cuts are blocks on the lanes.
   const findSpan = (id) =>
@@ -268,6 +272,18 @@ export function bindActions(
       page.focus = null;
       render(true);
     }
+    // Re-record from the playhead: a take of the recording, or of the joined take Make shows.
+    if (target.dataset.takeRecord !== undefined) {
+      const record = openRecord();
+      if (record) {
+        pausePlayer();
+        window.bloom.command('recordTake', {
+          id: record.id,
+          from: Math.round(playhead() * 100) / 100,
+          onTake: record.take?.status === 'ready',
+        });
+      }
+    }
     // The person's own cuts and the trim.
     if (target.dataset.cutAdd !== undefined) {
       addCut(playhead());
@@ -298,6 +314,7 @@ export function bindActions(
         const on = chosen(record, page);
         window.bloom.command('makeVersion', {
           id: record.id,
+          onTake: record.take?.status === 'ready',
           recipe: page.recipe,
           silences: on.silences,
           keep: page.kept,

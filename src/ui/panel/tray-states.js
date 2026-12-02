@@ -57,8 +57,28 @@ const buttons = /* HTML */ `<div class="row3">
   </button>
 </div>`;
 
+// Recording a take: where it starts, and the last words said before, to pick up from.
+// Paragraphs carry only their start, so the words are those of the paragraphs begun before.
+function takeCue(s) {
+  const take = current(s)?.takeOf;
+  if (!take) return '';
+  const original = s.recordings.find((r) => r.id === take.id);
+  const words = (original?.paragraphs || [])
+    .filter((p) => p.at < take.from)
+    .map((p) => p.text)
+    .join(' ')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(-14);
+  return /* HTML */ `<div class="take-cue">
+    <span class="label">Take · from ${clock(take.from)}</span>
+    ${words.length ? `<p>You last said “…${esc(words.join(' '))}”</p>` : ''}
+  </div>`;
+}
+
 const recording = (s) =>
-  coachInPanel(s)
+  takeCue(s) +
+  (coachInPanel(s)
     ? // A practice recording with its coach in the panel: the coach takes the place of the
       // sources and marks.
       `${liveCoach(s)}${windowControls(s)}${buttons}`
@@ -75,10 +95,10 @@ const recording = (s) =>
         aria-label="Mark a moment"
       />
     </form>
-    ${buttons}`;
+    ${buttons}`);
 
 const paused = (s) =>
-  /* HTML */ `${coachInPanel(s) ? liveCoach(s) : sources(s, { locked: true })}${windowControls(s)}
+  /* HTML */ `${takeCue(s)}${coachInPanel(s) ? liveCoach(s) : sources(s, { locked: true })}${windowControls(s)}
     <p>
       <b>Nothing is being captured.</b><br /><span class="soft"
         >What you recorded so far is kept. Resume when you’re ready.</span

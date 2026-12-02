@@ -233,6 +233,23 @@ const receive = (next) => {
     page.mode = 'watch';
     page.playing = made(next).version;
   }
+  // A take joined or let go changes the video Make works on: what was placed after the
+  // take's start belonged to the other video, so it goes.
+  const takeOf = (s) => s?.recordings.find((r) => r.id === activeId)?.take;
+  const was = takeOf(state);
+  const now = takeOf(next);
+  const shown = (t) => (t?.status === 'ready' ? t.videoId : null);
+  if (state && shown(was) !== shown(now)) {
+    const from = (now || was)?.from ?? 0;
+    const before = (list) => list.filter((item) => item.to <= from);
+    page.manual = before(page.manual);
+    page.zooms = before(page.zooms);
+    page.hides = before(page.hides);
+    page.kept = page.kept.filter((at) => at < from);
+    page.trim = null;
+    page.focus = null;
+    page.selected = null;
+  }
   state = next;
   render();
 };

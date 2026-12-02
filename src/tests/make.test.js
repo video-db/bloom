@@ -918,3 +918,41 @@ test('a trim and the person’s own cuts are cut too', async (t) => {
   await f.command('makeVersion', { id, ...none, manual: [{ from: 1, to: 2 }] });
   assert.equal(f.calls.filter(([n]) => n === 'makeVersion').length, 1);
 });
+
+test('a take recorded from a moment is joined to its recording, which stays as it was', async (t) => {
+  const f = await recorded(t);
+  const original = f.record();
+  await f.command('recordTake', { id: original.id, from: 4 });
+  assert.equal(f.engine.getState().phase, 'recording');
+  const takeRecord = f.engine.getState().recordings.find((r) => r.takeOf);
+  assert.deepEqual(takeRecord.takeOf, { id: original.id, from: 4 });
+  assert.match(takeRecord.title, /· take$/);
+  assert.equal(f.engine.getState().take, null, 'the setup is let go once started');
+  f.advance(6000);
+  await f.command('stop');
+  f.recorder.finish();
+  await flush();
+  await f.engine.whenIdle();
+  await flush();
+  await flush();
+  const joined = f.engine.getState().recordings.find((r) => r.id === original.id).take;
+  assert.equal(joined.status, 'ready');
+  assert.equal(joined.from, 4);
+  assert.equal(joined.takeId, takeRecord.id);
+  assert.match(joined.streamUrl, /joined-/);
+  const asked = f.calls.find(([n]) => n === 'joinTake')[1];
+  assert.equal(asked.videoId, original.videoId);
+  assert.equal(asked.from, 4);
+  // The recording itself is unchanged; Use the original lets the take go.
+  const after = f.engine.getState().recordings.find((r) => r.id === original.id);
+  assert.equal(after.videoId, original.videoId);
+  assert.equal(after.streamUrl, original.streamUrl);
+  await f.command('useOriginal', { id: original.id });
+  assert.equal(
+    f.engine.getState().recordings.find((r) => r.id === original.id).take,
+    null,
+  );
+  // A moment past the end is not a take.
+  await f.command('recordTake', { id: original.id, from: 99 });
+  assert.equal(f.engine.getState().phase === 'recording', false);
+});

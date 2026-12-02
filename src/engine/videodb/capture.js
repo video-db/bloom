@@ -111,9 +111,18 @@ function createCapture(
         // Record.md's own id for this recording; the recorder gives it one of its own at start.
         sessionId = `rec-${operationId}`;
         const practising = !!practice?.active();
-        const title =
-          state.purpose || (practising && practice.title()) || datedTitle(new Date());
+        // A take continues another recording from a moment, under that recording's name.
+        const take = state.take;
+        const title = take
+          ? `${take.title} · take`
+          : state.purpose || (practising && practice.title()) || datedTitle(new Date());
         record = newRecord({ id: `local-${operationId}`, sessionId, title });
+        if (take)
+          record.takeOf = {
+            id: take.of,
+            from: take.from,
+            ...(take.base ? { base: take.base } : {}),
+          };
         record.requestedTitle = title; // VideoDB gets the same name
         ctx.records([record, ...ctx.get().recordings]);
         ctx.set({ sessionId });

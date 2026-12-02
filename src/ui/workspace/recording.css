@@ -1687,3 +1687,57 @@
   border-radius: 1px;
   background: var(--paper);
 }
+
+/* ---- Make: re-record from here, and the take ---- */
+.rr-pill {
+  position: absolute;
+  left: 50%;
+  bottom: 46px;
+  z-index: 6;
+  transform: translateX(-50%);
+  transition: opacity 0.15s;
+}
+.player.playing .rr-pill {
+  opacity: 0;
+  pointer-events: none;
+}
+.rr-pill button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 16px;
+  background: rgba(23, 23, 28, 0.86);
+  color: #fff;
+  font-size: var(--t-label);
+  font-weight: 600;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+}
+.rr-pill button::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--rec);
+}
+.lane i.take {
+  top: 2px;
+  bottom: 2px;
+}
+.lane i.take.orig {
+  background: color-mix(in srgb, var(--mid) 25%, var(--paper));
+}
+.lane i.take.new {
+  display: flex;
+  align-items: center;
+  padding-left: 8px;
+  background: color-mix(in srgb, var(--rec) 55%, var(--paper));
+}
+.lane i.take.new b {
+  font-size: 10.5px;
+  font-weight: 600;
+  font-style: normal;
+  color: #fff;
+}

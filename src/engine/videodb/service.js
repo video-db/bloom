@@ -166,7 +166,12 @@ function createVideoDBService({
     ...createExplore({ account, read }),
     ...createCollectionActions({ account, read, operations }),
     ...createUnderstand({ account, read }),
-    ...createEditing({ account, assertCurrent, editor }),
+    ...createEditing({
+      account,
+      assertCurrent,
+      editor,
+      ensureCollection: () => api.ensureCollection(),
+    }),
     ...createLive({
       account,
       read,

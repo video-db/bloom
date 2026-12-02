@@ -32,6 +32,8 @@ const fields = [
   'practice', // a practice take's goal
   'captureSessionId', // a practice take's live session, to know it after a restart
   'feedback', // a practice take's feedback, once made
+  'takeOf', // a take: the recording it continues, and from when
+  'take', // a recording's joined take, once made
 ];
 
 function createRecordingCache(file) {

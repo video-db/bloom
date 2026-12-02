@@ -8,6 +8,7 @@ const { createLibraryCommands } = require('./library-commands');
 const { createExploreCommands } = require('./explore-commands');
 const { createUnderstandCommands } = require('./understand-commands');
 const { createMakeCommands } = require('./make-commands');
+const { createTakes } = require('./takes');
 const { createWindowSource } = require('./window-source');
 const { createPractice } = require('./practice');
 const { validCommand } = require('./validate');
@@ -122,6 +123,8 @@ function createVideoDBEngine({
     ...(retryDelay ? { retryDelay } : {}),
     // A new recording is ready to play: transcribe and summarise it if the person wants that.
     onReady: (id) => {
+      // A take joins the recording it continues.
+      takes.onReady(id);
       // Background work: a request that is slow or refused goes to the log, never to the person as
       // a problem with a recording that is fine. The transcript shows when VideoDB has it.
       if (autoTranscribe)
@@ -159,7 +162,13 @@ function createVideoDBEngine({
   const practice = createPractice(ctx, { service, recorder, ...practiceOptions });
   const capture = createCapture(ctx, { service, recorder, jobs, practice, now });
   const between = () => ['idle', 'finished'].includes(state.phase);
+  // Takes start through the engine's own start (below), once commands exist.
+  const takes = createTakes(ctx, service, {
+    start: () => commands.start(),
+    newRecording: () => commands.newRecording(),
+  });
   const commands = {
+    ...takes.commands,
     ...access.commands,
     ...library.commands,
     refresh: library.refresh,

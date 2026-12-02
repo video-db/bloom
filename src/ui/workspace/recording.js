@@ -9,7 +9,7 @@ import { stage, progressBar } from '../shared/stage.js';
 import { transcript } from './transcript.js';
 import { summary } from './summary.js';
 import { timeline } from './timeline.js';
-import { playingRow, playingVersion, timed } from './versions.js';
+import { playingRow, playingVersion, timed, working } from './versions.js';
 import { lanes, makePanel, cutsFor, chosen, titlePreview } from './make.js';
 import { playerLook, captionPreview, cropEditor } from './make-look.js';
 import { focusOverlay, focusTools } from './make-focus.js';
@@ -198,7 +198,14 @@ export function recording(s, id, tab, page) {
     </section>`;
   const signedIn = s.account.status === 'signed-in';
   if (page.mode === 'make' && !r.readOnly)
-    return /* HTML */ `<section class="page recording">
+    return make(r, page, signedIn);
+  return watch(s, r, tab, page, signedIn);
+}
+
+// Make works on the recording, or on its joined take (versions.js, working()).
+function make(original, page, signedIn) {
+  const r = working(original);
+  return /* HTML */ `<section class="page recording">
       ${notices(r)}
       <div class="watch make">
         <div class="watch-stage">
@@ -209,7 +216,10 @@ export function recording(s, id, tab, page) {
                 captionPreview(r, page, chosen(r, page).subtitles) +
                 cropEditor(page) +
                 focusOverlay(page) +
-                (page.cropping ? '' : focusTools(page)),
+                (page.cropping ? '' : focusTools(page)) +
+                (page.cropping || page.tool
+                  ? ''
+                  : '<div class="rr-pill"><button data-take-record>Re-record from here</button></div>'),
               playerLook(page),
             )}${timeline(r, {
               cuts: cutsFor(r, page).list,
@@ -220,6 +230,9 @@ export function recording(s, id, tab, page) {
         ${makePanel(r, page, signedIn)}
       </div>
     </section>`;
+}
+
+function watch(s, r, tab, page, signedIn) {
   const current = tabsFor(r).find((t) => t.id === tab) || TABS[0];
   const version = playingVersion(r, page);
   return /* HTML */ `<section class="page recording">

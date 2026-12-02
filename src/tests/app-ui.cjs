@@ -878,6 +878,38 @@ fs.mkdirSync(evidence, { recursive: true });
     await main.screenshot({
       path: path.join(evidence, `${theme}-summary.png`),
     });
+    // Re-record from here: a take from the playhead, recorded with the same sources; the
+    // panel says where it starts; once joined, Make shows it on a Takes row.
+    await main.getByRole('button', { name: 'Make', exact: true }).click();
+    await main.locator('.rr-pill button').waitFor();
+    await main.locator('.rr-pill button').click();
+    await phase('recording');
+    await app.evaluate(() => global.__bloom.showPanel());
+    await recorder.locator('.take-cue').waitFor();
+    // From where the video was paused, with the words said before it to pick up from.
+    assert.match(
+      await recorder.locator('.take-cue').innerText(),
+      /Take · from 0:09[\s\S]*You last said “…Recorded words here\./,
+    );
+    await recorder.screenshot({ path: path.join(evidence, `${theme}-tray-take.png`) });
+    await app.evaluate(() => global.__bloom.getEngine().command('stop'));
+    await app.evaluate(() => global.__bloom.getFixture().recorder.finish());
+    await main.locator('.lane i.take.new').waitFor();
+    assert.match(
+      await main.locator('.take-card').innerText(),
+      /Take · from 0:09[\s\S]*Replaces 0:09–0:10/,
+    );
+    // The take is part of its recording, not one of its own.
+    assert.equal(
+      await app.evaluate(() =>
+        global.__bloom.getEngine().getState().recordings.filter((r) => r.takeOf).length,
+      ),
+      1,
+    );
+    await main.screenshot({ path: path.join(evidence, `${theme}-make-take.png`) });
+    await main.getByRole('button', { name: 'Use the original' }).click();
+    await main.locator('.take-card').waitFor({ state: 'detached' });
+    await main.getByRole('button', { name: 'Watch', exact: true }).click();
     await main.getByRole('tab', { name: 'Transcript' }).click();
     await main.locator('.para').first().waitFor();
     // The transcript reads as paragraphs, each starting with its time.

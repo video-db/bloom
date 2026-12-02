@@ -90,7 +90,10 @@ function options(filter, order) {
 export function recordings(s, browse) {
   const [filter, , keep] = pick(FILTERS, browse.filter);
   const [order, , compare, byDate] = pick(ORDERS, browse.order);
-  const all = s.browsing ? s.browsing.recordings : s.recordings;
+  // A take is part of the recording it continues, not one of its own.
+  const all = s.browsing
+    ? s.browsing.recordings
+    : s.recordings.filter((r) => !r.takeOf);
   const shown = all.filter(keep).sort(compare);
   const waiting = {
     loading:

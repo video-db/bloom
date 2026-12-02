@@ -25,20 +25,22 @@ export function home(s) {
     day: 'numeric',
     month: 'long',
   });
-  const recent = [...s.recordings].sort(newestFirst).slice(0, RECENT);
-  const recorded = s.recordings.reduce((sum, r) => sum + (r.duration || 0), 0);
+  // A take is part of the recording it continues, not one of its own.
+  const own = s.recordings.filter((r) => !r.takeOf);
+  const recent = [...own].sort(newestFirst).slice(0, RECENT);
+  const recorded = own.reduce((sum, r) => sum + (r.duration || 0), 0);
   return /* HTML */ `<section class="page">
     <header class="page-head">
       <h1>Home</h1>
       <span class="grow"></span><span class="caption">${today}</span>
     </header>
     <div class="stats">
-      ${stat(s.recordings.length, 'Recordings')}${stat(total(recorded), 'Recorded')}
+      ${stat(own.length, 'Recordings')}${stat(total(recorded), 'Recorded')}
     </div>
     <section class="card" aria-label="Recent recordings">
       <header class="card-head">
         <span>Recent</span>${
-          s.recordings.length > RECENT
+          own.length > RECENT
             ? '<button class="page-link" data-view="recordings">All recordings →</button>'
             : ''
         }

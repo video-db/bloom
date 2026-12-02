@@ -135,12 +135,20 @@ const commandArgs = {
         a.manual.length <= 100 &&
         a.manual.every(stretch))) &&
     (a.trim === undefined || stretch(a.trim)) &&
+    (a.onTake === undefined || typeof a.onTake === 'boolean') &&
     (a.keep === undefined ||
       (Array.isArray(a.keep) &&
         a.keep.length <= 400 &&
         a.keep.every((at) => Number.isFinite(at) && at >= 0))) &&
     (a.endText === undefined || text(a.endText, 80)),
   removeVersion: (a) => id(a.id) && id(a.version),
+  recordTake: (a) =>
+    id(a.id) &&
+    Number.isFinite(a.from) &&
+    a.from >= 0 &&
+    (a.onTake === undefined || typeof a.onTake === 'boolean'),
+  useOriginal: (a) => id(a.id),
+  retryTake: (a) => id(a.id),
   retryRecording: (a) => id(a.id),
   resumeUpload: (a) => id(a.id),
 };

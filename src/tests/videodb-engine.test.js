@@ -1162,3 +1162,49 @@ test('a remembered display is found by name when its id moved', () => {
   assert.equal(pickDisplay(twins, '', { id: 'display:1', name: 'Monitor' }), 'display:1');
   assert.equal(pickDisplay([], '', { id: 'display:1', name: 'Monitor' }), '');
 });
+
+test('a recorder held by another VideoDB app is named, and Record.md is ready by itself once it lets go', async (t) => {
+  const f = createFixture({ busyRetryMs: 20 });
+  t.after(() => f.engine.dispose());
+  const channels = await f.recorder.channels();
+  let held = true;
+  f.recorder.channels = async () => {
+    if (held)
+      throw Object.assign(new Error('Another VideoDB recorder is already running for this user'), { code: 'INSTANCE_ALREADY_RUNNING' });
+    return structuredClone(channels);
+  };
+  await f.command('signIn', { key: 'synthetic-key' });
+  const busy = f.engine.getState().recorder;
+  assert.equal(busy.status, 'failed');
+  assert.equal(busy.busy, true);
+  assert.match(busy.message, /Another recording app, such as Call\.md, is running\. Quit it before you record/);
+  assert.doesNotMatch(busy.message, /connection/);
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(f.engine.getState().recorder.status, 'failed', 'still held: still waiting');
+  held = false;
+  for (let i = 0; i < 20 && f.engine.getState().recorder.status !== 'ready'; i++)
+    await new Promise((r) => setTimeout(r, 20));
+  assert.equal(f.engine.getState().recorder.status, 'ready');
+  assert.equal(f.engine.getState().recorder.busy, undefined);
+});
+
+test('a warning about a held recorder goes once the recorder is free', async (t) => {
+  const f = createFixture({ busyRetryMs: 20 });
+  t.after(() => f.engine.dispose());
+  const channels = await f.recorder.channels();
+  let held = true;
+  const busyError = () => Object.assign(new Error('already running'), { code: 'INSTANCE_ALREADY_RUNNING' });
+  f.recorder.channels = async () => { if (held) throw busyError(); return structuredClone(channels); };
+  await f.command('signIn', { key: 'synthetic-key' });
+  f.recorder.recover = async () => { if (held) throw busyError(); return []; };
+  await f.command('refresh');
+  f.engine.notice?.('');
+  // Whatever asked the recorder last shows the held-recorder warning, not a connection problem.
+  const { safeError } = require('../engine/videodb/errors');
+  assert.equal(safeError(busyError()).code, 'recorder-busy');
+  held = false;
+  for (let i = 0; i < 20 && f.engine.getState().recorder.status !== 'ready'; i++)
+    await new Promise((r) => setTimeout(r, 20));
+  assert.equal(f.engine.getState().recorder.status, 'ready');
+  assert.notEqual(f.engine.getState().problem?.kind, 'recorder-busy');
+});

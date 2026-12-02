@@ -15,14 +15,34 @@ function createAccess(
     leave = () => {},
     stay = () => {},
     browserSignIn = null,
+    busyRetryMs = 15000,
   },
 ) {
   let checking = false;
   const discovery = createSourceDiscovery(ctx, recorder);
 
-  // Starts the recorder and finds what it can capture. Runs only after sign-in.
+  // Starts the recorder and finds what it can capture. Runs only after sign-in. When another
+  // VideoDB app holds the recorder, it is tried again every so often, so Record.md is ready by
+  // itself once that app closes.
+  let busyTimer = null;
   async function prepareRecorder() {
-    return discovery.refresh({ preparing: true });
+    const ready = await discovery.refresh({ preparing: true });
+    if (!ready && ctx.get().recorder.busy) whenFree();
+    return ready;
+  }
+  function whenFree() {
+    if (busyTimer) return;
+    busyTimer = setTimeout(async () => {
+      busyTimer = null;
+      const state = ctx.get();
+      if (state.account.status !== 'signed-in' || !state.recorder.busy) return;
+      if (await prepareRecorder()) await recover();
+    }, busyRetryMs);
+    busyTimer.unref?.();
+  }
+  function stopWaiting() {
+    clearTimeout(busyTimer);
+    busyTimer = null;
   }
 
   async function checkPermission() {
@@ -183,7 +203,7 @@ function createAccess(
       await checkPermission();
     },
   };
-  return { commands, bootstrap };
+  return { commands, bootstrap, dispose: stopWaiting };
 }
 
 module.exports = { createAccess };

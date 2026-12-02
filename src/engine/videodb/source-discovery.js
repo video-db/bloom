@@ -69,15 +69,21 @@ function createSourceDiscovery(ctx, recorder) {
               : { status: 'ready', message: '' },
             ...(missing
               ? { problem: { kind: 'source', message } }
-              : ctx.get().problem?.kind === 'source'
-                ? { problem: null }
+              : ['source', 'recorder-busy'].includes(ctx.get().problem?.kind)
+                ? { problem: null } // the recorder is free again: its warning goes
                 : {}),
           });
           return !missing;
         } catch (error) {
+          const safe = safeError(error);
           if (current())
             ctx.set({
-              recorder: { status: 'failed', message: safeError(error).message },
+              recorder: {
+                status: 'failed',
+                message: safe.message,
+                // Another app holds the recorder: tried again until it lets go (access.js).
+                ...(safe.code === 'recorder-busy' ? { busy: true } : {}),
+              },
             });
           return false;
         }

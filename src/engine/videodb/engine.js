@@ -24,6 +24,7 @@ function createVideoDBEngine({
   now,
   retryDelay, // how long before a recording the connection let down is tried again
   practiceOptions = {}, // { clock, timers } for tests of Practice mode
+  busyRetryMs, // how soon a recorder held by another app is tried again
 }) {
   const bus = new EventEmitter();
   const commandsInFlight = new Set();
@@ -159,6 +160,7 @@ function createVideoDBEngine({
     leave: jobs.leave,
     stay: jobs.stay,
     browserSignIn,
+    ...(busyRetryMs ? { busyRetryMs } : {}),
   });
   const practice = createPractice(ctx, { service, recorder, ...practiceOptions });
   const capture = createCapture(ctx, { service, recorder, jobs, practice, now });
@@ -358,6 +360,7 @@ function createVideoDBEngine({
     },
     dispose() {
       disposed = true;
+      access.dispose?.();
       unsubscribe();
       capture.dispose();
       practice.dispose();

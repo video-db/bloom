@@ -1,6 +1,6 @@
 // The three onboarding steps as markup. Pure: each view is a function of the app state and
 // this window's flow state, so every state can be drawn and tested on its own.
-import { esc, logo, keys } from '../shared/dom.js';
+import { esc, logo, keys, trayPlace } from '../shared/dom.js';
 
 const STEPS = ['Connect', 'Permissions', 'Ready'];
 
@@ -341,7 +341,7 @@ export function ready(s) {
     2,
     /* HTML */ `<section class="setup-content" aria-labelledby="setup-title">
         <h1 id="setup-title">A click away.</h1>
-        <p class="setup-lede">Record.md lives in your menu bar.</p>
+        <p class="setup-lede">Record.md lives in your ${trayPlace}.</p>
         <div class="setup-menubar" aria-hidden="true">
           <span>Wi-Fi</span><span>100%</span
           ><span class="setup-menubar-mark">${logo}</span><span>14:02</span>

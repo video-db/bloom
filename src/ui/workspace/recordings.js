@@ -1,7 +1,7 @@
 import { thumbnail } from '../shared/thumbnail.js';
 // Recordings: everything you have recorded, as tiles grouped by date, with a filter and a
 // sort.
-import { esc, keys } from '../shared/dom.js';
+import { esc, keys, trayPlace } from '../shared/dom.js';
 import { icon } from '../shared/icons.js';
 import { meta, status, newestFirst, period } from './format.js';
 
@@ -105,7 +105,7 @@ export function recordings(s, browse) {
     ? '<div class="page-empty"><b>Nothing here</b><p>No recording matches this filter.</p></div>'
     : s.browsing
       ? '<div class="page-empty"><b>This collection is empty</b></div>'
-      : `<div class="page-empty"><b>No recordings yet</b><p>Start one from the menu bar, or with ${keys.record} from anywhere.</p></div>`;
+      : `<div class="page-empty"><b>No recordings yet</b><p>Start one from the ${trayPlace}, or with ${keys.record} from anywhere.</p></div>`;
   return /* HTML */ `<section class="page">
     <header class="page-head">
       <h1>${s.browsing ? esc(s.browsing.name) : 'Recordings'}</h1>

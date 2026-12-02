@@ -1013,3 +1013,17 @@ test('the agent turns a request into a plan held to what the editor can do', asy
   await f.command('askAgent', { id, request: '  ', current: {} });
   assert.equal(f.calls.filter(([n]) => n === 'generateText').length, asked);
 });
+
+test('a zoom shorter than its two ramps still has keyframes that move on in time', () => {
+  const { pieces, zoomKeyframes, picture } = require('../engine/videodb/focus');
+  const zoom = { from: 66.8, to: 67.7, amount: 2, speed: 'smooth', x: 0.5, y: 0.4 };
+  for (const piece of pieces([{ start: 60, end: 70 }], [zoom]).filter((p) => p.zoom)) {
+    const keys = zoomKeyframes(piece, 1, picture(null, 1));
+    for (const list of Object.values(keys))
+      assert.ok(list.every((k, i) => !i || k.time > list[i - 1].time), JSON.stringify(list));
+  }
+  // A piece of 0.05 s inside a zoom, between two silences.
+  const tiny = { start: 66.8, end: 66.85, zoom: { ...zoom } };
+  for (const list of Object.values(zoomKeyframes(tiny, 1, picture(null, 1))))
+    assert.ok(list.every((k, i) => !i || k.time > list[i - 1].time));
+});

@@ -56,7 +56,9 @@ function zoomKeyframes(piece, base, pic) {
       keys.push({ time: round(length - ramp), value: full });
       keys.push({ time: round(length), value: rest, easing: 'ease_in_out' });
     } else keys.push({ time: round(length), value: full });
-    return keys;
+    // VideoDB refuses keyframes at the same moment: in a piece too short for both ramps the
+    // zoom goes in and comes straight out, so a key that does not move time on is dropped.
+    return keys.filter((k, i) => i === 0 || k.time > keys[i - 1].time + 0.004);
   };
   return {
     scale: track(base, scale),

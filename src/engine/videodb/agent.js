@@ -87,6 +87,8 @@ Rules:
 - A zoom or a blur needs a place on screen. Use the screen notes when they say where something is; otherwise use the middle of the frame and say in "notes" that the place should be checked.
 - The editor cannot add music, change voices, translate, make vertical or square videos, or speed up. Put such parts of the request in "notes" and do not attempt them.
 - If the request is vague, choose sensible settings and say so in "summary".
+- "notes" is for the person, at most two short sentences: what was asked that the editor cannot do, or a place they should check. Leave it empty otherwise; do not repeat the summary or list what the editor cannot do unless it was asked for.
+- A zoom lasts at least 2 seconds, so it can be seen.
 
 Recording: "${title}", ${duration.toFixed(1)} s long.
 What was said (start-end seconds: words):
@@ -95,7 +97,7 @@ ${screen ? `\nWhat is on screen:\n${screen}\n` : ""}
 Current settings:
 ${JSON.stringify(current)}
 
-Request: ${request}${Number.isFinite(playhead) ? `\n(The video is paused at ${playhead.toFixed(1)} s; "here" means this moment.)` : ''}`;
+Request: ${request}${Number.isFinite(playhead) ? `\n(The video is paused at ${playhead.toFixed(1)} s. Only if the request says "here" or "this", it means this moment; otherwise ignore it.)` : ''}`;
 }
 
 // The model's reply, held to what the editor can do; anything else is dropped.
@@ -191,7 +193,7 @@ function checkPlan(raw, duration, current) {
     notes: (Array.isArray(plan.notes) ? plan.notes : [])
       .map((n) => text(n, 300))
       .filter(Boolean)
-      .slice(0, 6),
+      .slice(0, 3),
   };
 }
 

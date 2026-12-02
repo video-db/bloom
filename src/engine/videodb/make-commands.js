@@ -16,18 +16,16 @@ function createMakeCommands(ctx, service) {
       if (!taken.has(`${base} ${n}`)) return `${base} ${n}`;
   };
   // recipe: where the choices started, which names the version. choices: silences,
-  // fillers, subtitles, title, chapters, end (each on or off); strength: 'natural' or
-  // 'tight' silences; keep: where the cuts the person kept start. captionStyle,
-  // captionSize, captionPosition, highlight: how subtitles look. frame, padding,
-  // background, crop, colour: how the recording looks. zooms, hides: Focus (focus.js).
-  // manual: stretches the person cut; trim: { from, to } kept of the start and the end. text: the title's
-  // words; titleStyle: 'over' | 'card' | 'third'; endText: the end card's words.
+  // subtitles, title, chapters, end (each on or off); keep: where the silences the person
+  // kept start; manual: stretches the person cut; trim: { from, to } kept of the start and
+  // the end. captionStyle, captionSize, captionPosition, highlight: how subtitles look.
+  // frame, padding, background, crop: how the recording looks. zooms, hides: Focus
+  // (focus.js). text: the title's words; titleStyle: 'over' | 'card' | 'third'; endText:
+  // the end card's words.
   async function makeVersion({
     id,
     recipe = 'walkthrough',
     silences,
-    fillers = false,
-    strength = 'natural',
     keep = [],
     captionStyle = 'clean',
     captionSize = 'M',
@@ -37,7 +35,6 @@ function createMakeCommands(ctx, service) {
     padding = 'M',
     background = 'graphite',
     crop,
-    colour = 'none',
     zooms = [],
     hides = [],
     manual = [],
@@ -65,15 +62,13 @@ function createMakeCommands(ctx, service) {
       return fail(
         'This recording has as many versions as Record.md keeps. Remove one first.',
       );
-    // Silences, filler sounds and subtitles all come from what was said.
-    if ((silences || fillers || subtitles) && !record.transcript)
+    // Silences and subtitles both come from what was said.
+    if ((silences || subtitles) && !record.transcript)
       return fail(
         'Add a transcript first: silences and subtitles come from it.',
       );
     const made = plan(record, {
       silences,
-      fillers,
-      strength,
       keep,
       manual: manual.map(({ from, to }) => ({ from, to })),
       trim: trim ? { from: trim.from, to: trim.to } : null,
@@ -86,7 +81,7 @@ function createMakeCommands(ctx, service) {
     const closing = end ? endText.trim().slice(0, 80) : '';
     const lead = title && titleStyle === 'card' ? CARD_SECONDS : 0;
     const cutsSomething = manual.length > 0 || !!trim;
-    if (!silences && !fillers && !cutsSomething && !subtitles && !title && !closing)
+    if (!silences && !cutsSomething && !subtitles && !title && !closing)
       return fail('Choose at least one change to make.');
     ctx.update(id, { making: { status: 'working' } });
     let result;
@@ -104,7 +99,7 @@ function createMakeCommands(ctx, service) {
           position: captionPosition,
           colour: highlight,
         },
-        look: { frame, padding, background, crop, colour },
+        look: { frame, padding, background, crop },
         zooms: zooms.map(({ from, to, amount, speed, x, y }) => ({
           from,
           to,
@@ -120,9 +115,11 @@ function createMakeCommands(ctx, service) {
       // "nothing was changed" would not be true of VideoDB, only of this recording.
       if (scope === ctx.scope())
         fail(
-          error?.uncertain || error?.code === 'timeout'
-            ? 'VideoDB did not answer in time, so Record.md has no video to show. This recording is unchanged; try again.'
-            : 'The video could not be made. This recording is unchanged; try again.',
+          error?.code === 'too-many-cuts'
+            ? error.message
+            : error?.uncertain || error?.code === 'timeout'
+              ? 'VideoDB did not answer in time, so Record.md has no video to show. This recording is unchanged; try again.'
+              : 'The video could not be made. This recording is unchanged; try again.',
         );
       return;
     }

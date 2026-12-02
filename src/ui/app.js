@@ -38,11 +38,10 @@ const freshPage = () => ({
   playing: 'original', // or a version's id
   recipe: 'walkthrough', // where the choices started; see RECIPES in make.js
   open: 'cut', // the Make section that is open, or null
-  strength: 'natural', // which silences are cut: 'natural' (0.8 s) or 'tight' (0.5 s)
   kept: [], // where the cuts the person chose to keep start
   selected: null, // the cut whose card is open
   caption: freshCaption(), // how subtitles look
-  look: freshLook(), // the frame, crop and colour
+  look: freshLook(), // the frame and crop
   cropping: null, // the crop being drawn, until Done
   zooms: [], // Focus: zooms, each a stretch and a place
   hides: [], // Focus: parts of the screen to blur
@@ -52,7 +51,6 @@ const freshPage = () => ({
   trim: null, // { from, to }: what the version keeps of the start and the end
   choices: {
     silences: true,
-    fillers: true,
     subtitles: true,
     title: true,
     chapters: true,

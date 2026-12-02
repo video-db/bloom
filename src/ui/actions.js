@@ -202,7 +202,7 @@ export function bindActions(
         page.caption[key] = target.dataset[attr];
         render(true);
       }
-    // How the recording looks: frame, crop and colour.
+    // How the recording looks: frame and crop.
     if (target.dataset.lookFrame !== undefined) {
       page.look.frame = !page.look.frame;
       render(true);
@@ -210,7 +210,6 @@ export function bindActions(
     for (const [attr, key] of [
       ['padding', 'padding'],
       ['backdrop', 'background'],
-      ['colour', 'colour'],
     ])
       if (target.dataset[attr]) {
         page.look[key] = target.dataset[attr];
@@ -283,10 +282,6 @@ export function bindActions(
       page.trim = null;
       render(true);
     }
-    if (target.dataset.strength) {
-      page.strength = target.dataset.strength;
-      render(true);
-    }
     // One section is open at a time; its heading closes it again.
     if (target.dataset.section) {
       page.open =
@@ -305,8 +300,6 @@ export function bindActions(
           id: record.id,
           recipe: page.recipe,
           silences: on.silences,
-          fillers: on.fillers,
-          strength: on.strength,
           keep: page.kept,
           captionStyle: page.caption.style,
           captionSize: page.caption.size,
@@ -315,7 +308,6 @@ export function bindActions(
           frame: page.look.frame,
           padding: page.look.padding,
           background: page.look.background,
-          colour: page.look.colour,
           ...(page.look.crop ? { crop: page.look.crop } : {}),
           ...focusArgs(page),
           manual: page.manual.map(({ from, to }) => ({ from, to })),

@@ -532,13 +532,9 @@ fs.mkdirSync(evidence, { recursive: true });
             el.getAttribute('aria-checked'),
           ]),
         );
-    // Filler sounds come from the word timings; this recording has none.
     assert.deepEqual(await options(), [
       ['Remove 2 silences Pauses with nothing said · saves 0:06', 'true'],
-      ['No filler words None found in what was said', 'false'],
     ]);
-    // Tight is offered only when it would find more pauses than Natural.
-    assert.equal(await main.locator('[data-strength]').count(), 0);
     assert.match(
       await main.locator('.make-length').innerText(),
       /0:03\s+from 0:10/,
@@ -719,10 +715,9 @@ fs.mkdirSync(evidence, { recursive: true });
       path: path.join(evidence, `${theme}-make-crop.png`),
     });
     await main.getByRole('button', { name: 'Done' }).click();
-    await main.locator('[data-colour="mono"]').click();
     assert.match(
       await main.locator('.sec-head', { hasText: 'Look' }).innerText(),
-      /Framed · Navy · Cropped · Mono/,
+      /Framed · Navy · Cropped/,
     );
     assert.match(
       await main.locator('[data-player]').getAttribute('style'),
@@ -818,7 +813,6 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.ok(asked.hides[0].to - asked.hides[0].from > 0.5, 'stretched on its lane');
     assert.ok(asked.hides[0].box.left > 0.1, 'the drawn box');
     assert.equal(asked.look.background, 'navy');
-    assert.equal(asked.look.colour, 'mono');
     assert.ok(
       asked.look.crop.right > 0.1 && asked.look.crop.bottom > 0.1,
       'the drawn crop',

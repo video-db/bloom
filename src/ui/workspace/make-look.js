@@ -31,17 +31,6 @@ export const BACKDROPS = {
   white: ['White', '#ffffff'],
 };
 const PADDING = { S: 0.92, M: 0.86, L: 0.8 }; // as editing.js
-const COLOURS = [
-  ['none', 'None'],
-  ['brighter', 'Brighter'],
-  ['contrast', 'Contrast'],
-  ['mono', 'Mono'],
-];
-const TONE = {
-  brighter: 'brightness(1.12) saturate(1.1)',
-  contrast: 'contrast(1.25)',
-  mono: 'grayscale(1)',
-};
 const POSITIONS = [
   ['top', 'Top'],
   ['middle', 'Middle'],
@@ -65,7 +54,6 @@ export const freshLook = () => ({
   padding: 'M',
   background: 'graphite',
   crop: null, // { top, right, bottom, left } as parts of the frame
-  colour: 'none',
 });
 const cropped = (crop) => !!crop && SIDES.some((side) => crop[side] > 0);
 
@@ -132,8 +120,6 @@ export const lookSummary = (look) =>
   [
     look.frame && `Framed · ${BACKDROPS[look.background][0]}`,
     cropped(look.crop) && 'Cropped',
-    look.colour !== 'none' &&
-      COLOURS.find(([id]) => id === look.colour)?.[1],
   ]
     .filter(Boolean)
     .join(' · ') || 'Off';
@@ -161,12 +147,11 @@ export const lookChoices = (page) => {
       page.cropping
         ? '<button class="btn" data-crop="reset">Reset</button><button class="btn pri" data-crop="done">Done</button>'
         : `<button class="btn" data-crop="start">${cropped(look.crop) ? 'Change crop' : 'Crop…'}</button>${cropped(look.crop) ? '<button class="btn" data-crop="remove">Remove</button>' : ''}`,
-    )}
-    ${seg('Colour', 'colour', COLOURS, look.colour)}`;
+    )}`;
 };
 
-// What the player shows of the look: the frame's background and margin, the crop and
-// the colour, drawn on the original by the window. Not while the crop is being drawn.
+// What the player shows of the look: the frame's background and margin and the crop,
+// drawn on the original by the window. Not while the crop is being drawn.
 export function playerLook(page) {
   const look = page.look;
   if (page.cropping) return { cls: '', video: '' };
@@ -178,7 +163,6 @@ export function playerLook(page) {
     );
   }
   if (look.frame) style.push(`transform:scale(${PADDING[look.padding]})`);
-  if (TONE[look.colour]) style.push(`filter:${TONE[look.colour]}`);
   return {
     cls: look.frame ? 'framed' : '',
     player: look.frame ? `--backdrop:${BACKDROPS[look.background][1]}` : '',

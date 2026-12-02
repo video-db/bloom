@@ -25,29 +25,22 @@ export const TITLE_STYLES = [
   ['third', 'Lower third'],
 ];
 
-// Silences are found down to 0.5 s; Natural keeps only those of 0.8 s or more, with the
-// 0.15 s margin left beside speech counted back in. The engine's make.js agrees.
-const NATURAL = 0.8;
-const KEEP = 0.15;
-const natural = (q, duration) =>
-  q.to -
-    q.from +
-    (q.from > 0 ? KEEP : 0) +
-    (q.to < (duration || 0) - 0.005 ? KEEP : 0) >=
-  NATURAL - 1e-6;
 const total = (list) => list.reduce((sum, q) => sum + (q.to - q.from), 0);
+// VideoDB's editor takes about 800 clips; a long recording cuts its longest silences up to
+// this many, which keeps most of the saving. The engine's make.js agrees.
+export const MAX_SILENCES = 600;
 
-// The silences that would be cut at a strength, and what cutting them saves.
-export const silences = (r, strength = 'natural') => {
-  const list = (r.quiet || []).filter(
-    (q) => q.to > q.from && (strength === 'tight' || natural(q, r.duration)),
-  );
-  return { list, saves: total(list) };
-};
-// Filler sounds ("um", "uh") the engine found in the word timings.
-export const fillerSounds = (r) => {
-  const list = (r.fillers || []).filter((q) => q.to > q.from);
-  return { list, saves: total(list) };
+// The silences that would be cut, and what cutting them saves. found: how many there are.
+export const silences = (r) => {
+  const all = (r.quiet || []).filter((q) => q.to > q.from);
+  const list =
+    all.length > MAX_SILENCES
+      ? [...all]
+          .sort((a, b) => b.to - b.from - (a.to - a.from))
+          .slice(0, MAX_SILENCES)
+          .sort((a, b) => a.from - b.from)
+      : all;
+  return { list, saves: total(list), found: all.length };
 };
 
 // Everything that would be cut, in order, each with its kind; saves counts a moment cut
@@ -67,10 +60,7 @@ export function cutsFor(r, page) {
   const keep = new Set(page.kept || []);
   const all = [
     ...(on.silences
-      ? silences(r, on.strength).list.map((q) => ({ ...q, kind: 'silence' }))
-      : []),
-    ...(on.fillers
-      ? fillerSounds(r).list.map((q) => ({ ...q, kind: 'filler' }))
+      ? silences(r).list.map((q) => ({ ...q, kind: 'silence' }))
       : []),
   ]
     .map((q) => ({ ...q, kept: keep.has(q.from) }))
@@ -95,7 +85,6 @@ export const RECIPES = {
     hint: 'Tight, easy to follow',
     choices: {
       silences: true,
-      fillers: true,
       subtitles: true,
       title: true,
       chapters: true,
@@ -107,7 +96,6 @@ export const RECIPES = {
     hint: 'Cuts only',
     choices: {
       silences: true,
-      fillers: true,
       subtitles: false,
       title: false,
       chapters: false,
@@ -133,12 +121,7 @@ export function chosen(r, page) {
   const text = (page.titleText ?? r.title).trim().slice(0, 80);
   const endText = (page.endText || '').trim().slice(0, 80);
   return {
-    strength: page.strength === 'tight' ? 'tight' : 'natural',
-    silences:
-      c.silences &&
-      silences(r, page.strength === 'tight' ? 'tight' : 'natural').list.length >
-        0,
-    fillers: !!c.fillers && fillerSounds(r).list.length > 0,
+    silences: c.silences && silences(r).list.length > 0,
     subtitles: c.subtitles,
     title: c.title && !!text, // a title with no words is not one
     titleStyle: TITLE_STYLES.some(([id]) => id === page.titleStyle)
@@ -328,9 +311,7 @@ export function makePanel(r, page, signedIn) {
       ${withoutTranscript(r, signedIn)}
     </aside>`;
   const on = chosen(r, page);
-  const quiet = silences(r, on.strength);
-  const tight = silences(r, 'tight').list.length;
-  const ums = fillerSounds(r);
+  const quiet = silences(r);
   const cuts = cutsFor(r, page);
   const chapters = chapterSource(r);
   // Cards add their own seconds before and after the recording.
@@ -350,7 +331,6 @@ export function makePanel(r, page, signedIn) {
   const own = (page.manual || []).length;
   const nothing =
     !on.silences &&
-    !on.fillers &&
     !own &&
     !page.trim &&
     !on.subtitles &&
@@ -358,7 +338,7 @@ export function makePanel(r, page, signedIn) {
     !on.end;
   const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   const cut =
-    on.silences || on.fillers || own || page.trim
+    on.silences || own || page.trim
       ? [
           // What will be cut: a kept one is not counted.
           on.silences &&
@@ -367,19 +347,13 @@ export function makePanel(r, page, signedIn) {
               'silence',
               'silences',
             ),
-          on.fillers &&
-            count(
-              cuts.list.filter((q) => q.kind === 'filler').length,
-              'filler',
-              'fillers',
-            ),
           own && count(own, 'cut', 'cuts'),
           page.trim && 'trimmed',
           `saves ${clock(cuts.saves)}`,
         ]
           .filter(Boolean)
           .join(' · ')
-      : tight || ums.list.length
+      : quiet.list.length
         ? 'Off'
         : 'Nothing to cut';
   const text =
@@ -402,37 +376,16 @@ export function makePanel(r, page, signedIn) {
           key: 'silences',
           on: on.silences,
           label: quiet.list.length
-            ? `Remove ${count(quiet.list.length, 'silence', 'silences')}`
+            ? quiet.found > quiet.list.length
+              ? `Remove the ${quiet.list.length} longest silences`
+              : `Remove ${count(quiet.list.length, 'silence', 'silences')}`
             : 'No silences to remove',
           detail: quiet.list.length
-            ? `Pauses with nothing said · saves ${clock(quiet.saves)}`
+            ? quiet.found > quiet.list.length
+              ? `Of ${quiet.found} pauses · saves ${clock(quiet.saves)}`
+              : `Pauses with nothing said · saves ${clock(quiet.saves)}`
             : 'Nothing long enough to cut',
           disabled: !quiet.list.length,
-        })}
-        ${
-          // Tight only matters when it would find more than Natural does.
-          tight > silences(r, 'natural').list.length
-            ? seg(
-                'Pauses longer than',
-                'strength',
-                [
-                  ['natural', 'Natural · 0.8 s', '0.8 seconds'],
-                  ['tight', 'Tight · 0.5 s', 'half a second'],
-                ],
-                on.strength,
-              )
-            : ''
-        }
-        ${option({
-          key: 'fillers',
-          on: on.fillers,
-          label: ums.list.length
-            ? `Remove ${count(ums.list.length, 'filler word', 'filler words')}`
-            : 'No filler words',
-          detail: ums.list.length
-            ? `“um”, “uh”, “erm”, “ah” · saves ${clock(ums.saves)}`
-            : 'None found in what was said',
-          disabled: !ums.list.length,
         })}
         ${actions(
           'Cut a stretch',

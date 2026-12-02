@@ -108,7 +108,7 @@ export function mountPlayer(record) {
   let video = placeholder;
   if (kept) {
     video = kept.video;
-    // The page decides how the picture is shown (Make's frame, crop and colour).
+    // The page decides how the picture is shown (Make's frame and crop).
     video.setAttribute('style', placeholder.getAttribute('style') || '');
     video.dataset.look = video.style.transform;
     placeholder.replaceWith(video); // same element: it keeps playing

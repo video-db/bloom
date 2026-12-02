@@ -21,7 +21,6 @@ const fields = [
   'transcriptRequested',
   'paragraphs',
   'quiet',
-  'fillers',
   'versions',
   'summary',
   'requestedTitle',
@@ -81,9 +80,6 @@ function createRecordingCache(file) {
           ? { feedback: { status: 'failed', goal: record.practice.goal || '' } }
           : {}),
         ...(record.quiet !== undefined ? { quiet: spans(record.quiet) } : {}),
-        ...(record.fillers !== undefined
-          ? { fillers: spans(record.fillers) }
-          : {}),
         ...(record.versions !== undefined
           ? { versions: storedVersions(record.versions) }
           : {}),

@@ -110,8 +110,6 @@ const commandArgs = {
     (a.titleStyle === undefined ||
       ['over', 'card', 'third'].includes(a.titleStyle)) &&
     (a.end === undefined || typeof a.end === 'boolean') &&
-    (a.fillers === undefined || typeof a.fillers === 'boolean') &&
-    (a.strength === undefined || ['natural', 'tight'].includes(a.strength)) &&
     (a.captionStyle === undefined ||
       ['clean', 'boxed', 'karaoke', 'highlight', 'pop', 'supersize'].includes(
         a.captionStyle,
@@ -129,8 +127,6 @@ const commandArgs = {
       ['graphite', 'cream', 'navy', 'plum', 'ember', 'white'].includes(
         a.background,
       )) &&
-    (a.colour === undefined ||
-      ['none', 'brighter', 'contrast', 'mono'].includes(a.colour)) &&
     (a.crop === undefined || crop(a.crop)) &&
     (a.zooms === undefined || zooms(a.zooms)) &&
     (a.hides === undefined || hides(a.hides)) &&

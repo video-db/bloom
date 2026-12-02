@@ -31,7 +31,6 @@ const BACKDROPS = {
 };
 const LIGHT = new Set(['cream', 'white']); // backdrops that need dark words on a card
 const PADDING = { S: 0.92, M: 0.86, L: 0.8 }; // how much of the frame the recording keeps
-const FILTERS = { brighter: 'boost', contrast: 'contrast', mono: 'greyscale' };
 const CAPTION_SIZE = { S: 44, M: 56, L: 72 }; // set by test renders at 1280×720
 const ALIGN = {
   top: 'top_center',
@@ -108,7 +107,9 @@ function captionLook(editor, { style, size, position, colour }) {
   };
   return { ...(looks[style] || looks.clean), position: placed };
 }
-const MAX_RANGES = 400; // more cuts than this is not a recording Record.md should be editing
+// VideoDB's editor rendered 800 clips and refused 1,000 (2 Dec). make.js cuts at most 600
+// silences, so a version stays under this with the person's own cuts and zooms.
+const MAX_CLIPS = 800;
 
 function createEditing({ account, assertCurrent, editor }) {
   return {
@@ -117,7 +118,7 @@ function createEditing({ account, assertCurrent, editor }) {
     // an opening 'card' before the recording, or a lower 'third' in the corner.
     // endText: words for a card after the recording, or ''. captions: { style, size,
     // position, colour } or undefined for the plain style. look: { frame, padding,
-    // background, crop: { top, right, bottom, left } as parts of the frame, colour }.
+    // background, crop: { top, right, bottom, left } as parts of the frame }.
     // zooms: [{ from, to, amount, speed, x, y }] and hides: [{ from, to, box }], in the
     // original's time and the picture's parts (see focus.js). -> { streamUrl, playerUrl }
     async makeVersion({
@@ -141,7 +142,6 @@ function createEditing({ account, assertCurrent, editor }) {
         typeof videoId !== 'string' ||
         !Array.isArray(ranges) ||
         !ranges.length ||
-        ranges.length > MAX_RANGES ||
         !ranges.every(
           (r) =>
             Number.isFinite(r?.start) &&
@@ -192,9 +192,16 @@ function createEditing({ account, assertCurrent, editor }) {
           end: r.start + Math.floor((r.end - r.start) * 100 + 1e-6) / 100,
         }))
         .filter((r) => r.end > r.start);
+      // Zooms split the kept ranges further; past what VideoDB's editor takes, say so.
+      const parts = pieces(kept, zooms);
+      if (parts.length > MAX_CLIPS)
+        throw new ServiceError(
+          'too-many-cuts',
+          'This version has more cuts and zooms than VideoDB can join. Remove some and try again.',
+        );
       const video = new Track();
       let at = 0;
-      for (const piece of pieces(kept, zooms)) {
+      for (const piece of parts) {
         const duration = Math.floor((piece.end - piece.start) * 100 + 1e-6) / 100;
         if (duration <= 0) continue;
         const motion = piece.zoom
@@ -221,7 +228,6 @@ function createEditing({ account, assertCurrent, editor }) {
             // A crop is shown whole, on the backdrop; a frame leaves a margin round it.
             ...(crop ? { fit: 'contain' } : {}),
             ...(backdrop ? { scale: PADDING[look.padding] || PADDING.M } : {}),
-            ...(FILTERS[look.colour] ? { filter: FILTERS[look.colour] } : {}),
             ...(motion ? { motion } : {}),
           }),
         );

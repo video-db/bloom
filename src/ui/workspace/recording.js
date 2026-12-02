@@ -139,7 +139,7 @@ function marks(r) {
 
 // The video with its own playbar: play, the time, speed and full screen.
 // playing: { streamUrl, duration } of the original or of a version. over: markup drawn
-// on top of the picture (Make's previews). look: Make's frame, crop and colour.
+// on top of the picture (Make's previews). look: Make's frame and crop.
 const player = (playing, over = '', look = {}) =>
   playing.streamUrl
     ? /* HTML */ `<div class="player ${look.cls || ''}" style="${look.player || ''}">

@@ -2,7 +2,9 @@
 // word timings: where nothing is said, what is kept once those stretches are cut, and where
 // a moment of the original falls in the version. Nothing here talks to VideoDB.
 const MIN_SILENCE = 0.8; // seconds without a word before a stretch counts as a silence
-const TIGHT = 0.5; // the same, when the person asks for a tighter cut
+// VideoDB's editor takes about 800 clips (1,000 failed on 2 Dec): a long recording cuts its
+// longest silences up to this many, which keeps most of the saving.
+const MAX_SILENCES = 600;
 const KEEP = 0.15; // seconds kept either side of a cut, so words are not clipped
 const round = (seconds) => Math.round(seconds * 100) / 100;
 // Down to the hundredth: VideoDB refuses a clip that runs past the end of its source, so a
@@ -12,7 +14,8 @@ const CARD_SECONDS = 3; // an opening or end card: the words alone, before or af
 
 // words: [{ word, start, end }] in order, duration: seconds -> the stretches to cut,
 // [{ from, to }], already narrowed by KEEP on each side that touches speech.
-function quiet(words, duration, min = MIN_SILENCE) {
+function quiet(words, duration) {
+  const min = MIN_SILENCE;
   if (!Array.isArray(words) || !words.length) return [];
   // In order of when they start; a word can overlap the ones after it, so what counts is
   // the latest end heard so far, not the previous word's.
@@ -32,46 +35,23 @@ function quiet(words, duration, min = MIN_SILENCE) {
   return out;
 }
 
-// Whether a stretch found at TIGHT would also be found at MIN_SILENCE: what was silent is
-// the stretch plus the margin kept on each side that touches speech.
-function natural(span, duration) {
-  const margins =
-    (span.from > 0 ? KEEP : 0) + (span.to < (duration || 0) - 0.005 ? KEEP : 0);
-  return span.to - span.from + margins >= MIN_SILENCE - 1e-6;
+// The silences a version cuts: all of them, or the longest MAX_SILENCES, in order.
+function longest(list) {
+  if (list.length <= MAX_SILENCES) return list;
+  return [...list]
+    .sort((a, b) => b.to - b.from - (a.to - a.from))
+    .slice(0, MAX_SILENCES)
+    .sort((a, b) => a.from - b.from);
 }
 
-// Filler sounds, which carry no meaning and can be cut: "um", "uh", "erm", "ah" and their
-// spellings. Filler words such as "like" or "you know" stay: cutting one that was meant
-// would change what was said. -> [{ from, to }]
-const FILLER = /^(u+m+|u+h+m*|h?m{2,}|e+r+m*|a+h+)$/;
-function fillers(words) {
-  if (!Array.isArray(words)) return [];
-  return words
-    .filter(
-      (w) =>
-        Number.isFinite(w?.start) &&
-        Number.isFinite(w?.end) &&
-        w.end > w.start &&
-        FILLER.test(
-          String(w.word || '')
-            .toLowerCase()
-            .replace(/[^a-z]/g, ''),
-        ),
-    )
-    .map((w) => ({ from: round(w.start), to: round(w.end) }));
-}
-
-// What a version keeps. record: { duration, quiet, fillers }; silences and fillers: cut
-// them or not; strength: 'natural' or 'tight' silences; keep: where the stretches the
-// person chose to keep start; manual: stretches the person cut; trim: { from, to }, what the
-// version keeps of the recording's start and end ->
+// What a version keeps. record: { duration, quiet }; silences: cut them or not; keep: where
+// the silences the person chose to keep start; manual: stretches the person cut; trim:
+// { from, to }, what the version keeps of the recording's start and end ->
 // { ranges: [{ start, end }] kept in order, cuts: [{ from, to }], length }.
 function plan(
   record,
   {
     silences = true,
-    fillers = false,
-    strength = 'natural',
     keep = [],
     manual = [],
     trim = null,
@@ -79,13 +59,7 @@ function plan(
 ) {
   const kept = new Set(keep.map(round));
   const duration = floor(Math.max(record.duration || 0, 0));
-  const quiet = (record.quiet || []).filter(
-    (cut) => strength === 'tight' || natural(cut, record.duration),
-  );
-  const cuts = [
-    ...(silences ? quiet : []),
-    ...(fillers ? record.fillers || [] : []),
-  ]
+  const cuts = [...(silences ? longest(record.quiet || []) : [])]
     .filter((cut) => !kept.has(round(cut.from)))
     .concat(manual)
     .concat(
@@ -217,8 +191,6 @@ function storedVersions(list) {
 
 module.exports = {
   quiet,
-  natural,
-  fillers,
   plan,
   remap,
   chaptersFor,
@@ -226,6 +198,6 @@ module.exports = {
   storedVersions,
   CARD_SECONDS,
   MIN_SILENCE,
-  TIGHT,
+  MAX_SILENCES,
   KEEP,
 };

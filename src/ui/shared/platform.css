@@ -1,16 +1,17 @@
 /* Windows and Linux. Loaded last so it can adjust any surface; the Mac is untouched.
-   Geist renders soft on Windows at 100% scaling, so Windows text uses its own UI font.
+   Every system draws Record.md in its bundled Geist, so text has the same shapes and widths
+   everywhere. Windows and Linux draw it lighter than the Mac at the same weight (no Mac font
+   smoothing, most screens at 1x), so their weights are a step heavier, as Call.md found.
    Shortcut names there are words (Ctrl+Shift+R), so keys use the text font and sit after the
    label rather than over it. Scrollbars are slim with no arrows, close to the Mac's. */
-:root[data-os='win'] {
-  --font: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
-}
-:root[data-os='win'] body {
-  letter-spacing: 0;
+:root:not([data-os='mac']) {
+  --w-text: 450;
+  --w-medium: 550;
+  --w-strong: 650;
 }
 :root:not([data-os='mac']) kbd {
   font-family: var(--font);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   letter-spacing: 0;
 }
 :root:not([data-os='mac']) .capture-start kbd {

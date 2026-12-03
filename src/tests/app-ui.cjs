@@ -1382,6 +1382,50 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.equal(await app.evaluate(() => global.__bloom.getPrefs().whenFinished), 'copy');
     await finish.getByRole('button', { name: 'Show the card' }).click();
     await finish.locator('button[aria-pressed="true"]', { hasText: 'Show the card' }).waitFor();
+    // AI apps: Add opens VideoDB's page for the app in the browser; Copy command copies the
+    // command shown. The menu's AI Apps… opens Settings there.
+    await main.locator('.sidebar .place', { hasText: 'Home' }).click();
+    await app.evaluate(({ Menu }) =>
+      Menu.getApplicationMenu().getMenuItemById('ai-apps').click(),
+    );
+    await main.getByRole('heading', { name: 'AI apps', exact: true }).waitFor();
+    await main.waitForTimeout(300);
+    const aiTop = await main
+      .getByRole('heading', { name: 'AI apps', exact: true })
+      .evaluate((el) => el.getBoundingClientRect().top);
+    assert.ok(aiTop >= 0 && aiTop < 200, `AI apps is brought into view (${aiTop})`);
+    await main.screenshot({ path: path.join(evidence, `${theme}-add-settings-ai-apps.png`) });
+    await app.evaluate(({ shell, clipboard }) => {
+      global.__opened = [];
+      global.__realOpen = shell.openExternal;
+      shell.openExternal = async (url) => global.__opened.push(url);
+      clipboard.writeText('');
+    });
+    for (const app_ of ['Claude', 'ChatGPT', 'Cursor'])
+      await main.getByRole('button', { name: `Add to ${app_}`, exact: true }).click();
+    await main.waitForTimeout(200);
+    const opened = await app.evaluate(() => global.__opened);
+    assert.deepEqual(opened.slice(0, 2), [
+      'https://videodb.io/claude?ref=record-md',
+      'https://videodb.io/chatgpt?ref=record-md',
+    ]);
+    assert.match(opened[2], /^https:\/\/cursor\.com\/install-mcp\?name=videodb&config=/);
+    await main
+      .getByRole('button', { name: 'Copy the command for Claude Code', exact: true })
+      .click();
+    await main.getByText('Command copied', { exact: true }).waitFor();
+    assert.equal(
+      await app.evaluate(({ clipboard }) => clipboard.readText()),
+      'claude mcp add --transport http --scope user videodb https://mcp.videodb.io/mcp',
+    );
+    await main.getByRole('button', { name: 'Copy the command for Codex', exact: true }).click();
+    assert.equal(
+      await app.evaluate(({ clipboard }) => clipboard.readText()),
+      'codex mcp add videodb --url https://mcp.videodb.io/mcp',
+    );
+    await app.evaluate(({ shell }) => {
+      shell.openExternal = global.__realOpen;
+    });
     // Settings says nothing about where recordings are kept.
     assert.equal(await main.getByText('Where recordings go').count(), 0);
     assert.equal(await main.getByText(/on this (Mac|computer)/).count(), 0);

@@ -120,6 +120,16 @@ export function bindActions(
         ...(target.dataset.view ? { view: target.dataset.view } : {}),
         ...(target.dataset.version ? { version: target.dataset.version } : {}),
       });
+    // Copy command says it has copied, in its own place, for a moment.
+    if (target.dataset.ui === 'copy-command') {
+      const label = target.querySelector('span');
+      if (label) {
+        label.textContent = 'Command copied';
+        setTimeout(() => {
+          if (label.isConnected) label.textContent = 'Copy command';
+        }, 2000);
+      }
+    }
     if (target.dataset.pref) {
       const { pref, value } = target.dataset;
       window.bloom.ui('set-pref', {

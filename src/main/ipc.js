@@ -12,6 +12,7 @@ const {
 const { collectionMenu } = require('./collection-menu');
 const { createDownloads } = require('./downloads');
 const { findRecord, copyRecordingLink } = require('./share');
+const { COMMANDS, openLink } = require('./links');
 
 const copyLink = () =>
   clipboard.writeText('https://example.invalid/sample-recording'); // sample data: there is no real link yet
@@ -269,6 +270,19 @@ function registerIpc({
         );
       });
     }
+    // AI apps in Settings: a named page in the browser, or a named command copied. The window
+    // names one; main holds every address and command (links.js).
+    if (name === 'open-link' && role === 'main' && typeof args.key === 'string')
+      openLink(shell, args.key).then((opened) => {
+        if (!opened) engine.notice?.('Record.md couldn’t open your browser.');
+      });
+    if (
+      name === 'copy-command' &&
+      role === 'main' &&
+      typeof args.key === 'string' &&
+      Object.hasOwn(COMMANDS, args.key)
+    )
+      clipboard.writeText(COMMANDS[args.key]);
     if (name === 'open-settings')
       shell.openExternal(
         args.key === 'mic'

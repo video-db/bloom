@@ -34,6 +34,11 @@ function installMenu({ engine, windows, prefs, exportDiagnostics = null }) {
             accelerator: 'CmdOrCtrl+,',
             click: () => windows.openMain('settings'),
           },
+          {
+            id: 'ai-apps',
+            label: 'AI Apps…',
+            click: () => windows.openMain('settings/ai-apps'),
+          },
           // Always reachable, so nobody is left signed in with no way out.
           ...(sample
             ? []
@@ -114,7 +119,7 @@ function installMenu({ engine, windows, prefs, exportDiagnostics = null }) {
   );
   const updateAccess = (state) => {
     const menu = Menu.getApplicationMenu?.();
-    for (const id of ['settings', 'recordings', 'recording-controls']) {
+    for (const id of ['settings', 'ai-apps', 'recordings', 'recording-controls']) {
       const item = menu?.getMenuItemById(id);
       if (item)
         item.enabled =

@@ -1,6 +1,7 @@
 // Settings in the main window: grouped cards of rows, each a name, a one-line hint and its
 // control. Only rows the running app can honour are shown.
 import { esc, keys, MAC } from '../shared/dom.js';
+import { icon } from '../shared/icons.js';
 
 // Linux has no login item Record.md can set, so the switch is not shown there.
 const LINUX = /Linux/i.test(globalThis.navigator?.platform || '') && !MAC;
@@ -96,6 +97,54 @@ const recording = (s) =>
         '<span class="soft">Fixed for now</span>',
       )}
     </div>`;
+
+// AI apps: VideoDB in Claude, ChatGPT and Cursor through their own pages, and in Claude Code
+// and Codex through a command the person runs once. Record.md opens or copies; it writes no
+// file of another app's. Main holds the addresses and the commands (main/links.js).
+export const AI_COMMANDS = {
+  'claude-code': 'claude mcp add --transport http --scope user videodb https://mcp.videodb.io/mcp',
+  codex: 'codex mcp add videodb --url https://mcp.videodb.io/mcp',
+};
+const aiRow = (glyph, name, hint, action, command = '') =>
+  /* HTML */ `<div class="srow ai-row">
+    <span class="ai-ico">${icon(glyph)}</span>
+    <div>
+      <b>${name}</b><small>${hint}</small>${command
+        ? `<code class="ai-cmd">${esc(command)}</code>`
+        : ''}
+    </div>
+    ${action}
+  </div>`;
+const addTo = (key, app) =>
+  /* HTML */ `<button class="btn sm ai-add" data-ui="open-link" data-key="${key}" aria-label="Add to ${app}">
+    Add ${icon('external')}
+  </button>`;
+const copyCommand = (key, app) =>
+  /* HTML */ `<button class="btn sm ai-copy" data-ui="copy-command" data-key="${key}" aria-label="Copy the command for ${app}">
+    ${icon('copy')}<span>Copy command</span>
+  </button>`;
+const aiApps = () =>
+  /* HTML */ `<h2 id="ai-apps" data-section="ai-apps">AI apps</h2>
+    <div class="card">
+      ${aiRow('chat', 'Claude', 'Ask about your recordings in Claude.', addTo('add-claude', 'Claude'))}
+      ${aiRow('chat', 'ChatGPT', 'Ask about your recordings in ChatGPT.', addTo('add-chatgpt', 'ChatGPT'))}
+      ${aiRow(
+        'terminal',
+        'Claude Code',
+        'Run once in Terminal, then sign in from /mcp.',
+        copyCommand('claude-code', 'Claude Code'),
+        AI_COMMANDS['claude-code'],
+      )}
+      ${aiRow(
+        'terminal',
+        'Codex',
+        'Run once in Terminal, then sign in from Codex.',
+        copyCommand('codex', 'Codex'),
+        AI_COMMANDS.codex,
+      )}
+      ${aiRow('code', 'Cursor', 'Use your recordings in Cursor.', addTo('add-cursor', 'Cursor'))}
+    </div>
+    <span class="soft ai-foot">Your recordings are in the Record.md Recordings collection in VideoDB.</span>`;
 
 // Practice mode: where live tips appear, and what live transcription costs. The switch
 // itself is in the tray panel, per recording. Only with an engine that has Practice mode.
@@ -252,6 +301,6 @@ export function settings(s) {
       <h1>Settings</h1>
     </div>
     <span class="soft set-note">Changes are saved as you make them.</span>
-    ${recording(s)}${practice(s)}${notifications(s)}${MAC ? permissions(s) : ''}${account(s)}${general(s)}
+    ${recording(s)}${aiApps()}${practice(s)}${notifications(s)}${MAC ? permissions(s) : ''}${account(s)}${general(s)}
   </section>`;
 }

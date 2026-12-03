@@ -28,9 +28,12 @@ bindThumbnails(root);
 const surface =
   new URLSearchParams(location.search).get('surface') || 'workspace';
 document.body.className = surface;
+// Settings can be opened at one of its sections: 'settings/<section>' (the menu's AI Apps…).
+const [startView, startSection] = (location.hash.slice(1) || 'home').split('/');
 let state = null,
   shape = '',
-  view = location.hash.slice(1) || 'home', // 'home' | 'recordings' | 'recording/<id>' | 'settings'
+  anchor = startView === 'settings' ? startSection || null : null, // the section to bring into view
+  view = startView === 'settings' ? 'settings' : location.hash.slice(1) || 'home', // 'home' | 'recordings' | 'recording/<id>' | 'settings'
   previous = 'home', // where Settings goes back to
   drawn = '', // the view the page was last drawn for
   activeId = null,
@@ -177,6 +180,10 @@ function render(force = false) {
     shape = next;
     drawn = view;
     if (scrolled) root.querySelector('.view')?.scrollTo(0, scrolled);
+    if (anchor && view === 'settings') {
+      root.querySelector(`[data-section="${anchor}"]`)?.scrollIntoView({ block: 'start' });
+      anchor = null;
+    }
     // The video is put back on a recording's page, and let go anywhere else. What plays
     // is the recording or the version of it being watched.
     const open =
@@ -224,6 +231,10 @@ const route = () => {
 
 function go(name) {
   if (name === 'back') name = previous;
+  if (name.startsWith('settings/')) {
+    anchor = name.split('/')[1] || null;
+    name = 'settings';
+  }
   if (name !== 'settings') previous = name;
   view = name;
   const [, id] = name.split('/');

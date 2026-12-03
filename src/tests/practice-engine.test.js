@@ -218,6 +218,35 @@ test('Record another take starts again with the same goal', async (t) => {
   assert.equal(f.engine.getState().practice.goal, 'Pitch in 90 seconds');
 });
 
+test('a take started within seconds of Stop keeps its coach when the last one finishes', async (t) => {
+  const { f, time } = practiceFixture();
+  t.after(() => f.engine.dispose());
+  await f.command('signIn', { key: 'synthetic-key' });
+  await f.command('setPractice', { on: true });
+  await f.command('setPracticeGoal', { text: 'Pitch in 90 seconds' });
+  await f.command('start');
+  await time.advance(10);
+  assert.equal(f.engine.getState().coach.status, 'hidden');
+  await f.command('stop');
+  await time.advance(10);
+  assert.notEqual(f.engine.getState().phase, 'recording');
+  // The last take's final lines are still coming in (4 s) when the next one starts.
+  await f.command('start');
+  await time.advance(10);
+  assert.equal(f.engine.getState().phase, 'recording');
+  const coach = f.engine.getState().coach;
+  assert.ok(coach, 'the new take has its coach');
+  await time.advance(5000);
+  assert.deepEqual(f.engine.getState().coach?.goal, coach.goal, 'and keeps it after the last take finished');
+  assert.ok(f.engine.getState().coach);
+  // Its own Stop still clears it.
+  await f.command('stop');
+  await time.advance(5000);
+  await f.engine.whenIdle();
+  await time.advance(10);
+  assert.equal(f.engine.getState().coach, null);
+});
+
 test('the saved goal fills an empty one, and the commands check their arguments', async (t) => {
   const { f } = practiceFixture();
   t.after(() => f.engine.dispose());

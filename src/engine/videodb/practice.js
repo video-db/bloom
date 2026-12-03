@@ -252,8 +252,12 @@ function createPractice(ctx, { service, recorder, clock = () => Date.now(), time
       await service.stopTranscript?.(t.stream);
       await new Promise((resolve) => timers.setTimeout(resolve, t.transcript ? FINAL_LINES_MS : 0));
       close(t);
-      if (take === t) take = null;
-      ctx.set({ coach: null });
+      // A newer take may have begun in these seconds (one can start while this one saves):
+      // the coach is that take's now, and stays.
+      if (take === t) {
+        take = null;
+        ctx.set({ coach: null });
+      }
       ctx.update(t.recordId, { feedback: { status: 'pending', goal: t.goal } });
       const heard = t.segments.reduce((n, s) => n + coach.wordCount(s.text), 0);
       let review = null;

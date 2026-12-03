@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-Use Node.js 18+ and npm. Recording requires a VideoDB API key and network access. macOS packaging uses the Apple signing tools invoked by `build/afterPack.js`.
+Use Node.js 22 and npm. Recording requires a VideoDB account and network access. macOS packaging uses the Apple signing tools invoked by `build/afterPack.js`.
 
 ## Run from source
 
@@ -11,7 +11,7 @@ npm ci
 npm start
 ```
 
-`npm start` runs Record.md with the real engine against the dev API; `npm start -- --production` selects production, which a packaged app always uses. First launch opens setup: use **Create a VideoDB account** to open the VideoDB console if you need a key, paste the key, then grant screen recording (which also covers system audio) and, optionally, the microphone. The key is validated and saved locally without Keychain prompts. Updating from encrypted storage requires entering the key once; see the storage details in the configuration reference. Flags and file locations are in the [configuration reference](reference/configuration.md).
+`npm start` runs Record.md with the real engine against the dev API; `npm start -- --production` selects production, which a packaged app always uses. First launch opens setup, which leads with **Sign in with VideoDB**: VideoDB's sign-in page opens in the browser and setup comes back signed in. A VideoDB API key can be used instead (**Use an API key instead**, with **Create a VideoDB account** to open the VideoDB console if you need one). Then grant screen recording (which also covers system audio) and, optionally, the microphone. Either credential is validated and saved locally without Keychain prompts. Updating from encrypted storage requires entering the key once; see the storage details in the configuration reference. Flags and file locations are in the [configuration reference](reference/configuration.md).
 
 Record.md remains in the macOS Dock while it is running. The tray icon appears only after sign-in, required permissions and setup completion. Until then, the recording shortcut opens setup, and the Recordings and Settings menu actions are unavailable. Signing out removes the tray, closes the main window and returns to setup. Active capture controls remain available to stop or recover an existing recording.
 
@@ -34,6 +34,7 @@ With Playwright available, run the Electron walkthroughs one at a time (the app 
 | `node src/tests/bar-ui.cjs light` | The recorder bar: shown when the app is opened, fixed window and page-driven drag, sources switched in place, the chooser (screens and windows), Esc, the count-in and its cancel (a double-click does not cancel it), the same bar as the recording's controls, gone on Stop |
 | `node src/tests/quit-ui.cjs` | Quitting while a recording is being processed exits with no question |
 | `node src/tests/onboarding-ui.cjs light` | First run with a fake service and recorder: key check, automatic advance, recorder failure, reopen, optional microphone, hand-off to the menu bar |
+| `node src/tests/practice-ui.cjs light` | AI Assist mode (Practice in the code) with a fake recorder and the sample coach: the switch, goal and presets in the panel, a tip card above the recording bar, tips in the panel, the Feedback tab after Stop, the Settings section, and another take with the same goal |
 | `node src/tests/sign-in-ui.cjs light` | Setup's Sign in with VideoDB with a stand-in browser: waiting, open again, cancel, cancelled in the browser, the API key instead, connected |
 
 On macOS, `node src/tests/dock-ui.cjs` checks native Dock visibility through tray creation/show/hide, workspace/setup and window closure, plus preservation of accessory mode for background automation. It uses isolated blank windows without accounts or capture.
@@ -83,7 +84,7 @@ Use `node --check <file>` for main-process, engine, preload and build scripts (C
 On the actual target platform, with a test account and a screen you are content to record:
 
 1. Launch and confirm setup appears on first run only, and the tray icon appears when setup completes.
-2. Sign in with a valid API key; confirm an invalid key yields an actionable error in place.
+2. Sign in with VideoDB in the browser; then, under Use an API key instead, confirm an invalid key yields an actionable error in place.
 3. Grant permissions, choose a display or a single window, and record a short sample with the microphone and system audio on. Check both are in the recording and that a source turned off is absent.
 4. Pause and resume, add a mark, then Stop. Wait through saving and confirm the tray shows the finished recording.
 5. Turn the camera on from the tray: macOS asks once, then a round picture appears bottom left. Drag it (near an edge it settles against it), change its size and, from its ⋯ (which opens the bar's camera list), its shape and mirroring, record the display and confirm the picture is in the recording and the list is not; record a single window and confirm it is not.
@@ -103,10 +104,10 @@ A packaged Record.md checks `https://artifacts.videodb.io/record.md/latest-mac.j
    - `node build/update-key.js` creates the key that signs the update feed, and prints the public key, which must match `src/main/update-key.js`.
    - `node build/signing-identity.js` creates Record.md's own code-signing certificate in a keychain of its own. Then trust it for code signing on that Mac, which asks for the Mac's password once: `security add-trusted-cert -r trustRoot -p codeSign -k ~/Library/Application\ Support/bloom-release/bloom-signing.keychain-db ~/Library/Application\ Support/bloom-release/bloom-signing.cert.pem` (export the certificate first with `security find-certificate -c "Bloom Release Signing" -p <keychain> > <cert.pem>`).
    - Both live in `~/Library/Application Support/bloom-release/` with their passwords. Keep a copy of that folder somewhere safe and never commit it. A lost update key means people install the next version by hand; a lost certificate means every Mac grants Record.md's permissions once more.
-   - In [binary-publish](https://binary-publish.vercel.app), Record.md's settings declare both macOS DMGs and both macOS update zips as required, and hold the public update key; set these once. A release with Windows and Linux also declares `win/x64.exe`, `win/x64.zip`, `linux/x64.deb` and `linux/x64.zip`: the publisher refuses a file whose target is not declared, and takes only zips as update packages.
+   - In VideoDB's artifacts publisher, Record.md's settings declare both macOS DMGs and both macOS update zips as required, and hold the public update key; set these once. A release with Windows and Linux also declares `win/x64.exe`, `win/x64.zip`, `linux/x64.deb` and `linux/x64.zip`: the publisher refuses a file whose target is not declared, and takes only zips as update packages.
 2. Bump the version and build: `npm run dist`.
 3. `node build/publish-update.js`, from a clean checkout of `origin/main` with the Windows installer and the Linux package of this version in `dist/` (it refuses otherwise: a release without them would end updates for those copies). It fills `dist/release/` with exactly what the host holds: `v<version>/` with both DMGs, both update zips (made with `ditto`) and a `.sha256` beside each, and at the top `latest-mac.json` (the feed, signed, and checked against the key the app ships with) and `latest-version.txt` (what the install command reads).
-4. Publish through [binary-publish](https://binary-publish.vercel.app) (VideoDB sign-in): Record.md → Publish new version, type the version, drop the four files from `dist/release/v<version>/` (both DMGs, both zips) and `dist/release/latest-mac.json`, Review, Publish. Skip the `.sha256` files and `latest-version.txt`; the tool writes them, checks the feed against the key registered in Record.md's settings, and moves `latest-version.txt` and `latest-mac.json` last. Publishing is the moment every running Record.md can see the update and the install command gives the new version.
+4. Publish through VideoDB's artifacts publisher (VideoDB sign-in): Record.md → Publish new version, type the version, drop the four files from `dist/release/v<version>/` (both DMGs, both zips) and `dist/release/latest-mac.json`, Review, Publish. Skip the `.sha256` files and `latest-version.txt`; the tool writes them, checks the feed against the key registered in Record.md's settings, and moves `latest-version.txt` and `latest-mac.json` last. Publishing is the moment every running Record.md can see the update and the install command gives the new version.
 
 Installed versions before 2.3.10 have no updater: install 2.3.10 by hand once. Record.md does not update itself from source, from a disk image, from a translocated copy (opened straight from Downloads without moving to Applications), or from a folder it cannot write to. Downloaded updates are kept in the `updates` folder of Record.md's data until they are in place.
 

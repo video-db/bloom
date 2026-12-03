@@ -253,9 +253,14 @@ export function createBarController(root, { state, render, docked = false }) {
     event.stopPropagation();
     endNote(true);
   }, true);
+  // Esc, while the bar has the keyboard (a note, the speaker notes, AI Assist's goal; the main
+  // window for the docked controls): leaves a note unwritten, folds what is open, and in the
+  // title bar stops a count.
   root.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && note !== null) endNote(false);
-    if (event.key === 'Escape' && typingGoal) closeChooser();
+    if (event.key !== 'Escape') return;
+    if (note !== null) endNote(false);
+    else if (chooser.isOpen()) closeChooser();
+    else if (docked) cancelCount(counted);
   });
   // A press on AI Assist's goal: the keyboard is taken, then the field is given it.
   root.addEventListener(

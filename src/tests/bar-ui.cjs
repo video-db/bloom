@@ -316,11 +316,18 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.equal(await showing(), true);
     // Counted in, it starts, and the same bar stays as the recording's controls: the window
     // is never hidden and the very same elements carry on (marked here, checked after).
+    // Counted where the app hides it: the window's own 'hide' event also fires when another
+    // window covers it, which someone using this Mac during the run can do.
     await app.evaluate(({ BrowserWindow }) => {
       global.__barHides = 0;
-      BrowserWindow.getAllWindows()
-        .find((w) => w.webContents.getURL().includes('surface=recorder'))
-        .on('hide', () => (global.__barHides += 1));
+      const bar = BrowserWindow.getAllWindows().find((w) =>
+        w.webContents.getURL().includes('surface=recorder'),
+      );
+      const hide = bar.hide.bind(bar);
+      bar.hide = () => {
+        global.__barHides += 1;
+        hide();
+      };
     });
     await bar.evaluate(() => {
       for (const el of document.querySelectorAll('.rbar, .rb.mic, .rb-go')) el.__kept = true;

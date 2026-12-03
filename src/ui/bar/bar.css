@@ -36,7 +36,8 @@ body.recorder #root {
      point main gives (--bar-x, --bar-y: the middle of the window, except near the top of
      the screen); it keeps this left edge as it grows. */
   margin-left: calc(var(--bar-x, 310px) - 183px);
-  /* Smaller as it glides into the main window's title bar (main/bar-window.js glide). */
+  /* Its size comes with its pose (main/bar-window.js): 1 at rest, less as it travels into
+     the main window's title bar. */
   transform: scale(var(--bar-scale, 1));
   padding: 7px 7px 7px 9px;
   border-radius: 999px;
@@ -374,11 +375,22 @@ body.recorder #root {
   /* zoom, not a transform, so the title bar makes room for it at this size */
   zoom: 0.8;
   transform: none;
+  opacity: 1;
   /* On the title bar itself: no card round the controls. */
   background: none;
   backdrop-filter: none;
   box-shadow: none;
-  animation: rb-fade-plain 0.2s ease both;
+}
+/* Receiving the floating bar: the controls appear as it arrives and dissolves into them. */
+.receiving .rb-dock .rbar {
+  animation: rb-receive 0.4s var(--rb-ease) both;
+}
+@keyframes rb-receive {
+  0%,
+  45% {
+    opacity: 0;
+    transform: scale(1.1);
+  }
 }
 /* What opens beside the docked controls hangs below them, at their right edge. */
 .rb-dock-beside {
@@ -497,6 +509,8 @@ body.recorder #root {
   grid-template-rows: calc(var(--bar-y, 440px) - 27px) auto minmax(0, 1fr);
   justify-items: center;
   height: 100vh;
+  /* How solid the bar is, with its pose: everything open beside it fades with it. */
+  opacity: var(--bar-opacity, 1);
 }
 .rb-above,
 .rb-below {
@@ -900,7 +914,7 @@ body.recorder #root {
   .leaving .rb-pop,
   .rb-pop.enter,
   .rb-pad,
-  .rb-dock .rbar,
+  .receiving .rb-dock .rbar,
   .rb-tip.said.enter,
   .rb-note,
   .rb-count.enter,

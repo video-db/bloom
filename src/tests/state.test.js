@@ -219,6 +219,12 @@ async function mainHarness(prefOverrides = {}, savePreference = null) {
       return { x: 0, y: 0, width: 340, height: 480 };
     }
     moveTop() {}
+    isMinimized() {
+      return false;
+    }
+    getContentBounds() {
+      return this.getBounds();
+    }
     getPosition() {
       return [0, 0];
     }
@@ -347,6 +353,8 @@ async function mainHarness(prefOverrides = {}, savePreference = null) {
     },
     setInterval,
     clearInterval,
+    setTimeout,
+    clearTimeout,
     console,
   };
   context.global = context;

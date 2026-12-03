@@ -191,45 +191,52 @@ function createWindows({
     prefs,
     webPreferences,
     load,
-    ready,
     isQuitting,
     showPanel,
     hidePanel,
     openOnboarding,
     focusMain: () => alive(mainWindow) && summon(mainWindow),
+    background,
+    // The docked controls fade in as the floating bar arrives.
+    handoff: () => alive(mainWindow) && mainWindow.webContents.send('bloom:bar', { type: 'handoff' }),
   });
 
-  // ---- docking: the bar's controls live in the main window's title bar while it is open ----
-  // (ADR 0016). The page says where they are (dock-slot, in the window); on screen that is
-  // the window's content origin plus that.
-  let dockIn = null; // { x, y, width, height } in the main window's page
-  const dockOnScreen = () => {
-    if (!dockIn || !alive(mainWindow)) return null;
-    const content = mainWindow.getContentBounds();
-    return { ...dockIn, x: content.x + dockIn.x, y: content.y + dockIn.y };
-  };
-  // Docked while the window is open and either nothing is being recorded or the window is
-  // the one in front: a recording made in another app keeps its controls floating in reach.
-  function syncDock({ closing = false } = {}) {
-    const open =
-      !closing && alive(mainWindow) && mainWindow.isVisible() && !mainWindow.isMinimized();
-    const live = ['starting', 'recording', 'paused'].includes(engine.getState().phase);
-    if (open && (!live || mainWindow.isFocused())) {
-      const slot = dockOnScreen();
-      if (slot) barWindow.dock(slot);
-    } else barWindow.undock(dockOnScreen());
+  // ---- the main window as the bar's host (ADR 0016) ---------------------------------------
+  // While it is open its title bar holds the bar's controls. This side only reports facts
+  // about the window; where the bar goes is bar-window.js's to decide. A window opening or
+  // closing fires several events in a row, so the facts are read once it has settled, never
+  // per event.
+  let dockIn = null; // where the page draws the docked controls, in the window
+  let hostSlot = null; // the same on screen, kept after the window has gone
+  let hostTimer = 0;
+  function reportHost() {
+    // A window that has begun to close is no longer mainWindow (release, below).
+    const open = alive(mainWindow) && mainWindow.isVisible() && !mainWindow.isMinimized();
+    if (open && dockIn) {
+      const content = mainWindow.getContentBounds();
+      hostSlot = { ...dockIn, x: content.x + dockIn.x, y: content.y + dockIn.y };
+    }
+    barWindow.setHost({
+      open,
+      focused: open && mainWindow.isFocused(),
+      slot: hostSlot,
+    });
   }
-  engine.onState(() => syncDock());
+  const hostChanged = () => {
+    clearTimeout(hostTimer);
+    hostTimer = setTimeout(reportHost, 60);
+  };
   function setDockSlot(at) {
     const ok = ['x', 'y', 'width', 'height'].every((k) => Number.isFinite(at?.[k]));
     if (!ok) return;
     dockIn = { x: at.x, y: at.y, width: at.width, height: at.height };
-    syncDock();
+    hostChanged();
   }
+  const docked = () => barWindow.place() === 'docked';
   // Something for the bar's page: the floating bar, or the docked controls when docked.
   function tellBar(message) {
     if (barWindow.tellBar(message)) return;
-    if (barWindow.isDocked() && alive(mainWindow)) mainWindow.webContents.send('bloom:bar', message);
+    if (docked() && alive(mainWindow)) mainWindow.webContents.send('bloom:bar', message);
   }
 
   // At login: nothing to see unless setup needs the person.
@@ -287,15 +294,9 @@ function createWindows({
     };
     window.on('close', release);
     window.on('closed', release);
-    // The floating bar gives way while the window is open, and comes back as it goes.
-    // A window being restored can still say it is minimised as the event arrives, so each
-    // change is looked at again a moment later too.
-    for (const change of ['show', 'focus', 'blur', 'minimize', 'restore', 'hide'])
-      window.on(change, () => {
-        syncDock();
-        setTimeout(() => syncDock(), 120);
-      });
-    window.on('close', () => syncDock({ closing: true }));
+    // The bar's host: each change is reported once the window has settled (reportHost).
+    const changes = ['show', 'focus', 'blur', 'minimize', 'restore', 'hide', 'move', 'resize', 'close'];
+    for (const change of changes) window.on(change, hostChanged);
   }
 
   function mainRendererReady() {
@@ -377,7 +378,7 @@ function createWindows({
         pendingMainView = null;
         if (alive(mainWindow)) mainWindow.close();
         hidePanel();
-        barWindow.dropBar();
+        barWindow.settle();
         openOnboarding();
       }
       hadAccess = allowed;
@@ -388,21 +389,21 @@ function createWindows({
     hideBar: barWindow.hideBar,
     closeBar: barWindow.closeBar,
     applyProtection: barWindow.applyProtection,
-    syncBar: barWindow.syncBar,
+    syncBar: barWindow.settle,
     barBounds: barWindow.barBounds,
     barPointer: barWindow.barPointer,
     dragBar: barWindow.dragBar,
     keyboard: barWindow.keyboard,
     tellBar,
     setDockSlot,
-    isDocked: () => barWindow.isDocked(),
-    dockSlot: () => dockOnScreen(),
+    isDocked: docked,
+    dockSlot: () => hostSlot,
     setReducedMotion: barWindow.setReducedMotion,
     // Add a note: written on the floating bar, or on the docked controls in the main window.
     noteOnBar() {
       if (barWindow.noteOnBar()) return true;
       const state = engine.getState();
-      if (!barWindow.isDocked() || !alive(mainWindow) || !['recording', 'paused'].includes(state.phase))
+      if (!docked() || !alive(mainWindow) || !['recording', 'paused'].includes(state.phase))
         return false;
       mainWindow.webContents.send('bloom:bar', { type: 'note', at: state.elapsed || 0 });
       return true;

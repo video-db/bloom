@@ -35,6 +35,7 @@ export function createBarController(root, { state, render, docked = false }) {
   // A short line above the bar saying what just happened; it goes by itself.
   let said = '';
   let saidTimer = 0;
+  let receiving = 0; // the timer that ends the title bar's arrival animation
   function say(text, ms = 3200) {
     said = text;
     clearTimeout(saidTimer);
@@ -231,11 +232,17 @@ export function createBarController(root, { state, render, docked = false }) {
       docked,
     }),
     // What main says about the window: 'shown' each time it appears, 'hidden' when it goes,
-    // and 'at' with where the capsule sits in it.
-    message({ type, x, y, text, at, value, quiet }) {
-      // Gliding to or from the title bar, the capsule grows or shrinks with it.
-      if (type === 'scale' && Number.isFinite(value))
-        root.style.setProperty('--bar-scale', String(value));
+    // and 'pose' with where the capsule sits in it, how big and how solid.
+    message({ type, x, y, scale, opacity, text, at, entrance }) {
+      // The main window's title bar is about to receive the floating bar: its controls fade
+      // in as it arrives.
+      if (type === 'handoff' && docked && !reduced()) {
+        root.classList.remove('receiving');
+        void root.offsetWidth;
+        root.classList.add('receiving');
+        clearTimeout(receiving);
+        receiving = setTimeout(() => root.classList.remove('receiving'), 420);
+      }
       if (type === 'say' && typeof text === 'string') say(text);
       if (type === 'notes') showNotes(!notesOpen);
       // Add a note: the moment is kept from now; the field opens and takes the keyboard.
@@ -244,16 +251,22 @@ export function createBarController(root, { state, render, docked = false }) {
         redraw();
         root.querySelector('.rb-note input')?.focus();
       }
-      if (type === 'at') {
+      // The bar's whole pose, every time any of it changes (main/bar-window.js): where the
+      // capsule sits in the window, its size and how solid it is. Nothing is kept from before.
+      if (type === 'pose') {
+        const wasBelow = barY < ROOM;
         barY = y;
         root.style.setProperty('--bar-x', `${x}px`);
         root.style.setProperty('--bar-y', `${y}px`);
-        if (!dragging) redraw();
+        root.style.setProperty('--bar-scale', String(scale));
+        root.style.setProperty('--bar-opacity', String(opacity));
+        // Redrawn only when what shows beside it has to change sides.
+        if (!dragging && wasBelow !== barY < ROOM) redraw();
       }
       if (type === 'shown') {
         shown = true;
         redraw();
-        if (!reduced() && !quiet) {
+        if (!reduced() && entrance) {
           root.classList.remove('arriving');
           void root.offsetWidth; // play the entrance again
           root.classList.add('arriving');

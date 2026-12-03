@@ -1,7 +1,10 @@
 // Every click, form, field and key in the tray panel and the main window, as one delegated
 // handler per event: markup names what it does (data-command, data-ui, data-view, …) and
 // this file turns that into a command for the engine or a change to what the window shows.
-import { bindCollectionActions } from './workspace/collection-actions.js';
+import {
+  bindCollectionActions,
+  openCollection,
+} from './workspace/collection-actions.js';
 import { toast } from './shared/toast.js';
 import { chooser } from './panel/sources.js';
 import { loadPreviews } from './shared/source-previews.js';
@@ -435,17 +438,8 @@ export function bindActions(
       if (state()?.browsing) window.bloom.command('closeCollection');
       go(target.dataset.place);
     }
-    if (target.dataset.collection) {
-      // Record.md's own collection is Recordings; any other opens in Collections.
-      const own = state()?.collections?.find((c) => c.id === target.dataset.collection)?.bloom;
-      if (own) {
-        if (state()?.browsing) window.bloom.command('closeCollection');
-        go('recordings');
-      } else {
-        window.bloom.command('openCollection', { id: target.dataset.collection });
-        go('collections');
-      }
-    }
+    if (target.dataset.collection)
+      openCollection(target.dataset.collection, { state, go });
     if (target.dataset.browse) {
       browse[target.dataset.browse] = target.dataset.value;
       render(true);

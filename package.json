@@ -1,6 +1,6 @@
 {
   "name": "record-md",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "Record.md — Screen recorder powered by VideoDB",
   "main": "src/main/index.js",
   "scripts": {

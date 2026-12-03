@@ -123,11 +123,13 @@ function start() {
   prefs = createPrefs(flags.prefsFile());
   // Windows: the login item carries the argument that tells a login launch from the person's
   // own (openedAtLogin), so it is written again for copies set up before that argument existed.
-  if (app.isPackaged && process.platform === 'win32' && prefs.all().onboardingComplete)
-    app.setLoginItemSettings({
-      openAtLogin: prefs.all().openAtLogin,
-      args: ['--opened-at-login'],
-    });
+  // Only then: writing it also turns back on an entry the person switched off in Task Manager.
+  if (app.isPackaged && process.platform === 'win32' && prefs.all().onboardingComplete) {
+    const args = ['--opened-at-login'];
+    const want = prefs.all().openAtLogin;
+    if (!want || !app.getLoginItemSettings({ args }).openAtLogin)
+      app.setLoginItemSettings({ openAtLogin: want, args });
+  }
   // After an update Screen Recording may need turning on again; setup will say so.
   const updated = afterUpdate({
     version: app.getVersion?.() || '',

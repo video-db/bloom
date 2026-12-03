@@ -169,7 +169,7 @@ test('Discard and Start over ask in a card drawn by the bar, only while recordin
       const html = recorderBar(state({ phase }));
       assert.match(html, /role="alertdialog"/);
       assert.match(html, /Discard this recording\?[\s\S]*You can bring it back from Recordings for 7 days\./);
-      assert.match(html, /data-ask="keep">Keep recording[\s\S]*data-ask="discard">Discard/, 'Keep recording first');
+      assert.match(html, /data-confirm="keep">Keep recording[\s\S]*data-confirm="discard">Discard/, 'Keep recording first');
       assert.match(html, /data-chooser="discard" aria-haspopup="dialog" aria-expanded="true"/);
     }
     assert.doesNotMatch(recorderBar(state()), /alertdialog/, 'nothing to discard between recordings');
@@ -177,7 +177,9 @@ test('Discard and Start over ask in a card drawn by the bar, only while recordin
     chooser.toggle('restart');
     const html = recorderBar(state({ phase: 'recording' }));
     assert.match(html, /Start over\?[\s\S]*This recording is discarded and a new one starts\./);
-    assert.match(html, /data-ask="keep">Keep recording[\s\S]*data-ask="restart">Start over/);
+    assert.match(html, /data-confirm="keep">Keep recording[\s\S]*data-confirm="restart">Start over/);
+    // Docked in the main window, data-ask is the recording page's Ask AI (actions.js).
+    assert.doesNotMatch(html, /data-ask=/);
   } finally {
     chooser.close();
   }

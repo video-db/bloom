@@ -314,8 +314,8 @@ function askPop(name) {
     <b id="rb-ask-title">${title}</b>
     <p id="rb-ask-line">${line}</p>
     <div class="rbp-ask-row">
-      <button class="btn sm" data-ask="keep">Keep recording</button
-      ><button class="btn sm danger" data-ask="${name}">${yes}</button>
+      <button class="btn sm" data-confirm="keep">Keep recording</button
+      ><button class="btn sm danger" data-confirm="${name}">${yes}</button>
     </div>
   </div>`;
 }

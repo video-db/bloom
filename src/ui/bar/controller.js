@@ -136,7 +136,7 @@ export function createBarController(root, { state, render, docked = false }) {
     // Asking: Keep recording has the keyboard where the bar has it (docked), so Enter keeps it.
     if (ASKS.includes(name)) {
       redraw();
-      root.querySelector('[data-ask="keep"]')?.focus({ preventScroll: true });
+      root.querySelector('[data-confirm="keep"]')?.focus({ preventScroll: true });
       return;
     }
     if (name === 'display') {
@@ -239,16 +239,17 @@ export function createBarController(root, { state, render, docked = false }) {
       if (target.closest('.rb-pop.menu') && menu !== 'assist') closeChooser();
       if (bar === 'start') record();
       // The ask's answers: keep recording, or throw this one away (engine: discardRecording).
-      const { ask } = target.dataset;
-      if (ask === 'keep') closeChooser();
-      if (ask === 'discard') {
+      // data-confirm, not data-ask: docked in the main window, data-ask is Ask AI (actions.js).
+      const { confirm: answer } = target.dataset;
+      if (answer === 'keep') closeChooser();
+      if (answer === 'discard') {
         closeChooser();
         window.bloom.command('discardRecording');
         say('Recording discarded');
       }
       // Start over: discarded the same way, then counted in again with the same sources once
       // a recording may start (stateChanged).
-      if (ask === 'restart') {
+      if (answer === 'restart') {
         closeChooser();
         restarting = true;
         window.bloom.command('discardRecording');

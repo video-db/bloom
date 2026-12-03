@@ -168,7 +168,7 @@ test('a display unplugged from under the bar sends it back to its place; a chang
   bar.dragBar({ start: true });
   bar.dragBar({ move: true, dx: 1440, dy: -300 });
   bar.dragBar({ end: true });
-  assert.ok(win.bounds.x >= 1440 - 310, 'its window is on the second display');
+  assert.ok(win.bounds.x >= 1440 - 400, 'its window is on the second display');
   assert.ok(prefs.all().barAt.x > 1440);
   // That display goes.
   fake.screen.displays = [display(1, 0)];
@@ -194,7 +194,7 @@ test('macOS and Windows: one window of fixed size that lets clicks through where
     bar.barPointer(true);
     assert.deepEqual(win.ignore.at(-1), [false, { forward: true }]);
     bar.setReach({ up: 470, down: 27, left: 196, right: 196 });
-    assert.deepEqual([win.bounds.width, win.bounds.height], [620, 880], 'never resized');
+    assert.deepEqual([win.bounds.width, win.bounds.height], [800, 880], 'never resized');
     assert.equal(win.told('pose').at(-1).room, undefined, 'the window top says where things open');
     assert.equal(win.told('system')[0].dragRegion, false);
   }
@@ -208,7 +208,7 @@ test('Linux on X11: no click-through; the window is the bar and what it has open
   const pose = () => win.told('pose').at(-1);
   const centre = () => ({ x: win.bounds.x + pose().x, y: win.bounds.y + pose().y });
   assert.deepEqual(centre(), { x: 720, y: 25 + 875 - 16 - 27 }, 'at the foot of the display');
-  assert.ok(win.bounds.width < 620 && win.bounds.height < 300);
+  assert.ok(win.bounds.width < 800 && win.bounds.height < 300);
   assert.equal(pose().mid, win.bounds.width / 2);
   assert.equal(pose().room, centre().y - 25, 'the room above it on its display');
   // The chooser opens above it: the window grows to hold it, and the bar does not move.
@@ -236,9 +236,9 @@ test('Linux on Wayland: the compositor places the bar; it is sized, and dragged 
   const { bar, win, fake } = makeBar({ platform: 'linux', env: { XDG_SESSION_TYPE: 'wayland', WAYLAND_DISPLAY: 'wayland-0' } });
   assert.equal(win.ignore.length, 0);
   assert.deepEqual([win.bounds.x, win.bounds.y], [0, 0], 'never placed by the app');
-  assert.equal(win.bounds.width, 620);
+  assert.equal(win.bounds.width, 800);
   const pose = win.told('pose').at(-1);
-  assert.equal(pose.x, 310);
+  assert.equal(pose.x, 400);
   assert.equal(pose.room, 0, 'what it opens goes below it');
   assert.equal(win.told('system').at(-1).dragRegion, true, 'the capsule is a drag region');
   const height = win.bounds.height;

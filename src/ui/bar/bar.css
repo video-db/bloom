@@ -35,7 +35,7 @@ body.recorder #root {
   /* Between recordings it is 366 wide (CAPSULE in main/bar-window.js), drawn about the
      point main gives (--bar-x, --bar-y: the middle of the window, except near the top of
      the screen); it keeps this left edge as it grows. */
-  margin-left: calc(var(--bar-x, 310px) - 183px);
+  margin-left: calc(var(--bar-x, 400px) - 183px);
   /* Its size comes with its pose (main/bar-window.js): 1 at rest, less as it travels into
      the main window's title bar. */
   transform: scale(var(--bar-scale, 1));
@@ -101,6 +101,35 @@ body.recorder #root {
   margin-left: 0;
   opacity: 0;
   pointer-events: none;
+}
+/* The rule before Start over and Discard, collapsed with them between recordings. */
+.rb-div {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin: 0 6px 0 8px;
+  background: var(--line2);
+  transition:
+    width 0.26s var(--rb-ease),
+    margin 0.26s var(--rb-ease),
+    opacity 0.2s ease;
+}
+.rb-div.gone {
+  width: 0;
+  margin: 0;
+  opacity: 0;
+}
+.rb-well > .rb-div + .rb {
+  margin-left: 0;
+}
+/* Asking first: the button stays pressed while its card is open; Discard turns red. */
+.rb.ask[aria-expanded='true']:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink);
+}
+.rb.danger[aria-expanded='true']:not(:disabled) {
+  background: var(--badbg);
+  color: var(--bad);
 }
 .rb .ic {
   width: 18px;
@@ -869,13 +898,68 @@ body.bar-region .rbar input {
   display: grid;
   gap: 2px;
 }
+/* Discard or Start over asks first: a short card whose point is at its button (controller.js
+   moves it there, --tail). In the title bar it hangs below the controls, with no point. */
+.rb-pop.ask {
+  position: relative;
+  width: 300px;
+  padding: 14px;
+  border-radius: 16px;
+  color: var(--ink);
+  font-size: var(--t-body);
+  transform-origin: var(--tail, 50%) 100%;
+}
+.rb-below .rb-pop.ask {
+  transform-origin: var(--tail, 50%) 0;
+}
+.rb-pop.ask b {
+  display: block;
+  font-weight: var(--w-strong);
+}
+.rb-pop.ask p {
+  margin: 4px 0 12px;
+  color: var(--mid);
+  font-size: var(--t-label);
+}
+.rbp-ask-row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.rbp-ask-row .btn.is-hover {
+  background: var(--sub);
+}
+.rbp-ask-row .btn.danger.is-hover {
+  background: var(--badbg);
+  filter: brightness(0.97);
+}
+.rb-pop.ask::after {
+  content: '';
+  position: absolute;
+  bottom: -6px;
+  left: var(--tail, 50%);
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  background: var(--paper);
+  box-shadow: 1px 1px 0 var(--line);
+  transform: rotate(45deg);
+}
+.rb-below .rb-pop.ask::after {
+  top: -6px;
+  bottom: auto;
+  box-shadow: -1px -1px 0 var(--line);
+}
+.rb-dock-beside .rb-pop.ask::after {
+  display: none;
+}
 /* The ⋮ menu: at the bar's ⋮ end, not over its middle. What opens beside the bar is centred
-   in the window (310); this is moved so its right edge is the bar's at rest (--bar-x + 183). */
+   in the window (400); this is moved so its right edge is the bar's at rest (--bar-x + 183). */
 .rb-pop.menu {
   position: relative;
   /* --stack-mid: the window's middle, said only on Linux, where the window is fitted round the
-     bar (main/bar-window.js); 310 elsewhere. */
-  left: calc(var(--bar-x, 310px) + 183px - var(--stack-mid, 310px) - 112px);
+     bar (main/bar-window.js); 400 elsewhere. */
+  left: calc(var(--bar-x, 400px) + 183px - var(--stack-mid, 400px) - 112px);
   width: 224px;
   padding: 6px;
   transform-origin: 80% 100%;
@@ -999,6 +1083,7 @@ body.bar-region .rbar input {
   .rb .source-slash,
   .rb .ic,
   .rb-fill,
+  .rb-div,
   .rb-tooltip,
   .rbp-shot,
   .rbp-window,

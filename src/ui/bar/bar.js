@@ -3,7 +3,8 @@
 // state, so nothing changes place: Close, then a section whose first place is the screen
 // chooser before a recording and Pause during one, then the microphone and the camera in the
 // same places throughout; AI Assist (when on) and Hide window (while recording one) join after
-// the camera (collapsed otherwise, so the bar grows smoothly); then ⋮, a short menu (Add a note,
+// the camera, and while recording a rule, Start over and Discard close the section (collapsed
+// otherwise, so the bar grows smoothly); then ⋮, a short menu (Add a note,
 // AI Assist mode, Speaker notes, Home, Settings, Quit: menuPop below); then the one strong button:
 // Record, its count-in, Stop with the time. Every element is always in the markup, so app.js
 // can update it in place (shared/morph.js). System audio and AI Assist mode's switch stay in
@@ -270,6 +271,50 @@ function assist(s, live) {
   });
 }
 
+// What ends the recording early, at the end of the section, set apart by a rule: each asks
+// first (askPop). Only while recording; collapsed otherwise.
+function endings(live) {
+  const open = chooser.current();
+  const ask = (name, glyph, label, extra = '') =>
+    button({
+      glyph,
+      label,
+      attrs: `data-chooser="${name}" aria-haspopup="dialog" aria-expanded="${open === name}"`,
+      extra: `ask ${extra}`,
+      shown: live,
+    });
+  return `<span class="rb-div ${live ? '' : 'gone'}" aria-hidden="true"></span>${ask('discard', 'trash', 'Discard', 'danger')}`;
+}
+
+// Asking before the recording is thrown away, in a card drawn in the bar's own window: a
+// system dialog would be recorded. Keep recording comes first, as the app's other asks have
+// it. controller.js points the card at its button.
+const ASKS = {
+  discard: {
+    title: 'Discard this recording?',
+    line: 'You can bring it back from Recordings for 7 days.',
+    yes: 'Discard',
+  },
+};
+function askPop(name) {
+  const { title, line, yes } = ASKS[name];
+  return /* HTML */ `<div
+    class="rb-pop ask"
+    role="alertdialog"
+    aria-labelledby="rb-ask-title"
+    aria-describedby="rb-ask-line"
+    data-enter="ask-${name}"
+    data-enter-kind="rb-pop"
+  >
+    <b id="rb-ask-title">${title}</b>
+    <p id="rb-ask-line">${line}</p>
+    <div class="rbp-ask-row">
+      <button class="btn sm" data-ask="keep">Keep recording</button
+      ><button class="btn sm danger" data-ask="${name}">${yes}</button>
+    </div>
+  </div>`;
+}
+
 // The note being written for a moment, above the bar: its time and the words.
 const noteField = (at) => /* HTML */ `<form class="rb-note" data-form="bar-note">
   <span class="rb-note-at">${clock(at)}</span
@@ -373,7 +418,9 @@ export function recorderBar(s, { below = false, said = '', note = null, notes: n
   // during one too.
   const popped = starting ? null : chooser.current();
   const pop =
-    popped === 'camera'
+    live && ASKS[popped]
+      ? askPop(popped)
+      : popped === 'camera'
       ? cameraPop(s)
       : popped === 'menu'
         ? menuPop(s, { live, notesOpen })
@@ -415,7 +462,7 @@ export function recorderBar(s, { below = false, said = '', note = null, notes: n
         attrs: `data-command="setWindowHidden" data-flag="${!s.windowHidden}"`,
         off: !!s.windowHidden,
         shown: live && !!s.sources.window,
-      })}</span
+      })}${endings(live)}</span
     >${button({
       glyph: 'more',
       label: 'More',

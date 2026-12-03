@@ -371,15 +371,20 @@ fs.mkdirSync(evidence, { recursive: true });
       'the same elements, updated in place',
     );
     // Nothing changes place: the microphone and the camera are where they were, the first
-    // place is Pause, and the bar has grown to hold Mark.
+    // place is Pause, and the bar has grown to the right to hold what ends the recording early.
     await wait(400);
     const placesNow = await places();
     assert.deepEqual([placesNow.mic, placesNow.camera, placesNow.first], [placesBefore.mic, placesBefore.camera, placesBefore.first]);
-    assert.equal(placesNow.width, placesBefore.width, 'with nothing to add it keeps its width');
+    assert.ok(placesNow.width > placesBefore.width, 'it grows to hold Discard');
     assert.deepEqual(
       await bar.locator('.rb-well button:not(.gone)').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label'))),
-      ['Pause', 'Mute microphone', 'Camera: Off'],
+      ['Pause', 'Mute microphone', 'Camera: Off', 'Discard'],
     );
+    const whole = await bar.evaluate(() => {
+      const r = document.querySelector('.rbar').getBoundingClientRect();
+      return r.left >= 0 && r.right + 40 <= window.innerWidth;
+    });
+    assert.equal(whole, true, 'the grown bar and its shadow fit its window');
     await bar.getByRole('button', { name: 'Pause', exact: true }).waitFor();
     await wait(1300);
     assert.match(await bar.locator('.rb-time').textContent(), /^\d+:\d\d$/);
@@ -441,6 +446,47 @@ fs.mkdirSync(evidence, { recursive: true });
       [placesBefore.first, placesBefore.mic, placesBefore.camera, placesBefore.width],
     );
     await shot(bar, '7-after-stop');
+
+    // Discard while recording asks first, in a card the bar draws (a system dialog would be
+    // recorded), pointing at Discard; Keep recording carries on, Discard stops the recording,
+    // marks it discarded, and the bar is ready for the next one.
+    await go.click();
+    await bar.getByRole('button', { name: 'Stop recording' }).waitFor({ timeout: 8000 });
+    const discard = bar.locator('.rbar .rb[data-chooser="discard"]');
+    await discard.click();
+    const ask = bar.getByRole('alertdialog', { name: 'Discard this recording?' });
+    await ask.waitFor();
+    assert.equal(await discard.getAttribute('aria-expanded'), 'true');
+    assert.deepEqual(
+      (await ask.getByRole('button').allTextContents()).map((t) => t.trim()),
+      ['Keep recording', 'Discard'],
+    );
+    await wait(400); // it has grown in
+    const pointsAt = await bar.evaluate(() => {
+      const pop = document.querySelector('.rb-pop.ask').getBoundingClientRect();
+      const tail = parseFloat(getComputedStyle(document.querySelector('.rb-pop.ask')).getPropertyValue('--tail'));
+      const b = document.querySelector('.rb[data-chooser="discard"]').getBoundingClientRect();
+      return Math.abs(pop.left + tail - (b.left + b.width / 2));
+    });
+    assert.ok(pointsAt <= 2, `the card points at Discard (${pointsAt})`);
+    assert.equal((await recorderWindow()).focusable, false, 'asking does not take the keyboard');
+    await shot(bar, '8-discard-ask');
+    await ask.getByRole('button', { name: 'Keep recording' }).click();
+    await ask.waitFor({ state: 'detached' });
+    assert.equal(await phaseNow(), 'recording', 'Keep recording carries on');
+    await discard.click();
+    await ask.getByRole('button', { name: 'Discard', exact: true }).click();
+    await bar.locator('.rb-tip.said', { hasText: 'Recording discarded' }).waitFor();
+    for (let i = 0; i < 40 && (await phaseNow()) !== 'idle'; i++) await wait(50);
+    assert.equal(await phaseNow(), 'idle', 'ready for the next recording');
+    assert.equal(
+      await app.evaluate(() => global.__bloom.getEngine().getState().recordings.filter((r) => r.discardedAt).length),
+      1,
+    );
+    assert.equal(await showing(), true, 'the bar stays');
+    await bar.locator('[data-chooser="display"]').waitFor();
+    await wait(400);
+    await shot(bar, '8b-discarded');
     assert.deepEqual(errors, []);
     console.log(`Bar walkthrough passed (${theme}).`);
   } finally {

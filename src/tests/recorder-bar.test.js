@@ -130,9 +130,11 @@ test('the bar has the same buttons in every state, and the unused ones do nothin
   const live = recorderBar(state({ phase: 'recording', elapsed: 5 }));
   const starting = recorderBar(state({ phase: 'starting' }));
   for (const html of [idle, live, starting])
-    assert.equal(count(html, '<button'), 8, 'close, five in the section, ⋮, the main button');
-  // Before a recording: the chooser, the microphone, the camera; two collapsed.
-  assert.equal(count(idle, 'gone'), 2);
+    assert.equal(count(html, '<button'), 9, 'close, six in the section, ⋮, the main button');
+  // Before a recording: the chooser, the microphone, the camera; the rest collapsed, and the
+  // rule before Discard with them.
+  assert.equal(count(idle, 'gone'), 4);
+  assert.doesNotMatch(idle, /data-chooser="discard"/);
   assert.match(idle, /data-chooser="display"/);
   assert.match(idle, /data-bar="start"/);
   // A collapsed button carries no command and is out of the tab order.
@@ -144,13 +146,33 @@ test('the bar has the same buttons in every state, and the unused ones do nothin
   assert.match(live, /data-chooser="menu"/);
   assert.match(live, /data-command="stop"[\s\S]*0:05/);
   assert.equal(count(live, 'gone'), 2, 'the coach and Hide window, with neither in use');
+  // Discard closes the section, after a rule, and asks first.
+  assert.match(live, /class="rb-div "[\s\S]*data-chooser="discard" aria-haspopup="dialog" aria-expanded="false"[\s\S]*aria-label="Discard"/);
   // While the recorder opens nothing can be pressed.
   assert.match(starting, /class="rb-go counting" disabled/);
   assert.match(starting, /inert/);
   // Stopped: back to the choosing layout, saying so until the recording is handed over.
   const stopping = recorderBar(state({ phase: 'stopping' }));
   assert.match(stopping, /disabled aria-label="Stopping…"/);
-  assert.equal(count(stopping, 'gone'), 2);
+  assert.equal(count(stopping, 'gone'), 4);
+});
+
+test('Discard asks in a card drawn by the bar, only while recording', async () => {
+  const { recorderBar } = await import('../ui/bar/bar.js');
+  const { chooser } = await import('../ui/panel/sources.js');
+  chooser.toggle('discard');
+  try {
+    for (const phase of ['recording', 'paused']) {
+      const html = recorderBar(state({ phase }));
+      assert.match(html, /role="alertdialog"/);
+      assert.match(html, /Discard this recording\?[\s\S]*You can bring it back from Recordings for 7 days\./);
+      assert.match(html, /data-ask="keep">Keep recording[\s\S]*data-ask="discard">Discard/, 'Keep recording first');
+      assert.match(html, /data-chooser="discard" aria-haspopup="dialog" aria-expanded="true"/);
+    }
+    assert.doesNotMatch(recorderBar(state()), /alertdialog/, 'nothing to discard between recordings');
+  } finally {
+    chooser.close();
+  }
 });
 
 test('sources are switched only when the engine will take it, and names are escaped', async () => {

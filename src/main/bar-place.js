@@ -31,11 +31,13 @@ function barPlace({ available, wanted, dismissed, phase, floatingControl, host }
   return wanted ? 'floating' : 'hidden';
 }
 
-// The bar's window on macOS and Windows: it never changes size (ADR 0018).
-const BAR_WINDOW = { width: 620, height: 880 };
+// The bar's window on macOS and Windows: it never changes size (ADR 0018). Wide enough for
+// the capsule's middle at its middle and the bar grown by GROWTH to its right, with its shadow.
+const BAR_WINDOW = { width: 800, height: 880 };
 // The bar between recordings; it grows to the right while recording (ui/bar/bar.css .rbar).
 const CAPSULE = { width: 366, height: 54 };
-const GROWTH = 80; // the coach and Hide window, when both show
+// The coach and Hide window when both show (80), then the rule, Start over and Discard (92).
+const GROWTH = 172;
 
 // Round the bar and what it has open on Linux: room for the bar's shadow on every side, and
 // for a tooltip above and below it, so naming a button never resizes the window.

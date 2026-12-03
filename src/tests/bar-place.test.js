@@ -121,7 +121,7 @@ test('on Linux the window is fitted round the bar and what it has open', () => {
   assert.equal(rest.bounds.x + rest.inner.x, 720, 'the capsule stays where it is');
   assert.equal(rest.bounds.y + rest.inner.y, 820);
   assert.equal(rest.inner.x * 2, rest.bounds.width, 'even about the bar');
-  assert.ok(rest.bounds.width < 620 && rest.bounds.height < 300, 'much smaller than the fixed window');
+  assert.ok(rest.bounds.width < 800 && rest.bounds.height < 300, 'much smaller than the fixed window');
   assert.ok(rest.inner.y >= 27 + 40, 'room for a tooltip above');
   // The chooser opens above: the window grows upwards only.
   const open = fitWindow({ centre, reach: { up: 470, down: 27, left: 196, right: 196 } });
@@ -134,8 +134,8 @@ test('on Linux the window is fitted round the bar and what it has open', () => {
   // Wayland: the compositor places it; it keeps its width and grows downwards from the bar.
   const w = fitWindow({ centre, reach: { up: 470, down: 400, left: 196, right: 196 }, wayland: true });
   assert.equal(w.bounds.x, undefined);
-  assert.equal(w.bounds.width, 620);
-  assert.equal(w.inner.x, 310);
+  assert.equal(w.bounds.width, 800);
+  assert.equal(w.inner.x, 400);
   assert.equal(w.inner.y, fitWindow({ centre, reach: null, wayland: true }).inner.y, 'the bar stays at its top');
   assert.ok(w.bounds.height >= w.inner.y + 400);
 });

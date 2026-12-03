@@ -20,6 +20,9 @@ import { tooltipFor } from './tooltip.js';
 
 // Phases in which the microphone is the recorder's and the bar shows the recording's controls.
 const BUSY = ['starting', 'recording', 'paused', 'stopping'];
+const LIVE = ['recording', 'paused'];
+// The cards that ask before a recording is thrown away (bar.js askPop).
+const ASKS = ['discard'];
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // state(): the latest app state. render(force): redraw the bar. docked: in the main window.
@@ -28,7 +31,7 @@ export function createBarController(root, { state, render, docked = false }) {
   // Where the capsule's centre is in the window, from its top (main/bar-window.js): the
   // middle, except near the top of the screen, where the window can go no higher.
   let barY = 440;
-  let barX = 310;
+  let barX = 400;
   // On Linux main says how much room there is above the bar on its display (its window is
   // fitted round the bar, so the window's top says nothing about it; ADR 0026); 0 on Wayland,
   // where everything opens below. Elsewhere it is not said and the window's top is used.
@@ -128,6 +131,12 @@ export function createBarController(root, { state, render, docked = false }) {
     chooser.close();
     chooser.toggle(name);
     if (name === 'camera') loadCameras(redraw);
+    // Asking: Keep recording has the keyboard where the bar has it (docked), so Enter keeps it.
+    if (ASKS.includes(name)) {
+      redraw();
+      root.querySelector('[data-ask="keep"]')?.focus({ preventScroll: true });
+      return;
+    }
     if (name === 'display') {
       // It opens on what is being recorded now, with fresh windows and their pictures.
       chooser.show(state()?.sources.window ? 'windows' : 'displays');
@@ -224,6 +233,14 @@ export function createBarController(root, { state, render, docked = false }) {
       if (menu === 'notes') showNotes(!notesOpen);
       if (target.closest('.rb-pop.menu') && menu !== 'assist') closeChooser();
       if (bar === 'start') record();
+      // The ask's answers: keep recording, or throw this one away (engine: discardRecording).
+      const { ask } = target.dataset;
+      if (ask === 'keep') closeChooser();
+      if (ask === 'discard') {
+        closeChooser();
+        window.bloom.command('discardRecording');
+        say('Recording discarded');
+      }
       if (opens) {
         if (chooser.current() === opens) closeChooser();
         else openChooser(opens);
@@ -282,6 +299,21 @@ export function createBarController(root, { state, render, docked = false }) {
     if (event.relatedTarget?.closest?.('.rb-note')) return;
     endNote(!!event.target.value?.trim());
   });
+
+  // The ask's card points at its button: its right end a little past it, inside the window.
+  // Laid out from its place in the page (offsetLeft), not its box, which grows as it enters.
+  function placeAsk() {
+    const pop = root.querySelector('.rb-pop.ask');
+    const button = pop && root.querySelector(`.rb[data-chooser="${chooser.current()}"]`);
+    if (!button) return;
+    pop.style.left = '0px';
+    const box = button.getBoundingClientRect();
+    const centre = box.left + box.width / 2;
+    const width = pop.offsetWidth;
+    const left = Math.max(8, Math.min(centre + 40 - width, window.innerWidth - 8 - width));
+    pop.style.left = `${Math.round(left - pop.offsetLeft)}px`;
+    pop.style.setProperty('--tail', `${Math.round(centre - left)}px`);
+  }
 
   return {
     // How the bar is drawn now: which side things open on, what was just said, the note being
@@ -365,6 +397,7 @@ export function createBarController(root, { state, render, docked = false }) {
     // keeps clear of it.
     drawn() {
       if (docked) return;
+      placeAsk();
       const boxes = [...root.querySelectorAll('.rbar, .rb-above > *, .rb-below > *')]
         .map((el) => el.getBoundingClientRect())
         .filter((box) => box.width && box.height);
@@ -386,6 +419,8 @@ export function createBarController(root, { state, render, docked = false }) {
       const s = state();
       // The recording ended while a note was open: the moment and its words are kept.
       if (note !== null && !['recording', 'paused'].includes(s.phase)) endNote(true);
+      // The recording ended some other way while an ask was open: there is nothing to ask.
+      if (!LIVE.includes(s.phase) && ASKS.includes(chooser.current())) chooser.close();
       if (busy()) {
         // The recording began: the button is Stop now, and the screen chooser has gone.
         endCount();

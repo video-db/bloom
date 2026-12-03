@@ -7,27 +7,12 @@
 //                                       malformed; the command did not run
 //   dispose()                          stops every timer the engine started
 //
-// The commands, grouped as the sample engine's files are:
-//   capture    start | cancel | stop | pause | resume | mark | setPurpose | retry | keep |
-//              answerAsk | trimEnding | newRecording | discard | retryProcessing | simulate
-//   sources    setSource | configure | setPermission | checkPermission
-//   access     signIn | signInWithBrowser | cancelSignIn | signOut | checkConnection
-//   uploads    resumeUpload | discardUpload
-//   library    rename | renameRecording | deleteRecording | restoreRecording | saveDraft |
-//              retryRecording
-//   discarding discardRecording (stop the recording and hide it, kept 7 days) |
-//              restoreDiscarded — the VideoDB engine only, for the recorder bar
-//   versions   saveVersion | renameVersion | deleteVersion
-//   writing    turnInto (the real engine only)
-//   practice   setPractice | setPracticeGoal | muteCoach | showLastTip | seenCoach |
-//              recordAnotherTake
+// The commands are listed, with their arguments, in videodb/validate.js; a name not there is
+// refused. The sample engine (sample/, tests and design only, not packaged) implements a subset.
 //
-// The real VideoDB engine and the sample design engine implement the same surface.
 // The main process always selects the real engine; the sample engine backs the main-process tests.
 //
 // State also carries `capabilities` (see capabilities.js): windows hide what a build cannot do.
-const { createSampleEngine } = require('./sample');
-
 function createEngine(options = {}) {
   if (options.mode === 'videodb') {
     const path = require('node:path');
@@ -64,7 +49,8 @@ function createEngine(options = {}) {
       tipsHidden: options.tipsHidden,
     });
   }
-  return createSampleEngine(options);
+  // Not packaged with the app: tests and design only.
+  return require('./sample').createSampleEngine(options);
 }
 
 module.exports = { createEngine };

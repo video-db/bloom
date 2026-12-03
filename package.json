@@ -24,6 +24,7 @@
     "files": [
       "src/**/*",
       "!src/tests/**",
+      "!src/engine/sample/**",
       "!src/README.md",
       "package.json"
     ],

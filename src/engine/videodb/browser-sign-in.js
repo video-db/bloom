@@ -14,11 +14,14 @@ const CONSOLES = {
   'https://api.dev.videodb.io': 'https://console.dev.videodb.io',
   'https://api.videodb.io': 'https://console.videodb.io',
 };
-// Client IDs VideoDB issues for Record.md, per console. Until one is issued, Record.md registers itself
-// (RFC 7591) and keeps that registration per console.
+// Record.md's own client IDs, one per console (public: PKCE, no secret), registered as
+// "Record.md by VideoDB" and allowed by VideoDB. Without one, Record.md would register itself
+// (RFC 7591) and keep that registration per console.
 const ISSUED_CLIENT_IDS = {
-  'https://console.dev.videodb.io': null,
-  'https://console.videodb.io': null,
+  'https://console.dev.videodb.io':
+    'vdba_muhf8Ok7MnubKyF89fmOSDUIok5uzRiu6vAiX7-s4nIT6XTXbhs7AE1Cl5BgQZN9a2EfQDTzjQWeZoUGUiEzQTPgTR0X2p8MShmqZhQLt2ICJSEco5dj_TnovTPhNcbErQlywsWEL83UIMCJ5yku7Fmc_udbKF4zfqAsHEHg',
+  'https://console.videodb.io':
+    'vdba_GCSYLmyhCeUDNal8j7efV6RJV4E0qx1s_zSdt0qqnlcHH6BAEevRvrqziVoBS_oWOpns6GsNLk5e0ajlLSHO-xxbTfa4ez9hjjN687PtrS58qJvv0IEh_cTgbR2kvf2Ts5soT-sMBlsCx-QUVyh6Kn_OJ_3Dlo5uZ7vpj5qe',
 };
 const CLIENT_ID = /^vdba_[A-Za-z0-9_-]{4,400}$/;
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);

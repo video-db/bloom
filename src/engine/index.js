@@ -58,6 +58,7 @@ function createEngine(options = {}) {
       recorder,
       browserSignIn,
       cache: createRecordingCache(path.join(directory, 'library.json')),
+      tipsHidden: options.tipsHidden,
     });
   }
   return createSampleEngine(options);

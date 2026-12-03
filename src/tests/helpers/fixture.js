@@ -20,6 +20,7 @@ function createFixture({
   browserSignIn = null, // true: a stand-in browser the test answers through `browser`
   practiceOptions,
   busyRetryMs,
+  tipsHidden, // (state) => whether AI Assist's tips would be in the recording
 } = {}) {
   let answer = null;
   const browser = {
@@ -360,6 +361,7 @@ function createFixture({
     browserSignIn,
     practiceOptions,
     busyRetryMs,
+    tipsHidden,
   });
   async function command(name, args = {}) {
     engine.command(name, args);

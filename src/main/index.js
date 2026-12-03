@@ -37,7 +37,7 @@ const {
 const { createScreenPreview } = require('./screen-preview');
 const { createSourcePreviews } = require('./source-previews');
 const { openFirstWindow } = require('./first-window');
-const { windowSystem } = require('./window-system');
+const { windowSystem, tipsWouldBeRecorded } = require('./window-system');
 
 // A Linux machine with no GPU render node (a cloud VM, some remote desktops) cannot start
 // Chromium's GPU process, and Record.md's windows then never draw: draw in software instead.
@@ -69,6 +69,8 @@ const floatingSystem = windowSystem({
         app.commandLine.getSwitchValue('ozone-platform-hint')
       : '',
 });
+// AI Assist's tips are held back where their card would be in the recording.
+const tipsHidden = (state) => tipsWouldBeRecorded(state, floatingSystem);
 flags.separateUserData();
 // Windows shows Record.md's notifications only under the app ID its Start Menu shortcut carries.
 if (process.platform === 'win32') app.setAppUserModelId('com.videodb.record-md');
@@ -134,6 +136,7 @@ function start() {
   if (flags.flag('fixture') && !app.isPackaged)
     fixture = require('../tests/helpers/fixture').createFixture({
       browserSignIn: flags.flag('fixture-browser'),
+      tipsHidden,
     });
   engine =
     fixture?.engine ||
@@ -162,6 +165,7 @@ function start() {
           ? shell.openExternal(url)
           : Promise.reject(new Error('not a web page')),
       scope: flags.flag('v1') ? 'v1' : 'full',
+      tipsHidden,
       // Someone who has been through onboarding already has an account.
       signedIn: flags.flag('skip-onboarding') || prefs.all().onboardingComplete,
     });

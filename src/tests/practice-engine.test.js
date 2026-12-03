@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createFixture, flush } = require('./helpers/fixture');
 const { titleFrom } = require('../engine/videodb/practice');
+const { windowSystem, tipsWouldBeRecorded } = require('../main/window-system');
 
 // Timers the test moves by hand, and a wall clock that moves with them.
 function manualTime() {
@@ -69,9 +70,13 @@ function socket() {
   };
 }
 
-function practiceFixture({ review = { checks: [] }, tip = { tip: '', checks: [] }, failText = false } = {}) {
+function practiceFixture({ review = { checks: [] }, tip = { tip: '', checks: [] }, failText = false, platform = 'darwin' } = {}) {
   const time = manualTime();
-  const f = createFixture({ practiceOptions: { clock: time.clock, timers: time.timers } });
+  const system = windowSystem({ platform, env: {} });
+  const f = createFixture({
+    practiceOptions: { clock: time.clock, timers: time.timers },
+    tipsHidden: (state) => tipsWouldBeRecorded(state, system),
+  });
   const transcript = socket();
   const prompts = [];
   Object.assign(f.service, {
@@ -156,8 +161,29 @@ test('a practice take records as a live session, gives tips, and feedback after 
   assert(!JSON.stringify(prompts).includes('client-token'));
 });
 
-test('on one display recorded whole, tips stay hidden; feedback still comes', async (t) => {
-  const { f, time, transcript } = practiceFixture();
+test('on one display recorded whole, tips show where the card is kept out of the recording', async () => {
+  for (const platform of ['darwin', 'win32']) {
+    const { f, time, transcript } = practiceFixture({ platform });
+    try {
+      await f.command('signIn', { key: 'synthetic-key' });
+      assert.equal(f.engine.getState().channels.displays.length, 1);
+      await f.command('setPractice', { on: true });
+      await f.command('setPracticeGoal', { text: 'Talk practice' });
+      await f.command('start');
+      await time.advance(10);
+      assert.equal(f.engine.getState().coach.status, 'live', platform);
+      const base = time.now() / 1000;
+      transcript.say(line('um um um so this is um it', base + 1, base + 3));
+      await time.advance(6000);
+      assert.equal(f.engine.getState().coach.tip?.kind, 'fillers', platform);
+    } finally {
+      f.engine.dispose();
+    }
+  }
+});
+
+test('on Linux, on one display recorded whole, tips stay hidden; feedback still comes', async (t) => {
+  const { f, time, transcript } = practiceFixture({ platform: 'linux' });
   t.after(() => f.engine.dispose());
   await f.command('signIn', { key: 'synthetic-key' });
   assert.equal(f.engine.getState().channels.displays.length, 1);
@@ -226,7 +252,7 @@ test('a take started within seconds of Stop keeps its coach when the last one fi
   await f.command('setPracticeGoal', { text: 'Pitch in 90 seconds' });
   await f.command('start');
   await time.advance(10);
-  assert.equal(f.engine.getState().coach.status, 'hidden');
+  assert.ok(f.engine.getState().coach);
   await f.command('stop');
   await time.advance(10);
   assert.notEqual(f.engine.getState().phase, 'recording');

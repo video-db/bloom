@@ -11,6 +11,10 @@ function createCapture(
     practice = null,
     now = () => performance.now(),
     quality = () => '720p', // the height to record at, read at each start
+    // Whether AI Assist's tip card would be in a recording of these sources, so tips are held
+    // back for the feedback afterwards. Main says (main/window-system.js): only where windows
+    // cannot be kept out of recordings (Linux).
+    tipsHidden = () => false,
   },
 ) {
   let clock = null;
@@ -176,13 +180,8 @@ function createCapture(
         // The recorder's id is kept from the start, so a recording cut short by a crash is
         // still recognised when the recorder lists it after a restart.
         ctx.update(record.id, { jobStage: 'recording', recordingId });
-        // Tips would be in the video when the one display there is is recorded whole.
-        if (live)
-          practice.begin({
-            recordId: record.id,
-            live,
-            hidden: !state.sources.window && state.channels.displays.length <= 1,
-          });
+        // Tips are held back where their card would be in the video.
+        if (live) practice.begin({ recordId: record.id, live, hidden: !!tipsHidden(state) });
       } catch (error) {
         if (live && !started) practice.abandon(live);
         const safe = safeError(error);

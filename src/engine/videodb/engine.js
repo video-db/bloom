@@ -25,6 +25,7 @@ function createVideoDBEngine({
   retryDelay, // how long before a recording the connection let down is tried again
   practiceOptions = {}, // { clock, timers } for tests of Practice mode
   busyRetryMs, // how soon a recorder held by another app is tried again
+  tipsHidden, // (state) => whether AI Assist's tips would be in the recording (capture.js)
 }) {
   const bus = new EventEmitter();
   const commandsInFlight = new Set();
@@ -171,6 +172,7 @@ function createVideoDBEngine({
     practice,
     now,
     quality: () => quality,
+    ...(tipsHidden ? { tipsHidden } : {}),
   });
   // Sources and the purpose are for the next recording: they can change whenever one may
   // start, which the last recording still being processed never prevents (ADR 0004).

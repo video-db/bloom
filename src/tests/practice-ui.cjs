@@ -221,8 +221,9 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     await shot(main, '5-settings');
     await main.getByRole('button', { name: 'In the panel' }).click();
 
-    // Another take with the same goal, recording the whole of the only display: tips would
-    // be in the video, so there is no control and no card; the panel says why.
+    // Another take with the same goal, recording the whole of the only display. On macOS the
+    // card is kept out of the recording, so the tips are on (on Linux they would be held back
+    // and the panel would say why: practice-engine.test.js).
     await app.evaluate(async () => {
       const engine = global.__bloom.getEngine();
       engine.command('refreshSources');
@@ -236,14 +237,11 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     await main.getByRole('button', { name: 'Record another take' }).click();
     await until((s) => s.phase === 'recording' && s.coach, 'the next take');
     const next = await state();
-    assert.equal(next.coach.status, 'hidden');
+    assert.notEqual(next.coach.status, 'hidden');
     assert.equal(next.coach.goal, next.recordings.find((r) => r.id === id).practice.goal);
-    // (Whether the control shows depends on this Mac's displays; the card never does.)
-    assert.equal(await visible('coach'), false);
     await showPanel();
-    await panel.getByText(/Tips would be in the video/).waitFor();
     await pause(300);
-    await shot(panel, '3-panel-hidden');
+    await shot(panel, '3-panel-one-display');
     await panel.getByRole('button', { name: 'Stop recording' }).click();
     await until(
       (s) => s.recordings.filter((r) => r.feedback?.status === 'failed').length === 1,

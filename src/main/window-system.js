@@ -30,4 +30,12 @@ function windowSystem({ platform, env = {}, ozone = '' }) {
   };
 }
 
-module.exports = { windowSystem };
+// Whether AI Assist's tip card would be in a recording of `state`'s sources. Where windows are
+// kept out of recordings it never is. On Linux it is when a whole display is recorded and the
+// card cannot be put on another one: there is none, or on Wayland nothing can be placed.
+function tipsWouldBeRecorded(state, system) {
+  if (system.protectedFromCapture || state.sources.window) return false;
+  return !system.placeable || state.channels.displays.length <= 1;
+}
+
+module.exports = { windowSystem, tipsWouldBeRecorded };

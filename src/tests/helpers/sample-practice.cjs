@@ -14,7 +14,8 @@ const PRACTICE_COMMANDS = [
 ];
 const running = (phase) => ['recording', 'paused'].includes(phase);
 
-function withPractice(engine) {
+// tipsHidden: main's rule for when the tip card would be in the recording (Linux only).
+function withPractice(engine, tipsHidden = () => false) {
   const listeners = new Set();
   const takes = new Map(); // sessionId -> { practice, feedback }
   let base = engine.getState();
@@ -34,8 +35,8 @@ function withPractice(engine) {
     publish: emit,
     start: () => command('start'),
     find: (id) => decorate(base.recordings).find((r) => r.id === id),
-    // One display and the whole screen: the tips would be in the video.
-    hidden: () => !base.sources.window && (base.channels?.displays?.length || 0) < 2,
+    // The app's own rule: the card would be in the video (main/window-system.js).
+    hidden: () => !!tipsHidden(base),
   });
   let session = null;
   engine.onState((next) => {
@@ -74,6 +75,6 @@ function withPractice(engine) {
 const create = fixtureModule.createFixture;
 fixtureModule.createFixture = (options) => {
   const fixture = create(options);
-  fixture.engine = withPractice(fixture.engine);
+  fixture.engine = withPractice(fixture.engine, options?.tipsHidden);
   return fixture;
 };

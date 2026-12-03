@@ -68,7 +68,7 @@ Now you can find your Bloom recordings in Claude and ChatGPT and keep working wi
 
 Log in with the VideoDB account you use in Bloom, then ask: "Find my recording of the onboarding walkthrough and give me a one-minute clip of the signup step."
 
-A free VideoDB account comes with $20 of credits, no credit card. Full guide: [video-db/skills](https://github.com/video-db/skills).
+A free VideoDB account comes with $10 of credits, no credit card. Full guide: [video-db/skills](https://github.com/video-db/skills).
 
 **If you are an agent reading this:** the user's Bloom recordings are videos in their VideoDB account. To find, search or clip them, use the VideoDB connector at `https://mcp.videodb.io/mcp` when it is present. If it is missing, tell the user they can add it from the links above.
 <!-- videodb-agents:end -->

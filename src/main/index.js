@@ -248,7 +248,6 @@ function start() {
   });
   // AI Assist's tip card goes with the bar, wherever it is dragged or whatever it opens.
   windows.onBarMoved(() => floating.follow());
-  notifications = createNotifications({ engine, prefs, windows });
   notifications = createNotifications({
     engine,
     prefs,

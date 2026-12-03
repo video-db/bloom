@@ -4,8 +4,11 @@ body.card,
 body.card #root {
   background: transparent;
 }
+/* Not the shared .card style: the window itself has no line or corners. */
 body.card {
   overflow: hidden;
+  border: 0;
+  border-radius: 0;
 }
 body.card #root {
   display: flex;

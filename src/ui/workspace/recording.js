@@ -68,8 +68,31 @@ const head = (s, r, page, cls = 'page-head watch-head') => {
     >
       Copy link
     </button>
+    ${askAI(r)}
     ${r.readOnly ? '' : menu(r)}
   </header>`;
+};
+
+// Ask AI: open Claude or ChatGPT with what to ask on the clipboard, or copy the recording
+// for any AI. Only a ready recording has the IDs an AI needs.
+const askAI = (r) => {
+  const ready = r.status === 'ready' && !!r.videoId;
+  const label = `${icon('coach')}<span>Ask AI</span>${icon('down')}`;
+  if (!ready)
+    return `<button class="btn ask-ai-off" disabled title="Ready once the recording is processed">${label}</button>`;
+  const item = (app, glyph, name, hint) =>
+    /* HTML */ `<button data-ask="${app}" data-id="${esc(r.id)}">
+      ${icon(glyph)}<b>${name}</b><small>${hint}</small>
+    </button>`;
+  return /* HTML */ `<details class="ask-ai" data-keep="ask-ai">
+    <summary class="btn" aria-label="Ask AI">${label}</summary>
+    <div role="menu">
+      ${item('claude', 'chat', 'Ask Claude', 'Opens Claude with this recording')}
+      ${item('chatgpt', 'chat', 'Ask ChatGPT', 'Opens ChatGPT with this recording')}
+      <hr />
+      ${item('copy', 'copy', 'Copy for AI', 'Summary, timed transcript, link and IDs')}
+    </div>
+  </details>`;
 };
 
 // Changes to a recording. Not offered for a video from another collection.
@@ -94,10 +117,11 @@ const menu = (r) =>
         Download
       </button>
       <button
-        data-copy-transcript="${esc(r.id)}"
-        ${r.transcript ? '' : 'disabled'}
+        data-ask="copy"
+        data-id="${esc(r.id)}"
+        ${r.status === 'ready' && r.videoId ? '' : 'disabled'}
       >
-        Copy transcript
+        Copy for AI
       </button>
       <button
         class="destructive"

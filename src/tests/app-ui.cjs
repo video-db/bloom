@@ -484,6 +484,49 @@ fs.mkdirSync(evidence, { recursive: true });
       path: path.join(evidence, `${theme}-marks.png`),
     });
     await main.getByRole('tab', { name: 'Summary' }).click();
+    // Ask AI beside Copy link: Ask Claude and Ask ChatGPT copy a request naming the recording
+    // and open the chat empty; Copy for AI copies the recording as Markdown. A note says so.
+    await app.evaluate(({ shell }) => {
+      global.__opened = [];
+      global.__realOpen = shell.openExternal;
+      shell.openExternal = async (url) => global.__opened.push(url);
+    });
+    await main.locator('details.ask-ai > summary').click();
+    await main.getByRole('button', { name: /Ask Claude/ }).waitFor();
+    await main.screenshot({ path: path.join(evidence, `${theme}-add-ask-ai.png`) });
+    await main.getByRole('button', { name: /Ask Claude/ }).click();
+    await main.locator('.toast', { hasText: 'Request copied' }).waitFor();
+    assert.equal(await main.locator('details.ask-ai[open]').count(), 0, 'the menu closes');
+    const request = await app.evaluate(({ clipboard }) => clipboard.readText());
+    assert.match(
+      request,
+      /^In VideoDB, open my Record\.md recording ".+" \(video video-\S+ in collection collection-1, recorded \d{4}-\d\d-\d\d\)\. Read its transcript, then $/,
+    );
+    await main.locator('details.ask-ai > summary').click();
+    await main.getByRole('button', { name: /Ask ChatGPT/ }).click();
+    await main.locator('details.ask-ai > summary').click();
+    await main.getByRole('button', { name: /Copy for AI/ }).click();
+    await main.locator('.toast', { hasText: 'Copied for AI' }).waitFor();
+    await main.waitForTimeout(400); // the note's short entrance
+    await main.screenshot({ path: path.join(evidence, `${theme}-add-copied-for-ai.png`) });
+    const copied = await app.evaluate(({ clipboard }) => clipboard.readText());
+    assert.match(copied, /^# .+\n/);
+    assert.match(copied, /## Summary\n\nA short walk through two thoughts\./);
+    assert.match(copied, /## Transcript\n\n\[0:00\] Recorded words here\./);
+    assert.match(copied, /Link: https:\/\/player\.example\/video/);
+    assert.match(copied, /VideoDB: video video-\S+ in collection collection-1\n$/);
+    assert.deepEqual(await app.evaluate(() => global.__opened), [
+      'https://claude.ai/new',
+      'https://chatgpt.com/',
+    ]);
+    await app.evaluate(({ shell }) => {
+      shell.openExternal = global.__realOpen;
+    });
+    // Copy for AI is in the ••• menu where Copy transcript was.
+    await main.locator('.record-menu summary').click();
+    assert.equal(await main.locator('.record-menu').getByText('Copy transcript').count(), 0);
+    await main.locator('.record-menu').getByRole('button', { name: 'Copy for AI' }).waitFor();
+    await main.locator('.record-menu summary').click();
     // Make: the same page as a light editor. The choices say what they do in numbers,
     // and the lanes under the timeline show it.
     await main.getByRole('button', { name: 'Make', exact: true }).click();

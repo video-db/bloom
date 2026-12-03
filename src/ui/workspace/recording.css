@@ -2417,3 +2417,79 @@ body.resizing {
   opacity: 0.55;
   pointer-events: none;
 }
+/* Ask AI beside Copy link: a button with a short menu of three. */
+.ask-ai {
+  position: relative;
+  flex: none;
+}
+.ask-ai > summary {
+  list-style: none;
+  cursor: default;
+}
+.ask-ai > summary::-webkit-details-marker {
+  display: none;
+}
+.ask-ai[open] > summary {
+  background: var(--fill);
+}
+.ask-ai > summary .ic,
+.ask-ai-off .ic {
+  width: 15px;
+  height: 15px;
+}
+.ask-ai > summary .ic:last-child,
+.ask-ai-off .ic:last-child {
+  width: 13px;
+  height: 13px;
+  color: var(--soft);
+  margin-right: -3px;
+}
+.ask-ai > div {
+  position: absolute;
+  right: 0;
+  top: 38px;
+  z-index: 10;
+  width: 268px;
+  padding: 5px;
+  border: 1px solid var(--line2);
+  border-radius: 9px;
+  background: var(--paper);
+  box-shadow: 0 8px 24px #0002;
+}
+.ask-ai button {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: start;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  text-align: left;
+  color: var(--ink);
+}
+.ask-ai button:hover {
+  background: var(--fill);
+}
+.ask-ai button .ic {
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  color: var(--mid);
+}
+.ask-ai button b {
+  font-weight: var(--w-medium);
+  font-size: var(--t-label);
+}
+.ask-ai button small {
+  grid-column: 2;
+  color: var(--soft);
+  font-size: var(--t-caption);
+  line-height: 1.35;
+}
+.ask-ai hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 4px 2px;
+}

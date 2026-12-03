@@ -422,3 +422,47 @@ select {
   background: var(--warnbg);
   color: var(--warn);
 }
+/* A short note that says what just happened (shared/toast.js). */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px 9px 11px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--on);
+  font-size: var(--t-body);
+  font-weight: var(--w-medium);
+  box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+  animation: toast-in 0.18s ease-out;
+  transition: opacity 0.2s;
+}
+.toast .ic {
+  width: 16px;
+  height: 16px;
+  color: var(--okline);
+}
+.toast span {
+  opacity: 0.72;
+  font-weight: var(--w-text);
+}
+.toast.going {
+  opacity: 0;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}

@@ -29,6 +29,7 @@ Every update is checked before it goes in: the update feed is signed, and each d
 - **Recordings** are grouped by date, with search across titles and transcripts.
 - **Watch:** a large player with a timeline of chapters and your marks, beside the summary, transcript and marks; every time jumps the video.
 - **Share:** Copy link gives a link that follows your VideoDB collection's sharing settings.
+- **Ask AI:** on a ready recording, Ask Claude or Ask ChatGPT copies a request that names the recording and opens a new chat to paste it into; Copy for AI copies the summary, timed transcript, link and IDs as Markdown for any assistant.
 - **AI apps:** Settings › AI apps (or Record.md › AI Apps…) adds VideoDB to Claude, ChatGPT or Cursor through each app's own page, and gives the one command Claude Code and Codex run. Each app then signs in to VideoDB itself and can find your recordings in the Record.md Recordings collection.
 - **Transcript and summary:** prepared after each recording (a setting), with key points, action items and chapters.
 - **Make:** a tighter version with silences cut, subtitles, a title in one of three styles and an optional end card. The original is never changed, and each version has its own link.

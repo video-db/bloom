@@ -12,6 +12,8 @@
 
 - AI Assist: a take started within seconds of the last one's Stop keeps its live tips.
 
+- Ask AI on a recording, beside Copy link: Ask Claude and Ask ChatGPT copy a short request naming the recording and open a new chat for you to paste it into (nothing about the recording goes in the address); Copy for AI copies the summary, the timed transcript, the link and the recording's VideoDB IDs as Markdown for any assistant. Ready once the recording is. Copy for AI takes Copy transcript's place in the ••• menu.
+
 - AI apps: Settings has a section for using your recordings in Claude, ChatGPT and Cursor (Add opens VideoDB's page for the app in your browser) and in Claude Code and Codex (Copy command copies the one command to run). Record.md ▸ AI Apps… opens it. Record.md opens or copies only; it changes no other app's files.
 
 - Settings ▸ Recording ▸ When a recording finishes: Show the card (the default), Copy the link when ready (copied the moment the link exists, with nothing to press) or Open the recording (the main window opens on it at Stop). The line under Settings' heading no longer says where preferences are kept.

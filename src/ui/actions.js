@@ -2,6 +2,7 @@
 // handler per event: markup names what it does (data-command, data-ui, data-view, …) and
 // this file turns that into a command for the engine or a change to what the window shows.
 import { bindCollectionActions } from './workspace/collection-actions.js';
+import { toast } from './shared/toast.js';
 import { chooser } from './panel/sources.js';
 import { loadPreviews } from './shared/source-previews.js';
 import {
@@ -458,18 +459,23 @@ export function bindActions(
       const record = state().recordings.find((r) => r.id === target.dataset.id);
       if (record) confirmRecordingAction(target.dataset.dialog, record);
     }
-    if (target.dataset.copyTranscript) {
-      try {
-        await navigator.clipboard.writeText(
-          state().recordings.find((r) => r.id === target.dataset.copyTranscript)
-            ?.transcript || '',
-        );
-      } catch {
-        window.bloom.ui('copy-transcript', {
-          id: target.dataset.copyTranscript,
-        });
-      }
+    // Ask AI and Copy for AI: main copies and opens; this window says what happened.
+    if (target.dataset.ask) {
+      window.bloom.ui('ask-ai', { id: target.dataset.id, app: target.dataset.ask });
+      for (const menu of root.querySelectorAll('details.ask-ai[open], details.record-menu[open]'))
+        menu.open = false;
+      const [said, then] = {
+        copy: ['Copied for AI', 'paste into any assistant'],
+        claude: ['Request copied', 'paste it in Claude'],
+        chatgpt: ['Request copied', 'paste it in ChatGPT'],
+      }[target.dataset.ask] || [];
+      if (said) toast(said, then);
     }
+  });
+  // The Ask AI menu closes when something else is clicked.
+  document.addEventListener('click', (event) => {
+    for (const menu of root.querySelectorAll('details.ask-ai[open]'))
+      if (!menu.contains(event.target)) menu.open = false;
   });
   root.addEventListener('submit', (event) => {
     event.preventDefault();

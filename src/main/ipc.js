@@ -11,8 +11,9 @@ const {
 } = require('electron');
 const { collectionMenu } = require('./collection-menu');
 const { createDownloads } = require('./downloads');
-const { findRecord, copyRecordingLink } = require('./share');
+const { findRecord, copyRecordingLink, linkFor } = require('./share');
 const { COMMANDS, openLink } = require('./links');
+const { askPrompt, forAI, collectionOf } = require('./ai-text');
 
 const copyLink = () =>
   clipboard.writeText('https://example.invalid/sample-recording'); // sample data: there is no real link yet
@@ -249,11 +250,26 @@ function registerIpc({
           args.version,
         );
     }
-    if (name === 'copy-transcript' && typeof args.id === 'string') {
-      const record = findRecord(engine.getState(), args.id);
-      if (record?.transcript) {
-        clipboard.writeText(record.transcript);
-        engine.notice?.('Transcript copied.');
+    // Ask Claude, Ask ChatGPT and Copy for AI on a ready recording. What to ask goes on the
+    // clipboard and the chat opens empty: a recording's words are never put in an address.
+    if (
+      name === 'ask-ai' &&
+      role === 'main' &&
+      typeof args.id === 'string' &&
+      ['claude', 'chatgpt', 'copy'].includes(args.app)
+    ) {
+      const state = engine.getState();
+      const record = findRecord(state, args.id);
+      if (record?.status === 'ready' && record.videoId) {
+        const collectionId = collectionOf(state, record);
+        if (args.app === 'copy')
+          clipboard.writeText(forAI(record, { collectionId, link: linkFor(record) || '' }));
+        else {
+          clipboard.writeText(askPrompt(record, collectionId));
+          openLink(shell, `chat-${args.app}`).then((opened) => {
+            if (!opened) engine.notice?.('Record.md couldn’t open your browser.');
+          });
+        }
       }
     }
     if (

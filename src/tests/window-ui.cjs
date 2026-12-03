@@ -294,7 +294,13 @@ for (const folder of [evidence, cameraEvidence])
       await float
         .locator('.rb-well button:not(.gone)')
         .evaluateAll((els) => els.map((el) => el.getAttribute('aria-label'))),
-      ['Pause', 'Mute microphone', 'Camera: Off', 'Hide window'],
+      ['Pause', 'Mute microphone', 'Camera: Off', 'Hide window', 'Start over', 'Discard'],
+    );
+    // Grown by Hide window as well, the bar and its shadow still fit its window.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    assert.ok(
+      await float.evaluate(() => document.querySelector('.rbar').getBoundingClientRect().right + 40 <= window.innerWidth),
+      'the whole bar is in its window',
     );
     await float.getByRole('button', { name: 'Mute microphone' }).click();
     await float.getByRole('button', { name: 'Unmute microphone' }).waitFor();

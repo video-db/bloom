@@ -17,12 +17,13 @@ import { loadCameras } from './cameras.js';
 import { PRESETS } from '../panel/practice.js';
 import { clock } from '../shared/dom.js';
 import { tooltipFor } from './tooltip.js';
+import { canStart } from '../panel/tray-states.js';
 
 // Phases in which the microphone is the recorder's and the bar shows the recording's controls.
 const BUSY = ['starting', 'recording', 'paused', 'stopping'];
 const LIVE = ['recording', 'paused'];
 // The cards that ask before a recording is thrown away (bar.js askPop).
-const ASKS = ['discard'];
+const ASKS = ['discard', 'restart'];
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // state(): the latest app state. render(force): redraw the bar. docked: in the main window.
@@ -151,6 +152,9 @@ export function createBarController(root, { state, render, docked = false }) {
     if (chooser.isOpen()) foldChooser(root, render, wait);
   }
 
+  // Start over was pressed: the next recording counts in as soon as one may start.
+  let restarting = false;
+
   // Closing lets the bar slide away first.
   function close() {
     endCount(counted); // a count must not start a recording behind a bar that has gone
@@ -240,6 +244,13 @@ export function createBarController(root, { state, render, docked = false }) {
         closeChooser();
         window.bloom.command('discardRecording');
         say('Recording discarded');
+      }
+      // Start over: discarded the same way, then counted in again with the same sources once
+      // a recording may start (stateChanged).
+      if (ask === 'restart') {
+        closeChooser();
+        restarting = true;
+        window.bloom.command('discardRecording');
       }
       if (opens) {
         if (chooser.current() === opens) closeChooser();
@@ -380,6 +391,7 @@ export function createBarController(root, { state, render, docked = false }) {
       // Hidden, the page is left at rest, so nothing stale shows when it next appears.
       if (type === 'hidden') {
         note = null;
+        restarting = false;
         notesOpen = false;
         said = '';
         shown = false;
@@ -421,6 +433,12 @@ export function createBarController(root, { state, render, docked = false }) {
       if (note !== null && !['recording', 'paused'].includes(s.phase)) endNote(true);
       // The recording ended some other way while an ask was open: there is nothing to ask.
       if (!LIVE.includes(s.phase) && ASKS.includes(chooser.current())) chooser.close();
+      // Start over: the discarded recording has stopped, so the new one counts in (after this
+      // redraw); a stop that was not confirmed starts nothing.
+      if (restarting && !busy() && (canStart(s) || s.phase === 'stopped')) {
+        restarting = false;
+        if (canStart(s)) setTimeout(record, 0);
+      }
       if (busy()) {
         // The recording began: the button is Stop now, and the screen chooser has gone.
         endCount();

@@ -130,11 +130,11 @@ test('the bar has the same buttons in every state, and the unused ones do nothin
   const live = recorderBar(state({ phase: 'recording', elapsed: 5 }));
   const starting = recorderBar(state({ phase: 'starting' }));
   for (const html of [idle, live, starting])
-    assert.equal(count(html, '<button'), 9, 'close, six in the section, ⋮, the main button');
+    assert.equal(count(html, '<button'), 10, 'close, seven in the section, ⋮, the main button');
   // Before a recording: the chooser, the microphone, the camera; the rest collapsed, and the
   // rule before Discard with them.
-  assert.equal(count(idle, 'gone'), 4);
-  assert.doesNotMatch(idle, /data-chooser="discard"/);
+  assert.equal(count(idle, 'gone'), 5);
+  assert.doesNotMatch(idle, /data-chooser="(discard|restart)"/);
   assert.match(idle, /data-chooser="display"/);
   assert.match(idle, /data-bar="start"/);
   // A collapsed button carries no command and is out of the tab order.
@@ -146,18 +146,21 @@ test('the bar has the same buttons in every state, and the unused ones do nothin
   assert.match(live, /data-chooser="menu"/);
   assert.match(live, /data-command="stop"[\s\S]*0:05/);
   assert.equal(count(live, 'gone'), 2, 'the coach and Hide window, with neither in use');
-  // Discard closes the section, after a rule, and asks first.
-  assert.match(live, /class="rb-div "[\s\S]*data-chooser="discard" aria-haspopup="dialog" aria-expanded="false"[\s\S]*aria-label="Discard"/);
+  // Start over and Discard close the section, after a rule, and ask first.
+  assert.match(
+    live,
+    /class="rb-div "[\s\S]*data-chooser="restart" aria-haspopup="dialog" aria-expanded="false"[\s\S]*aria-label="Start over"[\s\S]*data-chooser="discard" aria-haspopup="dialog" aria-expanded="false"[\s\S]*aria-label="Discard"/,
+  );
   // While the recorder opens nothing can be pressed.
   assert.match(starting, /class="rb-go counting" disabled/);
   assert.match(starting, /inert/);
   // Stopped: back to the choosing layout, saying so until the recording is handed over.
   const stopping = recorderBar(state({ phase: 'stopping' }));
   assert.match(stopping, /disabled aria-label="Stopping…"/);
-  assert.equal(count(stopping, 'gone'), 4);
+  assert.equal(count(stopping, 'gone'), 5);
 });
 
-test('Discard asks in a card drawn by the bar, only while recording', async () => {
+test('Discard and Start over ask in a card drawn by the bar, only while recording', async () => {
   const { recorderBar } = await import('../ui/bar/bar.js');
   const { chooser } = await import('../ui/panel/sources.js');
   chooser.toggle('discard');
@@ -170,6 +173,11 @@ test('Discard asks in a card drawn by the bar, only while recording', async () =
       assert.match(html, /data-chooser="discard" aria-haspopup="dialog" aria-expanded="true"/);
     }
     assert.doesNotMatch(recorderBar(state()), /alertdialog/, 'nothing to discard between recordings');
+    chooser.close();
+    chooser.toggle('restart');
+    const html = recorderBar(state({ phase: 'recording' }));
+    assert.match(html, /Start over\?[\s\S]*This recording is discarded and a new one starts\./);
+    assert.match(html, /data-ask="keep">Keep recording[\s\S]*data-ask="restart">Start over/);
   } finally {
     chooser.close();
   }

@@ -283,7 +283,7 @@ function endings(live) {
       extra: `ask ${extra}`,
       shown: live,
     });
-  return `<span class="rb-div ${live ? '' : 'gone'}" aria-hidden="true"></span>${ask('discard', 'trash', 'Discard', 'danger')}`;
+  return `<span class="rb-div ${live ? '' : 'gone'}" aria-hidden="true"></span>${ask('restart', 'restart', 'Start over')}${ask('discard', 'trash', 'Discard', 'danger')}`;
 }
 
 // Asking before the recording is thrown away, in a card drawn in the bar's own window: a
@@ -294,6 +294,11 @@ const ASKS = {
     title: 'Discard this recording?',
     line: 'You can bring it back from Recordings for 7 days.',
     yes: 'Discard',
+  },
+  restart: {
+    title: 'Start over?',
+    line: 'This recording is discarded and a new one starts.',
+    yes: 'Start over',
   },
 };
 function askPop(name) {

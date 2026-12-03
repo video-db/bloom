@@ -375,10 +375,10 @@ fs.mkdirSync(evidence, { recursive: true });
     await wait(400);
     const placesNow = await places();
     assert.deepEqual([placesNow.mic, placesNow.camera, placesNow.first], [placesBefore.mic, placesBefore.camera, placesBefore.first]);
-    assert.ok(placesNow.width > placesBefore.width, 'it grows to hold Discard');
+    assert.ok(placesNow.width > placesBefore.width, 'it grows to hold Start over and Discard');
     assert.deepEqual(
       await bar.locator('.rb-well button:not(.gone)').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label'))),
-      ['Pause', 'Mute microphone', 'Camera: Off', 'Discard'],
+      ['Pause', 'Mute microphone', 'Camera: Off', 'Start over', 'Discard'],
     );
     const whole = await bar.evaluate(() => {
       const r = document.querySelector('.rbar').getBoundingClientRect();
@@ -487,6 +487,38 @@ fs.mkdirSync(evidence, { recursive: true });
     await bar.locator('[data-chooser="display"]').waitFor();
     await wait(400);
     await shot(bar, '8b-discarded');
+
+    // Start over asks the same way, then discards this recording and counts in a new one with
+    // the same sources.
+    await go.click();
+    await bar.getByRole('button', { name: 'Stop recording' }).waitFor({ timeout: 8000 });
+    const again = bar.locator('.rbar .rb[data-chooser="restart"]');
+    await again.hover();
+    await bar.locator('.rb-tooltip.on').waitFor();
+    assert.equal((await bar.locator('.rb-tooltip').textContent()).trim(), 'Start over');
+    await shot(bar, '9-start-over-tip');
+    const engineNow = () =>
+      app.evaluate(() => {
+        const s = global.__bloom.getEngine().getState();
+        return { session: s.sessionId, sources: s.sources, discarded: s.recordings.filter((r) => r.discardedAt).length };
+      });
+    const before2 = await engineNow();
+    await again.click();
+    const askAgain = bar.getByRole('alertdialog', { name: 'Start over?' });
+    await askAgain.waitFor();
+    assert.equal(await again.getAttribute('aria-expanded'), 'true');
+    await wait(400);
+    await shot(bar, '9b-start-over-ask');
+    await askAgain.getByRole('button', { name: 'Start over', exact: true }).click();
+    await bar.locator('.rb-count').waitFor();
+    await shot(bar, '9c-start-over-count');
+    for (let i = 0; i < 100 && (await engineNow()).session === before2.session; i++) await wait(50);
+    await bar.getByRole('button', { name: 'Stop recording' }).waitFor({ timeout: 8000 });
+    const after2 = await engineNow();
+    assert.notEqual(after2.session, before2.session, 'a new recording');
+    assert.deepEqual(after2.sources, before2.sources, 'with the same sources');
+    assert.equal(after2.discarded, before2.discarded + 1, 'the last one discarded');
+    assert.equal(await phaseNow(), 'recording');
     assert.deepEqual(errors, []);
     console.log(`Bar walkthrough passed (${theme}).`);
   } finally {

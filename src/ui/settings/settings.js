@@ -70,7 +70,7 @@ const recording = (s) =>
       )}
       ${row(
         'Show controls on screen while recording',
-        'While recording, the recorder bar stays as Stop, the time, Pause, Mark and the microphone.',
+        'While recording, the recorder bar stays as Stop with the time, Pause, the microphone and the camera.',
         toggle(s, 'floatingControl', 'Show controls on screen while recording'),
       )}${row(
         'Chime when recording starts',
@@ -83,7 +83,7 @@ const recording = (s) =>
       )}
       ${row(
         'Shortcuts',
-        `Start or stop <kbd>${keys.record}</kbd> · Mark a moment <kbd>${keys.mark}</kbd>`,
+        `Start or stop <kbd>${keys.record}</kbd> · Add a note <kbd>${keys.mark}</kbd>`,
         '<span class="soft">Fixed for now</span>',
       )}
     </div>`;

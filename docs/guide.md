@@ -37,7 +37,7 @@ Every update is checked before it goes in: the update feed is signed, and each d
 | Action | Mac | Windows and Linux |
 |---|---|---|
 | Start or stop recording, from anywhere | ⇧⌘R | Ctrl+Shift+R |
-| Mark a moment | ⇧⌘M | Ctrl+Shift+M |
+| Add a note | ⇧⌘M | Ctrl+Shift+M |
 | Settings | ⌘, | Ctrl+, |
 
 GNOME on Wayland gives no app global shortcuts. Add your own in Settings › Keyboard › Custom Shortcuts with the command `record-md --toggle-recording` (start or stop) or `record-md --mark-recording` (mark).

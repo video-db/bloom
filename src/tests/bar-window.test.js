@@ -56,7 +56,13 @@ function fakeElectron({ displays = [display(1, 0)], cursor = { x: 0, y: 0 } } = 
       return { ...this.bounds };
     }
     setBounds(next) {
+      // As on Wayland: a window that cannot be resized keeps its size.
+      if (!this.resizable && (('width' in next && next.width !== this.bounds.width) || ('height' in next && next.height !== this.bounds.height)))
+        return;
       this.bounds = { ...this.bounds, ...next };
+    }
+    setResizable(value) {
+      this.resizable = value;
     }
     setIgnoreMouseEvents(ignore, options) {
       this.ignore.push([ignore, options]);

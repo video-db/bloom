@@ -163,11 +163,21 @@ function createBarWindow({
     let room = 0; // Wayland: no room above that can be known; it opens below
     if (system.placeable) {
       const next = { ...fit.bounds, x: whole(fit.bounds.x), y: whole(fit.bounds.y) };
-      if (['x', 'y', 'width', 'height'].some((k) => now[k] !== next[k])) bar.setBounds(next);
+      if (['x', 'y', 'width', 'height'].some((k) => now[k] !== next[k])) {
+        bar.setResizable(true);
+        bar.setBounds(next);
+        bar.setResizable(false);
+      }
       const [left, top] = bar.getPosition(); // where the system let it go
       inner = { x: pose.x - left, y: pose.y - top };
       room = pose.y - screen.getDisplayNearestPoint({ x: whole(pose.x), y: whole(pose.y) }).workArea.y;
-    } else if (now.width !== width || now.height !== height) bar.setBounds({ width, height });
+    } else if (now.width !== width || now.height !== height) {
+      // A window that cannot be resized by the person cannot be resized by the app either on
+      // Wayland: allowed for the moment the size is set.
+      bar.setResizable(true);
+      bar.setBounds({ width, height });
+      bar.setResizable(false);
+    }
     tell({
       type: 'pose',
       ...inner,
@@ -287,11 +297,19 @@ function createBarWindow({
     if (!alive(bar)) {
       createBar();
       loading = true;
-      bar.once('ready-to-show', () => {
+      // Shown once its page is ready. Electron does not send ready-to-show for this hidden,
+      // transparent window on Linux under Wayland, so the page having loaded counts too.
+      const created = bar;
+      let ready = false;
+      const onReady = () => {
+        if (ready || created !== bar) return;
+        ready = true;
         loading = false;
         if (place === 'floating') floatFrom(from);
         for (const message of waiting.splice(0)) tell(message);
-      });
+      };
+      bar.once('ready-to-show', onReady);
+      bar.webContents.once('did-finish-load', () => setTimeout(onReady, 50));
       return;
     }
     if (loading) return; // its page is not ready: the first call shows it

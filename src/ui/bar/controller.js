@@ -95,12 +95,12 @@ export function createBarController(root, { state, render, docked = false }) {
     syncLevel();
   };
 
-  // name: 'display' (what to record) or 'camera' (which camera, or none).
+  // name: 'display' (what to record), 'camera' (which camera, or none) or 'menu' (⋮).
   function openChooser(name) {
     chooser.close();
     chooser.toggle(name);
     if (name === 'camera') loadCameras(redraw);
-    else {
+    if (name === 'display') {
       // It opens on what is being recorded now, with fresh windows and their pictures.
       chooser.show(state()?.sources.window ? 'windows' : 'displays');
       window.bloom.command('refreshWindows');
@@ -180,18 +180,16 @@ export function createBarController(root, { state, render, docked = false }) {
         event.preventDefault();
         endNote(true);
       }
-      if (bar === 'menu') {
-        closeChooser();
-        // Where ⋮ is, so the menu opens clear of the bar and not over it.
-        const button = target.closest('[data-bar="menu"]').getBoundingClientRect();
-        const capsule = (target.closest('.rbar') || target).getBoundingClientRect();
-        window.bloom.ui('bar-menu', {
-          x: button.left,
-          top: capsule.top,
-          bottom: capsule.bottom,
-          below: docked || barY < ROOM,
-        });
+      // The ⋮ menu's own rows; Open Home, Settings and Quit are actions.js's.
+      const { menu } = target.dataset;
+      if (menu === 'note') window.bloom.ui('bar-note');
+      if (menu === 'assist') {
+        const on = !state()?.practice?.on;
+        window.bloom.command('setPractice', { on });
+        say(on ? 'AI Assist is on: live tips while you record, feedback after' : 'AI Assist is off');
       }
+      if (menu === 'notes') showNotes(!notesOpen);
+      if (target.closest('.rb-pop.menu')) closeChooser();
       if (bar === 'start') record();
       if (opens) {
         if (chooser.current() === opens) closeChooser();

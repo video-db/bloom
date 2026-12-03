@@ -10,8 +10,6 @@ const {
   Menu,
 } = require('electron');
 const { cameraDevices } = require('./camera-menu');
-const { barMenu, menuAt } = require('./bar-menu');
-const { canStart } = require('../engine/videodb/model');
 const { collectionMenu } = require('./collection-menu');
 const { createDownloads } = require('./downloads');
 const { mediaUrl } = require('../engine/videodb/library');
@@ -153,29 +151,10 @@ function registerIpc({
     if (name === 'bar-drag' && role === 'bar') windows.dragBar(args);
     if (name === 'bar-keyboard' && role === 'bar') windows.keyboard(!!args.on);
     if (name === 'dock-slot' && role === 'main') windows.setDockSlot(args);
-    // The bar's ⋮ menu, from the floating bar or its docked controls in the main window.
-    if (name === 'bar-menu' && ['bar', 'main'].includes(role)) {
-      const menu = barMenu(engine.getState(), {
-        canStart,
-        act: {
-          note: () => windows.noteOnBar() || engine.command('mark'),
-          assist(on) {
-            engine.command('setPractice', { on });
-            windows.tellBar({
-              type: 'say',
-              text: on
-                ? 'AI Assist is on: live tips while you record, feedback after'
-                : 'AI Assist is off',
-            });
-          },
-          notes: () => windows.tellBar({ type: 'notes' }),
-          open: () => windows.openMain('home'),
-          settings: () => windows.openMain('settings'),
-          quit: () => app.quit(),
-        },
-      });
-      Menu.buildFromTemplate(menu).popup({ window: from, ...menuAt(menu, args) });
-    }
+    // Add a note, from the bar's ⋮ menu (floating, or docked in the main window): the bar
+    // opens its field; without one on screen the moment is marked.
+    if (name === 'bar-note' && ['bar', 'main'].includes(role))
+      windows.noteOnBar() || engine.command('mark');
     // A camera chosen on the bar: the picture comes on showing that camera.
     if (
       name === 'camera-pick' &&

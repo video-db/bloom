@@ -4,7 +4,7 @@
 // chooser before a recording and Pause during one, then the microphone and the camera in the
 // same places throughout; AI Assist (when on) and Hide window (while recording one) join after
 // the camera (collapsed otherwise, so the bar grows smoothly); then ⋮, a short menu (Add a note,
-// AI Assist mode, the app, Settings, Quit: main/bar-menu.js); then the one strong button:
+// AI Assist mode, Speaker notes, Home, Settings, Quit: menuPop below); then the one strong button:
 // Record, its count-in, Stop with the time. Every element is always in the markup, so app.js
 // can update it in place (shared/morph.js). System audio and AI Assist mode's switch stay in
 // the tray panel.
@@ -128,6 +128,38 @@ function cameraPop(s) {
         list.map((c) => row(`data-camera="${esc(c.id)}"`, c.label, on && c.id === chosen)).join('') ||
         '<p class="rbp-none">No camera found.</p>'
       }${row('data-camera-off', 'Camera off', !on)}
+    </div>
+  </div>`;
+}
+
+// The ⋮ menu: what the menu-bar icon offers, for when that icon cannot be seen (a MacBook's
+// notch can hide it), kept short. It is drawn here, in the bar's own window, and is not the
+// system's menu: the system records its menus with the screen, and this window is kept out.
+// It shows no shortcuts for Settings or Quit: the bar never has the keyboard.
+function menuPop(s, { live, notesOpen }) {
+  const assist = s.practice; // only with an engine that has AI Assist mode
+  const row = (attrs, label, { ticked, hint = '', disabled = false } = {}) =>
+    /* HTML */ `<button
+      class="rbp-row"
+      role="${ticked === undefined ? 'menuitem' : 'menuitemcheckbox'}"
+      ${ticked === undefined ? '' : `aria-checked="${ticked}"`}
+      ${attrs}
+      ${disabled ? 'disabled' : ''}
+    >
+      <span class="rbp-meta"><b>${label}</b></span>${hint ? `<kbd>${hint}</kbd>` : ''}${ticked ? tick : ''}
+    </button>`;
+  const rule = '<hr class="rbp-rule" />';
+  return /* HTML */ `<div class="rb-pop menu" role="menu" aria-label="More" data-enter="menu" data-enter-kind="rb-pop">
+    <div class="rbp-rows">
+      ${live ? row('data-menu="note"', 'Add a note…', { hint: keys.mark }) : ''}${
+        assist
+          ? // For the next recording: chosen before it starts.
+            row('data-menu="assist"', 'AI Assist mode', { ticked: !!assist.on, disabled: !canStart(s) })
+          : ''
+      }${row('data-menu="notes"', 'Speaker notes', { ticked: notesOpen })}${rule}${row(
+        'data-ui="open-main" data-view="home"',
+        'Open Home',
+      )}${row('data-ui="open-main" data-view="settings"', 'Settings…')}${rule}${row('data-ui="quit"', 'Quit Record.md')}
     </div>
   </div>`;
 }
@@ -270,10 +302,17 @@ export function recorderBar(s, { below = false, said = '', note = null, notes: n
   // The recorder is closing the recording, or has not yet handed it over.
   const stopping = s.phase === 'stopping' || (s.phase === 'saving' && !ready);
   const blocked = live || starting || stopping ? '' : blocker(s);
-  // The screen chooser is for before a recording; the camera's list is there during one too.
+  // The screen chooser is for before a recording; the camera's list and the menu are there
+  // during one too.
   const popped = starting ? null : chooser.current();
   const pop =
-    popped === 'camera' ? cameraPop(s) : popped === 'display' && !live ? chooserPop(s) : '';
+    popped === 'camera'
+      ? cameraPop(s)
+      : popped === 'menu'
+        ? menuPop(s, { live, notesOpen })
+        : popped === 'display' && !live
+          ? chooserPop(s)
+          : '';
   // Docked, the window shows notices itself.
   const notes = docked ? '' : problems(s);
   // Beside the bar: a note being written, what just happened, or what stops a start.
@@ -312,7 +351,7 @@ export function recorderBar(s, { below = false, said = '', note = null, notes: n
       glyph: 'more',
       label: 'More',
       tip: 'More',
-      attrs: 'data-bar="menu" aria-haspopup="menu"',
+      attrs: `data-chooser="menu" aria-haspopup="menu" aria-expanded="${popped === 'menu'}"`,
     })}${go(s, { live, starting, stopping, ready: ready && !blocked })}
   </div>`;
   if (docked)

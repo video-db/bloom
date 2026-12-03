@@ -31,7 +31,6 @@ src/
     windows.js        panel, workspace and onboarding windows
     bar-window.js     the recorder bar's window: when it shows, where, dragging, click-through
     bar-place.js      where the bar's controls belong (docked, floating, hidden), worked out from facts, and the one mover that takes it there
-    bar-menu.js       the recorder bar's ⋮ menu
     first-window.js   which window opens at launch
     access.js         when setup is complete and the recording controls are available
     notifications.js  notifications and reminders

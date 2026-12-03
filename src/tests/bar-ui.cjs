@@ -156,26 +156,34 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.equal(controls[0], 'Close');
     assert.match(controls[1], /^Recording /);
     assert.deepEqual(controls.slice(2), ['Microphone', 'Camera', 'More', 'Record']);
-    // ⋮ opens a short menu: what the menu-bar icon offers, for when a notch hides it.
+    // ⋮ opens a short menu: what the menu-bar icon offers, for when a notch hides it. The
+    // bar draws it in its own window: a system menu would be recorded with the screen.
     await app.evaluate(({ Menu }) => {
-      Menu.prototype.popup = function () {
-        global.__barMenu = this.items.map((item) => item.label || '—');
-        global.__barMenuItems = this.items;
-      };
+      global.__systemMenus = 0;
+      Menu.prototype.popup = () => (global.__systemMenus += 1);
     });
+    const menu = bar.getByRole('menu', { name: 'More' });
     await bar.getByRole('button', { name: 'More', exact: true }).click();
-    for (let i = 0; i < 40 && !(await app.evaluate(() => global.__barMenu)); i++) await wait(50);
-    assert.deepEqual(await app.evaluate(() => global.__barMenu), [
+    await menu.waitFor();
+    assert.deepEqual(await menu.locator('button').allTextContents().then((all) => all.map((t) => t.trim())), [
       'AI Assist mode',
       'Speaker notes',
-      '—',
       'Open Home',
       'Settings…',
-      '—',
       'Quit Record.md',
     ]);
+    assert.equal(await app.evaluate(() => global.__systemMenus), 0, 'no system menu');
+    // Above the bar at its ⋮ end, clear of ⋮ and Record.
+    const [menuBox, moreBox] = await Promise.all([
+      menu.boundingBox(),
+      bar.getByRole('button', { name: 'More', exact: true }).boundingBox(),
+    ]);
+    assert.ok(menuBox.y + menuBox.height <= moreBox.y, 'the menu is above the bar');
+    await wait(300);
+    await shot(bar, '2e-menu');
     // AI Assist from the menu: its sparkle shows on the bar, lit, and a line says it is on.
-    await app.evaluate(() => global.__barMenuItems.find((i) => i.label === 'AI Assist mode').click());
+    await menu.getByRole('menuitemcheckbox', { name: 'AI Assist mode' }).click();
+    await menu.waitFor({ state: 'detached' });
     await bar.getByRole('button', { name: 'AI Assist: On' }).waitFor();
     await bar.locator('.rb-tip.said', { hasText: 'AI Assist is on' }).waitFor();
     await shot(bar, '2b-assist-on');
@@ -185,8 +193,7 @@ fs.mkdirSync(evidence, { recursive: true });
     // Speaker notes: a glass notepad above the bar that takes the keyboard while it is open
     // and keeps its words.
     await bar.getByRole('button', { name: 'More', exact: true }).click();
-    for (let i = 0; i < 40 && !(await app.evaluate(() => global.__barMenuItems)); i++) await wait(50);
-    await app.evaluate(() => global.__barMenuItems.find((i) => i.label === 'Speaker notes').click());
+    await menu.getByRole('menuitemcheckbox', { name: 'Speaker notes' }).click();
     const pad = bar.locator('.rb-pad textarea');
     await pad.waitFor();
     const focusable = () =>

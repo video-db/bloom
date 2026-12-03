@@ -799,6 +799,35 @@ body.recorder #root {
   display: grid;
   gap: 2px;
 }
+/* The ⋮ menu: at the bar's ⋮ end, not over its middle. What opens beside the bar is centred
+   in the window (310); this is moved so its right edge is the bar's at rest (--bar-x + 183). */
+.rb-pop.menu {
+  position: relative;
+  left: calc(var(--bar-x, 310px) + 183px - 310px - 112px);
+  width: 224px;
+  padding: 6px;
+  transform-origin: 80% 100%;
+}
+.rb-below .rb-pop.menu {
+  transform-origin: 80% 0;
+}
+.rb-dock-beside .rb-pop.menu {
+  left: 0;
+}
+.rbp-row:disabled {
+  opacity: 0.45;
+}
+.rbp-row kbd {
+  color: var(--soft);
+  font: inherit;
+  font-size: var(--t-label);
+}
+.rbp-rule {
+  height: 1px;
+  margin: 4px 10px;
+  border: 0;
+  background: var(--line);
+}
 .rbp-row {
   display: flex;
   align-items: center;

@@ -80,7 +80,7 @@ test('the bar has the same buttons in every state, and the unused ones do nothin
   // Recording: Pause in the first place, Stop with the time; Mark is in the ⋮ menu.
   assert.match(live, /data-command="pause"/);
   assert.doesNotMatch(live, /data-command="mark"/);
-  assert.match(live, /data-bar="menu"/);
+  assert.match(live, /data-chooser="menu"/);
   assert.match(live, /data-command="stop"[\s\S]*0:05/);
   assert.equal(count(live, 'gone'), 2, 'the coach and Hide window, with neither in use');
   // While the recorder opens nothing can be pressed.
@@ -178,3 +178,26 @@ test('the camera button opens a list of cameras and "Camera off", during a recor
     chooser.close();
   }
 });
+
+test('the ⋮ menu is drawn by the bar: a note while recording, AI Assist for the next recording', async () => {
+  const { recorderBar } = await import('../ui/bar/bar.js');
+  const { chooser } = await import('../ui/panel/sources.js');
+  const rows = (html) =>
+    [...html.matchAll(/<button\s+class="rbp-row"[^>]*>\s*<span class="rbp-meta"><b>([^<]*)<\/b>/g)].map((m) => m[1]);
+  chooser.toggle('menu');
+  try {
+    const idle = recorderBar(state({ practice: { on: true } }));
+    assert.deepEqual(rows(idle), ['AI Assist mode', 'Speaker notes', 'Open Home', 'Settings…', 'Quit Record.md']);
+    assert.match(idle, /aria-checked="true"\s+data-menu="assist"/);
+    // Without AI Assist in the engine there is no row for it.
+    assert.deepEqual(rows(recorderBar(state())), ['Speaker notes', 'Open Home', 'Settings…', 'Quit Record.md']);
+    const live = recorderBar(state({ phase: 'recording', practice: { on: true } }));
+    assert.equal(rows(live)[0], 'Add a note…');
+    assert.match(live, /data-menu="assist"\s+disabled/, 'chosen before a recording, not during one');
+    // Open speaker notes are ticked.
+    assert.match(recorderBar(state(), { notes: true }), /aria-checked="true"\s+data-menu="notes"/);
+  } finally {
+    chooser.close();
+  }
+});
+

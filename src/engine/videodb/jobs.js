@@ -336,6 +336,9 @@ function createJobs(
     // itself. It will not finish by itself, so it is shown as needing recovery.
     if (scope !== ctx.scope() || disposed) return;
     const listed = new Set(jobs.map((job) => job.recordingId));
+    // A practice take is a live session, which the recorder does not list by owner: while this
+    // run waits for it, it is being sent, not lost.
+    const sending = (record) => record.captureSessionId && waiting.has(record.sessionId);
     for (const record of ctx.get().recordings)
       if (
         record.recordingId &&
@@ -343,7 +346,8 @@ function createJobs(
         record.status !== 'error' &&
         !record.paused &&
         !listed.has(record.recordingId) &&
-        record.sessionId !== ctx.get().sessionId
+        record.sessionId !== ctx.get().sessionId &&
+        !sending(record)
       )
         ctx.update(record.id, { status: 'error', jobStage: 'failed' });
     if (startWaits) continueSetAside();

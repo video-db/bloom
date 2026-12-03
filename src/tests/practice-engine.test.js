@@ -333,6 +333,36 @@ test('a discarded practice take is not sent for the paid review', async (t) => {
   assert.equal(f.engine.getState().coach, null);
 });
 
+test('a practice take still being sent is not marked failed when the next recording starts', async (t) => {
+  const { f, time } = practiceFixture();
+  t.after(() => f.engine.dispose());
+  // As the recorder does: a take is a live session with no owner, so listing by owner leaves it out.
+  const takes = new Set();
+  const start = f.recorder.start.bind(f.recorder);
+  f.recorder.start = async (args) => {
+    if (args.live) takes.add(args.sessionId);
+    return start(args);
+  };
+  f.recorder.recover = async () => f.recorder.jobs.filter((job) => !takes.has(job.sessionId));
+  await f.command('signIn', { key: 'synthetic-key' });
+  await f.command('setPractice', { on: true });
+  await f.command('setPracticeGoal', { text: 'Pitch in 90 seconds' });
+  await f.command('start');
+  const first = f.engine.getState().sessionId;
+  f.engine.command('discardRecording');
+  await time.advance(5000);
+  await f.engine.whenIdle();
+  await f.command('start');
+  // The poll for recordings the recorder holds runs every 3 s.
+  await new Promise((resolve) => setTimeout(resolve, 3100));
+  await flush();
+  const take = () => f.engine.getState().recordings.find((r) => r.sessionId === first);
+  assert.notEqual(take().status, 'error', 'still being sent');
+  f.recorder.finish(first);
+  for (let i = 0; i < 5; i++) await flush();
+  assert.equal(take().status, 'ready');
+});
+
 test('the saved goal fills an empty one, and the commands check their arguments', async (t) => {
   const { f } = practiceFixture();
   t.after(() => f.engine.dispose());

@@ -3,6 +3,7 @@
 // this file turns that into a command for the engine or a change to what the window shows.
 import { bindCollectionActions } from './workspace/collection-actions.js';
 import { chooser } from './panel/sources.js';
+import { loadPreviews } from './shared/source-previews.js';
 import {
   seek,
   startAt,
@@ -144,7 +145,11 @@ export function bindActions(
     if (target.dataset.chooser) {
       chooser.toggle(target.dataset.chooser);
       // The list of open windows is read fresh each time the chooser opens.
-      if (chooser.isOpen()) window.bloom.command('refreshWindows');
+      // The list of open windows is read fresh, with pictures of each screen and window.
+      if (chooser.isOpen()) {
+        window.bloom.command('refreshWindows');
+        loadPreviews(() => render(true));
+      }
       render(true);
     }
     if (target.dataset.switchWindow) {

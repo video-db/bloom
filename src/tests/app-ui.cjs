@@ -235,22 +235,23 @@ fs.mkdirSync(evidence, { recursive: true });
         .count(),
       0,
     );
-    // Choosing a single window: the chooser's second list, grouped by app.
+    // Choosing a single window: the same chooser as the recorder bar's, windows as rows.
     await recorder
       .getByRole('button', { name: 'Choose what to record' })
       .click();
     await recorder
-      .getByRole('button', { name: 'Windows', exact: true })
+      .getByRole('button', { name: 'Window', exact: true })
       .click();
-    await recorder.locator('.window-row').nth(2).waitFor();
-    assert.deepEqual(await recorder.locator('.window-app').allInnerTexts(), [
+    await recorder.locator('.rbp-window').nth(2).waitFor();
+    assert.deepEqual(await recorder.locator('.rbp-window .rbp-meta b').allInnerTexts(), [
+      'Google Chrome',
       'Google Chrome',
       'Figma',
     ]);
     await recorder.screenshot({
       path: path.join(evidence, `${theme}-tray-windows.png`),
     });
-    await recorder.locator('.window-row', { hasText: 'Checkout flow' }).click();
+    await recorder.locator('.rbp-window', { hasText: 'Checkout flow' }).click();
     assert.match(
       await recorder.locator('.source-what').innerText(),
       /Window · Figma · Checkout flow/,
@@ -277,7 +278,7 @@ fs.mkdirSync(evidence, { recursive: true });
       .getByRole('button', { name: 'Choose what to record' })
       .click();
     await recorder
-      .getByRole('button', { name: 'Displays', exact: true })
+      .getByRole('button', { name: 'Screen', exact: true })
       .click();
     await recorder.screenshot({
       path: path.join(evidence, `${theme}-tray-displays.png`),

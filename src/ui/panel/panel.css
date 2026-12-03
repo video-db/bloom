@@ -263,67 +263,6 @@ button.capture-option:not(:disabled):hover {
   padding: 12px;
   margin: 6px 0;
 }
-.display-chooser-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: var(--t-caption);
-}
-.display-map {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 12px;
-  padding: 20px 6px 6px;
-}
-.display-tile {
-  border: 0;
-  background: none;
-  padding: 0;
-  color: var(--mid);
-  width: 108px;
-  text-align: center;
-}
-.mini-desktop {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 60px;
-  border: 2px solid var(--line2);
-  border-radius: 5px;
-  background: linear-gradient(145deg, var(--paper), var(--fill));
-  margin-bottom: 10px;
-  box-shadow: 0 4px 0 -2px var(--line2);
-}
-.mini-desktop > span {
-  font: var(--w-medium) var(--t-page) var(--mono);
-  opacity: 0.65;
-}
-.mini-desktop > i {
-  position: absolute;
-  bottom: 4px;
-  right: 5px;
-  font-size: var(--t-caption);
-  font-style: normal;
-}
-.display-tile.selected .mini-desktop {
-  border-color: var(--ev);
-  color: var(--ev);
-  background: var(--evbg);
-  box-shadow: 0 4px 0 -2px var(--ev);
-}
-.display-tile:hover .mini-desktop {
-  border-color: var(--ev);
-}
-.display-tile b {
-  display: block;
-  font-size: var(--t-caption);
-  font-weight: var(--w-medium);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .panel section.panel {
   display: flex;
   flex-direction: column;
@@ -525,29 +464,11 @@ button.capture-option:not(:disabled):hover {
   background: color-mix(in srgb, var(--brand) 70%, #000);
   opacity: 1;
 }
-
-/* ---- choosing a window to record ---- */
-.source-tabs {
-  display: flex;
-  margin-bottom: 8px;
-}
-.source-tabs button {
-  flex: 1;
-}
 .window-list {
   max-height: 232px;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--line2) transparent;
-}
-.window-app {
-  margin: 8px 2px 2px;
-  font-size: var(--t-caption);
-  font-weight: var(--w-text);
-  color: var(--soft);
-}
-.window-app:first-child {
-  margin-top: 0;
 }
 .window-row {
   display: grid;

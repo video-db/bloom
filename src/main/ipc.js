@@ -55,9 +55,9 @@ function registerIpc({
   ipcMain.handle('bloom:screen-preview', (event) =>
     fromOnboarding(event) ? screenPreview.capture() : null,
   );
-  // Pictures of the screens and windows, for the recorder bar's chooser only.
+  // Pictures of the screens and windows, for the chooser in the recorder bar and the panel.
   ipcMain.handle('bloom:source-previews', (event) =>
-    roleOf(BrowserWindow.fromWebContents(event.sender)) === 'bar'
+    ['bar', 'panel'].includes(roleOf(BrowserWindow.fromWebContents(event.sender)))
       ? sourcePreviews.capture(engine.getState())
       : null,
   );

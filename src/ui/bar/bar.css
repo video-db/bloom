@@ -524,6 +524,10 @@ body.recorder #root {
   grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
   gap: 10px;
 }
+/* In the tray panel the screens sit two to a row. */
+.display-choices .rbp-screens {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .rbp-screen {
   display: grid;
   gap: 7px;

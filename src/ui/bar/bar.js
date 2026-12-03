@@ -11,11 +11,14 @@
 import { esc, keys, problems, clock } from '../shared/dom.js';
 import { icon } from '../shared/icons.js';
 import { chooser } from '../panel/sources.js';
-import { previews } from './previews.js';
+import { sourceChooser } from '../shared/source-chooser.js';
 import { cameras } from './cameras.js';
 import { canStart } from '../panel/tray-states.js';
 import { micName } from './level.js';
 import { counting, STARTING } from './countdown.js';
+
+// The tick on a chosen camera, as on a chosen screen (shared/source-chooser.js).
+const tick = `<span class="rbp-tick" aria-hidden="true">${icon('check')}</span>`;
 
 const chosenWindow = (s) =>
   s.sources.window && s.windows.list.find((w) => w.id === s.sources.window);
@@ -180,60 +183,7 @@ const noteField = (at) => /* HTML */ `<form class="rb-note" data-form="bar-note"
   /><button class="rb-note-save" aria-label="Save the note">${icon('check')}</button>
 </form>`;
 
-// What to record, chosen by picture: the screens as cards, or the open windows as rows,
-// behind a Screen / Window switch whose highlight glides (shared/motion.js).
-const tick = `<span class="rbp-tick" aria-hidden="true">${icon('check')}</span>`;
-
-function screenCards(s) {
-  const pics = previews().screens;
-  return s.channels.displays
-    .map((d) => {
-      const on = !s.sources.window && d.id === s.sources.screen;
-      const pic = pics[d.id];
-      return /* HTML */ `<button
-        class="rbp-screen ${on ? 'on' : ''}"
-        data-pick="screen"
-        data-id="${esc(d.id)}"
-        aria-pressed="${on}"
-      >
-        <span class="rbp-shot"
-          >${pic?.image ? `<img src="${pic.image}" alt="" />` : icon('screen')}${on ? tick : ''}</span
-        ><span class="rbp-meta"
-          ><b>${esc(d.name)}</b>${pic?.size ? `<small>${esc(pic.size)}</small>` : ''}</span
-        >
-      </button>`;
-    })
-    .join('');
-}
-
-function windowRows(s) {
-  if (!s.windows.list.length)
-    return '<p class="rbp-none">No windows to record. Open one and look again.</p>';
-  const pics = previews().windows;
-  return s.windows.list
-    .map((w) => {
-      const on = w.id === s.sources.window;
-      return /* HTML */ `<button
-        class="rbp-window ${on ? 'on' : ''}"
-        data-pick="window"
-        data-id="${esc(w.id)}"
-        aria-pressed="${on}"
-        title="${esc(w.title)}"
-      >
-        <span class="rbp-thumb"
-          >${pics[w.id] ? `<img src="${pics[w.id]}" alt="" />` : icon('window')}</span
-        ><span class="rbp-meta"><b>${esc(w.app)}</b><small>${esc(w.title)}</small></span
-        >${on ? tick : ''}
-      </button>`;
-    })
-    .join('');
-}
-
 function chooserPop(s) {
-  const windows = s.windows.supported;
-  const showing = windows && chooser.tab() === 'windows' ? 'windows' : 'displays';
-  const segment = (name, label) =>
-    `<button class="${showing === name ? 'on' : ''}" aria-pressed="${showing === name}" data-source-tab="${name}">${label}</button>`;
   return /* HTML */ `<div
     class="rb-pop"
     id="source-chooser"
@@ -242,18 +192,7 @@ function chooserPop(s) {
     data-enter="pop"
     data-enter-kind="rb-pop"
   >
-    ${
-      windows
-        ? `<div class="rbp-head"><span class="seg rbp-seg" role="group" aria-label="Screen or window">${segment('displays', 'Screen')}${segment('windows', 'Window')}</span></div>`
-        : ''
-    }
-    <div
-      class="${showing === 'windows' ? 'rbp-windows' : 'rbp-screens'}"
-      data-enter="${showing}"
-      data-enter-kind="rbp-list"
-    >
-      ${showing === 'windows' ? windowRows(s) : screenCards(s)}
-    </div>
+    ${sourceChooser(s, chooser.tab())}
   </div>`;
 }
 

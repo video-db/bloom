@@ -4,6 +4,7 @@
 // small arrow beside the icon opens it. The display is always on.
 import { esc } from '../shared/dom.js';
 import { icon } from '../shared/icons.js';
+import { sourceChooser } from '../shared/source-chooser.js';
 
 // Which chooser is open in this window ('display' or null), and which of its lists shows.
 let open = null;
@@ -128,83 +129,14 @@ function camera(s) {
   </button>`;
 }
 
-const displayTiles = (s) =>
-  /* HTML */ `<div
-    class="display-map"
-    role="group"
-    aria-label="Available displays"
-  >
-    ${s.channels.displays
-      .map((d, index) => {
-        const selected = !s.sources.window && d.id === s.sources.screen;
-        return /* HTML */ `<button
-          class="display-tile ${selected ? 'selected' : ''}"
-          data-pick="screen"
-          data-id="${esc(d.id)}"
-          aria-pressed="${selected}"
-        >
-          <span class="mini-desktop"
-            ><span>${index + 1}</span>${selected ? '<i>✓</i>' : ''}</span
-          >
-          <b>${esc(d.name)}</b>
-        </button>`;
-      })
-      .join('')}
-  </div>`;
-
-// Open windows, grouped by the app they belong to.
-function windowList(s) {
-  if (!s.windows.list.length)
-    return '<p class="window-none">No windows to record. Open one and look again.</p>';
-  const apps = new Map();
-  for (const w of s.windows.list)
-    apps.set(w.app, [...(apps.get(w.app) || []), w]);
-  return [...apps]
-    .map(
-      ([app, list]) =>
-        /* HTML */ `<h4 class="window-app">${esc(app)}</h4>
-          ${list
-            .map((w) => {
-              const selected = w.id === s.sources.window;
-              return /* HTML */ `<button
-                class="window-row ${selected ? 'selected' : ''}"
-                data-pick="window"
-                data-id="${esc(w.id)}"
-                aria-pressed="${selected}"
-                title="${esc(w.title)}"
-              >
-                <span class="window-tick">${selected ? icon('check') : ''}</span
-                ><span class="window-title">${esc(w.title)}</span
-                ><small>${w.width}×${w.height}</small>
-              </button>`;
-            })
-            .join('')}`,
-    )
-    .join('');
-}
-
-function displayChoices(s) {
-  const windows = s.windows.supported;
-  const showing = windows && tab === 'windows' ? 'windows' : 'displays';
-  const segment = (name, label) =>
-    `<button class="${showing === name ? 'on' : ''}" aria-pressed="${showing === name}" data-source-tab="${name}">${label}</button>`;
-  return /* HTML */ `<section
-    class="display-choices"
-    id="source-chooser"
-    aria-label="Choose what to record"
-  >
-    ${
-      windows
-        ? `<span class="seg source-tabs" role="group" aria-label="Displays or windows">${segment('displays', 'Displays')}${segment('windows', 'Windows')}</span>`
-        : '<div class="display-chooser-heading"><b>Choose a display</b></div>'
-    }
-    ${
-      showing === 'windows'
-        ? `<div class="window-list">${windowList(s)}</div>`
-        : displayTiles(s)
-    }
-  </section>`;
-}
+// What to record: the same chooser as the recorder bar's, inside the panel.
+const displayChoices = (s) => /* HTML */ `<section
+  class="display-choices"
+  id="source-chooser"
+  aria-label="Choose what to record"
+>
+  ${sourceChooser(s, tab)}
+</section>`;
 
 // While recording a window: the two things that can be done to it. "Switch window" opens
 // the list of the other windows; "Hide window" shows a plain card in the recording instead.

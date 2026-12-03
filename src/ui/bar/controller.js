@@ -10,7 +10,7 @@ import { listen, stop as stopListening } from './level.js';
 import { countIn, counting, cancelCount, endCount, STARTING } from './countdown.js';
 import { chime, CHIME_MS } from './chime.js';
 import { bindBarPointer } from './pointer.js';
-import { loadPreviews } from './previews.js';
+import { loadPreviews } from '../shared/source-previews.js';
 import { loadCameras } from './cameras.js';
 import { clock } from '../shared/dom.js';
 import { tooltipFor } from './tooltip.js';

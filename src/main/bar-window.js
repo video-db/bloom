@@ -9,14 +9,12 @@ const { cameraDisplay, whole } = require('./float-placement');
 const alive = (window) => !!window && !window.isDestroyed();
 
 // load(window, surface): loads the app's one page for a surface, with the navigation rules.
-// reveal(window): shows and focuses, or shows without focus in an automated run.
 // ready(state): setup is complete. showPanel, hidePanel, openOnboarding: the other windows.
 function createBarWindow({
   engine,
   prefs,
   webPreferences,
   load,
-  reveal,
   ready,
   isQuitting,
   showPanel,
@@ -56,6 +54,9 @@ function createBarWindow({
     fullscreenable: false,
     skipTaskbar: true,
     hasShadow: false, // the bar draws its own
+    // A click acts without making Record.md the active app: that would take the keyboard
+    // from the app being recorded, and macOS would switch to the desktop of the main window.
+    focusable: false,
     alwaysOnTop: true,
     hiddenInMissionControl: true, // not one of the app's windows to arrange or switch to
     ...(process.platform === 'darwin' ? { type: 'panel' } : {}),
@@ -178,11 +179,7 @@ function createBarWindow({
     }
     placeBar();
     const arriving = !bar.isVisible();
-    // While recording the bar never takes the keyboard from the app being recorded.
-    const live = recording(state);
-    bar.setFocusable(!live);
-    if (live) bar.showInactive();
-    else reveal(bar);
+    bar.showInactive();
     if (arriving) bar.webContents.send('bloom:view', 'bar-shown');
   }
 
@@ -201,26 +198,18 @@ function createBarWindow({
     if (alive(bar)) bar.setIgnoreMouseEvents(!inside, { forward: true });
   }
 
-  // The bar stays through a recording, as its controls, and goes once the recording stops. A
-  // recording started another way (the shortcut, the panel) brings it up, unless the person
-  // closed it during this recording or Settings turned the on-screen controls off.
+  // The bar stays through a recording, as its controls, and after it, ready for the next: only
+  // Close puts it away. A recording started another way (the shortcut, the panel) brings it
+  // up, unless the person closed it during this recording or Settings turned the on-screen
+  // controls off.
   function syncBar(state = engine.getState()) {
-    if (recording(state)) {
-      if (!prefs.all().floatingControl) return hideBar();
-      if (!barShowing()) {
-        // Not for setup's own test recording: setup is on screen and keeps the person there.
-        if (!barDismissed && ready(state)) showBar();
-        return;
-      }
-      // It can no longer take the keyboard from the app being recorded. Not blur(): on macOS
-      // that orders the window out and back, which shows as the bar vanishing for a moment.
-      if (bar.isFocusable()) bar.setFocusable(false);
+    if (!recording(state)) {
+      barDismissed = false;
       return;
     }
-    barDismissed = false;
-    if (!barShowing()) return;
-    if (!between(state)) return hideBar();
-    if (!bar.isFocusable()) bar.setFocusable(true);
+    if (!prefs.all().floatingControl) return hideBar();
+    // Not for setup's own test recording: setup is on screen and keeps the person there.
+    if (!barShowing() && !barDismissed && ready(state)) showBar();
   }
   // Close on the bar: between recordings it goes; during one it stays away until asked for.
   function closeBar() {

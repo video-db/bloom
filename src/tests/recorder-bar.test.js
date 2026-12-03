@@ -85,6 +85,10 @@ test('the bar has the same buttons in every state, and the unused ones do nothin
   // While the recorder opens nothing can be pressed.
   assert.match(starting, /class="rb-go counting" disabled/);
   assert.match(starting, /inert/);
+  // Stopped: back to the choosing layout, saying so until the recording is handed over.
+  const stopping = recorderBar(state({ phase: 'stopping' }));
+  assert.match(stopping, /disabled aria-label="Stopping…"/);
+  assert.equal(count(stopping, 'gone'), 3);
 });
 
 test('sources are switched only when the engine will take it, and names are escaped', async () => {

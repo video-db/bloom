@@ -163,7 +163,7 @@ fs.mkdirSync(evidence, { recursive: true });
     await bar.locator('.rb-pop').waitFor({ state: 'detached' });
     assert.ok(await app.evaluate(() => global.__bloom.getEngine().getState().sources.window));
     assert.match(await pick.getAttribute('aria-label'), /^Recording .+ · /);
-    // And back to the whole screen; Esc closes an open chooser before the bar.
+    // And back to the whole screen; the display button again folds an open chooser away.
     await pick.click();
     await bar.locator('.rbp-window.on').waitFor(); // it opens on the window being recorded
     await bar.getByRole('button', { name: 'Screen', exact: true }).click();
@@ -172,15 +172,24 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.ok(!(await app.evaluate(() => global.__bloom.getEngine().getState().sources.window)));
     await pick.click();
     await bar.locator('.rb-pop').waitFor();
-    await bar.keyboard.press('Escape');
+    await pick.click();
     await bar.locator('.rb-pop').waitFor({ state: 'detached' });
-    await wait(400);
-    assert.equal(await showing(), true, 'Esc closed the chooser, not the bar');
+    assert.equal(await showing(), true);
 
-    // Esc closes it; opening the app again brings it back.
-    await bar.keyboard.press('Escape');
+    // The bar never takes focus: a click on it must not make Record.md the active app,
+    // which would switch desktops to the main window and take the keyboard from other apps.
+    assert.equal(
+      await app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()
+          .find((w) => w.webContents.getURL().includes('surface=recorder'))
+          .isFocusable(),
+      ),
+      false,
+    );
+    // Close puts it away; opening the app again brings it back.
+    await bar.getByRole('button', { name: 'Close', exact: true }).click();
     for (let i = 0; i < 40 && (await showing()); i++) await wait(50);
-    assert.equal(await showing(), false, 'Esc closes the bar');
+    assert.equal(await showing(), false, 'Close closes the bar');
     await app.evaluate(() => global.__bloom.showBar());
     for (let i = 0; i < 40 && !(await showing()); i++) await wait(50);
     assert.equal(await showing(), true);
@@ -198,7 +207,7 @@ fs.mkdirSync(evidence, { recursive: true });
       });
     await wait(600); // its entrance has finished
     const placesBefore = await places();
-    // Record counts in on its own button; pressed again (or Esc) the count stops.
+    // Record counts in on its own button; pressed again the count stops.
     const phaseNow = () => app.evaluate(() => global.__bloom.getEngine().getState().phase);
     await wait(500);
     const go = bar.locator('.rb-go');
@@ -206,17 +215,10 @@ fs.mkdirSync(evidence, { recursive: true });
     await bar.locator('.rb-count').waitFor();
     assert.equal((await bar.locator('.rb-count').textContent()).trim(), '3');
     await shot(bar, '5-count-in');
-    await bar.keyboard.press('Escape');
+    await go.click();
     await bar.locator('.rb-count').waitFor({ state: 'detached' });
     await wait(1200);
     assert.equal(await phaseNow(), 'idle', 'a cancelled count starts nothing');
-    assert.equal(await showing(), true);
-    // Esc during the chime, after the count, still stops it: nothing has been sent yet.
-    await go.click();
-    await bar.locator('.rb-go.counting:disabled').waitFor();
-    await bar.keyboard.press('Escape');
-    await wait(1500);
-    assert.equal(await phaseNow(), 'idle', 'Esc during the chime starts nothing');
     assert.equal(await showing(), true);
     // Counted in, it starts, and the same bar stays as the recording's controls: the window
     // is never hidden and the very same elements carry on (marked here, checked after).
@@ -274,10 +276,18 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.equal(await phaseNow(), 'recording');
     await app.evaluate(() => global.__bloom.showBar());
     for (let i = 0; i < 40 && !(await showing()); i++) await wait(50);
-    // Stop: the bar goes.
+    // Stop: the bar stays where it is, back in its choosing layout, ready for the next.
     await bar.getByRole('button', { name: 'Stop recording' }).click();
-    for (let i = 0; i < 60 && (await showing()); i++) await wait(50);
-    assert.equal(await showing(), false, 'the bar goes once the recording stops');
+    await bar.locator('[data-chooser="display"], .rb.first:disabled').first().waitFor();
+    await wait(600);
+    assert.equal(await showing(), true, 'the bar stays once the recording stops');
+    assert.equal(await app.evaluate(() => global.__barHides), 1, 'hidden only by Close, earlier');
+    const placesAfter = await places();
+    assert.deepEqual(
+      [placesAfter.first, placesAfter.mic, placesAfter.camera, placesAfter.width],
+      [placesBefore.first, placesBefore.mic, placesBefore.camera, placesBefore.width],
+    );
+    await shot(bar, '7-after-stop');
     assert.deepEqual(errors, []);
     console.log(`Bar walkthrough passed (${theme}).`);
   } finally {

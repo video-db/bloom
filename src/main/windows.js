@@ -191,7 +191,6 @@ function createWindows({
     prefs,
     webPreferences,
     load,
-    reveal,
     ready,
     isQuitting,
     showPanel,

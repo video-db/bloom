@@ -1,5 +1,6 @@
 // Record counts in on its own button: 3, 2, 1, a short chime, then the recording starts.
-// Pressing it again, or Esc, stops it at any point before the start is sent. After that the
+// Pressing it again stops the count; so does anything that hides the bar, until the start is
+// sent. After that the
 // button says "Starting…" until the recording begins, so it never flashes back to Record.
 export const STARTING = -1;
 let count = 0; // 3, 2, 1, then STARTING, then 0 again

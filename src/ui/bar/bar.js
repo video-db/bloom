@@ -7,7 +7,7 @@
 // Record, its count-in, Stop with the time. Every element is always in the markup, so app.js
 // can update it in place (shared/morph.js). System audio and AI Assist mode's switch stay in
 // the tray panel.
-import { esc, keys, problems, clock } from '../shared/dom.js';
+import { esc, keys, problems, clock, trayPlace } from '../shared/dom.js';
 import { icon } from '../shared/icons.js';
 import { chooser } from '../panel/sources.js';
 import { previews } from './previews.js';
@@ -211,6 +211,7 @@ function chooserPop(s) {
 
 // Why Start is not available right now, in the bar's own words.
 function blocker(s) {
+  if (s.phase === 'stopped') return `The last recording needs attention. Open the ${trayPlace} panel.`;
   if (s.account.status !== 'signed-in') return 'Finish setup to start recording.';
   if (!s.permissions.screen) return 'Allow screen recording in System Settings to start.';
   if (s.sources.mic && !s.permissions.mic)
@@ -220,8 +221,9 @@ function blocker(s) {
 
 const MARK = `<span class="rb-mark" aria-hidden="true"><svg viewBox="150 126 284 228"><path d="M150 158H364V266H306L368 354H310L248 266H204V354H150Z M204 200H310V224H204Z" fill-rule="evenodd"/></svg><span class="rb-dot"></span></span>`;
 
-// The one strong button: Record, its count-in, "Starting…", then Stop with the running time.
-function go(s, { live, starting, ready }) {
+// The one strong button: Record, its count-in, "Starting…", Stop with the running time, then
+// "Stopping…" until the recording is handed over.
+function go(s, { live, starting, stopping, ready }) {
   if (live)
     return /* HTML */ `<button
       class="rb-go stop ${s.phase === 'paused' ? 'paused' : ''}"
@@ -233,9 +235,10 @@ function go(s, { live, starting, ready }) {
         >${clock(s.elapsed || 0)}</span
       >
     </button>`;
-  // The count is done, or the recorder is opening: nothing to press until it records.
-  if (starting)
-    return '<button class="rb-go counting" disabled aria-label="Starting"><span>Starting…</span></button>';
+  // The count is done or the recorder is opening, or it is finishing: nothing to press.
+  const waiting = starting ? 'Starting…' : stopping ? 'Stopping…' : '';
+  if (waiting)
+    return `<button class="rb-go counting" disabled aria-label="${waiting}"><span>${waiting}</span></button>`;
   const n = counting();
   return /* HTML */ `<button
     class="rb-go ${n ? 'counting' : ''}"
@@ -256,8 +259,10 @@ function go(s, { live, starting, ready }) {
 export function recorderBar(s, { below = false } = {}) {
   const live = ['recording', 'paused'].includes(s.phase);
   const starting = s.phase === 'starting' || counting() === STARTING;
-  const blocked = live || starting ? '' : blocker(s);
-  const ready = canStart(s) && !blocked;
+  const ready = canStart(s);
+  // The recorder is closing the recording, or has not yet handed it over.
+  const stopping = s.phase === 'stopping' || (s.phase === 'saving' && !ready);
+  const blocked = live || starting || stopping ? '' : blocker(s);
   const open = !live && !starting && chooser.current() === 'display';
   const notes = problems(s);
   // Only something that stops a start is said beside the bar.
@@ -271,7 +276,7 @@ export function recorderBar(s, { below = false } = {}) {
     ${button({
       glyph: 'close',
       label: live ? 'Hide the controls' : 'Close',
-      title: live ? 'Hide the controls; the recording goes on' : 'Close (Esc)',
+      title: live ? 'Hide the controls; the recording goes on' : 'Close',
       attrs: `data-bar="close" ${starting ? 'disabled' : ''}`,
     })}<span class="rb-well" role="group" aria-label="${live ? 'Recording controls' : 'What to record'}" ${starting ? 'inert' : ''}
       >${first(s, live)}${mic(s, live)}${camera(s)}${button({
@@ -288,7 +293,7 @@ export function recorderBar(s, { below = false } = {}) {
         off: !!s.windowHidden,
         shown: live && !!s.sources.window,
       })}</span
-    >${go(s, { live, starting, ready })}
+    >${go(s, { live, starting, stopping, ready: ready && !blocked })}
   </div>`;
   // The bar is in the middle of its window; what shows beside it is above, or below when
   // the bar is near the top of the screen.
@@ -300,15 +305,14 @@ export function recorderBar(s, { below = false } = {}) {
 }
 
 // Folds the chooser away: after `wait` ms (a pick lights first), it shrinks out, then goes.
-// Clicking the display button again, Esc and a pick all close it this way.
+// Clicking the display button again, a pick and a drag all close it this way.
 let folding = 0;
-export function foldChooser(root, render, wait = 0, after = () => {}) {
+export function foldChooser(root, render, wait = 0) {
   const pop = root.querySelector('.rb-pop');
   const close = () => {
     folding = 0;
     chooser.close();
     render(true);
-    after();
   };
   if (!pop || matchMedia('(prefers-reduced-motion: reduce)').matches) return close();
   if (folding) return;

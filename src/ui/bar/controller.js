@@ -1,8 +1,9 @@
 // The recorder bar's own behaviour, apart from drawing it (bar.js): its buttons, the chooser,
-// arriving and leaving, Esc, the count-in, the microphone level's life and the chooser's
-// pictures. app.js creates one for the bar's window and passes it what main says and each new
-// state. Its listeners run before the shared ones in actions.js and stop there, so the bar's
-// chooser and Esc are handled once, here.
+// arriving and leaving, the count-in, the microphone level's life and the chooser's pictures.
+// app.js creates one for the bar's window and passes it what main says and each new state.
+// Its click listener runs before the shared one in actions.js and stops there for the chooser,
+// so that is handled once, here. The bar's window never takes focus (main/bar-window.js), so
+// there are no keys to handle: everything is done with the pointer.
 import { chooser } from '../panel/sources.js';
 import { foldChooser } from './bar.js';
 import { listen, stop as stopListening } from './level.js';
@@ -49,14 +50,10 @@ export function createBarController(root, { state, render }) {
     window.bloom.command('refreshWindows');
     loadPreviews(redraw);
     redraw();
-    root.querySelector('.rb-pop [aria-pressed="true"]')?.focus({ preventScroll: true });
   }
   // wait: how long a pick stays lit before the chooser folds away.
   function closeChooser(wait = 0) {
-    if (!chooser.isOpen()) return;
-    foldChooser(root, render, wait, () =>
-      root.querySelector('[data-chooser]')?.focus({ preventScroll: true }),
-    );
+    if (chooser.isOpen()) foldChooser(root, render, wait);
   }
 
   // Closing lets the bar slide away first.
@@ -111,21 +108,6 @@ export function createBarController(root, { state, render }) {
     true,
   );
 
-  // Esc undoes one thing at a time: the count, then the chooser, then the bar itself. Never
-  // while recording: the bar may still hold the keyboard from the press on Record.
-  document.addEventListener(
-    'keydown',
-    (event) => {
-      if (event.key !== 'Escape') return;
-      event.stopPropagation();
-      if (busy()) return;
-      if (cancelCount(counted)) return;
-      if (chooser.isOpen()) closeChooser();
-      else close();
-    },
-    true,
-  );
-
   return {
     // What main says about the window: 'bar-shown' each time it appears, 'bar-hidden' when
     // it goes.
@@ -157,11 +139,9 @@ export function createBarController(root, { state, render }) {
     stateChanged() {
       const s = state();
       if (busy()) {
-        // The recording began: the button is Stop now, nothing else is open, and whatever
-        // was pressed lets go of the keyboard.
+        // The recording began: the button is Stop now, and nothing else is open.
         endCount();
         chooser.close();
-        document.activeElement?.blur?.();
       }
       // A start that was refused: the reason shows, so the button comes back with it.
       if (s.problem && counting() === STARTING) endCount();

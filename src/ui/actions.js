@@ -508,7 +508,6 @@ export function bindActions(
       event.preventDefault();
       root.querySelector('[data-agent-send]')?.click();
     }
-    // (The recorder bar's own Esc runs first and stops here: bar/controller.js.)
     if (event.key === 'Escape') {
       chooser.close();
       // Esc puts a Zoom or Hide tool down.

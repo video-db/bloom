@@ -365,12 +365,10 @@ for (const folder of [evidence, cameraEvidence])
       .getByRole('button', { name: 'Stop recording', exact: true })
       .click();
     await panel.locator('.tray-card', { hasText: 'Processing' }).waitFor();
-    for (let i = 0; i < 40 && (await app.evaluate(() => global.__bloom.barShowing())); i++)
-      await new Promise((resolve) => setTimeout(resolve, 50));
     assert.equal(
       await app.evaluate(() => global.__bloom.barShowing()),
-      false,
-      'the bar goes when the recording stops',
+      true,
+      'the bar stays when the recording stops',
     );
     assert.deepEqual(errors, []);
     console.log(

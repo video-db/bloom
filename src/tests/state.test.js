@@ -219,15 +219,6 @@ async function mainHarness(prefOverrides = {}, savePreference = null) {
       return { x: 0, y: 0, width: 340, height: 480 };
     }
     moveTop() {}
-    setFocusable(value) {
-      this.focusable = value;
-    }
-    isFocusable() {
-      return this.focusable !== false;
-    }
-    blur() {
-      this.focused = false;
-    }
     getPosition() {
       return [0, 0];
     }

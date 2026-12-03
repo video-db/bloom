@@ -7,13 +7,15 @@ body.coach #root {
 body.coach {
   overflow: hidden;
 }
+/* The card sits at the foot of its window, which main places just above the recorder bar. */
 body.coach #root {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-end;
   gap: 6px;
+  box-sizing: border-box;
   height: 100vh;
-  padding: 0 8px;
+  padding: 0 8px 8px;
 }
 .coach-card {
   display: grid;

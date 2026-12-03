@@ -86,7 +86,7 @@ fs.mkdirSync(evidence, { recursive: true });
       };
     });
     assert.equal(fit.inside, true);
-    assert.equal(fit.width, 394);
+    assert.equal(fit.width, 366);
     assert.notEqual(fit.region, 'drag');
     // Dragged from the page, it moves and remembers where it was left.
     const at = () =>
@@ -160,6 +160,7 @@ fs.mkdirSync(evidence, { recursive: true });
     await app.evaluate(({ Menu }) => {
       Menu.prototype.popup = function () {
         global.__barMenu = this.items.map((item) => item.label || '—');
+        global.__barMenuItems = this.items;
       };
     });
     await bar.getByRole('button', { name: 'More', exact: true }).click();
@@ -172,11 +173,24 @@ fs.mkdirSync(evidence, { recursive: true });
       '—',
       'Quit Record.md',
     ]);
+    // AI Assist from the menu: its sparkle shows on the bar, lit, and a line says it is on.
+    await app.evaluate(() => global.__barMenuItems.find((i) => i.label === 'AI Assist mode').click());
+    await bar.getByRole('button', { name: 'AI Assist: On' }).waitFor();
+    await bar.locator('.rb-tip.said', { hasText: 'AI Assist is on' }).waitFor();
+    await shot(bar, '2b-assist-on');
+    await bar.getByRole('button', { name: 'AI Assist: On' }).click();
+    await bar.locator('.rb-tip.said', { hasText: 'AI Assist is off' }).waitFor();
+    assert.equal(await app.evaluate(() => global.__bloom.getEngine().getState().practice.on), false);
     // The sources sit together in their own section; the capsule round it is what is dragged.
     assert.equal(await bar.locator('.rb-well button:not(.gone)').count(), 3);
     await bar.getByRole('button', { name: 'Record', exact: true }).hover();
     await wait(700);
     await shot(bar, '2-start-hover');
+    // Each button names itself in a short tooltip after a moment.
+    await bar.getByRole('button', { name: 'Record', exact: true }).hover();
+    await bar.locator('.rb-tooltip.on').waitFor();
+    assert.match(await bar.locator('.rb-tooltip').textContent(), /^Record /);
+    await shot(bar, '2c-tooltip');
 
     // The chooser opens above the bar, the bar stays where it is, and the window grows.
     const pick = bar.locator('[data-chooser="display"]');
@@ -318,6 +332,33 @@ fs.mkdirSync(evidence, { recursive: true });
     await wait(1300);
     assert.match(await bar.locator('.rb-time').textContent(), /^\d+:\d\d$/);
     await shot(bar, '6-recording');
+    // Add a note (⋮ or ⇧⌘M): the moment is kept, a field opens above the bar and takes the
+    // keyboard, Enter saves it, and a line says so; the keyboard then goes back.
+    const recorderWindow = () =>
+      app.evaluate(({ BrowserWindow }) => {
+        const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes('surface=recorder'));
+        return { focusable: w.isFocusable() };
+      });
+    await app.evaluate(() => global.__bloom.noteOnBar());
+    const field = bar.locator('.rb-note input');
+    await field.waitFor();
+    assert.equal((await recorderWindow()).focusable, true, 'the bar takes the keyboard to write');
+    await field.fill('Pricing slide');
+    await shot(bar, '6b-note');
+    await field.press('Enter');
+    await bar.locator('.rb-note').waitFor({ state: 'detached' });
+    await bar.locator('.rb-tip.said', { hasText: /^Note at \d+:\d\d saved$/ }).waitFor();
+    assert.equal((await recorderWindow()).focusable, false, 'and gives it back');
+    assert.deepEqual(
+      (await app.evaluate(() => global.__bloom.getEngine().getState().marks)).map((m) => m.text),
+      ['Pricing slide'],
+    );
+    // Esc leaves a note unwritten, and keeps nothing.
+    await app.evaluate(() => global.__bloom.noteOnBar());
+    await field.waitFor();
+    await field.press('Escape');
+    await bar.locator('.rb-note').waitFor({ state: 'detached' });
+    assert.equal((await app.evaluate(() => global.__bloom.getEngine().getState().marks)).length, 1);
     // Pause and resume from the bar; opening the app again keeps the bar, not the panel.
     await bar.getByRole('button', { name: 'Pause', exact: true }).click();
     await bar.getByRole('button', { name: 'Resume', exact: true }).waitFor();

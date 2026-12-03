@@ -46,12 +46,12 @@ const marks = (s) =>
             </div>`,
         )
         .join('')
-    : `<span class="soft tray-small">None yet. Press ${keys.mark} or type a note.</span>`;
+    : `<span class="soft tray-small">None yet. Type a note, or press ${keys.mark}.</span>`;
 
-// Pause, Mark and Stop, under the marks or under the coach.
+// Pause, Note and Stop, under the notes or under the coach.
 const buttons = /* HTML */ `<div class="row3">
   <button class="btn quiet" data-command="pause">${icon('pause')} Pause</button
-  ><button class="btn quiet" data-command="mark">${icon('mark')} Mark</button
+  ><button class="btn quiet" data-command="mark">${icon('mark')} Note</button
   ><button class="btn pri" data-command="stop" aria-label="Stop recording">
     ${icon('stop')} Stop
   </button>
@@ -83,7 +83,7 @@ const recording = (s) =>
       // sources and marks.
       `${liveCoach(s)}${windowControls(s)}${buttons}`
     : /* HTML */ `${sources(s, { locked: true })}${windowControls(s)}
-    <span class="label">Your marks</span>
+    <span class="label">Your notes</span>
     <div class="tray-marks">${marks(s)}</div>
     <form data-form="mark">
       <input
@@ -91,8 +91,8 @@ const recording = (s) =>
         name="note"
         data-focus="note"
         maxlength="500"
-        placeholder="Type a note. ↵ marks this moment"
-        aria-label="Mark a moment"
+        placeholder="Type a note. ↵ keeps it at this moment"
+        aria-label="Note this moment"
       />
     </form>
     ${buttons}`);

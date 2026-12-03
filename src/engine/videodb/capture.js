@@ -382,12 +382,15 @@ function createCapture(
         muting = false;
       }
     },
-    mark({ text = '' }) {
-      if (ctx.get().phase !== 'recording') return;
-      const marks = [
-        ...ctx.get().marks,
-        { at: ctx.get().elapsed, text: text.trim() || 'Marked moment' },
-      ];
+    // A note on a moment of the recording. at: the moment it is about, when the note was
+    // written a little after it (the recorder bar asks for the words after keeping the time).
+    mark({ text = '', at }) {
+      if (!['recording', 'paused'].includes(ctx.get().phase)) return;
+      const { elapsed } = ctx.get();
+      const when = Number.isFinite(at) ? Math.max(0, Math.min(at, elapsed)) : elapsed;
+      const marks = [...ctx.get().marks, { at: when, text: text.trim() || 'Note' }].sort(
+        (a, b) => a.at - b.at,
+      );
       const record = ctx
         .get()
         .recordings.find((r) => r.sessionId === ctx.get().sessionId);

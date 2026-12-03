@@ -151,13 +151,21 @@ function registerIpc({
     // The tip card sends nothing that acts (reduced-motion is its to say).
     if (role === 'coach' && name !== 'reduced-motion') return;
     if (name === 'bar-drag' && role === 'bar') windows.dragBar(args);
+    if (name === 'bar-typing-done' && role === 'bar') windows.typingDone();
     if (name === 'bar-menu' && role === 'bar')
       Menu.buildFromTemplate(
         barMenu(engine.getState(), {
           canStart,
           act: {
-            mark: () => engine.command('mark'),
-            assist: (on) => engine.command('setPractice', { on }),
+            note: () => windows.noteOnBar() || engine.command('mark'),
+            assist(on) {
+              engine.command('setPractice', { on });
+              windows.sayOnBar(
+                on
+                  ? 'AI Assist is on: live tips while you record, feedback after'
+                  : 'AI Assist is off',
+              );
+            },
             open: () => windows.openMain('home'),
             settings: () => windows.openMain('settings'),
             quit: () => app.quit(),

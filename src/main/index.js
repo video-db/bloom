@@ -500,6 +500,8 @@ app.on('will-quit', (event) => {
 global.__bloom = {
   showPanel: () => windows.showPanel(),
   showBar: () => windows.showBar(),
+  noteOnBar: () => windows.noteOnBar(),
+  barBounds: () => windows.barBounds(),
   // Walkthroughs that skip setup mark it finished, as a returning person's is.
   finishSetup: () => prefs.set('onboardingComplete', true),
   barShowing: () => windows.barShowing(),

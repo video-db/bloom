@@ -16,13 +16,13 @@ test('before a recording: AI Assist mode, then the ways into the app', () => {
   assert.deepEqual(done.pop(), ['assist', true]);
 });
 
-test('while recording: Mark this moment first; AI Assist mode is for the next recording', () => {
+test('while recording: Add a note first; AI Assist mode is for the next recording', () => {
   const menu = barMenu({ phase: 'recording', practice: { on: true }, recordings: [] }, { canStart, act });
-  assert.deepEqual(labels(menu).slice(0, 2), ['Mark this moment', 'AI Assist mode']);
+  assert.deepEqual(labels(menu).slice(0, 2), ['Add a note…', 'AI Assist mode']);
   assert.equal(menu[1].checked, true);
   assert.equal(menu[1].enabled, false);
   menu[0].click();
-  assert.deepEqual(done.pop(), ['mark']);
+  assert.deepEqual(done.pop(), ['note']);
 });
 
 test('without AI Assist mode in the engine the menu is the ways into the app only', () => {

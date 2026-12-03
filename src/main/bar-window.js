@@ -31,7 +31,7 @@ function createBarWindow({
   const BAR_WINDOW = { width: 620, height: 880 };
   // The bar between recordings, centred in the window; it grows to the right while recording
   // (ui/bar/bar.css .rbar). Used to keep it on screen and to place what floats beside it.
-  const CAPSULE = { width: 394, height: 54 };
+  const CAPSULE = { width: 366, height: 54 };
   const GROWTH = 80; // the coach and Hide window, when both show
   // It floats at the foot of the display that will be recorded and stays through the
   // recording as its controls (ADR 0015).
@@ -237,6 +237,27 @@ function createBarWindow({
   }
   engine.onState(syncBar);
 
+  // Add a note: the moment is kept now and the bar's field takes the keyboard to write it.
+  // The bar is a non-activating panel, so taking the keyboard does not make Record.md the
+  // active app or switch desktops (checked on macOS 26.5). False when there is no bar to
+  // write on, so the caller can keep the moment without words.
+  function noteOnBar() {
+    const state = engine.getState();
+    if (!barShowing() || !['recording', 'paused'].includes(state.phase)) return false;
+    bar.setFocusable(true);
+    bar.webContents.focus();
+    bar.webContents.send('bloom:bar', { type: 'note', at: state.elapsed || 0 });
+    return true;
+  }
+  // The note is written or left: the keyboard goes back to the app being recorded.
+  function typingDone() {
+    if (alive(bar)) bar.setFocusable(false);
+  }
+  // A short line above the bar saying what just happened.
+  function sayOnBar(text) {
+    if (barShowing()) bar.webContents.send('bloom:bar', { type: 'say', text });
+  }
+
   // Settings changed whether the controls may be in the recording.
   function applyProtection() {
     if (alive(bar)) bar.setContentProtection(hiddenFromCapture());
@@ -257,6 +278,9 @@ function createBarWindow({
     barShowing,
     barPointer,
     dragBar,
+    noteOnBar,
+    typingDone,
+    sayOnBar,
     // Where the bar is, for what floats beside it (AI Assist mode's tips); null when hidden.
     barBounds: () => {
       if (!barShowing() || !centre) return null;

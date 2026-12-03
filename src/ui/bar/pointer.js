@@ -6,8 +6,10 @@
 //    region swallows the mouse events rule 1 depends on. The page only says a drag is under
 //    way; main moves the window by the system's own cursor position, since the page's
 //    screenX/screenY trail a window that has just moved and made the bar jump back a step.
-// 3. Hover is drawn from the pointer (.is-hover): :hover does not follow reliably while the
-//    window lets clicks through.
+// 3. Hover is drawn from the pointer (.is-hover), and so are the tooltips (tooltip.js): :hover
+//    and the system's tooltips do not follow reliably while the window lets clicks through.
+import { tooltipFor } from './tooltip.js';
+
 const SOLID = '.rbar, .rb-pop, .rb-notes, .rb-tip';
 
 // dragStart, dragEnd: called as a drag of the bar begins and ends.
@@ -17,6 +19,7 @@ export function bindBarPointer(root, { dragStart = () => {}, dragEnd = () => {} 
   let sentAt = 0;
   let hover = null;
   const hoverTo = (el) => {
+    tooltipFor(el);
     if (el === hover) return;
     hover?.classList.remove('is-hover');
     hover = el;
@@ -59,6 +62,7 @@ export function bindBarPointer(root, { dragStart = () => {}, dragEnd = () => {} 
     const dy = event.screenY - press.y;
     if (!press.moved && Math.hypot(dx, dy) < 4) return;
     if (!press.moved) {
+      tooltipFor(null); // no names while it moves
       dragStart();
       send('bar-drag', { start: true });
     }

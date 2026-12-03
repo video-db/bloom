@@ -195,13 +195,11 @@ function createCapture(ctx, { sources, access, initial, practice }) {
         run();
       }
     },
-    mark({ text } = {}) {
-      if (get().phase !== 'recording') return;
+    mark({ text, at } = {}) {
+      if (!['recording', 'paused'].includes(get().phase)) return;
+      const when = Number.isFinite(at) ? Math.max(0, Math.min(at, get().elapsed)) : get().elapsed;
       set({
-        marks: [
-          ...get().marks,
-          { at: get().elapsed, text: (text || '').trim() },
-        ],
+        marks: [...get().marks, { at: when, text: (text || '').trim() }].sort((a, b) => a.at - b.at),
       });
     },
     setPurpose({ text }) {

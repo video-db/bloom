@@ -21,7 +21,7 @@ import { feedback, checkMoments } from './feedback.js';
 export const TABS = [
   { id: 'summary', label: 'Summary', view: summary },
   { id: 'transcript', label: 'Transcript', view: transcript },
-  { id: 'marks', label: 'Marks', view: marks },
+  { id: 'marks', label: 'Notes', view: marks },
   { id: 'feedback', label: 'Feedback', view: feedback, when: (r) => !!r.practice },
 ];
 const tabsFor = (r) => TABS.filter((t) => !t.when || t.when(r));
@@ -120,20 +120,21 @@ const notices = (r) =>
       : ''
   }${progressBar(stage(r).progress)}`;
 
-// The person's marks, as their own tab. A function, so TABS above can name it.
+// The person's notes on moments of the recording, as their own tab. A function, so TABS above
+// can name it. (Called marks in the code and the data.)
 function marks(r) {
-  return /* HTML */ `<section class="reading" aria-label="Your marks">
+  return /* HTML */ `<section class="reading" aria-label="Your notes">
     ${
       r.marks
         .map(
           (m) =>
             /* HTML */ `<button class="mark-row" data-seek="${m.at}">
               <span class="ts">${clock(m.at)}</span
-              ><span>${esc(m.text || 'Marked moment')}</span>
+              ><span>${esc(m.text || 'Note')}</span>
             </button>`,
         )
         .join('') ||
-      `<p class="reading-empty">No marks. Press ${keys.mark} while recording to save a moment.</p>`
+      `<p class="reading-empty">No notes. While recording, press ${keys.mark} or choose ⋮ › Add a note.</p>`
     }
   </section>`;
 }

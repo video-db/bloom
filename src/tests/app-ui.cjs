@@ -315,11 +315,11 @@ fs.mkdirSync(evidence, { recursive: true });
       ),
       ['pause', 'resume'],
     );
-    await recorder.getByLabel('Mark a moment').fill('First point');
-    await recorder.getByLabel('Mark a moment').press('Enter');
+    await recorder.getByLabel('Note this moment').fill('First point');
+    await recorder.getByLabel('Note this moment').press('Enter');
     await recorder.locator('.tray-marks').getByText('First point').waitFor();
     assert.equal(
-      await recorder.getByLabel('Mark a moment').inputValue(),
+      await recorder.getByLabel('Note this moment').inputValue(),
       '',
       'the note became a mark',
     );
@@ -443,7 +443,7 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.deepEqual(await main.locator('.tab').allInnerTexts(), [
       'Summary',
       'Transcript',
-      'Marks',
+      'Notes',
     ]);
     // The video is the main thing: wider than the reading column beside it, with its own
     // playbar, a timeline of the summary's chapters and the marks, and what is playing.
@@ -468,7 +468,7 @@ fs.mkdirSync(evidence, { recursive: true });
     await main
       .locator('[data-player]')
       .evaluate((el) => (el.dataset.kept = 'yes'));
-    await main.getByRole('tab', { name: 'Marks' }).click();
+    await main.getByRole('tab', { name: 'Notes' }).click();
     assert.equal(
       await main.locator('.player video').getAttribute('data-kept'),
       'yes',

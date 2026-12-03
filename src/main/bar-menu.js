@@ -1,12 +1,12 @@
 // The recorder bar's ⋮ menu: what the menu-bar icon offers, for when that icon cannot be seen
-// (a MacBook's notch can hide it), kept short. Marking a moment is here rather than a button.
+// (a MacBook's notch can hide it), kept short. Adding a note is here rather than a button.
 // state: the app's state. canStart(state): a recording may start. act: what each item does.
 function barMenu(state, { canStart, act }) {
   const recording = ['recording', 'paused'].includes(state.phase);
   const assist = state.practice; // only with an engine that has AI Assist mode
   return [
     ...(recording
-      ? [{ label: 'Mark this moment', accelerator: 'Shift+CmdOrCtrl+M', click: act.mark }]
+      ? [{ label: 'Add a note…', accelerator: 'Shift+CmdOrCtrl+M', click: act.note }]
       : []),
     ...(assist
       ? [

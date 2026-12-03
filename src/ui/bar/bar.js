@@ -2,8 +2,8 @@
 // captures and start it, then as that recording's controls. Its layout is the same in every
 // state, so nothing changes place: Close, then a section whose first place is the screen
 // chooser before a recording and Pause during one, then the microphone and the camera in the
-// same places throughout; the coach and Hide window join after the camera while recording
-// when they apply (collapsed otherwise, so the bar grows smoothly); then ⋮, a short menu (Mark,
+// same places throughout; AI Assist (when on) and Hide window (while recording one) join after
+// the camera (collapsed otherwise, so the bar grows smoothly); then ⋮, a short menu (Add a note,
 // AI Assist mode, the app, Settings, Quit: main/bar-menu.js); then the one strong button:
 // Record, its count-in, Stop with the time. Every element is always in the markup, so app.js
 // can update it in place (shared/morph.js). System audio and AI Assist mode's switch stay in
@@ -21,13 +21,14 @@ const chosenWindow = (s) =>
   s.sources.window && s.windows.list.find((w) => w.id === s.sources.window);
 
 // A round button. on: lit (a source that is on); off: struck through; neither: a plain action.
-// shown: false keeps its place in the markup but collapses it to nothing.
-function button({ glyph, label, title = label, attrs = '', on, off, extra = '', shown = true, inner = '' }) {
+// shown: false keeps its place in the markup but collapses it to nothing. tip: the few words
+// its tooltip shows (pointer.js), the label if not given.
+function button({ glyph, label, tip = label, attrs = '', on, off, extra = '', shown = true, inner = '' }) {
   return /* HTML */ `<button
     class="rb ${on ? 'on' : ''} ${off ? 'off' : ''} ${extra} ${shown ? '' : 'gone'}"
     ${shown ? attrs : 'tabindex="-1" aria-hidden="true"'}
     aria-label="${esc(label)}"
-    title="${esc(title)}"
+    data-tip="${esc(tip)}"
   >
     ${inner}${icon(glyph)}<span class="source-slash"></span>
   </button>`;
@@ -57,7 +58,7 @@ function first(s, live) {
     class="rb on first"
     ${several ? `data-chooser="display" aria-expanded="${open}" aria-controls="source-chooser"` : 'disabled'}
     aria-label="Recording ${esc(name)}${several ? '. Choose what to record' : ''}"
-    title="${esc(name)}"
+    data-tip="${esc(win ? `Window: ${win.app}` : 'Screen')}"
   >
     ${icon(win ? 'window' : 'screen')}<span class="source-slash"></span>${several ? icon('down') : ''}
   </button>`;
@@ -86,7 +87,7 @@ function mic(s, live) {
   return button({
     glyph: 'microphone',
     label,
-    title: live ? label : `${micName() || 'Microphone'}: ${on ? 'On' : 'Off'}`,
+    tip: live ? (inRecording ? (muted ? 'Unmute' : 'Mute') : 'Microphone off') : micName() || 'Microphone',
     attrs,
     on,
     off: !on,
@@ -101,6 +102,7 @@ function camera(s) {
   return button({
     glyph: 'camera',
     label: `Camera: ${on ? 'On' : 'Off'}`,
+    tip: 'Camera',
     attrs: `data-chooser="camera" aria-expanded="${chooser.current() === 'camera'}" aria-pressed="${on}"`,
     on,
     off: !on,
@@ -127,32 +129,56 @@ function cameraPop(s) {
   </div>`;
 }
 
-// AI Assist mode's Coach button. With tips above the bar it shows the last tip again, mutes
-// tips while one is showing, and turns them back on; with tips in the panel it opens the panel.
-// A dot says a tip has arrived.
-function coach(s, live) {
-  const c = s.coach;
-  const shown = live && !!c && c.status !== 'hidden';
-  if (!shown) return button({ glyph: 'coach', label: 'Coach', shown: false });
+// AI Assist mode, shown whenever it is on, lit, so the bar says so. Before a recording a press
+// turns it off; during one it works the live tips: mutes them while one shows, turns them back
+// on, or opens the panel when tips are set to show there. It is never disabled: a press with
+// nothing to do says what AI Assist is doing (controller.js, data-assist).
+function assist(s, live) {
+  const on = !!s.practice?.on || (live && !!s.coach && s.coach.status !== 'hidden');
+  if (!on) return button({ glyph: 'coach', label: 'AI Assist', shown: false });
+  if (!live)
+    return button({
+      glyph: 'coach',
+      label: 'AI Assist: On',
+      tip: 'AI Assist on',
+      attrs: 'data-assist="off" aria-pressed="true"',
+      on: true,
+      extra: 'coach',
+    });
+  const c = s.coach || {};
   const inPanel = s.prefs?.practiceTips === 'panel';
-  const [action, label] = inPanel
-    ? ['data-ui="show-panel"', 'Open the coach']
+  const [attrs, label] = inPanel
+    ? ['data-ui="show-panel"', 'AI Assist: open the coach']
     : c.muted
-      ? ['data-command="muteCoach" data-flag="false"', 'Turn tips back on']
+      ? ['data-command="muteCoach" data-flag="false"', 'AI Assist: turn tips back on']
       : c.tip
-        ? ['data-command="muteCoach" data-flag="true"', 'Mute tips for this recording']
-        : ['data-command="showLastTip"', c.tips?.length ? 'Show the last tip' : 'No tips yet'];
-  const idle = !inPanel && !c.muted && !c.tip && !c.tips?.length;
-  const disabled = !inPanel && (idle || c.status !== 'live');
+        ? ['data-command="muteCoach" data-flag="true"', 'AI Assist: mute tips for this recording']
+        : c.tips?.length && c.status === 'live'
+          ? ['data-command="showLastTip"', 'AI Assist: show the last tip']
+          : ['data-assist="status"', 'AI Assist: listening'];
   return button({
     glyph: 'coach',
     label,
-    attrs: `${action} ${disabled ? 'disabled' : ''}`,
-    off: c.muted,
+    tip: 'AI Assist',
+    attrs,
+    on: !c.muted,
+    off: !!c.muted,
     extra: `coach ${c.fresh ? 'fresh' : ''}`,
     inner: c.fresh ? '<span class="rb-fresh"></span>' : '',
   });
 }
+
+// The note being written for a moment, above the bar: its time and the words.
+const noteField = (at) => /* HTML */ `<form class="rb-note" data-form="bar-note">
+  <span class="rb-note-at">${clock(at)}</span
+  ><input
+    name="note"
+    maxlength="500"
+    placeholder="Add a note (optional). Enter saves"
+    aria-label="Note at ${clock(at)}"
+    autocomplete="off"
+  /><button class="rb-note-save" aria-label="Save the note">${icon('check')}</button>
+</form>`;
 
 // What to record, chosen by picture: the screens as cards, or the open windows as rows,
 // behind a Screen / Window switch whose highlight glides (shared/motion.js).
@@ -251,7 +277,7 @@ function go(s, { live, starting, stopping, ready }) {
       class="rb-go stop ${s.phase === 'paused' ? 'paused' : ''}"
       data-command="stop"
       aria-label="Stop recording"
-      title="Stop recording (${keys.record})"
+      data-tip="Stop ${keys.record}"
     >
       <span class="rb-square" aria-hidden="true"></span><span class="rb-time" data-clock
         >${clock(s.elapsed || 0)}</span
@@ -266,7 +292,7 @@ function go(s, { live, starting, stopping, ready }) {
     class="rb-go ${n ? 'counting' : ''}"
     data-bar="start"
     aria-label="${n ? `Starting in ${n}. Press to cancel` : 'Record'}"
-    title="${n ? 'Press to cancel' : `Start recording (${keys.record})`}"
+    data-tip="${n ? 'Cancel' : `Record ${keys.record}`}"
     ${ready || n ? '' : 'disabled'}
   >
     ${
@@ -277,8 +303,9 @@ function go(s, { live, starting, stopping, ready }) {
   </button>`;
 }
 
-// below: what shows beside the bar goes under it, when there is no room above.
-export function recorderBar(s, { below = false } = {}) {
+// below: what shows beside the bar goes under it, when there is no room above. said: a short
+// line saying what just happened. note: the moment a note is being written for, if one is.
+export function recorderBar(s, { below = false, said = '', note = null } = {}) {
   const live = ['recording', 'paused'].includes(s.phase);
   const starting = s.phase === 'starting' || counting() === STARTING;
   const ready = canStart(s);
@@ -290,9 +317,14 @@ export function recorderBar(s, { below = false } = {}) {
   const pop =
     popped === 'camera' ? cameraPop(s) : popped === 'display' && !live ? chooserPop(s) : '';
   const notes = problems(s);
-  // Only something that stops a start is said beside the bar.
-  const tip = blocked ? `<p class="rb-tip warn" role="status">${esc(blocked)}</p>` : '';
-  const beside = `${notes ? `<div class="rb-notes">${notes}</div>` : ''}${pop}${tip}`;
+  // Beside the bar: a note being written, what just happened, or what stops a start.
+  const tip = blocked
+    ? `<p class="rb-tip warn" role="status">${esc(blocked)}</p>`
+    : said
+      ? `<p class="rb-tip said" role="status" data-enter="${esc(said)}" data-enter-kind="rb-said">${esc(said)}</p>`
+      : '';
+  const writing = live && note !== null ? noteField(note) : '';
+  const beside = `${notes ? `<div class="rb-notes">${notes}</div>` : ''}${pop}${writing}${tip}`;
   const bar = /* HTML */ `<div
     class="rbar"
     role="group"
@@ -301,13 +333,13 @@ export function recorderBar(s, { below = false } = {}) {
     ${button({
       glyph: 'close',
       label: live ? 'Hide the controls' : 'Close',
-      title: live ? 'Hide the controls; the recording goes on' : 'Close',
+      tip: live ? 'Hide' : 'Close',
       attrs: `data-bar="close" ${starting ? 'disabled' : ''}`,
     })}<span class="rb-well" role="group" aria-label="${live ? 'Recording controls' : 'What to record'}" ${starting ? 'inert' : ''}
-      >${first(s, live)}${mic(s, live)}${camera(s)}${coach(s, live)}${button({
+      >${first(s, live)}${mic(s, live)}${camera(s)}${assist(s, live)}${button({
         glyph: 'window',
         label: s.windowHidden ? 'Show window' : 'Hide window',
-        title: s.windowHidden ? 'Show the window in the recording' : 'Hide the window from the recording',
+        tip: s.windowHidden ? 'Show window' : 'Hide window',
         attrs: `data-command="setWindowHidden" data-flag="${!s.windowHidden}"`,
         off: !!s.windowHidden,
         shown: live && !!s.sources.window,
@@ -315,7 +347,7 @@ export function recorderBar(s, { below = false } = {}) {
     >${button({
       glyph: 'more',
       label: 'More',
-      title: live ? 'Mark this moment, Settings and more' : 'AI Assist mode, Settings and more',
+      tip: 'More',
       attrs: 'data-bar="menu" aria-haspopup="menu"',
     })}${go(s, { live, starting, stopping, ready: ready && !blocked })}
   </div>`;

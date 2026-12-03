@@ -2,8 +2,8 @@
 // arriving and leaving, the count-in, the microphone level's life and the chooser's pictures.
 // app.js creates one for the bar's window and passes it what main says and each new state.
 // Its click listener runs before the shared one in actions.js and stops there for the chooser,
-// so that is handled once, here. The bar's window never takes focus (main/bar-window.js), so
-// there are no keys to handle: everything is done with the pointer.
+// so that is handled once, here. The bar's window takes the keyboard only while a note is
+// being written (main/bar-window.js); everything else is done with the pointer.
 import { chooser } from '../panel/sources.js';
 import { foldChooser } from './bar.js';
 import { listen, stop as stopListening } from './level.js';
@@ -12,6 +12,8 @@ import { chime, CHIME_MS } from './chime.js';
 import { bindBarPointer } from './pointer.js';
 import { loadPreviews } from './previews.js';
 import { loadCameras } from './cameras.js';
+import { clock } from '../shared/dom.js';
+import { tooltipFor } from './tooltip.js';
 
 // Phases in which the microphone is the recorder's and the bar shows the recording's controls.
 const BUSY = ['starting', 'recording', 'paused', 'stopping'];
@@ -28,6 +30,31 @@ export function createBarController(root, { state, render }) {
   let windowsShown = ''; // the open windows the chooser's pictures were asked for
   const redraw = () => render(true);
   let dragging = false; // while dragged, what shows beside the bar does not change sides
+  // A short line above the bar saying what just happened; it goes by itself.
+  let said = '';
+  let saidTimer = 0;
+  function say(text, ms = 3200) {
+    said = text;
+    clearTimeout(saidTimer);
+    saidTimer = setTimeout(() => {
+      said = '';
+      redraw();
+    }, ms);
+    redraw();
+  }
+  // The moment a note is being written for (seconds into the recording), or null.
+  let note = null;
+  function endNote(save) {
+    if (note === null) return;
+    const text = root.querySelector('.rb-note input')?.value.trim() || '';
+    if (save) {
+      window.bloom.command('mark', { text, at: note });
+      say(text ? `Note at ${clock(note)} saved` : `Moment at ${clock(note)} kept`);
+    }
+    note = null;
+    window.bloom.ui('bar-typing-done'); // the keyboard goes back
+    redraw();
+  }
   const busy = () => BUSY.includes(state()?.phase);
 
   // The level is heard only while the bar is up between recordings with the microphone on
@@ -109,8 +136,23 @@ export function createBarController(root, { state, render }) {
     (event) => {
       const target = event.target.closest('button');
       if (!target || target.disabled) return;
+      tooltipFor(null); // a press needs no name
       const { bar, chooser: opens, pick, id, camera, cameraOff } = target.dataset;
       if (bar === 'close') close();
+      // Stop with a note open: the note is saved first (commands arrive in order).
+      if (target.dataset.command === 'stop') endNote(true);
+      // AI Assist's sparkle: off before a recording; during one, what it is doing.
+      const { assist } = target.dataset;
+      if (assist === 'off') {
+        window.bloom.command('setPractice', { on: false });
+        say('AI Assist is off');
+      }
+      if (assist === 'status')
+        say('AI Assist is listening: tips appear here as you speak', 4200);
+      if (target.closest('.rb-note-save')) {
+        event.preventDefault();
+        endNote(true);
+      }
       if (bar === 'menu') {
         closeChooser();
         window.bloom.ui('bar-menu');
@@ -134,12 +176,37 @@ export function createBarController(root, { state, render }) {
     true,
   );
 
+  // Writing a note: Enter saves (the form), Esc leaves it, and a click away keeps what was
+  // typed.
+  root.addEventListener('submit', (event) => {
+    if (event.target.dataset.form !== 'bar-note') return;
+    event.preventDefault();
+    event.stopPropagation();
+    endNote(true);
+  }, true);
+  root.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && note !== null) endNote(false);
+  });
+  root.addEventListener('focusout', (event) => {
+    if (!event.target.closest?.('.rb-note') || note === null) return;
+    // Focus moving within the field's own row is not leaving it.
+    if (event.relatedTarget?.closest?.('.rb-note')) return;
+    endNote(!!event.target.value?.trim());
+  });
+
   return {
-    // Whether what shows beside the bar goes under it.
-    below: () => barY < ROOM,
+    // How the bar is drawn now: which side things open on, what was just said, the note.
+    options: () => ({ below: barY < ROOM, said, note }),
     // What main says about the window: 'shown' each time it appears, 'hidden' when it goes,
     // and 'at' with where the capsule sits in it.
-    message({ type, x, y }) {
+    message({ type, x, y, text, at }) {
+      if (type === 'say' && typeof text === 'string') say(text);
+      // Add a note: the moment is kept from now; the field opens and takes the keyboard.
+      if (type === 'note' && Number.isFinite(at)) {
+        note = at;
+        redraw();
+        root.querySelector('.rb-note input')?.focus();
+      }
       if (type === 'at') {
         barY = y;
         root.style.setProperty('--bar-x', `${x}px`);
@@ -159,6 +226,8 @@ export function createBarController(root, { state, render }) {
       }
       // Hidden, the page is left at rest, so nothing stale shows when it next appears.
       if (type === 'hidden') {
+        note = null;
+        said = '';
         shown = false;
         endCount();
         chooser.close();
@@ -172,6 +241,8 @@ export function createBarController(root, { state, render }) {
     // Called with each new state, before it is drawn.
     stateChanged() {
       const s = state();
+      // The recording ended while a note was open: the moment and its words are kept.
+      if (note !== null && !['recording', 'paused'].includes(s.phase)) endNote(true);
       if (busy()) {
         // The recording began: the button is Stop now, and the screen chooser has gone.
         endCount();

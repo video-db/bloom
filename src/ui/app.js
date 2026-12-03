@@ -124,7 +124,7 @@ function render(force = false) {
     );
     releasePlayer();
     // The floating bars are updated in place, so a change does not replay their entrance.
-    if (surface === 'recorder') morph(root, recorderBar(state, { below: bar.below() }));
+    if (surface === 'recorder') morph(root, recorderBar(state, bar.options()));
     else root.innerHTML =
       surface === 'panel'
         ? panel(state)

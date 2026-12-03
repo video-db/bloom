@@ -48,7 +48,7 @@ export function timeline(r, { cuts = [], trim = null } = {}) {
       ${(r.marks || [])
         .filter((m) => m.at <= total)
         .map((m) => {
-          const label = `${clock(m.at)} · ${m.text || 'Marked moment'}`;
+          const label = `${clock(m.at)} · ${m.text || 'Note'}`;
           return `<button class="tl-mark" style="left:${(m.at / total) * 100}%" data-at="${m.at}" title="${esc(label)}" aria-label="Mark at ${esc(label)}"></button>`;
         })
         .join('')}

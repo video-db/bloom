@@ -127,7 +127,7 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     await panel.getByRole('button', { name: /Start recording/ }).click();
     await until((s) => s.phase === 'recording' && s.coach, 'a practice recording');
     const control = await windowFor('recorder');
-    await control.getByRole('button', { name: 'No tips yet' }).waitFor();
+    await control.getByRole('button', { name: 'AI Assist: listening' }).waitFor();
     await advance(3);
     await until((s) => s.coach.status === 'live', 'the coach to listen');
     await hidePanel();
@@ -137,16 +137,25 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     await card.getByText('Slow down a little').waitFor();
     assert.equal(await visible('coach'), true);
     await card.getByText('Only you see this · not in the video').waitFor();
-    await control.getByRole('button', { name: 'Mute tips for this recording' }).waitFor();
+    await control.getByRole('button', { name: 'AI Assist: mute tips for this recording' }).waitFor();
     await pause(1200);
     await shot(card, '2-tip-card', { omitBackground: true });
+    // The card sits just above the bar, not halfway up its own window.
+    const gap = await app.evaluate(({ BrowserWindow }) => {
+      const find = (n) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes(`surface=${n}`));
+      return { coach: find('coach').getBounds(), bar: global.__bloom.barBounds() };
+    });
+    // The foot of what the card window shows: the tip and the readings under it.
+    const cardBottom = await card.evaluate(() => document.querySelector('#root').lastElementChild.getBoundingClientRect().bottom);
+    const between = gap.bar.y - (gap.coach.y + cardBottom);
+    assert.ok(between >= 0 && between <= 16, `the card is ${between}px above the bar`);
     await shot(control, '2-control', { omitBackground: true });
     // Mute hides the card; turning tips back on and Show the last tip bring it back.
-    await control.getByRole('button', { name: 'Mute tips for this recording' }).click();
+    await control.getByRole('button', { name: 'AI Assist: mute tips for this recording' }).click();
     await until((s) => s.coach.muted && !s.coach.tip, 'muted tips');
     assert.equal(await visible('coach'), false);
-    await control.getByRole('button', { name: 'Turn tips back on' }).click();
-    await control.getByRole('button', { name: 'Show the last tip' }).click();
+    await control.getByRole('button', { name: 'AI Assist: turn tips back on' }).click();
+    await control.getByRole('button', { name: 'AI Assist: show the last tip' }).click();
     await until((s) => s.coach.tip && !s.coach.fresh, 'the last tip again');
     await card.getByText('Slow down a little').waitFor();
     assert.equal(await visible('coach'), true);
@@ -163,7 +172,7 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     await until((s) => s.coach.tip && s.coach.tips.length === 2, 'the second tip');
     await control.locator('.rb.coach.fresh').waitFor();
     assert.equal(await visible('coach'), false);
-    await control.getByRole('button', { name: 'Open the coach' }).waitFor();
+    await control.getByRole('button', { name: 'AI Assist: open the coach' }).waitFor();
     await pause(1200);
     await shot(control, '3-control-dot', { omitBackground: true });
     await showPanel();
@@ -191,7 +200,7 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     assert.deepEqual(await main.locator('.tab').allInnerTexts(), [
       'Summary',
       'Transcript',
-      'Marks',
+      'Notes',
       'Feedback',
     ]);
     await main.locator('.tl-checks .tl-check').first().waitFor();

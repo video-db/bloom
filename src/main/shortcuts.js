@@ -44,9 +44,11 @@ function createShortcuts({ engine, windows, notifications, prefs }) {
         console.warn(
           '[record] the record shortcut could not be registered (another app has it, or the desktop gives none, as GNOME on Wayland)',
         );
-      globalShortcut.register('CommandOrControl+Shift+M', () =>
-        engine.command('mark'),
-      );
+      // A note on this moment: written on the recorder bar when it is up, kept without words
+      // otherwise.
+      globalShortcut.register('CommandOrControl+Shift+M', () => {
+        if (!windows.noteOnBar?.()) engine.command('mark');
+      });
     },
     unregister() {
       globalShortcut.unregisterAll();

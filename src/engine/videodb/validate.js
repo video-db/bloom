@@ -87,7 +87,9 @@ const commandArgs = {
   showLastTip: none,
   seenCoach: none,
   recordAnotherTake: (a) => id(a.id),
-  mark: (a) => a.text === undefined || text(a.text, 500),
+  mark: (a) =>
+    (a.text === undefined || text(a.text, 500)) &&
+    (a.at === undefined || (Number.isFinite(a.at) && a.at >= 0)),
   openRecording: (a) => id(a.id),
   openCollection: (a) => id(a.id),
   closeCollection: none,

@@ -74,6 +74,23 @@ if [ "$RELAUNCH" = "1" ]; then nohup "$APP" >/dev/null 2>&1 & fi
 exit 0
 `;
 
+// Windows: runs the installer and waits for it; a failure is written down, so a version that keeps
+// failing is left for a newer one, and Record.md, which quit for the update, is opened again.
+const WIN_INSTALL_SCRIPT = `param([string]$Installer, [string]$Relaunch, [string]$Result, [string]$App)
+$arguments = @('--updated', '/S')
+if ($Relaunch -eq '1') { $arguments += '--force-run' }
+$code = 'start'
+try {
+  $p = Start-Process -FilePath $Installer -ArgumentList $arguments -PassThru -WindowStyle Hidden
+  $null = $p.Handle
+  $p.WaitForExit()
+  $code = $p.ExitCode
+} catch {}
+if ($code -eq 0) { Set-Content -LiteralPath $Result -Value 'installed' -Encoding ascii; exit 0 }
+Set-Content -LiteralPath $Result -Value "failed-$code" -Encoding ascii
+if ($Relaunch -eq '1' -and (Test-Path -LiteralPath $App)) { Start-Process -FilePath $App }
+`;
+
 // "2.3.10" is newer than "2.3.9".
 function newer(candidate, current) {
   const parts = (v) =>
@@ -189,8 +206,9 @@ function createUpdater({
       : platform === 'win32'
         ? WIN_FEED_URL
         : FEED_URL),
-  execPath = process.execPath, // Linux: what opens Record.md again after an update
+  execPath = process.execPath, // what opens Record.md again after an update (Linux; Windows on a failure)
   pkexecPath = '/usr/bin/pkexec',
+  powershellPath = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
   rootUid = 0,
   // Windows' own tar.exe reads zips; Ubuntu has no unzip by default, so Python reads it there.
   tarPath = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'),
@@ -503,10 +521,31 @@ function createUpdater({
     try {
       const app = await unpack(ready.dir, ready.payload, ready.file);
       if (WIN) {
-        // The installer waits for Record.md to close and runs silently; --force-run opens Record.md after.
+        // The installer waits for Record.md to close and runs silently; --force-run opens Record.md
+        // after. The script around it waits for its exit code and reopens the old one on a failure.
+        const script = path.join(ready.dir, 'install.ps1');
+        fs.writeFileSync(script, WIN_INSTALL_SCRIPT);
+        fs.rmSync(path.join(ready.dir, 'result'), { force: true });
         const child = spawn(
-          app,
-          ['--updated', '/S', ...(relaunch ? ['--force-run'] : [])],
+          powershellPath,
+          [
+            '-NoProfile',
+            '-NonInteractive',
+            '-ExecutionPolicy',
+            'Bypass',
+            '-WindowStyle',
+            'Hidden',
+            '-File',
+            script,
+            '-Installer',
+            app,
+            '-Relaunch',
+            relaunch ? '1' : '0',
+            '-Result',
+            path.join(ready.dir, 'result'),
+            '-App',
+            execPath,
+          ],
           { detached: true, stdio: 'ignore', windowsHide: true },
         );
         child.on('error', (error) => log(`installer: ${error.message}`));

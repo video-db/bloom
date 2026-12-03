@@ -282,7 +282,7 @@ for (const folder of [evidence, cameraEvidence])
     await cam.locator('.cam[data-shape="tall"]:not(.mirror)').waitFor();
     await settles(camSize, [210, 280]);
     await settles(camAt, [left, foot - 280]);
-    await panel.getByRole('button', { name: /Start recording/ }).click();
+    await panel.getByRole('button', { name: 'Record', exact: true }).click();
     await panel.locator('.ph .timer').waitFor();
     // The camera can be turned off in the middle of a recording.
     await panel.getByRole('button', { name: 'Camera: On' }).click();

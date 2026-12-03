@@ -62,7 +62,7 @@ function ready(s) {
       data-command="start"
       ${s.account.status !== 'signed-in' || blocked ? 'disabled' : ''}
     >
-      <span class="brandname">${logo}<span>Start recording</span></span>
+      <span class="brandname">${logo}<span>Record</span></span>
     </button>`;
 }
 
@@ -103,7 +103,7 @@ export function panel(s) {
             : 'Finish setup to start recording.'
       }
     </p>
-    <button class="btn capture-start" disabled>Start recording</button>
+    <button class="btn capture-start" disabled>Record</button>
     ${
       unreachable
         ? '<button class="btn" data-command="checkConnection">Try again</button>'

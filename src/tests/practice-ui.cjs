@@ -124,7 +124,7 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
     console.log('1 before recording');
     // 2. On the recording bar: the Coach button, then a tip card with its readings.
-    await panel.getByRole('button', { name: /Start recording/ }).click();
+    await panel.getByRole('button', { name: 'Record', exact: true }).click();
     await until((s) => s.phase === 'recording' && s.coach, 'a practice recording');
     const control = await windowFor('recorder');
     await control.getByRole('button', { name: 'AI Assist: listening' }).waitFor();

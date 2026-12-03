@@ -71,7 +71,7 @@ fs.mkdirSync(evidence, { recursive: true });
     );
     assert.equal(
       await signedOutPanel
-        .getByRole('button', { name: 'Start recording', exact: true })
+        .getByRole('button', { name: 'Record', exact: true })
         .isDisabled(),
       true,
     );
@@ -265,7 +265,7 @@ fs.mkdirSync(evidence, { recursive: true });
       const fake = global.__bloom.getFixture().recorder;
       fake.openWindows = fake.openWindows.filter((w) => w.id !== 'window:c');
     });
-    await recorder.getByRole('button', { name: /Start recording/ }).click();
+    await recorder.getByRole('button', { name: 'Record', exact: true }).click();
     await recorder
       .getByText('That window has closed. Choose what to record.')
       .waitFor();
@@ -345,7 +345,7 @@ fs.mkdirSync(evidence, { recursive: true });
     await recorder.locator('.tray-card', { hasText: 'Processing' }).waitFor();
     assert.equal(
       await recorder
-        .getByRole('button', { name: /Start recording/ })
+        .getByRole('button', { name: 'Record', exact: true })
         .isEnabled(),
       true,
     );
@@ -393,7 +393,7 @@ fs.mkdirSync(evidence, { recursive: true });
     );
     assert.equal(
       await recorder
-        .getByRole('button', { name: /Start recording/ })
+        .getByRole('button', { name: 'Record', exact: true })
         .isEnabled(),
       true,
     );
@@ -417,7 +417,7 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.equal(await app.evaluate(() => global.__bloom.hasTray()), true);
     assert.equal(await recorder.getByText('Ready to play').count(), 1);
     assert.equal(
-      await recorder.getByRole('button', { name: /Start recording/ }).count(),
+      await recorder.getByRole('button', { name: 'Record', exact: true }).count(),
       1,
       'the next recording is one click away',
     );

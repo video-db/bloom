@@ -45,7 +45,7 @@ Record.md then updates itself. **Coming from Bloom?** Record.md is Bloom's new n
 1. Download and install Record.md (above).
 2. Click **Sign in with VideoDB** and sign in or sign up with Google, GitHub or email. A new VideoDB account comes with free credits.
 3. Allow screen recording and the microphone. On a Mac, turn Record.md on in System Settings, then reopen it.
-4. Press **Start recording**, or ⇧⌘R on a Mac (Ctrl+Shift+R on Windows and Linux). Stop the same way, then copy the link.
+4. Press **Record**, or ⇧⌘R on a Mac (Ctrl+Shift+R on Windows and Linux). Stop the same way, then copy the link.
 
 <!-- videodb-agents:start -->
 ## Find your recordings in Claude and ChatGPT

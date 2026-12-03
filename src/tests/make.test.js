@@ -1067,6 +1067,43 @@ test('the agent turns a request into a plan held to what the editor can do', asy
   assert.equal(f.calls.filter(([n]) => n === 'generateText').length, asked);
 });
 
+test('the agent working on one recording is not stopped by asking or closing on another', async (t) => {
+  const { createRecordingCache } = require('../engine/videodb/cache');
+  const { deferred } = require('./helpers/fixture');
+  const cache = createRecordingCache();
+  const ready = (id) => ({ id, videoId: `video-${id}`, title: id, marks: [], status: 'ready', duration: 10 });
+  cache.save('a'.repeat(64), [ready('a'), ready('b')]);
+  const video = (id) => ({ id: `video-${id}`, title: id, duration: 10, streamUrl: 'https://stream.example/v.m3u8' });
+  const f = createFixture({ cache, records: [video('a'), video('b')] });
+  t.after(() => f.engine.dispose());
+  await f.command('signIn', { key: 'synthetic-key' });
+  const answer = f.service.generateText;
+  const held = deferred();
+  f.service.generateText = async (...args) => {
+    await held.promise;
+    return answer(...args);
+  };
+  f.engine.command('askAgent', { id: 'a', request: 'Tighten it', current: {} });
+  for (let i = 0; i < 5; i++) await flush();
+  f.engine.command('closeAgent', { id: 'b' });
+  held.resolve();
+  await f.engine.whenIdle();
+  const agent = (id) => f.engine.getState().recordings.find((r) => r.id === id).agent;
+  assert.equal(agent('a').status, 'ready');
+  // Closing it on its own recording still drops a late answer.
+  const again = deferred();
+  f.service.generateText = async (...args) => {
+    await again.promise;
+    return answer(...args);
+  };
+  f.engine.command('askAgent', { id: 'a', request: 'Again', current: {} });
+  for (let i = 0; i < 5; i++) await flush();
+  f.engine.command('closeAgent', { id: 'a' });
+  again.resolve();
+  await f.engine.whenIdle();
+  assert.equal(agent('a'), null);
+});
+
 test('a zoom shorter than its two ramps still has keyframes that move on in time', () => {
   const { pieces, zoomKeyframes, picture } = require('../engine/videodb/focus');
   const zoom = { from: 66.8, to: 67.7, amount: 2, speed: 'smooth', x: 0.5, y: 0.4 };

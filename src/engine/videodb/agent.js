@@ -245,7 +245,9 @@ function createAgent(
   service,
   { now = () => Date.now(), poll = SCREEN_POLL } = {},
 ) {
-  let asked = 0; // a request's number; a later request or Stop makes an earlier answer stale
+  // Each recording's latest request; a later request or Stop on that recording makes an earlier
+  // answer stale, while other recordings' requests carry on.
+  const asked = new Map();
   const reading = new Set();
 
   return {
@@ -296,13 +298,14 @@ function createAgent(
           onTake && record.take?.status === 'ready' ? record.take : null;
         const videoId = take ? take.videoId : record.videoId;
         const duration = (take ? take.duration : record.duration) || 0;
-        const mine = ++asked;
+        const mine = (asked.get(id) || 0) + 1;
+        asked.set(id, mine);
         const scope = ctx.scope();
         const started = now();
         ctx.update(id, {
           agent: { status: 'working', request, step: 'words' },
         });
-        const stale = () => mine !== asked || scope !== ctx.scope();
+        const stale = () => asked.get(id) !== mine || scope !== ctx.scope();
         try {
           const found = await service.transcript(videoId);
           if (stale()) return;
@@ -362,7 +365,7 @@ function createAgent(
       },
       // Stop working out a plan, or put one away (applied or discarded).
       closeAgent({ id }) {
-        asked += 1;
+        asked.set(id, (asked.get(id) || 0) + 1);
         if (ctx.find(id)?.agent) ctx.update(id, { agent: null });
       },
     },

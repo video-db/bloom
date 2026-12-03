@@ -20,7 +20,7 @@ function screenCards(s) {
         aria-pressed="${on}"
       >
         <span class="rbp-shot"
-          >${pic?.image ? `<img src="${pic.image}" alt="" />` : icon('screen')}${on ? tick : ''}</span
+          >${pic?.image ? `<img src="${esc(pic.image)}" alt="" />` : icon('screen')}${on ? tick : ''}</span
         ><span class="rbp-meta"
           ><b>${esc(d.name)}</b>${pic?.size ? `<small>${esc(pic.size)}</small>` : ''}</span
         >
@@ -44,7 +44,7 @@ function windowRows(s) {
         title="${esc(w.title)}"
       >
         <span class="rbp-thumb"
-          >${pics[w.id] ? `<img src="${pics[w.id]}" alt="" />` : icon('window')}</span
+          >${pics[w.id] ? `<img src="${esc(pics[w.id])}" alt="" />` : icon('window')}</span
         ><span class="rbp-meta"><b>${esc(w.app)}</b><small>${esc(w.title)}</small></span
         >${on ? tick : ''}
       </button>`;

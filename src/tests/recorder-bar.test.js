@@ -355,3 +355,30 @@ test('a chooser opened while the last one folds away is not closed by that fold'
   }
 });
 
+test("the chooser's pictures are escaped like every other value put in its markup", async () => {
+  const { loadPreviews } = await import('../ui/shared/source-previews.js');
+  const { sourceChooser } = await import('../ui/shared/source-chooser.js');
+  const bad = 'x" onerror="alert(1)';
+  globalThis.window = {
+    bloom: {
+      sourcePreviews: async () => ({
+        screens: { 'display:1': { image: bad, size: '' } },
+        windows: { 'w:1': bad },
+      }),
+    },
+  };
+  try {
+    await new Promise((resolve) => loadPreviews(resolve));
+    const s = state({
+      windows: { supported: true, list: [{ id: 'w:1', app: 'App', title: 'T' }] },
+    });
+    for (const tab of ['displays', 'windows']) {
+      const html = sourceChooser(s, tab);
+      assert.match(html, /<img src="x&quot; onerror=&quot;alert\(1\)"/, tab);
+      assert.doesNotMatch(html, /onerror="/, tab);
+    }
+  } finally {
+    delete globalThis.window;
+  }
+});
+

@@ -30,6 +30,7 @@ function createAppState({
         camera: p.defaultCamera,
       },
       autoTranscribe: p.autoTranscribe,
+      quality: p.recordingQuality,
       lastDisplay: p.lastDisplay,
       ...(typeof p.practiceGoal === 'string' ? { practiceGoal: p.practiceGoal } : {}),
     });

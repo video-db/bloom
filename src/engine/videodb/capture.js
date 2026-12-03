@@ -4,7 +4,14 @@ const { ServiceError, safeError } = require('./errors');
 
 function createCapture(
   ctx,
-  { service, recorder, jobs, practice = null, now = () => performance.now() },
+  {
+    service,
+    recorder,
+    jobs,
+    practice = null,
+    now = () => performance.now(),
+    quality = () => '720p', // the height to record at, read at each start
+  },
 ) {
   let clock = null;
   let startedAt = 0;
@@ -156,6 +163,7 @@ function createCapture(
           sessionId,
           channels,
           title,
+          resolution: quality(),
           ...(live ? { live } : {}),
         });
         started = true;

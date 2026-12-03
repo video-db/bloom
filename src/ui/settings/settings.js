@@ -56,6 +56,14 @@ const recording = (s) =>
         toggle(s, 'defaultSystemAudio', 'Include system audio by default'),
       )}
       ${row(
+        'Recording quality',
+        '720p is lighter and is ready sooner. 1080p keeps small text sharper. Used from your next recording.',
+        choice(s, 'recordingQuality', 'Recording quality', [
+          ['720p', '720p'],
+          ['1080p', '1080p'],
+        ]),
+      )}
+      ${row(
         'Transcribe new recordings',
         'Once a recording has been processed, so it can be read, summarised and searched. Uses VideoDB credits.',
         toggle(s, 'autoTranscribe', 'Transcribe new recordings'),

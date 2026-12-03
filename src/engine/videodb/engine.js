@@ -38,6 +38,7 @@ function createVideoDBEngine({
   let disposed = false;
   let defaults = { mic: true, systemAudio: false };
   let autoTranscribe = true; // transcribe a new recording once it has been processed
+  let quality = '720p'; // the height the next recording is made at, from Settings
   const sourceOverrides = new Set();
   let lastDisplay = null; // { id, name } of the display chosen last time, from preferences
   const ctx = {
@@ -163,7 +164,14 @@ function createVideoDBEngine({
     ...(busyRetryMs ? { busyRetryMs } : {}),
   });
   const practice = createPractice(ctx, { service, recorder, ...practiceOptions });
-  const capture = createCapture(ctx, { service, recorder, jobs, practice, now });
+  const capture = createCapture(ctx, {
+    service,
+    recorder,
+    jobs,
+    practice,
+    now,
+    quality: () => quality,
+  });
   // Sources and the purpose are for the next recording: they can change whenever one may
   // start, which the last recording still being processed never prevents (ADR 0004).
   const between = () => canStart(state);
@@ -233,9 +241,10 @@ function createVideoDBEngine({
         },
       });
     },
-    configure({ sources, autoTranscribe: auto, lastDisplay: last, practiceGoal }) {
+    configure({ sources, autoTranscribe: auto, quality: height, lastDisplay: last, practiceGoal }) {
       practice.configure({ practiceGoal });
       if (auto !== undefined) autoTranscribe = auto;
+      if (height) quality = height; // read when a recording starts, never during one
       // Used when displays are next found; a choice made this session is left alone.
       if (last) lastDisplay = { id: last.id, name: last.name };
       defaults = { ...defaults, ...sources };

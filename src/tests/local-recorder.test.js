@@ -17,7 +17,7 @@ class CaptureCommandError extends Error {
   }
 }
 
-function fixture({ managed = true, jobs = [] } = {}) {
+function fixture({ managed = true, jobs = [], resolutions } = {}) {
   const calls = [];
   const waits = new Map(); // recordingId -> { resolve, reject }
   let serial = 0;
@@ -33,7 +33,7 @@ function fixture({ managed = true, jobs = [] } = {}) {
       client = this;
     }
     async getCapabilities() {
-      return { managedDeferredRecording: managed };
+      return { managedDeferredRecording: managed, ...(resolutions ? { resolutions } : {}) };
     }
     async listChannels() {
       return {
@@ -215,6 +215,19 @@ test('Start is authorised by VideoDB first; only the default sound sources are o
       { channelId: 'mic:default', type: 'audio' },
     ],
   });
+});
+
+test('1080p is asked for only from a recorder that offers it; 720p is never named', async () => {
+  const start = async (options, resolution) => {
+    const f = fixture(options);
+    await f.recorder.channels();
+    await f.recorder.start({ sessionId: 'rec-a', channels, title: 'Demo', resolution });
+    return f.named('start')[0][1].resolution;
+  };
+  assert.equal(await start({ resolutions: ['720p', '1080p'] }, '1080p'), '1080p');
+  assert.equal(await start({ resolutions: ['720p', '1080p'] }, '720p'), undefined);
+  // An older recorder says nothing about sizes and refuses a start that names one.
+  assert.equal(await start({}, '1080p'), undefined);
 });
 
 test('a Start that cannot be authorised, or that the recorder refuses, is a plain no', async () => {

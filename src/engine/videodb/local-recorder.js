@@ -157,16 +157,21 @@ function createLocalRecorder({
     client = instance;
     return client;
   }
+  // What the installed recorder can do; refuses one too old to record at all.
   async function managed() {
-    const { managedDeferredRecording } = await request(() =>
-      ensure().getCapabilities(),
-    );
-    if (!managedDeferredRecording)
+    const capabilities = await request(() => ensure().getCapabilities());
+    if (!capabilities.managedDeferredRecording)
       throw new ServiceError(
         'recorder-outdated',
         'Recording needs a newer recorder. Update Record.md and try again.',
       );
+    return capabilities;
   }
+  // The height to record at, as the recorder's start option. 720p is the recorder's own and
+  // is not sent. 1080p is sent only to a recorder that says it offers it: an older one
+  // refuses a start that names a size, and the recording is then made at 720p instead.
+  const sized = (resolution, capabilities) =>
+    resolution === '1080p' && capabilities?.resolutions?.includes('1080p') ? { resolution } : {};
   async function list() {
     if (!owner()) return [];
     await managed();
@@ -200,7 +205,7 @@ function createLocalRecorder({
 
   // A practice take: the recorder runs a live session so VideoDB can transcribe while it
   // records, and keeps the file and sends it after Stop, as with any recording.
-  async function startLive({ sessionId, channels, live }) {
+  async function startLive({ sessionId, channels, live, resolution }) {
     const refused = (message) =>
       Object.assign(new ServiceError('recorder-refused', message), { refused: true });
     const capture = ensure();
@@ -208,6 +213,7 @@ function createLocalRecorder({
     // (only one recorder may run) is given it here. A managed recording never reads it.
     capture.sessionToken = live.token;
     practice.set(live.captureSessionId, sessionId);
+    const size = sized(resolution, await request(() => capture.getCapabilities()).catch(() => null));
     let refusal = null;
     let started;
     try {
@@ -215,6 +221,7 @@ function createLocalRecorder({
         async () => {
           try {
             return await capture.startSession({
+              ...size,
               sessionId: live.captureSessionId,
               channels: channels.map(({ channelId, type }) => ({
                 channelId,
@@ -367,8 +374,9 @@ function createLocalRecorder({
     // Starts capture once VideoDB has authorised it. Throws `refused` when nothing is being
     // recorded, so Start can simply be pressed again.
     // live: { captureSessionId, token } for a practice take, recorded as a live session.
-    async start({ sessionId, channels, title, live = null }) {
-      if (live) return startLive({ sessionId, channels, live });
+    // resolution: '720p' or '1080p', the height to record at.
+    async start({ sessionId, channels, title, live = null, resolution }) {
+      if (live) return startLive({ sessionId, channels, live, resolution });
       if (!owner())
         throw new ServiceError(
           'signed-out',
@@ -379,8 +387,9 @@ function createLocalRecorder({
           refused: true,
         });
       let authorization;
+      let size;
       try {
-        await managed();
+        size = sized(resolution, await managed());
         authorization = await authorise();
       } catch (error) {
         throw refused(safeError(error).message);
@@ -396,6 +405,7 @@ function createLocalRecorder({
                 owner: owner(),
                 collectionId: authorization.collectionId,
                 uploadToken: authorization.token,
+                ...size,
                 ...(title ? { name: title } : {}),
                 channels: channels.map(({ channelId, type }) => ({
                   channelId,

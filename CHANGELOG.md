@@ -10,6 +10,8 @@
 
 - The ⋮ menu is drawn by the bar, just above it at its ⋮ end (below it at the top of the screen and in the title bar): it no longer covers its own button and Record, and it is kept out of recordings as the bar is. The system's menu it replaces was recorded with the screen.
 
+- Recording quality: Settings ▸ Recording offers 720p (the default) and 1080p, which keeps small text sharper. The screen's shape is kept, and the choice is used from the next recording.
+
 - Speaker notes: ⋮ › Speaker notes opens a glass notepad above the bar for what you want to say. It keeps its words, takes the keyboard only while open, and is never in the video.
 
 - The recorder bar has a ⋮ menu: Add a note while recording, AI Assist mode, Speaker notes, Open Home, Settings and Quit, so nothing needs the menu-bar icon (a MacBook's notch can hide it). The bookmark button leaves the bar; ⇧⌘M still marks a moment.

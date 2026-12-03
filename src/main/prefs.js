@@ -6,6 +6,7 @@ const DEFAULTS = {
   lastVersion: '', // the version that ran last, to tell when Record.md has been updated
   appearance: 'system', // system | light | dark
   floatingControl: true, // show the recording control on screen while recording
+  recordingQuality: '720p', // the height recordings are made at: 720p | 1080p
   startChime: true, // a short chime as a recording starts, after the count-in
   controlsInRecording: false, // the recording controls are kept out of the video unless this is on
   camSize: 'm', // the floating camera's size: s | m | l
@@ -35,6 +36,7 @@ const DEFAULTS = {
 
 const CHOICES = {
   appearance: ['system', 'light', 'dark'],
+  recordingQuality: ['720p', '1080p'],
   camSize: ['s', 'm', 'l'],
   camShape: ['circle', 'rounded', 'wide', 'tall'],
   nudgeMinutes: [0, 30, 45, 60],

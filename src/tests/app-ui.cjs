@@ -1315,6 +1315,18 @@ fs.mkdirSync(evidence, { recursive: true });
       await app.evaluate(() => global.__bloom.getPrefs().defaultMic),
       false,
     );
+    // Recording quality: 720p until changed, and the choice is kept.
+    const quality = main.getByRole('group', { name: 'Recording quality' });
+    assert.equal(
+      await quality.getByRole('button', { name: '720p' }).getAttribute('aria-pressed'),
+      'true',
+    );
+    await quality.getByRole('button', { name: '1080p' }).click();
+    await quality.locator('button[aria-pressed="true"]', { hasText: '1080p' }).waitFor();
+    assert.equal(
+      await app.evaluate(() => global.__bloom.getPrefs().recordingQuality),
+      '1080p',
+    );
     // Settings says nothing about where recordings are kept.
     assert.equal(await main.getByText('Where recordings go').count(), 0);
     assert.equal(

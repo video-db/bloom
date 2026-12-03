@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Start over and Discard on the recorder bar while recording, after a thin rule at the end of its controls. Each asks first in a small card the bar draws itself, so nothing of it is recorded. Discard stops the recording and the bar is ready for the next one; Start over discards it and counts in a new one with the same screen or window, microphone and camera. A discarded recording is hidden from Home, Recordings and Search, can be brought back from Recordings ▸ Discarded with Restore for 7 days, and is deleted from VideoDB at the first launch after that (a delete that fails is tried again at the next launch).
+
 - The recorder bar on Linux: its window is the size of the bar and whatever it has open, so it can be clicked (Linux cannot let clicks through a window's empty part). On X11 it is dragged as on a Mac; on Wayland the desktop places it, it is dragged by the bar itself, and what it opens shows below it. As Linux cannot keep a window out of a recording, when a whole display is recorded and there is another, the bar and AI Assist's tips keep to the other display; with one display there are no live tips on Linux, and feedback comes after.
 
 - AI Assist's live tips show when the one display there is is recorded whole on a Mac and on Windows, where the tip card is kept out of the recording. The card keeps clear of the bar's camera list, ⋮ menu and notes, and follows the bar while a recording is paused.

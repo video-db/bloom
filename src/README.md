@@ -61,7 +61,8 @@ src/
     shared/           tokens, base styles, DOM helpers, icons, the Record.md mark, motion (motion.js)
                       and updating a page in place instead of redrawing it (morph.js)
     bar/              the recorder bar: what opens when the person opens Record.md, and the
-                      recording's controls. bar.js draws it; controller.js is its behaviour;
+                      recording's controls, with Start over and Discard, which ask in a card
+                      the bar draws. bar.js draws it; controller.js is its behaviour;
                       pointer.js its dragging, hover and click-through; countdown.js and chime.js
                       the count-in; level.js the microphone level; previews.js the chooser's pictures;
                       cameras.js the cameras to choose from

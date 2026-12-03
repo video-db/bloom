@@ -27,6 +27,7 @@ fs.mkdirSync(evidence, { recursive: true });
     ],
   });
   require('./helpers/style-snapshot').watchAll(app);
+
   const errors = [];
   app.on('window', (page) => {
     page.on('pageerror', (error) => errors.push(error.message));
@@ -45,12 +46,21 @@ fs.mkdirSync(evidence, { recursive: true });
     }
     throw new Error(`Missing ${surface} window`);
   }
+  // Electron now and then drops an evaluation's promise while a window is being opened
+  // ("Resulting promise was garbage collected"); asking again is safe for a read.
+  async function read(fn, arg) {
+    for (let i = 0; ; i++) {
+      try {
+        return await app.evaluate(fn, arg);
+      } catch (error) {
+        if (i >= 3 || !/garbage collected/.test(String(error?.message))) throw error;
+      }
+    }
+  }
   async function phase(value) {
     for (let i = 0; i < 100; i++) {
       if (
-        (await app.evaluate(
-          () => global.__bloom.getEngine().getState().phase,
-        )) === value
+        (await read(() => global.__bloom.getEngine().getState().phase)) === value
       )
         return;
       await new Promise((resolve) => setTimeout(resolve, 20));
@@ -503,6 +513,7 @@ fs.mkdirSync(evidence, { recursive: true });
       'Summary',
       'Transcript',
       'Notes',
+      'Turn into',
     ]);
     // The video is the main thing: wider than the reading column beside it, with its own
     // playbar, a timeline of the summary's chapters and the marks, and what is playing.
@@ -580,6 +591,41 @@ fs.mkdirSync(evidence, { recursive: true });
     await app.evaluate(({ shell }) => {
       shell.openExternal = global.__realOpen;
     });
+    // Turn into: five choices; a bug report is written from what was said, kept, copied
+    // whole as Markdown, and written again on Make another.
+    await main.getByRole('tab', { name: 'Turn into' }).click();
+    await main.getByText('Made from what was said. Uses VideoDB credits.').waitFor();
+    assert.equal(await main.locator('.turn').count(), 5);
+    assert.equal(await main.locator('.turn-into').getByText(/frame|picture|the screen/i).count(), 0);
+    // The earlier note has gone, and the tab's underline has moved.
+    await main.evaluate(() => document.querySelector('.toast')?.remove());
+    await main.waitForTimeout(500);
+    await main.screenshot({ path: path.join(evidence, `${theme}-add-turn-into.png`) });
+    await main.locator('.turn', { hasText: 'Bug report' }).click();
+    await main.locator('.doc h3', { hasText: 'Steps to reproduce' }).waitFor();
+    assert.equal(await main.locator('.doc ol .ts').count(), 2);
+    await main.waitForTimeout(300);
+    await main.screenshot({ path: path.join(evidence, `${theme}-add-turn-bug.png`) });
+    await main.getByRole('button', { name: 'Copy', exact: true }).click();
+    await main.getByRole('button', { name: 'Copied', exact: true }).waitFor();
+    const report = await app.evaluate(({ clipboard }) => clipboard.readText());
+    assert.match(report, /^# .+\n\n\[Recording\]\(https:\/\/player\.example\/video\) · 0:10\n\n/);
+    assert.match(report, /## Steps to reproduce/);
+    const written = () =>
+      app.evaluate(
+        () => global.__bloom.getFixture().calls.filter(([name]) => name === 'generateText').length,
+      );
+    const before = await written();
+    // Back to the list and in again: kept, so nothing is asked of VideoDB.
+    await main.locator('[data-turn-back]').click();
+    await main.locator('.turn', { hasText: 'Bug report' }).click();
+    await main.locator('.doc h3', { hasText: 'Steps to reproduce' }).waitFor();
+    assert.equal(await written(), before);
+    await main.getByRole('button', { name: 'Make another', exact: true }).click();
+    await main.locator('.doc h3', { hasText: 'Steps to reproduce' }).waitFor();
+    assert.equal(await written(), before + 1);
+    await main.locator('[data-turn-back]').click();
+    await main.getByRole('tab', { name: 'Summary' }).click();
     // Copy for AI is in the ••• menu where Copy transcript was.
     await main.locator('.record-menu summary').click();
     assert.equal(await main.locator('.record-menu').getByText('Copy transcript').count(), 0);
@@ -1540,13 +1586,19 @@ fs.mkdirSync(evidence, { recursive: true });
     // When a recording finishes › Open the recording: at Stop the main window opens on it,
     // with no card. › Copy the link when ready: no card, the link copied once it exists.
     const recordOnce = async () => {
-      await app.evaluate(() => global.__bloom.getEngine().command('start'));
+      // Run after evaluate returns: what Stop sets off (a window opening) must not hold it.
+      await read(() => {
+        setTimeout(() => global.__bloom.getEngine().command('start'), 0);
+      });
       await phase('recording');
-      await app.evaluate(() => global.__bloom.getEngine().command('stop'));
+      // Run after evaluate returns: what Stop sets off (a window opening) must not hold it.
+      await read(() => {
+        setTimeout(() => global.__bloom.getEngine().command('stop'), 0);
+      });
       await phase('saving');
     };
     const newest = () =>
-      app.evaluate(() => {
+      read(() => {
         const s = global.__bloom.getEngine().getState();
         return s.recordings.find((r) => r.sessionId === s.sessionId)?.title;
       });
@@ -1554,24 +1606,24 @@ fs.mkdirSync(evidence, { recursive: true });
     await finish.locator('button[aria-pressed="true"]', { hasText: 'Open the recording' }).waitFor();
     await recordOnce();
     await main.getByRole('heading', { name: await newest(), exact: true }).waitFor();
-    assert.equal(await app.evaluate(() => global.__bloom.cardFor()), null);
-    await app.evaluate(() => global.__bloom.getFixture().recorder.finish());
+    assert.equal(await read(() => global.__bloom.cardFor()), null);
+    await read(() => global.__bloom.getFixture().recorder.finish());
     await phase('finished');
-    await app.evaluate(({ clipboard }) => clipboard.writeText(''));
+    await read(({ clipboard }) => clipboard.writeText(''));
     await main.getByRole('button', { name: 'Settings', exact: true }).click();
     await finish.getByRole('button', { name: 'Copy the link when ready' }).click();
     await finish
       .locator('button[aria-pressed="true"]', { hasText: 'Copy the link when ready' })
       .waitFor();
     await recordOnce();
-    assert.equal(await app.evaluate(({ clipboard }) => clipboard.readText()), '');
-    await app.evaluate(() => global.__bloom.getFixture().recorder.finish());
+    assert.equal(await read(({ clipboard }) => clipboard.readText()), '');
+    await read(() => global.__bloom.getFixture().recorder.finish());
     await phase('finished');
     assert.equal(
-      await app.evaluate(({ clipboard }) => clipboard.readText()),
+      await read(({ clipboard }) => clipboard.readText()),
       'https://player.example/video',
     );
-    assert.equal(await app.evaluate(() => global.__bloom.cardFor()), null);
+    assert.equal(await read(() => global.__bloom.cardFor()), null);
     assert.equal(
       app.windows().some((p) => !p.isClosed() && p.url().includes('surface=card')),
       false,

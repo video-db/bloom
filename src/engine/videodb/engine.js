@@ -10,6 +10,8 @@ const { createUnderstandCommands } = require('./understand-commands');
 const { createMakeCommands } = require('./make-commands');
 const { createTakes } = require('./takes');
 const { createAgent } = require('./agent');
+const { createTurnInto } = require('./turn-into');
+const { mediaUrl } = require('./library');
 const { createWindowSource } = require('./window-source');
 const { createPractice } = require('./practice');
 const { validCommand } = require('./validate');
@@ -186,6 +188,9 @@ function createVideoDBEngine({
   const commands = {
     ...takes.commands,
     ...createAgent(ctx, service).commands,
+    ...createTurnInto(ctx, service, {
+      linkFor: (r) => (r.status === 'ready' ? mediaUrl(r.playerUrl) : null),
+    }).commands,
     ...access.commands,
     ...library.commands,
     refresh: library.refresh,

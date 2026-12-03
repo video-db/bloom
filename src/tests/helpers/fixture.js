@@ -142,6 +142,16 @@ function createFixture({
     // A test can set service.agentReply to answer something else.
     generateText: async (prompt, options) => {
       calls.push(['generateText', { model: options?.model, length: prompt.length }]);
+      // Turn into: a short bug report (or a test's own service.turnReply).
+      if (prompt.includes('{"markdown":')) {
+        if (service.turnReply instanceof Error) throw service.turnReply;
+        return (
+          service.turnReply || {
+            markdown:
+              'The second thought is lost after a pause.\n\n## Steps to reproduce\n\n1. [0:00] Record the first thought.\n2. [0:04] Pause, then say **the second thought**.\n\n## Expected\n\nBoth thoughts are kept.\n\n## Actual\n\nOnly the first is.',
+          }
+        );
+      }
       if (service.agentReply instanceof Error) throw service.agentReply;
       return (
         service.agentReply || {

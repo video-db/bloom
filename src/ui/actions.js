@@ -459,6 +459,36 @@ export function bindActions(
       const record = state().recordings.find((r) => r.id === target.dataset.id);
       if (record) confirmRecordingAction(target.dataset.dialog, record);
     }
+    // Turn into: open a kind (written once, then kept), go back, write it again, copy it.
+    if (target.dataset.turn) {
+      const record = openRecord();
+      const kind = target.dataset.turn;
+      if (record) {
+        page.turn = kind;
+        const kept = record.turns?.[kind];
+        if (!kept || kept.status === 'error')
+          window.bloom.command('turnInto', { id: record.id, kind });
+        render(true);
+      }
+    }
+    if (target.dataset.turnBack !== undefined) {
+      page.turn = null;
+      render(true);
+    }
+    if (target.dataset.turnAgain) {
+      const record = openRecord();
+      if (record) window.bloom.command('turnInto', { id: record.id, kind: target.dataset.turnAgain });
+    }
+    if (target.dataset.turnCopy) {
+      window.bloom.ui('copy-turn', { id: target.dataset.id, kind: target.dataset.turnCopy });
+      const label = target.querySelector('span');
+      if (label) {
+        label.textContent = 'Copied';
+        setTimeout(() => {
+          if (label.isConnected) label.textContent = 'Copy';
+        }, 2000);
+      }
+    }
     // The corner card's buttons: main does what they say.
     if (target.dataset.card) {
       window.bloom.ui('card', { action: target.dataset.card });

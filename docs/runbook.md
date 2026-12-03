@@ -29,7 +29,7 @@ With Playwright available, run the Electron walkthroughs one at a time (the app 
 
 | Command | Covers |
 |---|---|
-| `node src/tests/app-ui.cjs light` | The tray panel through every recording state, the corner card after Stop (Copy when ready, the ⋯ menu, close) and the other two choices of When a recording finishes, the main window (the recording page in Watch and Make, making a version, playing, copying and removing it) and Settings, with a fake recorder and a fake editor |
+| `node src/tests/app-ui.cjs light` | The tray panel through every recording state, the corner card after Stop (Copy when ready, the ⋯ menu, close) and the other two choices of When a recording finishes, Ask AI, Copy for AI, Turn into (a bug report written, kept, copied and written again), Settings' AI apps and the menu's AI Apps…, the main window (the recording page in Watch and Make, making a version, playing, copying and removing it) and Settings, with a fake recorder and a fake editor |
 | `node src/tests/window-ui.cjs light` | The floating camera (drawn without opening the camera), then recording a single window: named, switched, hidden and shown, the recording bar, paused, stopped |
 | `node src/tests/bar-ui.cjs light` | The recorder bar: shown when the app is opened, fixed window and page-driven drag, sources switched in place, the chooser (screens and windows), Esc, the count-in and its cancel (a double-click does not cancel it), the same bar as the recording's controls, gone on Stop |
 | `node src/tests/quit-ui.cjs` | Quitting while a recording is being processed exits with no question |

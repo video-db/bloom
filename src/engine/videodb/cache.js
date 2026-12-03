@@ -36,7 +36,14 @@ const fields = [
   'take', // a recording's joined take, once made
   'screen', // what is on screen, read once for the agent
   'discardedAt', // when the person discarded it; hidden, and deleted from VideoDB 7 days on
+  'turns', // Turn into: what has been written from the recording, by kind
 ];
+
+// Turn into's results that are written; one still being written would never finish after a restart.
+const keptTurns = (turns) =>
+  Object.fromEntries(
+    Object.entries(turns || {}).filter(([, t]) => t?.status === 'ready'),
+  );
 
 function createRecordingCache(file) {
   let scopes = {};
@@ -98,7 +105,7 @@ function createRecordingCache(file) {
             .filter((key) => r[key] !== undefined)
             // Feedback still being made is not kept: after a restart it would never finish.
             .filter((key) => key !== 'feedback' || r.feedback?.status !== 'pending')
-            .map((key) => [key, r[key]]),
+            .map((key) => [key, key === 'turns' ? keptTurns(r.turns) : r[key]]),
         ),
       );
       const next = { ...scopes, [id]: projected };

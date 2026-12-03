@@ -71,6 +71,7 @@ const freshPage = () => ({
   titleText: null, // the title's words; null means the recording's title
   titleStyle: 'over', // 'over' | 'card' | 'third'
   endText: '', // the end card's words
+  turn: null, // Turn into: the kind open, or null for the list
 });
 const page = freshPage();
 // Onboarding runs its own flow; the panel and workspace share the renderer below.

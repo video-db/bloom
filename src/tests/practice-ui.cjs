@@ -202,6 +202,7 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       'Transcript',
       'Notes',
       'Feedback',
+      'Turn into',
     ]);
     await main.locator('.tl-checks .tl-check').first().waitFor();
     await pause(500);

@@ -15,6 +15,7 @@ import { playerLook, captionPreview, cropEditor } from './make-look.js';
 import { focusOverlay, focusTools } from './make-focus.js';
 import { widthFor } from './make-split.js';
 import { feedback, checkMoments } from './feedback.js';
+import { turnInto } from './turn-into.js';
 
 // What can be done with a recording, as tabs. Adding one is an entry here and its view;
 // `when` limits a tab to the recordings it is for.
@@ -23,6 +24,7 @@ export const TABS = [
   { id: 'transcript', label: 'Transcript', view: transcript },
   { id: 'marks', label: 'Notes', view: marks },
   { id: 'feedback', label: 'Feedback', view: feedback, when: (r) => !!r.practice },
+  { id: 'turn', label: 'Turn into', view: turnInto, when: (r) => !r.readOnly },
 ];
 const tabsFor = (r) => TABS.filter((t) => !t.when || t.when(r));
 const tabs = (r, current) =>
@@ -274,7 +276,7 @@ function watch(s, r, tab, page, signedIn) {
       <aside class="watch-read" aria-label="Summary, transcript and marks">
         ${tabs(r, current.id)}
         <div class="watch-text" data-scroll="read">
-          ${current.view(r, signedIn, s)}
+          ${current.view(r, signedIn, s, page)}
         </div>
       </aside>
     </div>

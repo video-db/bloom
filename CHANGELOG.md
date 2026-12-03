@@ -12,6 +12,8 @@
 
 - AI Assist: a take started within seconds of the last one's Stop keeps its live tips.
 
+- Turn into, a tab on the recording page: a step-by-step guide, a bug report, a PR description, a message or a prompt for an AI agent, written as Markdown by VideoDB from what was said (the transcript and the summary) and kept with the recording, with Copy and Make another. It needs a transcript and uses VideoDB credits.
+
 - A card after Stop, in the bottom-left of the screen you recorded: the recording's picture, its title, "Processing 43%" and then "Ready to play", with Copy link ("Copy when ready" while it is processed, which copies the link the moment it exists), Open, Make and ⋯ › Delete…. It stays above your windows without taking the keyboard, is kept out of recordings and screenshots, and goes when you close it, open the recording, start another recording, or two minutes after the recording is ready. On Linux, which cannot keep a window out of a recording, it goes as soon as a recording starts. While it shows, the "Recording ready to play" notification is not sent.
 
 - Ask AI on a recording, beside Copy link: Ask Claude and Ask ChatGPT copy a short request naming the recording and open a new chat for you to paste it into (nothing about the recording goes in the address); Copy for AI copies the summary, the timed transcript, the link and the recording's VideoDB IDs as Markdown for any assistant. Ready once the recording is. Copy for AI takes Copy transcript's place in the ••• menu.

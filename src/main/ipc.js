@@ -257,6 +257,12 @@ function registerIpc({
           args.version,
         );
     }
+    // Turn into's Markdown, as it is kept with the recording.
+    if (name === 'copy-turn' && role === 'main' && typeof args.id === 'string') {
+      const turn = findRecord(engine.getState(), args.id)?.turns?.[args.kind];
+      if (turn?.status === 'ready' && typeof turn.markdown === 'string')
+        clipboard.writeText(turn.markdown);
+    }
     // Ask Claude, Ask ChatGPT and Copy for AI on a ready recording. What to ask goes on the
     // clipboard and the chat opens empty: a recording's words are never put in an address.
     if (

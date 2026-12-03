@@ -2493,3 +2493,117 @@ body.resizing {
   border-top: 1px solid var(--line);
   margin: 4px 2px;
 }
+/* Turn into: five choices, then what was written, with Copy and Make another. */
+.turn-intro {
+  margin: 2px 0 10px;
+}
+.turn-list {
+  display: grid;
+  gap: 2px;
+}
+.turn {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  text-align: left;
+  color: var(--ink);
+}
+.turn:hover {
+  background: var(--fill);
+}
+.turn:disabled {
+  opacity: 0.45;
+}
+.turn-ico {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--fill);
+}
+.turn:hover .turn-ico {
+  background: var(--paper);
+}
+.turn-ico .ic {
+  width: 17px;
+  height: 17px;
+}
+.turn b {
+  font-weight: var(--w-medium);
+}
+.turn small {
+  color: var(--soft);
+  font-size: var(--t-label);
+}
+.turn-foot {
+  margin: 12px 8px 0;
+}
+.doc-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.doc-bar .crumb {
+  margin-right: auto;
+}
+.doc-bar .btn .ic {
+  width: 14px;
+  height: 14px;
+}
+.doc {
+  font-size: var(--t-body);
+  line-height: 1.5;
+  color: var(--ink2);
+  user-select: text;
+}
+.doc h2 {
+  margin: 0 0 6px;
+  font-size: var(--t-read);
+  font-weight: var(--w-strong);
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.doc h3 {
+  margin: 12px 0 3px;
+  font-size: var(--t-label);
+  font-weight: var(--w-medium);
+  color: var(--soft);
+}
+.doc p {
+  margin: 0 0 8px;
+}
+.doc h2 + p {
+  font-size: var(--t-label);
+  color: var(--soft);
+}
+.doc ol,
+.doc ul {
+  margin: 0 0 8px;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+}
+.doc .ts {
+  border: 0;
+  margin-right: 6px;
+  vertical-align: 1px;
+}
+.doc code {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--fill);
+  font: var(--w-medium) 0.92em var(--mono);
+}
+.doc .doc-link {
+  color: var(--ev);
+  font-weight: var(--w-medium);
+}

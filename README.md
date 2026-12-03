@@ -37,7 +37,8 @@ Record.md then updates itself. **Coming from Bloom?** Record.md is Bloom's new n
 - **Mark moments as you go.** Press a shortcut or type a note while recording; the marks sit on the timeline afterwards.
 - **A link to share.** Every recording is a video in your VideoDB account, ready to play and share with one click.
 - **Transcript, summary and chapters.** Prepared after each recording, with key points and action items, each one jumping to its moment.
-- **Make a tighter version.** Cut the silences, add subtitles and a title card. The original is never changed.
+- **Make a tighter version.** Cut the silences, add captions, zoom in or blur part of the screen, or ask the agent in plain words. The original is never changed.
+- **Turn a recording into a doc.** A step-by-step guide, a bug report, a PR description, a message or a prompt for an AI agent, written from what was said.
 - **Your recordings in Claude and ChatGPT.** Ask an assistant to find a recording, say what was shown, or cut the part you need.
 
 ## Quick start

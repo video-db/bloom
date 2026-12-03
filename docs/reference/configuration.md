@@ -2,7 +2,7 @@
 
 ## Sign-in and cloud access
 
-Setup leads with **Sign in with VideoDB**: the console's OAuth 2.1 sign-in with PKCE opens in the browser and returns to a one-time loopback address on `127.0.0.1`. The console's access token lasts 30 days and has no refresh token. Record.md keeps it with the VideoDB user it belongs to, so the account (and the recorder's owner name for its recordings) stays the same across sign-ins. Until VideoDB issues Record.md a client ID, Record.md registers itself once per console and keeps that registration in `sign-in-client.json`. The other way is a VideoDB API key, under **Use an API key instead**. The main process validates either credential with VideoDB before saving it in local `credentials.json` (version 1 for a key, version 2 for a browser sign-in). This internal build stores the key without Keychain encryption, using an owner-only file (0600) and directory (0700) on POSIX systems. Neither credential is ever included in renderer state or logs. Processes running as the same user can read the file. Recording requires a signed-in account; nothing is asked of VideoDB when a recording starts. Sign out from **Record.md → Sign Out** or Settings.
+Setup leads with **Sign in with VideoDB**: the console's OAuth 2.1 sign-in with PKCE opens in the browser and returns to a one-time loopback address on `127.0.0.1`. The console's access token lasts 30 days and has no refresh token. Record.md keeps it with the VideoDB user it belongs to, so the account (and the recorder's owner name for its recordings) stays the same across sign-ins. Record.md uses its own public client IDs, one for each console, registered as "Record.md by VideoDB" (PKCE, no secret) and built into `src/engine/videodb/browser-sign-in.js`; only for a console without one would it register itself (RFC 7591) and keep that registration in `sign-in-client.json`. The other way is a VideoDB API key, under **Use an API key instead**. The main process validates either credential with VideoDB before saving it in local `credentials.json` (version 1 for a key, version 2 for a browser sign-in). This internal build stores the key without Keychain encryption, using an owner-only file (0600) and directory (0700) on POSIX systems. Neither credential is ever included in renderer state or logs. Processes running as the same user can read the file. Recording requires a signed-in account; nothing is asked of VideoDB when a recording starts. Sign out from **Record.md → Sign Out** or Settings.
 
 Recordings are stored in a private **Record.md Recordings** collection in the signed-in VideoDB account. The contract with VideoDB is in the [VideoDB boundary reference](videodb-integration.md).
 
@@ -12,7 +12,7 @@ Record.md keeps its data in the `Record.md` folder under the system application-
 
 | Path | Purpose |
 |---|---|
-| `prefs.json` | Saved preferences: appearance, recording defaults, notifications, open at login, setup completion, the version that ran last |
+| `prefs.json` | Saved preferences: appearance, recording defaults (quality, chime, controls in recordings, what happens when a recording finishes), AI Assist mode, notifications, open at login, setup completion, the version that ran last |
 | `updates/` | A downloaded update until it is in place, and how earlier installs went; see the [runbook](../runbook.md#publish-an-update) |
 | `videodb-dev/` or `videodb-prod/` | Per-environment local credential, operation receipts and cached library metadata; see [persistence](videodb-integration.md#persistence-and-errors) |
 

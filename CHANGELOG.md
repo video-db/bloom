@@ -52,9 +52,17 @@
 
 - Practice mode is now called AI Assist mode.
 
-- The line icons are Hugeicons (the free stroke-rounded set).
+- The line icons are Hugeicons (the free stroke-rounded set), drawn a quarter heavier than the set's own line so they do not read thin beside the text.
 
-- Every window uses Figtree on every system. The VideoDB wordmark no longer appears in the sidebar or in setup.
+- Every window uses Figtree on every system, bundled with the app, at the same weights everywhere; times and numbers stay in Geist Mono. The VideoDB wordmark no longer appears in the sidebar or in setup.
+
+- Motion: pages rise in when you move between them, the highlight glides to the chosen place, tab or option, and Search pulses while it looks and brings its results in one after another. All of it is short, and none of it plays when the system is set to reduce motion.
+
+- When another recording app, such as Call.md, is using VideoDB's recorder, Record.md says so ("Another recording app is running. Quit it to record.") instead of asking you to check your connection, checks again every 15 seconds, and is ready by itself once that app closes.
+
+- Sign in with VideoDB uses client IDs registered for Record.md on VideoDB's consoles, so VideoDB's sign-in page names Record.md and an installed copy no longer registers a client of its own.
+
+- Open at login: on Linux, where it did nothing, Settings and setup no longer offer it; the Windows uninstaller removes Record.md's login entry (but not during an update). Ubuntu's password prompt for an update shows Record.md's icon.
 
 - Windows and Linux updates are zips, as VideoDB's artifacts publisher requires: `latest-win.json` and `latest-linux.json` name `record.md-<version>-win-x64.zip` and `record.md-<version>-linux-x64.zip`, each holding the installer or the package alone. The bare installer and package still ship for people to download.
 
@@ -62,9 +70,9 @@
 
 - Make, the recording page's editor, is rebuilt as a column of cards with more room for the video: the recording's header joins the title bar and the sidebar folds to icons while editing. **Cut** removes silences (the 600 longest on long recordings, which VideoDB can join), trims the start and end on the timeline, cuts any stretch dragged across the Cuts lane, and keeps any silence you click. **Captions** come in six styles (Clean, Boxed, Karaoke, Highlight, Bold pop, Supersize) with size, position and highlight colour. **Look** puts the recording on a coloured background and crops it to part of the screen. **Focus** adds zooms and blurs: choose Zoom or Hide on the video and drag a box, or zoom at your marks; each is a block on its own lane, moved and stretched there, and the player zooms and blurs while it plays as the version will. **Re-record from here** records a new take from a paused moment; VideoDB joins it to the recording, and Make works on the joined video while the original stays as it was.
 
-- Make's **Agent** tab (⌘K, Ctrl+K on Windows and Linux): ask in plain words ("start at the demo, add karaoke captions and zoom in on the pricing table") and VideoDB works out a plan, one row per change, from what was said and, for recordings up to 30 minutes, what is on screen. Leave out any row, then apply the rest in one step and undo them in one step without touching your own edits. Nothing is made until you press Make video; asking uses VideoDB credit.
+- Make's **Agent** tab, marked Beta (⌘K, Ctrl+K on Windows and Linux): ask in plain words ("start at the demo, add karaoke captions and zoom in on the pricing table") and VideoDB works out a plan, one row per change, from what was said and, for recordings up to 30 minutes, what is on screen. Leave out any row, then apply the rest in one step and undo them in one step without touching your own edits. Nothing is made until you press Make video; asking uses VideoDB credit.
 
-- Windows and Linux draw Record.md in its own font, Geist, as the Mac does (Windows used Segoe UI), a step heavier there so text is not thin. Settings, Home and setup no longer speak of the Mac, macOS or the menu bar on Windows and Linux, and Settings there has no macOS Permissions section.
+- Windows and Linux draw Record.md in its own bundled font, as the Mac does (Windows used Segoe UI). Settings, Home and setup no longer speak of the Mac, macOS or the menu bar on Windows and Linux, and Settings there has no macOS Permissions section.
 
 - A Make version that keeps the recording's last seconds is always made: VideoDB could refuse it when the last kept stretch ended exactly at the end of the recording, which a Walkthrough usually does.
 

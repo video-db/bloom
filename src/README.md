@@ -33,6 +33,11 @@ src/
     bar-place.js      where the bar's controls belong (docked, floating, hidden), worked out from facts, the one mover that takes it there, and its window's size on Linux
     window-system.js  what the system lets the floating windows do: let clicks through, be kept out of recordings, be placed (Linux, Wayland)
     first-window.js   which window opens at launch
+    after-stop.js     what happens after Stop (Settings › When a recording finishes): the card, the link copied when ready, or the recording opened
+    card-window.js    the corner card after Stop: a window that never takes focus and is kept out of recordings
+    share.js          copying a recording's link
+    links.js          the only addresses Record.md opens and commands it copies for AI apps, checked against a short list of hosts
+    ai-text.js        what Ask AI and Copy for AI put on the clipboard
     access.js         when setup is complete and the recording controls are available
     notifications.js  notifications and reminders
     menu.js           application menu
@@ -55,7 +60,7 @@ src/
     videodb/          real state engine, SDK adapter, credentials, receipts and recording cache
     sample/           sample engine: records nothing; backs the main-process tests
   ui/
-    app.html          the one page; ?surface=panel|recorder|workspace|onboarding|coach|camera says which window it is
+    app.html          the one page; ?surface=panel|recorder|workspace|onboarding|coach|camera|card says which window it is
     app.js            state in, markup out: which view shows, redraw, focus kept across redraws
     actions.js        every click, form and key, turned into an engine command or a view change
     shared/           tokens, base styles, DOM helpers, icons, the Record.md mark, motion (motion.js)
@@ -70,7 +75,9 @@ src/
     workspace/        the main window: title bar, sidebar of places (places.js), and one
                       view per page: home, recordings, search, and the recording page
                       (recording.js) with its player, timeline, summary, transcript,
-                      Make panel (make.js) and versions (versions.js)
+                      Make panel (make.js) and versions (versions.js), Turn into (turn-into.js,
+                      with markdown.js to show it); Collections (collections.js)
+    card/             the corner card after Stop
     control/          AI Assist mode's tip card (coach.js), which floats above the recorder bar
     camera/           the floating camera picture
     settings/         the Settings view

@@ -127,6 +127,9 @@ function verifiedPayload(feed, publicKey = PUBLIC_KEY, platform = 'darwin') {
       if (
         !allowedUrl(file?.url) ||
         !/^[a-f0-9]{64}$/.test(file?.sha256) ||
+        // Linux: the package's own SHA-256, signed with the rest, for the root helper.
+        (file?.packageSha256 !== undefined && !/^[a-f0-9]{64}$/.test(file.packageSha256)) ||
+        (platform === 'linux' && file?.packageSha256 === undefined) ||
         !Number.isInteger(file?.size) ||
         file.size <= 0 ||
         file.size > MAX_SIZE
@@ -393,6 +396,8 @@ function createUpdater({
       if (ver !== payload.version)
         throw new Error('the update is not the version the feed says');
       if (archName !== 'amd64') throw new Error('the update is not for amd64');
+      if ((await sha256Of(deb)) !== file.packageSha256)
+        throw new Error('the package does not match the feed');
       return deb;
     }
     const unpacked = path.join(dir, 'unpacked');
@@ -524,8 +529,9 @@ function createUpdater({
             path.join(appPath, LINUX_HELPER),
             app,
             ready.payload.version,
-            // The helper checks the package itself; the feed's SHA-256 is the zip's.
-            await sha256Of(app),
+            // The package's SHA-256 from the signed feed, so the root helper checks the file
+            // against what was signed, not against a hash taken of a file the person can write.
+            ready.file.packageSha256,
             execPath,
             relaunch ? '1' : '0',
             path.join(ready.dir, 'result'),

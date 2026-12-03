@@ -442,7 +442,7 @@ function zipOf(root, name, bytes) {
   return fs.readFileSync(zip);
 }
 
-async function linuxSetup(t, { fields = 'Package: record-md\nVersion: 2.4.1\nArchitecture: amd64', helperMode = 0o755, extraName = null } = {}) {
+async function linuxSetup(t, { fields = 'Package: record-md\nVersion: 2.4.1\nArchitecture: amd64', helperMode = 0o755, extraName = null, packageSha: given } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-linux-update-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const appPath = path.join(root, 'opt', 'Record.md');
@@ -458,6 +458,7 @@ async function linuxSetup(t, { fields = 'Package: record-md\nVersion: 2.4.1\nArc
   const sha = crypto.createHash('sha256').update(debBytes).digest('hex'); // the package's, for the helper
   const deb = zipOf(root, extraName || 'record.md-2.4.1-linux-x64.deb', debBytes);
   const zipSha = crypto.createHash('sha256').update(deb).digest('hex');
+  const packageSha = given === undefined ? sha : given || undefined;
   const feed = (payload) => JSON.stringify(sign(payload));
   const base = await serve(t, {
     '/record.md-2.4.1-linux-x64.zip': deb,
@@ -465,7 +466,7 @@ async function linuxSetup(t, { fields = 'Package: record-md\nVersion: 2.4.1\nArc
       return feed({
         version: '2.4.1',
         platform: 'linux',
-        files: { x64: { url: `${base}/record.md-2.4.1-linux-x64.zip`, sha256: zipSha, size: deb.length } },
+        files: { x64: { url: `${base}/record.md-2.4.1-linux-x64.zip`, sha256: zipSha, size: deb.length, ...(packageSha === undefined ? {} : { packageSha256: packageSha }) } },
       });
     },
     get '/mac-feed.json'() {
@@ -544,7 +545,9 @@ test('a feed names its platform, and the Mac still takes its feed without one', 
   assert.ok(verifiedPayload(sign(payload), publicKey));
   assert.ok(verifiedPayload(sign({ ...payload, platform: 'darwin' }), publicKey));
   assert.equal(verifiedPayload(sign({ ...payload, platform: 'linux' }), publicKey), null);
-  assert.ok(verifiedPayload(sign({ ...payload, platform: 'linux' }), publicKey, 'linux'));
+  assert.equal(verifiedPayload(sign({ ...payload, platform: 'linux' }), publicKey, 'linux'), null, 'Linux needs the package hash');
+  const linux = { version: '2.4.1', platform: 'linux', files: { x64: { ...file(), packageSha256: 'a'.repeat(64) } } };
+  assert.ok(verifiedPayload(sign(linux), publicKey, 'linux'));
   assert.equal(verifiedPayload(sign(payload), publicKey, 'linux'), null);
 });
 
@@ -610,4 +613,18 @@ test('Linux: a cancelled password prompt is not a failure; the update is offered
   // The second real failure: the version is left for a newer one.
   assert.equal(await relaunch('failed-1'), 'current');
   assert.equal(counts()['2.4.1'], 2);
+});
+
+test('Linux: the package must match the SHA-256 the feed signed, and a feed without one is not used', async (t) => {
+  const missing = await linuxSetup(t, { packageSha: null });
+  const a = missing.updater();
+  await a.check({ manual: true });
+  assert.notEqual(a.shown().state, 'ready', 'no signed package hash, no update');
+  const wrong = await linuxSetup(t, { packageSha: 'f'.repeat(64) });
+  const gone = spawn(process.execPath, ['-e', '']);
+  await new Promise((r) => gone.on('exit', r));
+  const b = wrong.updater({ pid: gone.pid });
+  await b.check({ manual: true });
+  assert.equal(await b.applyOnQuit({ reopen: false }), false, 'a package other than the signed one is not installed');
+  assert.equal(fs.existsSync(wrong.calls), false);
 });

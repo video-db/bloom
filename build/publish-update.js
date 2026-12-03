@@ -156,6 +156,8 @@ function updateZip(shipped) {
       url: `${HOST}/v${version}/${path.basename(zip)}`,
       sha256: checksum(zip),
       size: fs.statSync(zip).size,
+      // The installer's or package's own: Linux's root helper checks the package against it.
+      packageSha256: checksum(shipped),
     },
   };
 }

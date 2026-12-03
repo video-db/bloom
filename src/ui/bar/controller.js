@@ -11,6 +11,7 @@ import { countIn, counting, cancelCount, endCount, STARTING } from './countdown.
 import { chime, CHIME_MS } from './chime.js';
 import { bindBarPointer } from './pointer.js';
 import { loadPreviews } from './previews.js';
+import { loadCameras } from './cameras.js';
 
 // Phases in which the microphone is the recorder's and the bar shows the recording's controls.
 const BUSY = ['starting', 'recording', 'paused', 'stopping'];
@@ -49,12 +50,17 @@ export function createBarController(root, { state, render }) {
     syncLevel();
   };
 
-  function openChooser() {
-    chooser.toggle('display');
-    // It opens on what is being recorded now, with fresh windows and their pictures.
-    chooser.show(state()?.sources.window ? 'windows' : 'displays');
-    window.bloom.command('refreshWindows');
-    loadPreviews(redraw);
+  // name: 'display' (what to record) or 'camera' (which camera, or none).
+  function openChooser(name) {
+    chooser.close();
+    chooser.toggle(name);
+    if (name === 'camera') loadCameras(redraw);
+    else {
+      // It opens on what is being recorded now, with fresh windows and their pictures.
+      chooser.show(state()?.sources.window ? 'windows' : 'displays');
+      window.bloom.command('refreshWindows');
+      loadPreviews(redraw);
+    }
     redraw();
   }
   // wait: how long a pick stays lit before the chooser folds away.
@@ -103,13 +109,17 @@ export function createBarController(root, { state, render }) {
     (event) => {
       const target = event.target.closest('button');
       if (!target || target.disabled) return;
-      const { bar, chooser: opens, pick, id } = target.dataset;
+      const { bar, chooser: opens, pick, id, camera, cameraOff } = target.dataset;
       if (bar === 'close') close();
       if (bar === 'start') record();
       if (opens) {
-        if (chooser.isOpen()) closeChooser();
-        else openChooser();
+        if (chooser.current() === opens) closeChooser();
+        else openChooser(opens);
       }
+      // A camera turns the picture on with that camera; "Camera off" takes it away.
+      if (camera !== undefined) window.bloom.ui('camera-pick', { id: camera });
+      if (cameraOff !== undefined) window.bloom.command('setCamera', { value: false });
+      if (camera !== undefined || cameraOff !== undefined) closeChooser(350);
       if (pick) {
         if (pick === 'window') window.bloom.command('chooseWindow', { id });
         else window.bloom.command('setSource', { key: pick, value: id });
@@ -159,9 +169,9 @@ export function createBarController(root, { state, render }) {
     stateChanged() {
       const s = state();
       if (busy()) {
-        // The recording began: the button is Stop now, and nothing else is open.
+        // The recording began: the button is Stop now, and the screen chooser has gone.
         endCount();
-        chooser.close();
+        if (chooser.current() === 'display') chooser.close();
       }
       // A start that was refused: the reason shows, so the button comes back with it.
       if (s.problem && counting() === STARTING) endCount();

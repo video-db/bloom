@@ -255,16 +255,17 @@ function start() {
     'clipboard-sanitized-write': ['main', 'panel', 'onboarding'],
   };
   // kinds: what a media request is for ('audio', 'video'), when the system says.
-  const may = (contents, permission, kinds = []) => {
+  // opening: the page is asking to use the device, not only to know it is there.
+  const may = (contents, permission, kinds = [], opening = false) => {
     const window = contents && BrowserWindow.fromWebContents(contents);
     const role = window && (windows.roleOf(window) || floating.roleOf(window));
     if (!role || !(MAY[permission] || []).includes(role)) return false;
-    // The bar listens to the microphone and never needs the camera.
-    return !(role === 'bar' && permission === 'media' && kinds.includes('video'));
+    // The bar listens to the microphone, and lists the cameras by name; it never opens one.
+    return !(opening && role === 'bar' && permission === 'media' && kinds.includes('video'));
   };
   session.defaultSession.setPermissionRequestHandler(
     (contents, permission, answer, details) =>
-      answer(may(contents, permission, details?.mediaTypes)),
+      answer(may(contents, permission, details?.mediaTypes, true)),
   );
   session.defaultSession.setPermissionCheckHandler(
     (contents, permission, _origin, details) =>

@@ -11,6 +11,7 @@ import { esc, keys, problems, clock, trayPlace } from '../shared/dom.js';
 import { icon } from '../shared/icons.js';
 import { chooser } from '../panel/sources.js';
 import { previews } from './previews.js';
+import { cameras } from './cameras.js';
 import { canStart } from '../panel/tray-states.js';
 import { micName } from './level.js';
 import { counting, STARTING } from './countdown.js';
@@ -32,8 +33,7 @@ function button({ glyph, label, title = label, attrs = '', on, off, extra = '', 
 }
 
 // The first place in the section: what will be recorded (and its chooser), or Pause.
-// The engine changes sources only between recordings with nothing in hand.
-const settable = (s) => ['idle', 'finished'].includes(s.phase);
+// The engine takes a change of source whenever a recording may start.
 
 function first(s, live) {
   if (live) {
@@ -50,7 +50,7 @@ function first(s, live) {
     s.channels.displays.find((d) => d.id === s.sources.screen) || s.channels.displays[0];
   const name = win ? `${win.app} · ${win.title}` : display?.name || 'Display';
   const several =
-    settable(s) && (s.channels.displays.length > 1 || s.windows.supported);
+    canStart(s) && (s.channels.displays.length > 1 || s.windows.supported);
   const open = chooser.current() === 'display';
   return /* HTML */ `<button
     class="rb on first"
@@ -76,7 +76,7 @@ function mic(s, live) {
         ? 'Unmute microphone'
         : 'Mute microphone';
   const attrs = !live
-    ? settable(s)
+    ? canStart(s)
       ? `data-command="setSource" data-key="mic" data-value="${!on}" data-optimistic aria-pressed="${on}"`
       : `disabled aria-pressed="${on}"`
     : inRecording
@@ -94,15 +94,36 @@ function mic(s, live) {
   });
 }
 
+// The camera opens a list of the cameras and "Camera off", before and during a recording.
 function camera(s) {
   const on = !!s.sources.camera;
   return button({
     glyph: 'camera',
     label: `Camera: ${on ? 'On' : 'Off'}`,
-    attrs: `data-command="setCamera" data-flag="${!on}" data-optimistic aria-pressed="${on}"`,
+    attrs: `data-chooser="camera" aria-expanded="${chooser.current() === 'camera'}" aria-pressed="${on}"`,
     on,
     off: !on,
   });
+}
+
+// Which camera, or none. The one in use is ticked: the one chosen, or the system's own (the
+// first) when none has been.
+function cameraPop(s) {
+  const on = !!s.sources.camera;
+  const list = cameras();
+  const chosen = list.some((c) => c.id === s.prefs?.camDevice) ? s.prefs.camDevice : list[0]?.id;
+  const row = (attrs, label, ticked) =>
+    /* HTML */ `<button class="rbp-row ${ticked ? 'on' : ''}" ${attrs} aria-pressed="${ticked}">
+      <span class="rbp-meta"><b>${esc(label)}</b></span>${ticked ? tick : ''}
+    </button>`;
+  return /* HTML */ `<div class="rb-pop cams" role="dialog" aria-label="Choose a camera" data-enter="cams" data-enter-kind="rb-pop">
+    <div class="rbp-rows">
+      ${
+        list.map((c) => row(`data-camera="${esc(c.id)}"`, c.label, on && c.id === chosen)).join('') ||
+        '<p class="rbp-none">No camera found.</p>'
+      }${row('data-camera-off', 'Camera off', !on)}
+    </div>
+  </div>`;
 }
 
 // AI Assist mode's Coach button. With tips above the bar it shows the last tip again, mutes
@@ -263,11 +284,14 @@ export function recorderBar(s, { below = false } = {}) {
   // The recorder is closing the recording, or has not yet handed it over.
   const stopping = s.phase === 'stopping' || (s.phase === 'saving' && !ready);
   const blocked = live || starting || stopping ? '' : blocker(s);
-  const open = !live && !starting && chooser.current() === 'display';
+  // The screen chooser is for before a recording; the camera's list is there during one too.
+  const popped = starting ? null : chooser.current();
+  const pop =
+    popped === 'camera' ? cameraPop(s) : popped === 'display' && !live ? chooserPop(s) : '';
   const notes = problems(s);
   // Only something that stops a start is said beside the bar.
   const tip = blocked ? `<p class="rb-tip warn" role="status">${esc(blocked)}</p>` : '';
-  const beside = `${notes ? `<div class="rb-notes">${notes}</div>` : ''}${open ? chooserPop(s) : ''}${tip}`;
+  const beside = `${notes ? `<div class="rb-notes">${notes}</div>` : ''}${pop}${tip}`;
   const bar = /* HTML */ `<div
     class="rbar"
     role="group"

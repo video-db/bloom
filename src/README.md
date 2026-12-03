@@ -62,7 +62,8 @@ src/
     bar/              the recorder bar: what opens when the person opens Record.md, and the
                       recording's controls. bar.js draws it; controller.js is its behaviour;
                       pointer.js its dragging, hover and click-through; countdown.js and chime.js
-                      the count-in; level.js the microphone level; previews.js the chooser's pictures
+                      the count-in; level.js the microphone level; previews.js the chooser's pictures;
+                      cameras.js the cameras to choose from
     panel/            the tray panel: sources and their choosers, each recording state
     workspace/        the main window: title bar, sidebar of places (places.js), and one
                       view per page: home, recordings, search, and the recording page

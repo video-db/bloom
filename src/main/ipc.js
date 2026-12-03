@@ -149,6 +149,17 @@ function registerIpc({
     // The tip card sends nothing that acts (reduced-motion is its to say).
     if (role === 'coach' && name !== 'reduced-motion') return;
     if (name === 'bar-drag' && role === 'bar') windows.dragBar(args);
+    // A camera chosen on the bar: the picture comes on showing that camera.
+    if (
+      name === 'camera-pick' &&
+      role === 'bar' &&
+      typeof args.id === 'string' &&
+      args.id.length <= 200
+    ) {
+      floating.camera.set('camDevice', args.id);
+      engine.command('setCamera', { value: true });
+      appState.broadcast(engine.getState());
+    }
     if (name === 'bar-close' && role === 'bar') windows.closeBar();
     if (name === 'bar-hidden' && role === 'bar') sourcePreviews.clear();
     if (name === 'bar-pointer' && role === 'bar') windows.barPointer(!!args.inside);

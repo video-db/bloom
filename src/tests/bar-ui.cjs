@@ -198,6 +198,26 @@ fs.mkdirSync(evidence, { recursive: true });
     await bar.locator('.rb-pop').waitFor({ state: 'detached' });
     assert.equal(await showing(), true);
 
+    // The camera button lists the cameras by name, with "Camera off"; choosing one turns the
+    // picture on with that camera, and "Camera off" takes it away.
+    const camera = bar.getByRole('button', { name: /^Camera: / });
+    await camera.click();
+    await bar.locator('.rb-pop.cams .rbp-row[data-camera]').first().waitFor();
+    assert.equal(await bar.locator('.rbp-row.on[data-camera-off]').count(), 1);
+    await shot(bar, '4b-cameras');
+    const picked = await bar.locator('.rbp-row[data-camera]').last().getAttribute('data-camera');
+    await bar.locator('.rbp-row[data-camera]').last().click();
+    await bar.locator('.rb-pop').waitFor({ state: 'detached' });
+    assert.equal(await camera.getAttribute('aria-label'), 'Camera: On');
+    assert.equal(await app.evaluate(() => global.__bloom.getPrefs().camDevice), picked);
+    assert.equal(await app.evaluate(() => global.__bloom.floatingCameraShowing()), true);
+    await camera.click();
+    await bar.locator(`.rbp-row.on[data-camera="${picked}"]`).waitFor();
+    await bar.locator('.rbp-row[data-camera-off]').click();
+    await bar.locator('.rb-pop').waitFor({ state: 'detached' });
+    assert.equal(await camera.getAttribute('aria-label'), 'Camera: Off');
+    assert.equal(await app.evaluate(() => global.__bloom.floatingCameraShowing()), false);
+
     // The bar never takes focus: a click on it must not make Record.md the active app,
     // which would switch desktops to the main window and take the keyboard from other apps.
     assert.equal(

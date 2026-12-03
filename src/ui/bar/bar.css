@@ -591,6 +591,35 @@ body.recorder #root {
   object-fit: cover;
   animation: rb-fade-plain 0.25s ease both;
 }
+/* The camera's list: short rows, the one in use ticked. */
+.rb-pop.cams {
+  width: 260px;
+  padding: 6px;
+}
+.rbp-rows {
+  display: grid;
+  gap: 2px;
+}
+.rbp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  transition: background 0.15s ease;
+}
+.rbp-row.is-hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.rbp-row.on {
+  background: var(--evbg);
+}
 .rbp-none {
   margin: 6px 4px;
   color: var(--soft);
@@ -672,6 +701,7 @@ body.recorder #root {
   .rb-fill,
   .rbp-shot,
   .rbp-window,
+  .rbp-row,
   .rbp-seg button,
   .rbp-windows .glide.moving {
     transition: none;

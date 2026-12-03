@@ -12,6 +12,8 @@
 
 - Practice mode is now called AI Assist mode.
 
+- The line icons are Hugeicons (the free stroke-rounded set).
+
 - Every window uses Figtree on every system. The VideoDB wordmark no longer appears in the sidebar or in setup.
 
 - Windows and Linux updates are zips, as VideoDB's artifacts publisher requires: `latest-win.json` and `latest-linux.json` name `record.md-<version>-win-x64.zip` and `record.md-<version>-linux-x64.zip`, each holding the installer or the package alone. The bare installer and package still ship for people to download.

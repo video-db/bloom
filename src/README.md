@@ -72,7 +72,7 @@ src/
     camera/           the floating camera picture
     settings/         the Settings view
     onboarding/       first run: Connect, Permissions, Ready
-  assets/             tray icons, fonts, the mark
+  assets/             tray icons, fonts, the mark, and the licences of the fonts and icons
   tests/              unit tests, Electron walkthroughs, the fake service and recorder
 ```
 

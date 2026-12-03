@@ -3,6 +3,7 @@
 // with the Zoom or Hide tool. Frames move directly while dragging; the page is redrawn once
 // the pointer is let go.
 import { selected, addDrawn, setAmount, amountFor } from './make-focus.js';
+import { holdRedraws, releaseRedraws } from '../shared/drag-hold.js';
 
 const MIN = 0.1; // the smallest box keeps a tenth of the picture each way
 const DRAWN = 0.03; // a smaller drag than this is a click, not a box
@@ -141,10 +142,14 @@ export function bindCropDrag(root, { page, render, now, duration }) {
     const stop = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+      releaseRedraws();
       finish();
       render(true);
     };
+    holdRedraws();
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop); // so the hold on redraws always ends
   });
 }

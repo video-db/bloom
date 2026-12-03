@@ -2,6 +2,8 @@
 // a hidden part or a cut the person made) moves by dragging and is stretched by its ends; a
 // click on a block opens it and takes the video there. A click on an empty spot of a lane that adds things adds one at that
 // moment; on the Cuts lane, dragging across an empty stretch cuts that stretch.
+import { holdRedraws, releaseRedraws } from '../shared/drag-hold.js';
+
 const MIN = 0.5; // seconds: the shortest block
 const CLICK = 4; // pixels: less movement than this is a click
 const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
@@ -126,11 +128,15 @@ export function bindLaneDrag(root, { find, add, pick, trim, setTrim, render }) {
     const stop = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+      releaseRedraws();
       finish();
       render(true);
     };
+    holdRedraws();
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop); // so the hold on redraws always ends
   };
 
   // A trim handle: the start or the end moves; the timeline under it also shows the frame.

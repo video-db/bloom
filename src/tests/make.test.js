@@ -1134,3 +1134,43 @@ test('the arrow keys move a trim handle a second at a time, keeping a second bet
   assert.deepEqual(nudgeTrim({ from: 10, to: 11 }, 'r', 'ArrowLeft', 60), { from: 10, to: 11 });
   assert.equal(nudgeTrim(null, 'l', 'Enter', 60), undefined, 'other keys are left alone');
 });
+
+test('while a trim handle is dragged, new state waits and the page is drawn once it is let go', async () => {
+  const { bindLaneDrag } = await import('../ui/workspace/lane-drag.js');
+  const { redrawHeld } = await import('../ui/shared/drag-hold.js');
+  const on = {};
+  globalThis.window = {
+    addEventListener: (name, fn) => (on[name] = fn),
+    removeEventListener: (name) => delete on[name],
+  };
+  try {
+    const line = {
+      getBoundingClientRect: () => ({ left: 0, width: 600 }),
+      querySelectorAll: () => [],
+    };
+    const handle = { dataset: { trim: 'l' }, style: {}, closest: () => line };
+    const root = {
+      addEventListener: (name, fn) => (on[`root-${name}`] = fn),
+      querySelector: () => ({ dataset: { total: '60' } }),
+    };
+    let trim = null;
+    const drawn = [];
+    bindLaneDrag(root, {
+      trim: () => trim,
+      setTrim: (next) => (trim = next),
+      render: (force) => drawn.push(force),
+    });
+    on['root-pointerdown']({
+      target: { closest: (s) => (s === '[data-trim]' ? handle : null) },
+    });
+    on.pointermove({ clientX: 100 });
+    assert.equal(redrawHeld(), true, 'a redraw now would take the handle off the page');
+    on.pointerup();
+    assert.equal(redrawHeld(), false);
+    assert.deepEqual(trim, { from: 10, to: 60 });
+    assert.deepEqual(drawn, [true]);
+    assert.equal(on.pointermove, undefined);
+  } finally {
+    delete globalThis.window;
+  }
+});

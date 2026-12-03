@@ -2,6 +2,8 @@
 // it sets the column's width; Edit and Agent each keep their own, remembered on this Mac.
 // Double-click puts it back. The column is drawn from widthFor(); dragging moves it directly
 // and the page is redrawn once the pointer is let go.
+import { holdRedraws, releaseRedraws } from '../shared/drag-hold.js';
+
 const KEY = 'record-md.make-width';
 export const MIN = 300;
 export const MAX = 560;
@@ -51,14 +53,19 @@ export function bindMakeSplit(root, { render }) {
     const stop = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
       document.body.classList.remove('resizing');
-      // A click is not a resize: redrawing then would take the second click of a double-click.
-      if (width === start) return;
+      const missed = releaseRedraws();
+      // A click is not a resize: redrawing then would take the second click of a double-click,
+      // unless new state came while it was held.
+      if (width === start) return missed && render();
       remember(panel, width);
       render(true);
     };
+    holdRedraws();
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop); // so the hold on redraws always ends
   });
   root.addEventListener('dblclick', (event) => {
     const handle = event.target.closest('[data-make-divider]');

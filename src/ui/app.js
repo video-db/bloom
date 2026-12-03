@@ -16,6 +16,7 @@ import { recorderBar } from './bar/bar.js';
 import { createBarController } from './bar/controller.js';
 import { canStart } from './panel/tray-states.js';
 import { morph } from './shared/morph.js';
+import { redrawHeld } from './shared/drag-hold.js';
 
 // Which system draws the windows: Windows and Linux get small adjustments (shared/platform.css).
 const platform = globalThis.navigator?.platform || '';
@@ -109,7 +110,8 @@ function render(force = false) {
     tab,
     page,
   });
-  if (force || next !== shape) {
+  // A drag in Make draws the page itself when it is let go (shared/drag-hold.js).
+  if ((force || next !== shape) && !redrawHeld()) {
     const focused = root.contains(document.activeElement)
       ? document.activeElement
       : null;

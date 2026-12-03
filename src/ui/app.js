@@ -13,6 +13,7 @@ import { bindActions } from './actions.js';
 import { motion as animate } from './shared/motion.js';
 import { recorderBar } from './bar/bar.js';
 import { createBarController } from './bar/controller.js';
+import { canStart } from './panel/tray-states.js';
 import { morph } from './shared/morph.js';
 
 // Which system draws the windows: Windows and Linux get small adjustments (shared/platform.css).
@@ -275,11 +276,11 @@ window.bloom.getState().then((s) => {
 });
 // Devices and recordings change outside this window. The tray panel re-reads its sources
 // and the main window its library each time they come forward, at most every 15 s and only
-// between recordings. That is why neither has a Refresh button.
+// whenever a recording may start. That is why neither has a Refresh button.
 let refreshedAt = 0;
 if (['panel', 'workspace'].includes(surface))
   window.addEventListener('focus', () => {
-    const between = state && ['idle', 'finished'].includes(state.phase);
+    const between = state && canStart(state);
     if (
       !between ||
       state.account.status !== 'signed-in' ||

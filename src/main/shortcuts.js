@@ -1,6 +1,7 @@
 // Global shortcuts, and the start/stop toggle the record shortcut drives.
 const { globalShortcut } = require('electron');
 const { setupReady } = require('./access');
+const { canStart } = require('../engine/videodb/model');
 
 function createShortcuts({ engine, windows, notifications, prefs }) {
   // From anywhere: stop a running capture, start one if nothing is in the way, otherwise show why not.
@@ -13,7 +14,8 @@ function createShortcuts({ engine, windows, notifications, prefs }) {
       engine.command('stop');
       return;
     }
-    if (!['idle', 'finished'].includes(phase)) {
+    // The last recording still being processed is no reason to wait (ADR 0004).
+    if (!canStart(state)) {
       console.log(`[record] toggle: busy (${phase})`);
       windows.showPanel();
       return;

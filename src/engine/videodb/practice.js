@@ -4,6 +4,7 @@
 // Transcript words stay in memory and in the recording's feedback; the log gets kinds, never words.
 const coach = require('./practice-coach');
 const { safeError } = require('./errors');
+const { canStart } = require('./model');
 
 const LIVE_WAIT_MS = 3 * 60 * 1000; // VideoDB opens the live streams a little after capture starts
 const LIVE_POLL_MS = 2000;
@@ -280,12 +281,12 @@ function createPractice(ctx, { service, recorder, clock = () => Date.now(), time
     },
     commands: {
       setPractice({ on }) {
-        if (!['idle', 'finished'].includes(ctx.get().phase)) return;
+        if (!canStart(ctx.get())) return; // whenever a recording may start
         const current = ctx.get().practice || blank();
         ctx.set({ practice: { ...current, on, goal: current.goal || savedGoal } });
       },
       setPracticeGoal({ text }) {
-        if (!['idle', 'finished'].includes(ctx.get().phase)) return;
+        if (!canStart(ctx.get())) return; // whenever a recording may start
         ctx.set({ practice: { ...(ctx.get().practice || blank()), goal: text } });
       },
       muteCoach({ value }) {

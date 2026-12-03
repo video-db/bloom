@@ -1,4 +1,5 @@
 const { safeError } = require('./errors');
+const { canStart } = require('./model');
 
 // The display a recording starts on: the one chosen last time when it is connected (same id
 // and name, else the same name, else the same id, since ids may follow the order displays are
@@ -25,7 +26,7 @@ function createSourceDiscovery(ctx, recorder) {
   let pending = null;
   const available = () =>
     ctx.get().account.status === 'signed-in' &&
-    ['idle', 'finished'].includes(ctx.get().phase);
+    canStart(ctx.get()); // the last recording being processed is no reason to wait
 
   function refresh({ preparing = false, fresh = false } = {}) {
     if (!available()) return Promise.resolve(false);

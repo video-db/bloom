@@ -6,6 +6,7 @@
 const { quiet } = require('./make');
 const { paragraphs } = require('./paragraphs');
 const { safeError } = require('./errors');
+const { canStart } = require('./model');
 
 const TRANSCRIPT_TRIES = 36; // about three minutes for VideoDB to transcribe the joined take
 const TRANSCRIPT_WAIT = 5000;
@@ -104,7 +105,7 @@ function createTakes(
           onTake && record.take?.status === 'ready' ? record.take : null;
         if (!(from >= 0 && from < ((base || record).duration || 0))) return;
         const { phase } = ctx.get();
-        if (!['idle', 'finished'].includes(phase)) return;
+        if (!canStart(ctx.get())) return;
         if (phase === 'finished') await newRecording();
         ctx.set({
           take: {

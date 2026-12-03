@@ -187,7 +187,7 @@ function createVideoDBEngine({
     async recordAnotherTake({ id }) {
       const goal = practice.goalOf(id);
       if (goal === null) return;
-      if (!['idle', 'finished'].includes(state.phase)) return;
+      if (!canStart(state)) return;
       if (state.phase === 'finished') await commands.newRecording();
       ctx.set({ practice: { on: true, goal } });
       await commands.start();

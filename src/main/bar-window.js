@@ -31,8 +31,8 @@ function createBarWindow({
   const BAR_WINDOW = { width: 620, height: 880 };
   // The bar between recordings, centred in the window; it grows to the right while recording
   // (ui/bar/bar.css .rbar). Used to keep it on screen and to place what floats beside it.
-  const CAPSULE = { width: 350, height: 54 };
-  const GROWTH = 120; // Mark, the coach and Hide window, when all three show
+  const CAPSULE = { width: 394, height: 54 };
+  const GROWTH = 80; // the coach and Hide window, when both show
   // It floats at the foot of the display that will be recorded and stays through the
   // recording as its controls (ADR 0015).
   // Kept out of recordings and screenshots unless Settings says to show the controls in them

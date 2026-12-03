@@ -69,17 +69,18 @@ test('the bar has the same buttons in every state, and the unused ones do nothin
   const live = recorderBar(state({ phase: 'recording', elapsed: 5 }));
   const starting = recorderBar(state({ phase: 'starting' }));
   for (const html of [idle, live, starting])
-    assert.equal(count(html, '<button'), 8, 'close, six in the section, the main button');
-  // Before a recording: the chooser, the microphone, the camera; three collapsed.
-  assert.equal(count(idle, 'gone'), 3);
+    assert.equal(count(html, '<button'), 8, 'close, five in the section, ⋮, the main button');
+  // Before a recording: the chooser, the microphone, the camera; two collapsed.
+  assert.equal(count(idle, 'gone'), 2);
   assert.match(idle, /data-chooser="display"/);
   assert.match(idle, /data-bar="start"/);
   // A collapsed button carries no command and is out of the tab order.
   for (const gone of idle.match(/<button[^>]*gone[^>]*>/g))
     assert.ok(!/data-command|data-ui/.test(gone) && /tabindex="-1"/.test(gone), gone);
-  // Recording: Pause in the first place, Mark shown, Stop with the time.
+  // Recording: Pause in the first place, Stop with the time; Mark is in the ⋮ menu.
   assert.match(live, /data-command="pause"/);
-  assert.match(live, /data-command="mark"/);
+  assert.doesNotMatch(live, /data-command="mark"/);
+  assert.match(live, /data-bar="menu"/);
   assert.match(live, /data-command="stop"[\s\S]*0:05/);
   assert.equal(count(live, 'gone'), 2, 'the coach and Hide window, with neither in use');
   // While the recorder opens nothing can be pressed.
@@ -88,7 +89,7 @@ test('the bar has the same buttons in every state, and the unused ones do nothin
   // Stopped: back to the choosing layout, saying so until the recording is handed over.
   const stopping = recorderBar(state({ phase: 'stopping' }));
   assert.match(stopping, /disabled aria-label="Stopping…"/);
-  assert.equal(count(stopping, 'gone'), 3);
+  assert.equal(count(stopping, 'gone'), 2);
 });
 
 test('sources are switched only when the engine will take it, and names are escaped', async () => {

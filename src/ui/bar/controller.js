@@ -111,6 +111,10 @@ export function createBarController(root, { state, render }) {
       if (!target || target.disabled) return;
       const { bar, chooser: opens, pick, id, camera, cameraOff } = target.dataset;
       if (bar === 'close') close();
+      if (bar === 'menu') {
+        closeChooser();
+        window.bloom.ui('bar-menu');
+      }
       if (bar === 'start') record();
       if (opens) {
         if (chooser.current() === opens) closeChooser();

@@ -32,10 +32,10 @@ body.recorder #root {
   gap: 8px;
   justify-self: start;
   width: max-content;
-  /* Between recordings it is 350 wide (CAPSULE in main/bar-window.js), drawn about the
+  /* Between recordings it is 394 wide (CAPSULE in main/bar-window.js), drawn about the
      point main gives (--bar-x, --bar-y: the middle of the window, except near the top of
      the screen); it keeps this left edge as it grows. */
-  margin-left: calc(var(--bar-x, 310px) - 175px);
+  margin-left: calc(var(--bar-x, 310px) - 197px);
   padding: 7px 7px 7px 9px;
   border-radius: 999px;
   color: var(--ink);

@@ -10,6 +10,8 @@ const {
   Menu,
 } = require('electron');
 const { cameraDevices } = require('./camera-menu');
+const { barMenu } = require('./bar-menu');
+const { canStart } = require('../engine/videodb/model');
 const { collectionMenu } = require('./collection-menu');
 const { createDownloads } = require('./downloads');
 const { mediaUrl } = require('../engine/videodb/library');
@@ -149,6 +151,19 @@ function registerIpc({
     // The tip card sends nothing that acts (reduced-motion is its to say).
     if (role === 'coach' && name !== 'reduced-motion') return;
     if (name === 'bar-drag' && role === 'bar') windows.dragBar(args);
+    if (name === 'bar-menu' && role === 'bar')
+      Menu.buildFromTemplate(
+        barMenu(engine.getState(), {
+          canStart,
+          act: {
+            mark: () => engine.command('mark'),
+            assist: (on) => engine.command('setPractice', { on }),
+            open: () => windows.openMain('home'),
+            settings: () => windows.openMain('settings'),
+            quit: () => app.quit(),
+          },
+        }),
+      ).popup({ window: from });
     // A camera chosen on the bar: the picture comes on showing that camera.
     if (
       name === 'camera-pick' &&

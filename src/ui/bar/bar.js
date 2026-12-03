@@ -2,12 +2,13 @@
 // captures and start it, then as that recording's controls. Its layout is the same in every
 // state, so nothing changes place: Close, then a section whose first place is the screen
 // chooser before a recording and Pause during one, then the microphone and the camera in the
-// same places throughout; Mark, the coach and Hide window join after the camera while
-// recording (collapsed otherwise, so the bar grows smoothly); then the one strong button:
+// same places throughout; the coach and Hide window join after the camera while recording
+// when they apply (collapsed otherwise, so the bar grows smoothly); then ⋮, a short menu (Mark,
+// AI Assist mode, the app, Settings, Quit: main/bar-menu.js); then the one strong button:
 // Record, its count-in, Stop with the time. Every element is always in the markup, so app.js
 // can update it in place (shared/morph.js). System audio and AI Assist mode's switch stay in
 // the tray panel.
-import { esc, keys, problems, clock, trayPlace } from '../shared/dom.js';
+import { esc, keys, problems, clock } from '../shared/dom.js';
 import { icon } from '../shared/icons.js';
 import { chooser } from '../panel/sources.js';
 import { previews } from './previews.js';
@@ -232,7 +233,7 @@ function chooserPop(s) {
 
 // Why Start is not available right now, in the bar's own words.
 function blocker(s) {
-  if (s.phase === 'stopped') return `The last recording needs attention. Open the ${trayPlace} panel.`;
+  if (s.phase === 'stopped') return 'The last recording needs attention. Open Record.md from ⋮.';
   if (s.account.status !== 'signed-in') return 'Finish setup to start recording.';
   if (!s.permissions.screen) return 'Allow screen recording in System Settings to start.';
   if (s.sources.mic && !s.permissions.mic)
@@ -303,13 +304,7 @@ export function recorderBar(s, { below = false } = {}) {
       title: live ? 'Hide the controls; the recording goes on' : 'Close',
       attrs: `data-bar="close" ${starting ? 'disabled' : ''}`,
     })}<span class="rb-well" role="group" aria-label="${live ? 'Recording controls' : 'What to record'}" ${starting ? 'inert' : ''}
-      >${first(s, live)}${mic(s, live)}${camera(s)}${button({
-        glyph: 'mark',
-        label: 'Mark this moment',
-        title: `Mark this moment (${keys.mark})`,
-        attrs: 'data-command="mark"',
-        shown: live,
-      })}${coach(s, live)}${button({
+      >${first(s, live)}${mic(s, live)}${camera(s)}${coach(s, live)}${button({
         glyph: 'window',
         label: s.windowHidden ? 'Show window' : 'Hide window',
         title: s.windowHidden ? 'Show the window in the recording' : 'Hide the window from the recording',
@@ -317,7 +312,12 @@ export function recorderBar(s, { below = false } = {}) {
         off: !!s.windowHidden,
         shown: live && !!s.sources.window,
       })}</span
-    >${go(s, { live, starting, stopping, ready: ready && !blocked })}
+    >${button({
+      glyph: 'more',
+      label: 'More',
+      title: live ? 'Mark this moment, Settings and more' : 'AI Assist mode, Settings and more',
+      attrs: 'data-bar="menu" aria-haspopup="menu"',
+    })}${go(s, { live, starting, stopping, ready: ready && !blocked })}
   </div>`;
   // The bar is in the middle of its window; what shows beside it is above, or below when
   // the bar is near the top of the screen.

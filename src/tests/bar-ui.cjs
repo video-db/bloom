@@ -86,7 +86,7 @@ fs.mkdirSync(evidence, { recursive: true });
       };
     });
     assert.equal(fit.inside, true);
-    assert.equal(fit.width, 350);
+    assert.equal(fit.width, 394);
     assert.notEqual(fit.region, 'drag');
     // Dragged from the page, it moves and remembers where it was left.
     const at = () =>
@@ -150,10 +150,26 @@ fs.mkdirSync(evidence, { recursive: true });
     const controls = await bar.locator('.rbar button:not(.gone)').evaluateAll((list) =>
       list.map((b) => (b.getAttribute('aria-label') || b.textContent).trim().split(/[.:]/)[0]),
     );
-    assert.equal(controls.length, 5, controls.join(', '));
+    assert.equal(controls.length, 6, controls.join(', '));
     assert.equal(controls[0], 'Close');
     assert.match(controls[1], /^Recording /);
-    assert.deepEqual(controls.slice(2), ['Microphone', 'Camera', 'Record']);
+    assert.deepEqual(controls.slice(2), ['Microphone', 'Camera', 'More', 'Record']);
+    // ⋮ opens a short menu: what the menu-bar icon offers, for when a notch hides it.
+    await app.evaluate(({ Menu }) => {
+      Menu.prototype.popup = function () {
+        global.__barMenu = this.items.map((item) => item.label || '—');
+      };
+    });
+    await bar.getByRole('button', { name: 'More', exact: true }).click();
+    for (let i = 0; i < 40 && !(await app.evaluate(() => global.__barMenu)); i++) await wait(50);
+    assert.deepEqual(await app.evaluate(() => global.__barMenu), [
+      'AI Assist mode',
+      '—',
+      'Open Record.md',
+      'Settings…',
+      '—',
+      'Quit Record.md',
+    ]);
     // The sources sit together in their own section; the capsule round it is what is dragged.
     assert.equal(await bar.locator('.rb-well button:not(.gone)').count(), 3);
     await bar.getByRole('button', { name: 'Record', exact: true }).hover();
@@ -291,10 +307,10 @@ fs.mkdirSync(evidence, { recursive: true });
     await wait(400);
     const placesNow = await places();
     assert.deepEqual([placesNow.mic, placesNow.camera, placesNow.first], [placesBefore.mic, placesBefore.camera, placesBefore.first]);
-    assert.ok(placesNow.width > placesBefore.width, 'the bar grows while recording');
+    assert.equal(placesNow.width, placesBefore.width, 'with nothing to add it keeps its width');
     assert.deepEqual(
       await bar.locator('.rb-well button:not(.gone)').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label'))),
-      ['Pause', 'Mute microphone', 'Camera: Off', 'Mark this moment'],
+      ['Pause', 'Mute microphone', 'Camera: Off'],
     );
     await bar.getByRole('button', { name: 'Pause', exact: true }).waitFor();
     await wait(1300);

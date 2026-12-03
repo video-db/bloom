@@ -453,7 +453,7 @@ fs.mkdirSync(evidence, { recursive: true });
       await app.evaluate(() => global.__bloom.getEngine().getState().result),
       null,
     );
-    await app.evaluate(() => global.__bloom.getFixture().recorder.finish());
+    await read(() => global.__bloom.getFixture().recorder.finish());
     await phase('finished');
     assert.equal(await app.evaluate(() => global.__bloom.hasTray()), true);
     assert.equal(await recorder.getByText('Ready to play').count(), 1);
@@ -1066,8 +1066,8 @@ fs.mkdirSync(evidence, { recursive: true });
       /Take · from 0:09[\s\S]*You last said “…Recorded words here\./,
     );
     await recorder.screenshot({ path: path.join(evidence, `${theme}-tray-take.png`) });
-    await app.evaluate(() => global.__bloom.getEngine().command('stop'));
-    await app.evaluate(() => global.__bloom.getFixture().recorder.finish());
+    await read(() => global.__bloom.getEngine().command('stop'));
+    await read(() => global.__bloom.getFixture().recorder.finish());
     await main.locator('.lane i.take.new').waitFor();
     assert.match(
       await main.locator('.take-card').innerText(),

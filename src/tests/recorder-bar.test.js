@@ -235,6 +235,11 @@ test('the camera button opens a list of cameras and "Camera off", during a recor
     );
     assert.match(live, /class="rb-pop cams"/);
     assert.match(live, /class="rbp-row " data-camera-off/);
+    // It opens a list: not a switch for a screen reader.
+    const button = /<button[^>]*data-chooser="camera"[^>]*>/.exec(live)[0];
+    assert.match(button, /aria-haspopup="dialog"/);
+    assert.match(button, /aria-expanded="true"/);
+    assert.doesNotMatch(button, /aria-pressed/);
   } finally {
     chooser.close();
   }

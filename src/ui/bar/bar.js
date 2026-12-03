@@ -107,7 +107,7 @@ function camera(s) {
     glyph: 'camera',
     label: `Camera: ${on ? 'On' : 'Off'}`,
     tip: 'Camera',
-    attrs: `data-chooser="camera" aria-expanded="${chooser.current() === 'camera'}" aria-pressed="${on}"`,
+    attrs: `data-chooser="camera" aria-haspopup="dialog" aria-expanded="${chooser.current() === 'camera'}"`,
     on,
     off: !on,
   });

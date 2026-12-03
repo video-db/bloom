@@ -63,6 +63,46 @@ test('the count goes 3, 2, 1, chimes, then starts; it can be stopped until the s
   }
 });
 
+test('a problem already showing does not end the count; one after the start was sent does', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const { countIn, counting, sawProblem, endCount, STARTING } = await import(
+      '../ui/bar/countdown.js'
+    );
+    const pass = (ms) => {
+      for (let t = 0; t < ms; t += 100) mock.timers.tick(100);
+    };
+    // The last recording's stop needs attention: Record is still allowed.
+    let problem = { kind: 'stop', message: 'The last recording needs attention.' };
+    const went = [];
+    countIn(() => {}, {
+      chime: () => 560,
+      start: () => went.push('start'),
+      problem: () => problem,
+    });
+    pass(2400);
+    assert.equal(counting(), STARTING, 'in the chime');
+    assert.equal(sawProblem(problem), false, 'a state broadcast during the chime');
+    pass(600);
+    assert.deepEqual(went, ['start'], 'the chime is followed by the start');
+    assert.equal(sawProblem({ ...problem }), false, 'the same problem, after the start');
+    assert.equal(counting(), STARTING);
+    problem = { kind: 'permission', message: 'Allow the screen first.' };
+    assert.equal(sawProblem(problem), true, 'the start was refused');
+    assert.equal(counting(), 0);
+
+    // Cleared after the start, then the same words again: a new refusal.
+    problem = { kind: 'source', message: 'Choose it again.' };
+    countIn(() => {}, { chime: () => 0, start() {}, problem: () => problem });
+    pass(2500);
+    assert.equal(sawProblem(null), false);
+    assert.equal(sawProblem(problem), true);
+    endCount();
+  } finally {
+    mock.timers.reset();
+  }
+});
+
 test('the bar has the same buttons in every state, and the unused ones do nothing', async () => {
   const { recorderBar } = await import('../ui/bar/bar.js');
   const idle = recorderBar(state());

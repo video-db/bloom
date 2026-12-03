@@ -9,7 +9,7 @@
 import { chooser } from '../panel/sources.js';
 import { foldChooser } from './bar.js';
 import { listen, stop as stopListening } from './level.js';
-import { countIn, counting, cancelCount, endCount, STARTING } from './countdown.js';
+import { countIn, counting, cancelCount, endCount, sawProblem, STARTING } from './countdown.js';
 import { chime, CHIME_MS } from './chime.js';
 import { bindBarPointer, bindHover } from './pointer.js';
 import { loadPreviews } from '../shared/source-previews.js';
@@ -145,6 +145,7 @@ export function createBarController(root, { state, render, docked = false }) {
         return CHIME_MS;
       },
       start: () => window.bloom.command('start'),
+      problem: () => state()?.problem,
     });
   }
 
@@ -338,8 +339,9 @@ export function createBarController(root, { state, render, docked = false }) {
         endCount();
         if (['display', 'assist'].includes(chooser.current())) chooser.close();
       }
-      // A start that was refused: the reason shows, so the button comes back with it.
-      if (s.problem && counting() === STARTING) endCount();
+      // A start that was refused: the reason shows, so the button comes back with it. Only a
+      // problem that came after the start was sent says so (countdown.js).
+      sawProblem(s.problem);
       syncLevel();
       // New windows while the chooser is open: their pictures are asked for.
       const windows = s.windows.list.map((w) => w.id).join();

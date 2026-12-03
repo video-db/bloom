@@ -80,6 +80,7 @@ function createBarWindow({
   // The capsule's centre is what is placed and remembered; the window is centred on it and
   // may reach past the screen's edges, where it draws nothing.
   let centre = null; // where the capsule's centre is on screen
+  let drawnAt = null; // where the page was last told to draw it inside the window
   const capsuleCentre = () => centre;
   // Keeps the whole capsule on the display.
   // (GROWTH: the room it needs to its right while recording, so Stop stays on screen.)
@@ -102,11 +103,11 @@ function createBarWindow({
     const [x, y] = bar.getPosition();
     if (x !== next.x || y !== next.y) bar.setPosition(next.x, next.y);
     const [left, top] = bar.getPosition(); // where the system let it go
-    bar.webContents.send('bloom:bar', {
-      type: 'at',
-      x: centre.x - left,
-      y: centre.y - top,
-    });
+    // Said only when it changes: away from the top of the screen it is always the middle.
+    const inside = { x: centre.x - left, y: centre.y - top };
+    if (inside.x === drawnAt?.x && inside.y === drawnAt?.y) return;
+    drawnAt = inside;
+    bar.webContents.send('bloom:bar', { type: 'at', ...inside });
   }
   function placeBar() {
     if (!alive(bar)) return;
@@ -130,18 +131,25 @@ function createBarWindow({
       ),
     );
   }
-  // Dragged from the page: { dx, dy } from where the drag began, then { end }.
-  let dragFrom = null;
-  function dragBar({ dx, dy, end }) {
+  // Dragged from the page: { start }, then { move } as the pointer moves, then { end }. The
+  // bar follows the system's cursor from where it was when the drag began. (An automated run
+  // cannot move the system's cursor, so it may say how far instead: { move, dx, dy }.)
+  let dragFrom = null; // { centre, cursor } when the drag began
+  function dragBar({ start, move, end, dx, dy }) {
     if (end) {
       if (dragFrom && barShowing()) prefs.set('barAt', capsuleCentre());
       dragFrom = null;
       return;
     }
-    if (!barShowing()) return;
-    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
-    dragFrom ||= capsuleCentre();
-    const to = { x: dragFrom.x + dx, y: dragFrom.y + dy };
+    if (!barShowing() || !centre) return;
+    const cursor = screen.getCursorScreenPoint();
+    if (start || !dragFrom) dragFrom = { centre, cursor };
+    if (!move) return;
+    const by =
+      Number.isFinite(dx) && Number.isFinite(dy)
+        ? { x: dx, y: dy }
+        : { x: cursor.x - dragFrom.cursor.x, y: cursor.y - dragFrom.cursor.y };
+    const to = { x: dragFrom.centre.x + by.x, y: dragFrom.centre.y + by.y };
     const point = { x: whole(to.x), y: whole(to.y) };
     moveBar(onDisplay(to, screen.getDisplayNearestPoint(point).workArea));
   }
@@ -188,7 +196,10 @@ function createBarWindow({
     placeBar();
     const arriving = !bar.isVisible();
     bar.showInactive();
-    if (arriving) bar.webContents.send('bloom:bar', { type: 'shown' });
+    if (arriving) {
+      bar.webContents.send('bloom:bar', { type: 'shown' });
+      if (drawnAt) bar.webContents.send('bloom:bar', { type: 'at', ...drawnAt });
+    }
   }
 
   function hideBar() {

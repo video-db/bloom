@@ -3,7 +3,9 @@
 //    window a frame late, which shows as flicker). Where it draws nothing, clicks pass through:
 //    main is told when the pointer is over the bar or its chooser ('bar-pointer').
 // 2. The bar is dragged from here with pointer capture, never with -webkit-app-region: a drag
-//    region swallows the mouse events rule 1 depends on.
+//    region swallows the mouse events rule 1 depends on. The page only says a drag is under
+//    way; main moves the window by the system's own cursor position, since the page's
+//    screenX/screenY trail a window that has just moved and made the bar jump back a step.
 // 3. Hover is drawn from the pointer (.is-hover): :hover does not follow reliably while the
 //    window lets clicks through.
 const SOLID = '.rbar, .rb-pop, .rb-notes, .rb-tip';
@@ -56,9 +58,12 @@ export function bindBarPointer(root, { dragStart = () => {}, dragEnd = () => {} 
     const dx = event.screenX - press.x;
     const dy = event.screenY - press.y;
     if (!press.moved && Math.hypot(dx, dy) < 4) return;
-    if (!press.moved) dragStart();
+    if (!press.moved) {
+      dragStart();
+      send('bar-drag', { start: true });
+    }
     press.moved = true;
-    send('bar-drag', { dx, dy });
+    send('bar-drag', { move: true });
   });
   const release = (event) => {
     if (!press) return;

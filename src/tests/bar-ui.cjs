@@ -97,7 +97,8 @@ fs.mkdirSync(evidence, { recursive: true });
       );
     const [x0, y0] = await at();
     await bar.evaluate(() => {
-      window.bloom.ui('bar-drag', { dx: -120, dy: -90 });
+      window.bloom.ui('bar-drag', { start: true });
+      window.bloom.ui('bar-drag', { move: true, dx: -120, dy: -90 });
       window.bloom.ui('bar-drag', { end: true });
     });
     await wait(200);
@@ -108,7 +109,8 @@ fs.mkdirSync(evidence, { recursive: true });
     // the menu bar, and the capsule moves up inside it. What it opens goes below it there.
     const drag = (dy) =>
       bar.evaluate((d) => {
-        window.bloom.ui('bar-drag', { dx: 0, dy: d });
+        window.bloom.ui('bar-drag', { start: true });
+        window.bloom.ui('bar-drag', { move: true, dx: 0, dy: d });
         window.bloom.ui('bar-drag', { end: true });
       }, dy);
     const capsuleTop = async () => {

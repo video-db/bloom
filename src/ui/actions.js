@@ -559,8 +559,15 @@ export function bindActions(
       render(true);
       root.querySelector('[data-agent-input]')?.focus();
     }
-    // Enter sends what is typed to the Agent; Shift+Enter starts a new line.
-    if (event.key === 'Enter' && !event.shiftKey && event.target?.dataset?.agentInput !== undefined) {
+    // Enter sends what is typed to the Agent; Shift+Enter starts a new line. Enter that ends
+    // an input method's composition (Japanese, Chinese, …) only ends it.
+    if (
+      event.key === 'Enter' &&
+      !event.shiftKey &&
+      !event.isComposing &&
+      event.keyCode !== 229 &&
+      event.target?.dataset?.agentInput !== undefined
+    ) {
       event.preventDefault();
       root.querySelector('[data-agent-send]')?.click();
     }

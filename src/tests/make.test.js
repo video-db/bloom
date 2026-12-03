@@ -985,6 +985,31 @@ test('a discarded take is not joined into its recording, unless it is restored',
   assert.equal(joined.takeId, takeRecord.id);
 });
 
+test('after a restart, a take left joining can be tried again, and a joined take gets its transcript', async (t) => {
+  const { createRecordingCache } = require('../engine/videodb/cache');
+  const cache = createRecordingCache();
+  const scope = 'a'.repeat(64);
+  const base = { title: 'Demo', marks: [], status: 'ready', duration: 10 };
+  const kept = { from: 4, takeId: 'take-1', takeLength: 6, baseLength: 10 };
+  cache.save(scope, [
+    { ...base, id: 'one', videoId: 'video-one', take: { status: 'joining', ...kept } },
+    { ...base, id: 'two', videoId: 'video-two', take: { status: 'ready', ...kept, videoId: 'joined-9', duration: 10 } },
+  ]);
+  const [one, two] = cache.load(scope);
+  assert.equal(one.take.status, 'error', 'offered again, not joining for ever');
+  assert.equal(two.take.status, 'ready');
+
+  const video = (id) => ({ id, title: 'Demo', duration: 10, streamUrl: 'https://stream.example/v.m3u8' });
+  const f = createFixture({ cache, records: [video('video-one'), video('video-two')] });
+  t.after(() => f.engine.dispose());
+  await f.command('signIn', { key: 'synthetic-key' });
+  await f.command('openRecording', { id: 'two' });
+  for (let i = 0; i < 5; i++) await flush();
+  const take = f.engine.getState().recordings.find((r) => r.id === 'two').take;
+  assert.match(take.transcript, /second thought/);
+  assert.ok(take.paragraphs.length);
+});
+
 test('the agent turns a request into a plan held to what the editor can do', async (t) => {
   const { checkPlan, linesOf, checkCurrent } = require('../engine/videodb/agent');
   const current = checkCurrent({ captions: { on: true, style: 'clean' } }, 'Demo');

@@ -90,6 +90,8 @@ function createRecordingCache(file) {
         ...(record.practice && record.feedback?.status !== 'ready'
           ? { feedback: { status: 'failed', goal: record.practice.goal || '' } }
           : {}),
+        // A take still being joined when Record.md closed is never finished: it can be tried again.
+        ...(record.take?.status === 'joining' ? { take: { ...record.take, status: 'error' } } : {}),
         ...(record.quiet !== undefined ? { quiet: spans(record.quiet) } : {}),
         ...(record.versions !== undefined
           ? { versions: storedVersions(record.versions) }

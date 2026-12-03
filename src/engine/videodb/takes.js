@@ -18,9 +18,19 @@ function createTakes(
   { start, newRecording, wait = TRANSCRIPT_WAIT },
 ) {
   const joining = new Set();
+  const transcribing = new Set(); // joined takes whose transcript is being waited for
 
   // The joined take's transcript, when VideoDB has it: what Make needs to cut and caption.
   async function transcribe(id, videoId) {
+    if (transcribing.has(videoId)) return;
+    transcribing.add(videoId);
+    try {
+      await waitForTranscript(id, videoId);
+    } finally {
+      transcribing.delete(videoId);
+    }
+  }
+  async function waitForTranscript(id, videoId) {
     for (let i = 0; i < TRANSCRIPT_TRIES; i++) {
       const found = await service.transcript(videoId).catch(() => null);
       if (found?.text?.trim()) {
@@ -93,6 +103,13 @@ function createTakes(
     onReady(id) {
       const record = ctx.find(id);
       if (record?.takeOf && record.videoId) ctx.run(() => join(record));
+    },
+    // A recording is opened: a joined take whose transcript was still awaited when Record.md
+    // closed is waited for again.
+    onOpen(id) {
+      const take = ctx.find(id)?.take;
+      if (take?.status === 'ready' && take.videoId && !take.transcript)
+        ctx.run(() => transcribe(id, take.videoId));
     },
     commands: {
       // Record again from a moment of a recording, with the sources chosen now.

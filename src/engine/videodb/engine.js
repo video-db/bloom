@@ -212,6 +212,7 @@ function createVideoDBEngine({
     },
     // Opening a recording, or getting its transcript, also makes its summary when it can.
     async openRecording({ id }) {
+      takes.onOpen(id);
       await ownLibrary.open(id);
       await understand.ensure(id);
     },

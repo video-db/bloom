@@ -89,6 +89,9 @@ function createLibraryCommands(
       );
     for (const record of due) {
       if (scope !== ctx.scope()) return;
+      // Restored while earlier ones were being deleted: kept. Once its delete is asked for,
+      // the video is gone and the record goes with it.
+      if (!discarded(ctx.find(record.id))) continue;
       try {
         await service.deleteRecording(record.videoId);
       } catch (error) {

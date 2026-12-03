@@ -3,7 +3,7 @@
 // it from VideoDB on a launch 7 days on (retrying a delete that failed at the next launch).
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { createFixture, flush } = require('./helpers/fixture');
+const { createFixture, flush, deferred } = require('./helpers/fixture');
 const { createRecordingCache } = require('../engine/videodb/cache');
 const { KEEP_DISCARDED_MS } = require('../engine/videodb/model');
 
@@ -206,4 +206,24 @@ test('a discarded recording that never reached VideoDB waits, hidden', async (t)
   await f.command('signIn', { key: 'synthetic-key' });
   await settle();
   assert.equal(f.engine.getState().recordings.length, 1);
+});
+
+test('a recording restored while older ones are being deleted is kept', async (t) => {
+  const old = Date.now() - KEEP_DISCARDED_MS - DAY;
+  const f = seeded(t, [record('first', old), record('second', old)], [video('first'), video('second')]);
+  const first = deferred();
+  const deleteRecording = f.service.deleteRecording;
+  f.service.deleteRecording = async (id) => {
+    if (id === 'video-first') await first.promise;
+    return deleteRecording(id);
+  };
+  await f.command('signIn', { key: 'synthetic-key' });
+  await settle();
+  // The first delete is on its way when the second is restored.
+  await f.command('restoreDiscarded', { id: 'second' });
+  first.resolve();
+  await settle();
+  assert.equal(f.remote.has('video-first'), false);
+  assert.ok(f.remote.has('video-second'), 'not deleted from VideoDB');
+  assert.deepEqual(f.engine.getState().recordings.map((r) => r.id), ['second']);
 });

@@ -216,7 +216,7 @@ body.panel {
 .capture-option > .ic {
   width: 21px;
   height: 21px;
-  stroke-width: 1.6;
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }

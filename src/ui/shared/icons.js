@@ -1,7 +1,8 @@
 // Line icons, from Hugeicons' free stroke-rounded set (MIT; the licence is in
 // ../../assets/icons/Hugeicons-LICENSE.md). Each shape is the icon named above it, from
 // @hugeicons/core-free-icons 4.4.0, with its stroke attributes left to the <svg> below so
-// every icon takes the text colour and one line weight. To add one, copy its paths the same way.
+// every icon takes the text colour and one line weight: 1.875, a quarter heavier than the
+// family's 1.5, which read thin beside the text. To add one, copy its paths the same way.
 const SHAPES = {
   // Computer
   screen:
@@ -108,4 +109,4 @@ const SHAPES = {
 };
 
 export const icon = (name) =>
-  `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SHAPES[name] || ''}</svg>`;
+  `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.875" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SHAPES[name] || ''}</svg>`;

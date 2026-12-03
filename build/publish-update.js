@@ -8,7 +8,7 @@
 // signed feed, latest-linux.json. A release carries every platform that is live, and is made only
 // from a clean checkout of origin/main (checked below); `--only linux|win32` makes a one-platform
 // folder for testing an update, never for publishing. Publish it
-// through binary-publish (docs/runbook.md, "Publish an update"), which writes the checksums
+// through VideoDB's artifacts publisher (docs/runbook.md, "Publish an update"), which writes the checksums
 // and latest-version.txt itself and moves the pointers last.
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -194,6 +194,6 @@ if ((!ONLY || ONLY === 'win32') && fs.existsSync(exe)) {
 fs.writeFileSync(path.join(RELEASE, 'latest-version.txt'), `${version}\n`);
 const count = fs.readdirSync(FOLDER).length;
 console.log(
-  `Release ${version} ready in ${RELEASE}. In binary-publish, publish ${version} with the ${count} files in v${version}/ and ${shipped.join(', ')}.` +
+  `Release ${version} ready in ${RELEASE}. In VideoDB's artifacts publisher, publish ${version} with the ${count} files in v${version}/ and ${shipped.join(', ')}.` +
     (ONLY ? ' This is a test folder for one platform: never publish it.' : ''),
 );

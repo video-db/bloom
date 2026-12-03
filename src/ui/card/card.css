@@ -1,0 +1,207 @@
+/* The corner card after Stop, in its own see-through window; the card sits at its foot. */
+html:has(body.card),
+body.card,
+body.card #root {
+  background: transparent;
+}
+body.card {
+  overflow: hidden;
+}
+body.card #root {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  height: 100vh;
+  padding: 14px;
+}
+.cc {
+  position: relative;
+  width: 340px;
+  box-sizing: border-box;
+  padding: 10px;
+  border-radius: 16px;
+  color: var(--ink);
+  font-size: var(--t-body);
+  background: var(--paper);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 14px 34px -14px rgba(10, 12, 20, 0.55);
+}
+.cc-shot {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+}
+.cc-shot img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* Still being processed: the picture is a little washed out. */
+.cc-shot.busy::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--paper) 22%, transparent);
+}
+.cc-x {
+  position: absolute;
+  z-index: 1;
+  top: 7px;
+  right: 7px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(16, 16, 20, 0.58);
+  color: #fff;
+}
+.cc-x .ic {
+  width: 14px;
+  height: 14px;
+}
+.cc-dur {
+  position: absolute;
+  z-index: 1;
+  right: 7px;
+  bottom: 7px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  font: var(--w-medium) var(--t-caption) / 1.2 var(--mono);
+}
+.cc-copy {
+  display: grid;
+  gap: 3px;
+  padding: 10px 4px;
+}
+.cc-copy b {
+  font-weight: var(--w-medium);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cc-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--soft);
+  font-size: var(--t-label);
+}
+.cc-status .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+.cc-status .dot.busy {
+  box-sizing: border-box;
+  background: none;
+  border: 1.6px solid var(--line2);
+  border-top-color: var(--ev);
+  animation: cc-turn 1s linear infinite;
+}
+@keyframes cc-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.cc-copy .progress {
+  margin-top: 3px;
+}
+.cc-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto 32px;
+  gap: 6px;
+}
+.cc .btn {
+  height: 32px;
+}
+.cc .btn.pri {
+  background: color-mix(in srgb, var(--brand) 78%, #000);
+  border-color: transparent;
+  color: #fff;
+}
+.cc .btn.done {
+  background: var(--okbg);
+  border-color: var(--okline);
+  color: var(--ok);
+}
+.cc .btn.done .ic {
+  width: 15px;
+  height: 15px;
+}
+.cc .btn.wait.armed {
+  background: var(--fill);
+}
+.cc-more {
+  position: static;
+}
+.cc-more > summary {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  box-sizing: border-box;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--mid);
+  list-style: none;
+}
+.cc-more > summary::-webkit-details-marker {
+  display: none;
+}
+.cc-more > summary .ic {
+  width: 16px;
+  height: 16px;
+  transform: rotate(90deg);
+}
+.cc-more[open] > summary {
+  background: var(--fill);
+}
+.cc-menu {
+  position: absolute;
+  right: 10px;
+  bottom: 50px;
+  width: 132px;
+  padding: 5px;
+  border: 1px solid var(--line2);
+  border-radius: 9px;
+  background: var(--paper);
+  box-shadow: 0 8px 24px #0003;
+}
+.cc-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  font-size: var(--t-label);
+  text-align: left;
+}
+.cc-menu button:hover {
+  background: var(--fill);
+}
+.cc-menu button:disabled {
+  opacity: 0.45;
+}
+.cc-menu .ic {
+  width: 14px;
+  height: 14px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cc-status .dot.busy {
+    animation: none;
+  }
+}

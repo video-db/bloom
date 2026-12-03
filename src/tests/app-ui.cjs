@@ -374,6 +374,37 @@ fs.mkdirSync(evidence, { recursive: true });
     await recorder.screenshot({
       path: path.join(evidence, `${theme}-tray-progress.png`),
     });
+    // The corner card after Stop: the recording, how far processing is, Copy when ready.
+    const cornerCard = await windowFor('card');
+    await cornerCard.getByText('Processing 43%').waitFor();
+    assert.equal(await cornerCard.getByRole('button', { name: 'Make', exact: true }).isDisabled(), true);
+    await cornerCard.evaluate(() => document.fonts.ready);
+    await cornerCard.locator('.cc').screenshot({
+      path: path.join(evidence, `${theme}-add-card-processing.png`),
+    });
+    const cardBox = await app.evaluate(({ BrowserWindow, screen }) => {
+      const w = BrowserWindow.getAllWindows().find((x) =>
+        x.webContents.getURL().includes('surface=card'),
+      );
+      // The fixture's display is not a real one, so the card is where the pointer is.
+      const area = screen.getDisplayMatching(w.getBounds()).workArea;
+      return {
+        bounds: w.getBounds(),
+        area,
+        focusable: w.isFocusable(),
+        onTop: w.isAlwaysOnTop(),
+      };
+    });
+    assert.equal(cardBox.focusable, false);
+    assert.equal(cardBox.onTop, true);
+    assert.ok(cardBox.bounds.x < cardBox.area.x + 40, 'on the left');
+    assert.ok(
+      cardBox.bounds.y + cardBox.bounds.height > cardBox.area.y + cardBox.area.height - 40,
+      'at the bottom',
+    );
+    await app.evaluate(({ clipboard }) => clipboard.writeText(''));
+    await cornerCard.getByRole('button', { name: 'Copy when ready', exact: true }).click();
+    await cornerCard.locator('button.wait.armed').waitFor();
     // The connection lets it down: it waits for a better one by itself, with nothing to
     // press, and Start stays free.
     await app.evaluate(() => {
@@ -424,6 +455,33 @@ fs.mkdirSync(evidence, { recursive: true });
     await recorder.screenshot({
       path: path.join(evidence, `${theme}-tray-finished.png`),
     });
+    // Ready: Copy when ready has copied the link by itself, and the button says so.
+    await cornerCard.getByText('Ready to play').waitFor();
+    await cornerCard.getByRole('button', { name: 'Link copied' }).waitFor();
+    assert.equal(
+      await app.evaluate(({ clipboard }) => clipboard.readText()),
+      'https://player.example/video',
+    );
+    await cornerCard.locator('.cc').screenshot({
+      path: path.join(evidence, `${theme}-add-card-copied.png`),
+    });
+    await cornerCard.getByRole('button', { name: 'Copy link', exact: true }).waitFor({ timeout: 5000 });
+    await cornerCard.locator('.cc').screenshot({
+      path: path.join(evidence, `${theme}-add-card-ready.png`),
+    });
+    assert.equal(await cornerCard.getByText(/upload|retry/i).count(), 0);
+    await cornerCard.locator('.cc-more > summary').click();
+    await cornerCard.getByRole('button', { name: 'Delete…' }).waitFor();
+    await cornerCard.locator('.cc').screenshot({
+      path: path.join(evidence, `${theme}-add-card-menu.png`),
+    });
+    await cornerCard.locator('.cc-more > summary').click();
+    // Closed, it goes.
+    await Promise.all([
+      cornerCard.waitForEvent('close'),
+      cornerCard.getByRole('button', { name: 'Close' }).click(),
+    ]);
+    assert.equal(await app.evaluate(() => global.__bloom.cardFor()), null);
     const panel = await windowFor('panel');
     await panel
       .getByRole('button', { name: 'Open recording', exact: true })
@@ -1479,6 +1537,45 @@ fs.mkdirSync(evidence, { recursive: true });
     await main.screenshot({
       path: path.join(evidence, `${theme}-settings.png`),
     });
+    // When a recording finishes › Open the recording: at Stop the main window opens on it,
+    // with no card. › Copy the link when ready: no card, the link copied once it exists.
+    const recordOnce = async () => {
+      await app.evaluate(() => global.__bloom.getEngine().command('start'));
+      await phase('recording');
+      await app.evaluate(() => global.__bloom.getEngine().command('stop'));
+      await phase('saving');
+    };
+    const newest = () =>
+      app.evaluate(() => {
+        const s = global.__bloom.getEngine().getState();
+        return s.recordings.find((r) => r.sessionId === s.sessionId)?.title;
+      });
+    await finish.getByRole('button', { name: 'Open the recording' }).click();
+    await finish.locator('button[aria-pressed="true"]', { hasText: 'Open the recording' }).waitFor();
+    await recordOnce();
+    await main.getByRole('heading', { name: await newest(), exact: true }).waitFor();
+    assert.equal(await app.evaluate(() => global.__bloom.cardFor()), null);
+    await app.evaluate(() => global.__bloom.getFixture().recorder.finish());
+    await phase('finished');
+    await app.evaluate(({ clipboard }) => clipboard.writeText(''));
+    await main.getByRole('button', { name: 'Settings', exact: true }).click();
+    await finish.getByRole('button', { name: 'Copy the link when ready' }).click();
+    await finish
+      .locator('button[aria-pressed="true"]', { hasText: 'Copy the link when ready' })
+      .waitFor();
+    await recordOnce();
+    assert.equal(await app.evaluate(({ clipboard }) => clipboard.readText()), '');
+    await app.evaluate(() => global.__bloom.getFixture().recorder.finish());
+    await phase('finished');
+    assert.equal(
+      await app.evaluate(({ clipboard }) => clipboard.readText()),
+      'https://player.example/video',
+    );
+    assert.equal(await app.evaluate(() => global.__bloom.cardFor()), null);
+    assert.equal(
+      app.windows().some((p) => !p.isClosed() && p.url().includes('surface=card')),
+      false,
+    );
     await Promise.all([
       main.waitForEvent('close'),
       main.getByRole('button', { name: 'Sign out', exact: true }).click(),

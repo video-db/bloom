@@ -1,11 +1,14 @@
 // The windows that float over the person's work (ADR 0005), besides the recorder bar: Practice
-// mode's tip card above the bar, and the camera picture (camera-window.js). Neither takes focus
+// mode's tip card above the bar, the camera picture (camera-window.js) and the corner card
+// after Stop (card-window.js). Neither takes focus
 // from the app being recorded and both stay above other windows. The recording controls are the
 // recorder bar's (windows.js). The tip card is always kept out of the recording and of
 // screenshots; the camera picture is meant to be seen, so on a display recording it is part of it.
 const { createCameraWindow } = require('./camera-window');
 const { coachSpot } = require('./float-placement');
 const { windowSystem } = require('./window-system');
+const { createCardWindow } = require('./card-window');
+const { whole } = require('./float-placement');
 
 const COACH = { width: 316, height: 230 }; // the tip card's window; its content is centred in it
 
@@ -18,6 +21,7 @@ function createFloating({
   // What the system allows (window-system.js): on Linux the card cannot be kept out of a
   // recording, so it keeps to a display that is not recorded.
   system = windowSystem({ platform: process.platform, env: process.env }),
+  card: forCard = null, // what the corner card after Stop needs: see card-window.js
   ...forCamera // what only the camera picture needs: see camera-window.js
 }) {
   let coach = null; // Practice mode's tip card
@@ -91,12 +95,24 @@ function createFloating({
     ...forCamera,
   });
 
+  const card = forCard
+    ? createCardWindow({
+        screen,
+        surface,
+        isQuitting,
+        camera: () => camera.bounds(),
+        ...forCard,
+      })
+    : null;
+
   return {
     camera,
+    card,
     // Called with every state change: show or hide the camera, and place the tip card by the bar.
     sync(state) {
       camera.sync(state);
       syncCoach(state);
+      card?.sync(state);
     },
     // The bar moved, or what it has open changed: the card follows, also while the recording
     // is paused, when no new state comes to move it.
@@ -115,15 +131,19 @@ function createFloating({
         ? 'coach'
         : camera.is(window)
           ? 'camera'
-          : null,
+          : card?.is(window)
+            ? 'card'
+            : null,
     send(channel, payload) {
       if (alive(coach)) coach.webContents.send(channel, payload);
       camera.send(channel, payload);
+      if (channel === 'bloom:state') card?.send();
     },
     dispose() {
       if (alive(coach)) coach.destroy();
       coach = null;
       camera.dispose();
+      card?.dispose();
     },
   };
 }

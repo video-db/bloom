@@ -459,6 +459,12 @@ export function bindActions(
       const record = state().recordings.find((r) => r.id === target.dataset.id);
       if (record) confirmRecordingAction(target.dataset.dialog, record);
     }
+    // The corner card's buttons: main does what they say.
+    if (target.dataset.card) {
+      window.bloom.ui('card', { action: target.dataset.card });
+      const more = root.querySelector('details.cc-more[open]');
+      if (more) more.open = false;
+    }
     // Ask AI and Copy for AI: main copies and opens; this window says what happened.
     if (target.dataset.ask) {
       window.bloom.ui('ask-ai', { id: target.dataset.id, app: target.dataset.ask });

@@ -8,7 +8,8 @@ const screenName = (state) =>
   (state.sample && state.sources.screen) ||
   'Your screen';
 
-function createNotifications({ engine, prefs, windows }) {
+// cardShows(id): the corner card is on screen for that recording, which says the same thing.
+function createNotifications({ engine, prefs, windows, cardShows = () => false }) {
   const sessionNotifications = new Map();
   let nudged = false,
     pausedAt = null,
@@ -80,7 +81,11 @@ function createNotifications({ engine, prefs, windows }) {
       if (state.result.stage === 0 || ready) {
         resultNotification?.close();
         resultNotification = null;
-        if (windows.outOfSight() && prefs.all().notifyLinkReady)
+        if (
+          windows.outOfSight() &&
+          prefs.all().notifyLinkReady &&
+          !cardShows(state.result.id)
+        )
           resultNotification = notify({
             title: !state.sample
               ? 'Recording ready to play'

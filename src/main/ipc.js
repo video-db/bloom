@@ -20,7 +20,7 @@ const copyLink = () =>
 
 // Windows that only show something (the camera picture, AI Assist mode's tip card) may read
 // what they draw and send nothing that acts.
-const DISPLAY_ONLY = ['camera', 'coach'];
+const DISPLAY_ONLY = ['camera', 'coach', 'card'];
 
 function registerIpc({
   engine,
@@ -60,6 +60,8 @@ function registerIpc({
     if (!role) return null;
     // The camera window gets what it draws and nothing about the account or recordings.
     if (role === 'camera') return floating.camera.state();
+    // The corner card gets its one recording.
+    if (role === 'card') return floating.card?.view() || { card: null };
     return appState.withPrefs(engine.getState());
   });
 
@@ -140,6 +142,11 @@ function registerIpc({
     }
     if (name === 'install-update' && role === 'main') {
       updates.install();
+      return;
+    }
+    // The corner card's buttons, and nothing else.
+    if (role === 'card') {
+      if (name === 'card' && typeof args.action === 'string') floating.card?.act(args.action);
       return;
     }
     // The tip card sends nothing that acts (reduced-motion is its to say).

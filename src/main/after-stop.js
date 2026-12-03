@@ -1,6 +1,6 @@
 // What happens after Stop, as Settings › When a recording finishes says: the corner card
-// (card-window.js), the link copied the moment it exists, or the recording opened in the
-// main window. It follows the recording that was stopped by its id, so starting the next
+// (card-window.js, which follows the state by itself once shown), the link copied the moment
+// it exists, or the recording opened in the main window. It follows the recording that was stopped by its id, so starting the next
 // recording while this one is processed changes nothing.
 
 // The recording a Stop has just finished capturing, or null. A take continues another
@@ -19,7 +19,8 @@ function createAfterStop({ prefs, openRecording, copyLink, card = null }) {
   function observe(state) {
     const stopped = justStopped(before, state);
     before = state;
-    if (stopped) {
+    // Setup's own recording is not one to act on.
+    if (stopped && prefs.all().onboardingComplete) {
       const choice = prefs.all().whenFinished;
       waitingToCopy = choice === 'copy' ? stopped.id : null;
       if (choice === 'open') openRecording(stopped.id);
@@ -33,7 +34,6 @@ function createAfterStop({ prefs, openRecording, copyLink, card = null }) {
         copyLink(record.id);
       }
     }
-    card?.sync(state);
   }
 
   return { observe };

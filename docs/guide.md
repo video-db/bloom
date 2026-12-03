@@ -22,7 +22,7 @@ Every update is checked before it goes in: the update feed is signed, and each d
 - **What to record:** a display, or one window (switch or hide it without stopping), with your microphone and your computer's sound, each of which you can turn on or off.
 - **Marks:** press the mark shortcut or type a note while recording; each mark sits on the recording's timeline.
 - **Camera:** an optional camera picture you can move, shown on screen while you record. It settles against the screen's edges and corners when dropped near them. The ⋯ under the pointer, or a right-click, opens the recorder bar's camera list: the cameras, Camera off, Shape (Circle, Rounded, Wide, Tall), Size and Mirror. The list is not recorded.
-- **After Stop:** the recording is processed in your VideoDB account and shows "Processing" with progress, then "Ready to play". If the connection drops, it waits and carries on by itself; quitting never loses it.
+- **After Stop:** the recording is processed in your VideoDB account and shows "Processing" with progress, then "Ready to play". If the connection drops, it waits and carries on by itself; quitting never loses it. A card in the bottom-left of the screen you recorded shows the same, with Copy link (it copies the moment the link exists), Open, Make and Delete; it is never in a recording. Settings › Recording › When a recording finishes can instead copy the link when ready with no card, or open the recording.
 
 ## Watching, sharing and making a version
 

@@ -4,6 +4,7 @@ import { panel } from './panel/panel.js';
 import { createOnboarding } from './onboarding/index.js';
 import { workspace } from './workspace/workspace.js';
 import { coachCard } from './control/coach.js';
+import { cornerCard } from './card/card.js';
 import { mountCamera } from './camera/bubble.js';
 import { releasePlayer, mountPlayer, setPreview } from './workspace/player.js';
 import { focusPreview, RAMP } from './workspace/make-focus.js';
@@ -146,6 +147,8 @@ function render(force = false) {
         ? panel(state)
         : surface === 'coach'
             ? coachCard(state)
+            : surface === 'card'
+              ? cornerCard(state)
             : workspace(
                 state,
                 route(),
@@ -235,15 +238,18 @@ function go(name) {
     anchor = name.split('/')[1] || null;
     name = 'settings';
   }
+  // 'recording/<id>/make' opens a recording straight in Make (the corner card's Make).
+  const [, id, mode] = name.split('/');
+  if (id) name = `recording/${id}`;
   if (name !== 'settings') previous = name;
   view = name;
-  const [, id] = name.split('/');
   if (id) {
     // A recording that is opened, as against one already on screen, starts in Watch on
     // its original with the usual choices.
     // Coming back from Settings is not opening it again.
     if (id !== activeId || (drawn !== name && drawn !== 'settings'))
       Object.assign(page, freshPage());
+    if (mode === 'make') page.mode = 'make';
     activeId = id;
     window.bloom.command('openRecording', { id });
   }
@@ -278,6 +284,11 @@ const receive = (next) => {
   if (!next) return;
   if (firstRun) return firstRun.receive(next);
   if (cameraView) return cameraView.receive(next);
+  // The corner card is told about its one recording and nothing else.
+  if (surface === 'card') {
+    state = next;
+    return render();
+  }
   // A version that has just been made: back to Watch, with it playing.
   const made = (s) =>
     s?.recordings.find((r) => r.id === activeId)?.making || null;

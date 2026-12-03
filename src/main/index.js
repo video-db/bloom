@@ -209,6 +209,36 @@ function start() {
       !real ||
       process.platform !== 'darwin' ||
       systemPreferences.askForMediaAccess('camera'),
+    // The corner card after Stop (card-window.js).
+    card: {
+      getState: () => engine.getState(),
+      // The recorded screen as it was at Stop: never in a test run.
+      still: async (displayId) => {
+        if (!real || systemPreferences.getMediaAccessStatus?.('screen') !== 'granted')
+          return null;
+        const sources = await desktopCapturer.getSources({
+          types: ['screen'],
+          thumbnailSize: { width: 640, height: 360 },
+        });
+        const found = sources.find((s) => String(s.display_id) === String(displayId));
+        return found && !found.thumbnail.isEmpty() ? found.thumbnail.toDataURL() : null;
+      },
+      copyLink: (id) => copyRecordingLink({ engine, clipboard }, id),
+      openRecording: (id, mode) =>
+        windows.openMain(`recording/${id}${mode === 'make' ? '/make' : ''}`),
+      confirmDelete: (record) =>
+        dialog
+          .showMessageBox({
+            type: 'warning',
+            message: 'Delete recording?',
+            detail: `Delete “${record.title}” from VideoDB? This cannot be undone.`,
+            buttons: ['Cancel', 'Delete'],
+            defaultId: 0,
+            cancelId: 0,
+          })
+          .then(({ response }) => response === 1),
+      deleteRecording: (id) => engine.command('deleteRecording', { id }),
+    },
     cameraRefused() {
       engine.command('setCamera', { value: false });
       engine.notice?.(
@@ -219,6 +249,12 @@ function start() {
   // AI Assist's tip card goes with the bar, wherever it is dragged or whatever it opens.
   windows.onBarMoved(() => floating.follow());
   notifications = createNotifications({ engine, prefs, windows });
+  notifications = createNotifications({
+    engine,
+    prefs,
+    windows,
+    cardShows: (id) => !!floating.card?.showingFor(id),
+  });
   shortcuts = createShortcuts({ engine, windows, notifications, prefs });
   const syncMenu = installMenu({
     engine,
@@ -315,6 +351,7 @@ function start() {
     prefs,
     openRecording: (id) => windows.openMain(`recording/${id}`),
     copyLink: (id) => copyRecordingLink({ engine, clipboard }, id),
+    card: floating.card,
   });
   engine.onState((state) => afterStop.observe(state));
   const keepAwake = createKeepAwake({ blocker: powerSaveBlocker });
@@ -553,4 +590,6 @@ global.__bloom = {
     reopen = false;
   },
   floatingCameraShowing: () => floating.camera.showing(),
+  // The recording the corner card shows, or null.
+  cardFor: () => floating.card?.view().card?.id || null,
 };

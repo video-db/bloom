@@ -159,6 +159,8 @@ function createCameraWindow({
         );
     },
     showing: () => alive() && camera.isVisible(),
+    // Where the picture is, while it shows, so the corner card can keep clear of it.
+    bounds: () => (alive() && camera.isVisible() ? camera.getBounds() : null),
     dispose() {
       if (alive()) camera.destroy();
       camera = null;

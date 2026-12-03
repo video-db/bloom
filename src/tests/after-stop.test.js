@@ -16,11 +16,11 @@ const at = (phase, recordings, sessionId = 's1') => ({ phase, sessionId, recordi
 
 function setup(choice) {
   const prefs = createPrefs(null);
+  prefs.set('onboardingComplete', true);
   prefs.set('whenFinished', choice);
   const did = [];
   const card = {
     show: (id) => did.push(['card', id]),
-    sync: () => {},
   };
   const after = createAfterStop({
     prefs,

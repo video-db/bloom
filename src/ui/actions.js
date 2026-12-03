@@ -21,7 +21,7 @@ import { PRESETS } from './panel/practice.js';
 import { bindCropDrag } from './workspace/crop-drag.js';
 import { bindLaneDrag } from './workspace/lane-drag.js';
 import { bindMakeSplit } from './workspace/make-split.js';
-import { configOf, applyPlan, undoPlan } from './workspace/make-agent.js';
+import { configOf, applyPlan, undoPlan, followUp } from './workspace/make-agent.js';
 import { working } from './workspace/versions.js';
 import {
   addZoom,
@@ -320,11 +320,10 @@ export function bindActions(
         const at = playhead();
         page.agentDraft = '';
         page.agentSkip = [];
-        // A follow-up changes the plan on the table: it is part of the request.
-        const before = record.agent?.status === 'ready' ? `${record.agent.request}. Then: ` : '';
+        const earlier = record.agent?.status === 'ready' ? record.agent.request : '';
         window.bloom.command('askAgent', {
           id: record.id,
-          request: `${before}${request}`.slice(0, 1000),
+          request: followUp(earlier, request),
           playhead: Math.round(at * 10) / 10,
           current: configOf(working(record), page),
           onTake: record.take?.status === 'ready',

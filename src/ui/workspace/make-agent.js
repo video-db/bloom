@@ -15,6 +15,17 @@ const NAMES = {
   supersize: 'Supersize',
 };
 
+// A follow-up changes the plan on the table, so the earlier requests go with it. The engine
+// takes 1000 characters: the new request is kept whole and the earliest words give way.
+export function followUp(earlier, request, max = 1000) {
+  if (!earlier) return request.slice(0, max);
+  const joined = `${earlier}. Then: ${request}`;
+  if (joined.length <= max) return joined;
+  const room = max - '. Then: '.length - request.length;
+  if (room <= 0) return request.slice(0, max);
+  return `${earlier.slice(-room)}. Then: ${request}`;
+}
+
 // The page's settings as the engine reads them (agent.js checkCurrent).
 export function configOf(r, page) {
   const c = page.choices;

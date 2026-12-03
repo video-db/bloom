@@ -1111,3 +1111,15 @@ test('a kept stretch that ends at the recording’s end never passes it', async 
     );
   assert.equal(made.tracks[0].clips[1].clip.duration, 3.61);
 });
+
+test('a follow-up to the agent keeps the new request whole; the earliest words give way', async () => {
+  const { followUp } = await import('../ui/workspace/make-agent.js');
+  assert.equal(followUp('', 'cut the pauses'), 'cut the pauses');
+  assert.equal(followUp('cut the pauses', 'add captions'), 'cut the pauses. Then: add captions');
+  const earlier = `first ${'x'.repeat(980)} last`;
+  const asked = followUp(earlier, 'zoom in at the chart');
+  assert.equal(asked.length, 1000);
+  assert.ok(asked.endsWith('last. Then: zoom in at the chart'));
+  assert.ok(!asked.includes('first'));
+  assert.equal(followUp('a', 'y'.repeat(1200)).length, 1000);
+});

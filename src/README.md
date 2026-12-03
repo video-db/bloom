@@ -55,28 +55,44 @@ src/
     float-placement.js  where the camera picture goes so it is in the recording, how big its window is, and where it settles when dropped; where the tip card goes beside the bar, and on Linux the displays that are not recorded
     source-previews.js  pictures of each screen and window for the recorder bar's chooser
     clock.js          mm:ss formatting shared by the tray and notifications
+    keep-awake.js     keeps the computer from sleeping on its own while a recording's file is being sent
+    log-files.js      the log files: one a day, kept for 7 days and at most 50 MB
+    console-log.js    copies what the main process prints, the capture program's lines included, into the log, redacted
+    diagnostics.js    the Export Diagnostics zip: a readable report and the redacted logs
+    export-diagnostics.js  Help ▸ Export Diagnostics…: where to save the zip, writing it, showing it
   engine/
     index.js          the engine surface and factory
+    capabilities.js   what a build can do, so windows hide what is not available
     videodb/          real state engine, SDK adapter, credentials, receipts and recording cache
     sample/           sample engine: records nothing; backs the main-process tests
   ui/
     app.html          the one page; ?surface=panel|recorder|workspace|onboarding|coach|camera|card says which window it is
     app.js            state in, markup out: which view shows, redraw, focus kept across redraws
     actions.js        every click, form and key, turned into an engine command or a view change
-    shared/           tokens, base styles, DOM helpers, icons, the Record.md mark, motion (motion.js)
-                      and updating a page in place instead of redrawing it (morph.js)
+    shared/           tokens, base styles, DOM helpers, icons, the Record.md mark, motion (motion.js,
+                      motion.css) and updating a page in place instead of redrawing it (morph.js);
+                      the chooser of screens and windows shared by the bar and the panel
+                      (source-chooser.js) and its pictures (source-previews.js); a recording's
+                      stage while it is processed (stage.js), its picture (thumbnail.js), the short
+                      note at the foot of a window (toast.js), AI Assist pieces used in more than one
+                      window (practice.js), and the Windows and Linux adjustments (platform.css)
     bar/              the recorder bar: what opens when the person opens Record.md, and the
                       recording's controls, with Start over and Discard, which ask in a card
                       the bar draws. bar.js draws it; controller.js is its behaviour;
                       pointer.js its dragging, hover and click-through; countdown.js and chime.js
-                      the count-in; level.js the microphone level; previews.js the chooser's pictures;
-                      cameras.js the cameras to choose from
-    panel/            the tray panel: sources and their choosers, each recording state
+                      the count-in; level.js the microphone level; cameras.js the cameras to choose
+                      from; tooltip.js the tooltips above its buttons
+    panel/            the tray panel: sources and their choosers, each recording state, and AI Assist
+                      mode before and during a recording (practice.js)
     workspace/        the main window: title bar, sidebar of places (places.js), and one
                       view per page: home, recordings, search, and the recording page
                       (recording.js) with its player, timeline, summary, transcript,
                       Make panel (make.js) and versions (versions.js), Turn into (turn-into.js,
-                      with markdown.js to show it); Collections (collections.js)
+                      with markdown.js to show it), and a practice take's Feedback (feedback.js);
+                      Collections (collections.js). Make's parts: its card controls (make-controls.js),
+                      Captions and Look (make-look.js), zooms and hidden parts (make-focus.js),
+                      the Agent tab (make-agent.js), the divider beside the video (make-split.js),
+                      dragging on the video (crop-drag.js) and on the timeline's lanes (lane-drag.js)
     card/             the corner card after Stop
     control/          AI Assist mode's tip card (coach.js), which floats above the recorder bar
     camera/           the floating camera picture
@@ -84,6 +100,10 @@ src/
     onboarding/       first run: Connect, Permissions, Ready
   assets/             tray icons, fonts, the mark, and the licences of the fonts and icons
   tests/              unit tests, Electron walkthroughs, the fake service and recorder
+build/                packaging, beside src/: the macOS signing hook (afterPack.js), the Windows and
+                      Linux builds (windows.cjs, linux.cjs), the stamp each of those writes beside
+                      its file (source-stamp.cjs), and the release folder and signed feeds
+                      (publish-update.js)
 ```
 
 ## Conventions
@@ -100,4 +120,4 @@ src/
 - Behaviour changes come with a test. Run the unit tests and the walkthroughs in both themes, then look at the screens.
 - A refactor that must not change how anything looks is checked, not eyeballed: run the walkthroughs with `RECORD_MD_STYLE_SNAPSHOT=1` before and after and compare with `src/tests/helpers/compare-styles.cjs`.
 
-The real integration uses the public Node SDK, pinned in `package.json` to one commit on its release-0.3.3 branch. Read [the boundary reference](../docs/reference/videodb-integration.md) before changing the SDK adapter or recovery state. Test fixtures never run in a packaged app.
+The real integration uses the VideoDB Node SDK 0.4.3, installed from `vendor/videodb-0.4.3.tgz` (`file:vendor/videodb-0.4.3.tgz` in `package.json`). Read [the boundary reference](../docs/reference/videodb-integration.md) before changing the SDK adapter or recovery state. Test fixtures never run in a packaged app.

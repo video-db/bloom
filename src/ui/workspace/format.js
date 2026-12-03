@@ -25,6 +25,10 @@ export const newestFirst = (a, b) => (b.createdAt || 0) - (a.createdAt || 0);
 // Discarded on the recorder bar: hidden everywhere but Recordings' Discarded filter, which
 // can restore it for 7 days (engine/videodb/model.js).
 export const isDiscarded = (r) => Number.isFinite(r?.discardedAt);
+
+// What Recordings lists, and so what its counts count: not takes joined into a recording, not
+// discarded ones.
+export const listed = (r) => !r.takeOf && !isDiscarded(r);
 const KEEP_DAYS = 7;
 export function daysLeft(r, now = Date.now()) {
   const left = Math.ceil((r.discardedAt + KEEP_DAYS * 864e5 - now) / 864e5);

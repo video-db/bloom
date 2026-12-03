@@ -3,11 +3,12 @@
 import { esc } from '../shared/dom.js';
 import { icon } from '../shared/icons.js';
 import { recordings } from './recordings.js';
+import { listed } from './format.js';
 
 function card(s, c, i) {
   // A count shows where the videos are known: Record.md's own, or the one just browsed.
   const count = c.bloom
-    ? s.recordings.filter((r) => !r.takeOf).length
+    ? s.recordings.filter(listed).length
     : s.browsing?.id === c.id && s.browsing.status === 'ready'
       ? s.browsing.recordings.length
       : null;

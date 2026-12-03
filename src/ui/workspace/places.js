@@ -5,7 +5,7 @@ import { home } from './home.js';
 import { recordings } from './recordings.js';
 import { search } from './search.js';
 import { collections } from './collections.js';
-import { isDiscarded } from './format.js';
+import { listed } from './format.js';
 
 export const PLACES = [
   { id: 'home', label: 'Home', icon: 'home', view: home },
@@ -14,7 +14,7 @@ export const PLACES = [
     label: 'Recordings',
     icon: 'recordings',
     view: recordings,
-    count: (s) => s.recordings.filter((r) => !isDiscarded(r)).length,
+    count: (s) => s.recordings.filter(listed).length,
   },
   {
     id: 'collections',

@@ -140,3 +140,37 @@ test('a new size or shape keeps the bottom-left corner, on the display', () => {
     'growing at the right or top edge moves it in rather than off the display',
   );
 });
+
+test('where nothing keeps a window out of a recording, only a display not recorded is safe', () => {
+  const { safeDisplay } = require('../main/float-placement');
+  assert.equal(safeDisplay(recording({ screen: 'display:1' }), two, two[0]), two[1]);
+  assert.equal(safeDisplay(recording({ screen: 'display:2' }), two, two[0]), two[0]);
+  assert.equal(safeDisplay(recording({ screen: 'display:1' }), one, one[0]), null, 'one display, recorded');
+  assert.equal(safeDisplay(recording({ screen: 'display:77' }), two, two[0]), null, 'cannot be told');
+  assert.equal(safeDisplay(recording({ window: 'w1' }), one, one[0]), one[0], 'a window: anywhere');
+  assert.equal(safeDisplay(recording({}), [], null), null);
+});
+
+test("AI Assist's tip card: beside the bar where it is kept out of recordings; on Linux off the recorded display", () => {
+  const { coachSpot } = require('../main/float-placement');
+  const { windowSystem } = require('../main/window-system');
+  const size = { width: 316, height: 230 };
+  const bar = { x: 537, y: 800, width: 366, height: 54 }; // at the foot of display 1
+  const mac = windowSystem({ platform: 'darwin' });
+  const x11 = windowSystem({ platform: 'linux', env: { XDG_SESSION_TYPE: 'x11' } });
+  const wayland = windowSystem({ platform: 'linux', env: { XDG_SESSION_TYPE: 'wayland' } });
+  const spot = (system, sources, displays = two, at = bar, on = displays[0]) =>
+    coachSpot({ state: recording(sources), displays, primary: displays[0], bar: at, barDisplay: on, system, size });
+  const above = { x: 720 - 158, y: 800 - 230 };
+  assert.deepEqual(spot(mac, { screen: 'display:1' }, one), above, 'one display: the system keeps it out');
+  assert.equal(spot(mac, { screen: 'display:1' }, one, null), null, 'no bar, no card');
+  // Linux, recording display 1 with the bar on it: at the foot of display 2.
+  assert.deepEqual(spot(x11, { screen: 'display:1' }), { x: 1440 + (1440 - 316) / 2, y: 25 + 875 - 230 - 24 });
+  // The bar on display 2, which is not recorded: beside it.
+  const there = { ...bar, x: bar.x + 1440 };
+  assert.deepEqual(spot(x11, { screen: 'display:1' }, two, there, two[1]), { x: above.x + 1440, y: above.y });
+  assert.equal(spot(x11, { screen: 'display:1' }, one), null, 'one display recorded whole: nowhere');
+  assert.deepEqual(spot(x11, { window: 'w1' }, one), above, 'a window is recorded: anywhere');
+  assert.equal(spot(wayland, { screen: 'display:1' }), null, 'Wayland: it cannot be put elsewhere');
+  assert.deepEqual(spot(wayland, { window: 'w1' }), above);
+});

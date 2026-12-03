@@ -198,6 +198,7 @@ function start() {
     surface: windows.surface,
     prefs,
     anchor: () => windows.barBounds(),
+    system: floatingSystem,
     isQuitting: () => quitting,
     still: !real,
     // macOS asks the first time; after a refusal only System Settings can change it.

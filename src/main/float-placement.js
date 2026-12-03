@@ -1,6 +1,7 @@
 // Where the camera picture goes and how big its window is: on the display being recorded, where
-// it is meant to be seen. (The recording controls are the recorder bar's, kept out of the
-// recording: windows.js.)
+// it is meant to be seen. Where the recorder bar and AI Assist's tip card may go on a system
+// that cannot keep a window out of a recording (Linux, ADR 0026), and where the card goes
+// beside the bar.
 
 const SIDE = { s: 140, m: 200, l: 280 }; // the picture's longer side for each size
 const ASPECT = { circle: 1, rounded: 1, wide: 16 / 9, tall: 3 / 4 }; // width over height
@@ -30,6 +31,25 @@ function cameraDisplay(state, displays, primary) {
     null
   );
 }
+
+// Where a window that must not be in a display recording may sit, where the system cannot keep
+// it out (Linux): anywhere while a single window is recorded, or on a display other than the
+// recorded one. displays: [{ id, workArea }] as Electron's screen module gives them. Returns the
+// display to use, or null when there is nowhere the window would stay out of the recording.
+function safeDisplay(state, displays, primary) {
+  if (!displays.length) return null;
+  if (state.sources.window) return primary || displays[0];
+  const recorded = String(state.sources.screen || '').split(':')[1];
+  // If the recorded display cannot be told apart from the others, nowhere is known safe.
+  if (!recorded || !displays.some((d) => String(d.id) === recorded)) return null;
+  return displays.find((d) => String(d.id) !== recorded) || null;
+}
+
+// Whether `display` is the one being recorded whole.
+const recordedWhole = (state, display) =>
+  !state.sources.window &&
+  !!display &&
+  String(display.id) === String(state.sources.screen || '').split(':')[1];
 
 // A number a window position can take. Electron refuses anything that is not a plain whole
 // number: a fraction, NaN, a number out of range, and negative zero, which is what rounding
@@ -84,4 +104,47 @@ function reboxed(area, was, box) {
   };
 }
 
-module.exports = { cameraBox, cameraDisplay, placeOn, reboxed, snapTo, whole };
+// The tip card's top-left corner, above the bar and centred on it, or below it when the bar is
+// at the top of its display's work area `area`. size: the card's window.
+function besideBar(bar, area, size) {
+  const left = bar.x + bar.width / 2 - size.width / 2;
+  const above = bar.y - size.height >= area.y;
+  return {
+    x: whole(Math.max(area.x, Math.min(left, area.x + area.width - size.width))),
+    y: whole(above ? bar.y - size.height : bar.y + bar.height),
+  };
+}
+
+// Where AI Assist's tip card goes, or null when it should not show.
+// bar: the floating bar's capsule on screen, or null when it is not up; barDisplay: the display
+// it is on. system: what the system allows (window-system.js).
+// Where windows are kept out of recordings, or a single window is recorded, it is beside the
+// bar. On Linux, with a display recorded whole, only a display that is not recorded will do:
+// beside the bar if the bar is on one, otherwise at the foot of one (ADR 0026); and nowhere on
+// Wayland, where it cannot be put there.
+function coachSpot({ state, displays, primary, bar, barDisplay, system, size }) {
+  if (!bar) return null;
+  if (system.protectedFromCapture || state.sources.window)
+    return besideBar(bar, barDisplay.workArea, size);
+  if (!system.placeable) return null;
+  const safe = safeDisplay(state, displays, primary);
+  if (!safe) return null;
+  if (!recordedWhole(state, barDisplay)) return besideBar(bar, barDisplay.workArea, size);
+  const area = safe.workArea;
+  return {
+    x: whole(area.x + (area.width - size.width) / 2),
+    y: whole(area.y + area.height - size.height - MARGIN),
+  };
+}
+
+module.exports = {
+  cameraBox,
+  cameraDisplay,
+  coachSpot,
+  placeOn,
+  reboxed,
+  recordedWhole,
+  safeDisplay,
+  snapTo,
+  whole,
+};

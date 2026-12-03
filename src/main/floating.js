@@ -4,7 +4,8 @@
 // recorder bar's (windows.js). The tip card is always kept out of the recording and of
 // screenshots; the camera picture is meant to be seen, so on a display recording it is part of it.
 const { createCameraWindow } = require('./camera-window');
-const { whole } = require('./float-placement');
+const { coachSpot } = require('./float-placement');
+const { windowSystem } = require('./window-system');
 
 const COACH = { width: 316, height: 230 }; // the tip card's window; its content is centred in it
 
@@ -14,6 +15,9 @@ function createFloating({
   prefs,
   isQuitting,
   anchor = () => null, // where the recorder bar is, while it shows
+  // What the system allows (window-system.js): on Linux the card cannot be kept out of a
+  // recording, so it keeps to a display that is not recorded.
+  system = windowSystem({ platform: process.platform, env: process.env }),
   ...forCamera // what only the camera picture needs: see camera-window.js
 }) {
   let coach = null; // Practice mode's tip card
@@ -32,7 +36,7 @@ function createFloating({
       focusable: false,
       alwaysOnTop: true,
       hiddenInMissionControl: true,
-      ...(process.platform === 'darwin' ? { type: 'panel' } : {}),
+      ...(system.platform === 'darwin' ? { type: 'panel' } : {}),
     });
     coach.setAlwaysOnTop(true, 'floating');
     coach.setVisibleOnAllWorkspaces(true, {
@@ -44,15 +48,18 @@ function createFloating({
     // Something to read, not to press: clicks go to the app beneath it.
     coach.setIgnoreMouseEvents(true);
   }
-  // Above the bar, centred on it; below it when the bar is at the top of the screen.
-  function placeCoach(bar) {
-    const area = screen.getDisplayMatching(bar).workArea;
-    const left = bar.x + bar.width / 2 - COACH.width / 2;
-    const above = bar.y - COACH.height >= area.y;
-    coach.setPosition(
-      whole(Math.max(area.x, Math.min(left, area.x + area.width - COACH.width))),
-      whole(above ? bar.y - COACH.height : bar.y + bar.height),
-    );
+  // Where the card goes now (float-placement.js coachSpot), or null.
+  function spotFor(state) {
+    const bar = anchor();
+    return coachSpot({
+      state,
+      displays: screen.getAllDisplays(),
+      primary: screen.getPrimaryDisplay(),
+      bar,
+      barDisplay: bar && screen.getDisplayMatching(bar),
+      system,
+      size: COACH,
+    });
   }
   // A tip while one shows, or the one line before the coach listens or when it cannot;
   // nothing when tips are in the panel or muted. (The card is never in the video: it is
@@ -64,13 +71,13 @@ function createFloating({
     return ['connecting', 'unavailable'].includes(c.status) && !!c.message;
   };
   function syncCoach(state) {
-    const bar = anchor();
-    if (!bar || !coachWanted(state)) {
+    const spot = coachWanted(state) && spotFor(state);
+    if (!spot) {
       if (alive(coach) && coach.isVisible()) coach.hide();
       return;
     }
     if (!alive(coach)) createCoach();
-    placeCoach(bar);
+    coach.setPosition(spot.x, spot.y);
     if (!coach.isVisible()) coach.showInactive();
   }
 

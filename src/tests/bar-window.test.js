@@ -268,3 +268,38 @@ test('which system: Wayland only as a native Wayland client', () => {
   const x11 = linux({});
   assert.deepEqual([x11.clickThrough, x11.protectedFromCapture, x11.placeable], [false, false, true]);
 });
+
+test('Linux: the bar keeps off the display being recorded when there is another', () => {
+  const displays = [display(1, 0), display(2, 1440)];
+  const centreOf = (win) => {
+    const pose = win.told('pose').at(-1);
+    return { x: win.bounds.x + pose.x, y: win.bounds.y + pose.y };
+  };
+  // macOS: on the recorded display, kept out by the system.
+  const mac = makeBar({ displays });
+  assert.ok(centreOf(mac.win).x < 1440);
+  mac.engine.set({ phase: 'starting' });
+  assert.ok(centreOf(mac.win).x < 1440);
+  // Linux: it opens on the other display.
+  const linux = makeBar({ platform: 'linux', displays });
+  assert.ok(centreOf(linux.win).x > 1440);
+  // Dragged onto the recorded display, it moves off as the recording starts.
+  linux.bar.dragBar({ start: true });
+  linux.bar.dragBar({ move: true, dx: -1440, dy: 0 });
+  linux.bar.dragBar({ end: true });
+  assert.ok(centreOf(linux.win).x < 1440);
+  linux.engine.set({ phase: 'starting' });
+  assert.ok(centreOf(linux.win).x > 1440, 'moved to the display not recorded');
+  // Dragged back during the recording, it is left there: the person chose it.
+  linux.bar.dragBar({ start: true });
+  linux.bar.dragBar({ move: true, dx: -1440, dy: 0 });
+  linux.bar.dragBar({ end: true });
+  linux.engine.set({ phase: 'recording' });
+  assert.ok(centreOf(linux.win).x < 1440);
+  // With Show the controls in recordings on, or one display, it stays where it is.
+  const shown = makeBar({ platform: 'linux', displays, prefs: fakePrefs({ controlsInRecording: true }) });
+  assert.ok(centreOf(shown.win).x < 1440);
+  const single = makeBar({ platform: 'linux' });
+  single.engine.set({ phase: 'starting' });
+  assert.ok(centreOf(single.win).x < 1440);
+});

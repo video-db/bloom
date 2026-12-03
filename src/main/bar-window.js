@@ -12,7 +12,7 @@
 //   is told the whole pose each time, so nothing it draws can be left over from a move that
 //   was interrupted.
 const { controlsAvailable } = require('./access');
-const { cameraDisplay, whole } = require('./float-placement');
+const { cameraDisplay, safeDisplay, recordedWhole, whole } = require('./float-placement');
 const {
   barPlace,
   createGlide,
@@ -194,13 +194,17 @@ function createBarWindow({
       Math.min(point.y, area.y + area.height - CAPSULE.height / 2),
     ),
   });
-  // Floating: where it was last left on the display that will be recorded, or the foot of it.
+  // Where nothing keeps the bar out of a recording (Linux) and it is to be kept out, it keeps
+  // to a display that is not being recorded whenever there is one (ADR 0026).
+  const keptOff = () => !system.protectedFromCapture && system.placeable && hiddenFromCapture();
+  // Floating: where it was last left on the display that will be recorded, or the foot of it;
+  // on Linux on another display when there is one.
   function homePose() {
-    const display = cameraDisplay(
-      engine.getState(),
-      screen.getAllDisplays(),
-      screen.getPrimaryDisplay(),
-    );
+    const state = engine.getState();
+    const displays = screen.getAllDisplays();
+    const display =
+      (keptOff() && !state.sources.window && safeDisplay(state, displays, screen.getPrimaryDisplay())) ||
+      cameraDisplay(state, displays, screen.getPrimaryDisplay());
     const area = (display || screen.getPrimaryDisplay()).workArea;
     const left = prefs.all().barAt;
     const kept =
@@ -228,10 +232,25 @@ function createBarWindow({
     ![...LIVE, 'stopping', 'stopped'].includes(state.phase);
   const recording = (state) => LIVE.includes(state.phase);
 
+  // A recording is starting with the bar on the display it records, which nothing can keep it
+  // out of (Linux): it moves to another display if there is one.
+  function moveOffRecorded() {
+    if (!keptOff() || place !== 'floating' || !barShowing() || !at() || glide.moving()) return;
+    const state = engine.getState();
+    const centre = { x: whole(at().x), y: whole(at().y) };
+    if (!recordedWhole(state, screen.getDisplayNearestPoint(centre))) return;
+    if (!safeDisplay(state, screen.getAllDisplays(), screen.getPrimaryDisplay())) return;
+    dragFrom = null;
+    glide.set(homePose());
+  }
+
   // Works out where the bar belongs and takes it there. Called after any fact changes.
+  let wasLive = false;
   function settle() {
     if (isQuitting()) return; // its windows are going; nothing is placed again
     const state = engine.getState();
+    const began = recording(state) && !wasLive;
+    wasLive = recording(state);
     const available = controlsAvailable(state, prefs.all());
     if (!recording(state)) dismissed = false;
     // A recording brings its controls up; they then stay for the next one.
@@ -246,7 +265,10 @@ function createBarWindow({
       floatingControl: prefs.all().floatingControl,
       host,
     });
-    if (next === place) return;
+    if (next === place) {
+      if (began) moveOffRecorded();
+      return;
+    }
     const from = place;
     place = next;
     if (next === 'floating') floatFrom(from);

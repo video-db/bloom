@@ -298,7 +298,8 @@ function createBarWindow({
       createBar();
       loading = true;
       // Shown once its page is ready. Electron does not send ready-to-show for this hidden,
-      // transparent window on Linux under Wayland, so the page having loaded counts too.
+      // transparent window on Linux under Wayland, so there the page having loaded counts too.
+      // macOS and Windows keep waiting for the first paint.
       const created = bar;
       let ready = false;
       const onReady = () => {
@@ -309,7 +310,8 @@ function createBarWindow({
         for (const message of waiting.splice(0)) tell(message);
       };
       bar.once('ready-to-show', onReady);
-      bar.webContents.once('did-finish-load', () => setTimeout(onReady, 50));
+      if (system.platform === 'linux')
+        bar.webContents.once('did-finish-load', () => setTimeout(onReady, 50));
       return;
     }
     if (loading) return; // its page is not ready: the first call shows it

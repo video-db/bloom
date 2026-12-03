@@ -205,6 +205,18 @@ fs.mkdirSync(evidence, { recursive: true });
     await card.getByRole('button', { name: 'AI Assist mode' }).click();
     for (let i = 0; i < 40 && (await practice()).on; i++) await wait(50);
     assert.equal((await practice()).on, false);
+    // The menu's row is a checkbox: on again from it, then off from it.
+    await bar.getByRole('button', { name: 'More', exact: true }).click();
+    await menu.getByRole('menuitemcheckbox', { name: 'AI Assist mode…' }).click();
+    for (let i = 0; i < 40 && !(await practice()).on; i++) await wait(50);
+    assert.equal((await practice()).on, true);
+    await card.waitFor();
+    await bar.getByRole('button', { name: 'More', exact: true }).click();
+    await menu.getByRole('menuitemcheckbox', { name: 'AI Assist mode…', checked: true }).click();
+    for (let i = 0; i < 40 && (await practice()).on; i++) await wait(50);
+    assert.equal((await practice()).on, false, 'the ticked row turns AI Assist off');
+    await menu.waitFor({ state: 'detached' });
+    assert.equal(await card.count(), 0);
     // Speaker notes: a glass notepad above the bar that takes the keyboard while it is open
     // and keeps its words.
     await bar.getByRole('button', { name: 'More', exact: true }).click();

@@ -225,10 +225,16 @@ export function createBarController(root, { state, render, docked = false }) {
       // The ⋮ menu's own rows; Open Home, Settings and Quit are actions.js's.
       const { menu } = target.dataset;
       if (menu === 'note') window.bloom.ui('bar-note');
-      // AI Assist from the menu: on, with its goal and presets open to choose from.
+      // AI Assist from the menu, a checkbox: off when it is on; when off, on, with its goal and
+      // presets open to choose from.
       if (menu === 'assist') {
-        if (!state()?.practice?.on) window.bloom.command('setPractice', { on: true });
-        openChooser('assist');
+        if (state()?.practice?.on) {
+          window.bloom.command('setPractice', { on: false });
+          closeChooser();
+        } else {
+          window.bloom.command('setPractice', { on: true });
+          openChooser('assist');
+        }
       }
       // A preset fills the goal (actions.js); a field already typed in shows it too.
       if (target.dataset.preset !== undefined) {

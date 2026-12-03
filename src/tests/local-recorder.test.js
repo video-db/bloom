@@ -254,6 +254,17 @@ test('a Start that cannot be authorised, or that the recorder refuses, is a plai
     (error) =>
       error.refused === true && /no longer available/.test(error.message),
   );
+  // Another app holds the recorder: a refusal that says so, cleared once it is free.
+  const held = fixture();
+  await held.recorder.channels();
+  held.client().getCapabilities = async () => {
+    throw Object.assign(new Error('already running'), { code: 'INSTANCE_ALREADY_RUNNING' });
+  };
+  await assert.rejects(
+    held.recorder.start({ sessionId: 'rec-a', channels, title: 'Demo' }),
+    (error) => error.refused === true && error.code === 'recorder-busy',
+  );
+  assert.equal(held.named('start').length, 0);
   // No answer at all is not a refusal: capture may have begun.
   const silent = fixture();
   silent.failStart(new Error('socket closed'));

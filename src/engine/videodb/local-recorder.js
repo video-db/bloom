@@ -382,8 +382,8 @@ function createLocalRecorder({
           'signed-out',
           'Connect your VideoDB account first.',
         );
-      const refused = (message) =>
-        Object.assign(new ServiceError('recorder-refused', message), {
+      const refused = (message, code = 'recorder-refused') =>
+        Object.assign(new ServiceError(code, message), {
           refused: true,
         });
       let authorization;
@@ -392,7 +392,9 @@ function createLocalRecorder({
         size = sized(resolution, await managed());
         authorization = await authorise();
       } catch (error) {
-        throw refused(safeError(error).message);
+        const safe = safeError(error);
+        // Another app holds the recorder: kept as such, so its warning goes once it is free.
+        throw refused(safe.message, safe.code === 'recorder-busy' ? safe.code : undefined);
       }
       let refusal = null; // the recorder answered, and the answer was no
       let started;

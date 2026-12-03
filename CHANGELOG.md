@@ -82,15 +82,15 @@
 
 - Bloom is now **Record.md**. Everything is renamed: the app, its installers and update feed (`artifacts.videodb.io/record.md/`), its app ID (`com.videodb.record-md`) and its data folder. Bloom 2.4.0 does not update itself into Record.md: install Record.md once, allow Screen Recording, Microphone and Camera again, and sign in. Recordings carry over: the account's "Bloom Recordings" collection is renamed "Record.md Recordings" on first sign-in.
 
-- Bloom for Windows (x64): a per-user installer, `bloom-<version>-win-x64.exe`, with the Windows recorder 0.3.6. It updates itself from a signed `latest-win.json`: the installer is downloaded and checked in the background and runs silently when Bloom quits. Not code-signed yet, so Windows warns the first time.
+- Record.md for Windows (x64): a per-user installer, `record.md-<version>-win-x64.exe`, with the Windows recorder 0.3.6. It updates itself from a signed `latest-win.json`: the installer is downloaded and checked in the background and runs silently when Record.md quits. Not code-signed yet, so Windows warns the first time.
 
-- Sign in with VideoDB: setup opens VideoDB's sign-in page in the browser and comes back signed in. An API key stays available under "Use an API key instead". A browser sign-in lasts 30 days; Bloom then asks to sign in again. Recordings stay with the same VideoDB account across sign-ins.
+- Sign in with VideoDB: setup opens VideoDB's sign-in page in the browser and comes back signed in. An API key stays available under "Use an API key instead". A browser sign-in lasts 30 days; Record.md then asks to sign in again. Recordings stay with the same VideoDB account across sign-ins.
 
-- Help ▸ Export Diagnostics… saves a zip with Bloom's logs from the last 7 days and a short report (versions, permissions and recording states). Keys, tokens, signed links, email addresses and recording titles are left out, and nothing is sent anywhere. Bloom now keeps a log file a day, including what the capture program reports.
+- Help ▸ Export Diagnostics… saves a zip with Record.md's logs from the last 7 days and a short report (versions, permissions and recording states). Keys, tokens, signed links, email addresses and recording titles are left out, and nothing is sent anywhere. Record.md now keeps a log file a day, including what the capture program reports.
 
-- Bloom includes the internal Node SDK 0.4.3 with the four recorder 0.3.6 platform pins and instant-start live-session interface. Bloom requests authorized deferred recording with `live: false` and uses the selected channel IDs for pause and resume.
+- Record.md includes the internal Node SDK 0.4.3 with the four recorder 0.3.6 platform pins and instant-start live-session interface. Record.md requests authorized deferred recording with `live: false` and uses the selected channel IDs for pause and resume.
 
-- Bloom for Ubuntu x64 (`bloom-<version>-linux-x64.deb`), built on Ubuntu 22.04 with the Linux recorder 0.3.6: production servers and Sign in with VideoDB, as on the Mac. It updates itself from a signed `latest-linux.json`: the package is downloaded and checked in the background and installed when Bloom quits, after Ubuntu asks for the administrator password. GNOME desktops can bind start/stop and mark commands as custom keyboard shortcuts. The earlier internal Linux preview, on the development servers, is replaced.
+- Record.md for Ubuntu x64 (`record.md-<version>-linux-x64.deb`), built on Ubuntu 22.04 with the Linux recorder 0.3.6: production servers and Sign in with VideoDB, as on the Mac. It updates itself from a signed `latest-linux.json`: the package is downloaded and checked in the background and installed when Record.md quits, after Ubuntu asks for the administrator password. GNOME desktops can bind start/stop and mark commands as custom keyboard shortcuts. The earlier internal Linux preview, on the development servers, is replaced.
 
 ## [2.4.0] - 2026-11-19
 

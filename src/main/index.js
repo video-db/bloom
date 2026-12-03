@@ -37,6 +37,7 @@ const {
 const { createScreenPreview } = require('./screen-preview');
 const { createSourcePreviews } = require('./source-previews');
 const { openFirstWindow } = require('./first-window');
+const { windowSystem } = require('./window-system');
 
 // A Linux machine with no GPU render node (a cloud VM, some remote desktops) cannot start
 // Chromium's GPU process, and Record.md's windows then never draw: draw in software instead.
@@ -57,6 +58,17 @@ if (process.platform === 'linux') {
   const features = app.commandLine.getSwitchValue('enable-features');
   app.commandLine.appendSwitch('enable-features', [features, 'GlobalShortcutsPortal'].filter(Boolean).join(','));
 }
+// What the floating windows may do here: let clicks through, be kept out of recordings, be
+// placed (ADR 0026). Read once: Chromium's choice of Wayland or X11 is made at launch.
+const floatingSystem = windowSystem({
+  platform: process.platform,
+  env: process.env,
+  ozone:
+    process.platform === 'linux'
+      ? app.commandLine.getSwitchValue('ozone-platform') ||
+        app.commandLine.getSwitchValue('ozone-platform-hint')
+      : '',
+});
 flags.separateUserData();
 // Windows shows Record.md's notifications only under the app ID its Start Menu shortcut carries.
 if (process.platform === 'win32') app.setAppUserModelId('com.videodb.record-md');
@@ -175,6 +187,7 @@ function start() {
     prefs,
     tray,
     isQuitting: () => quitting,
+    system: floatingSystem,
   });
   floating = createFloating({
     screen,

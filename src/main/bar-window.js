@@ -13,7 +13,15 @@
 //   was interrupted.
 const { controlsAvailable } = require('./access');
 const { cameraDisplay, whole } = require('./float-placement');
-const { barPlace, createGlide, LIVE } = require('./bar-place');
+const {
+  barPlace,
+  createGlide,
+  fitWindow,
+  LIVE,
+  BAR_WINDOW,
+  CAPSULE,
+  GROWTH,
+} = require('./bar-place');
 const { windowSystem } = require('./window-system');
 
 const alive = (window) => !!window && !window.isDestroyed();
@@ -55,15 +63,14 @@ function createBarWindow({
   let place = 'hidden';
   let reducedMotion = false;
 
-  // The bar's window never changes size: resizing a see-through window makes macOS draw the old
-  // frame at the new place for a moment, which shows as flicker (found in Call.md). The capsule
-  // sits in the middle with room for its chooser above or below; where the window draws nothing,
-  // clicks pass through (ui/bar/pointer.js says when the pointer is over the bar).
-  const BAR_WINDOW = { width: 620, height: 880 };
-  // The bar between recordings, centred in the window; it grows to the right while recording
-  // (ui/bar/bar.css .rbar). Used to keep it on screen and to place what floats beside it.
-  const CAPSULE = { width: 366, height: 54 };
-  const GROWTH = 80; // the coach and Hide window, when both show
+  // On macOS and Windows the bar's window never changes size (BAR_WINDOW): resizing a
+  // see-through window makes macOS draw the old frame at the new place for a moment, which
+  // shows as flicker (found in Call.md). The capsule sits in the middle with room for its
+  // chooser above or below; where the window draws nothing, clicks pass through
+  // (ui/bar/pointer.js says when the pointer is over the bar). Linux cannot pass clicks through
+  // and still hear the pointer, so there the window is the size of the bar and what it has
+  // open (fitWindow, ADR 0026), and takes every click on it.
+  let reach = null; // how far what the page draws goes from the capsule's middle
   // Kept out of recordings and screenshots unless Settings says to show the controls in them
   // (checked on macOS 26.5: ScreenCaptureKit leaves such a window out of a display capture).
   const hiddenFromCapture = () => !prefs.all().controlsInRecording;
@@ -92,7 +99,7 @@ function createBarWindow({
       skipTransformProcessType: true,
     });
     bar.setContentProtection(hiddenFromCapture());
-    bar.setIgnoreMouseEvents(true, { forward: true });
+    if (system.clickThrough) bar.setIgnoreMouseEvents(true, { forward: true });
     load(bar, 'recorder');
     // A page that crashed is loaded again (windows.js); once it has, it is told again that it
     // shows and where, as nothing it was told before survived.
@@ -121,6 +128,7 @@ function createBarWindow({
   const glide = createGlide({
     apply(pose) {
       if (!alive(bar)) return;
+      if (!system.clickThrough) return applyFitted(pose);
       const next = {
         x: whole(pose.x - BAR_WINDOW.width / 2),
         y: whole(pose.y - BAR_WINDOW.height / 2),
@@ -137,7 +145,43 @@ function createBarWindow({
       });
     },
   });
+  // Linux: the window round the bar and what it has open. Placed where the system allows it
+  // (X11); on Wayland only its size is the app's, and the page draws the bar at its top. The
+  // page is also told the room above the bar on its display, as the window's own top says
+  // nothing about it there, and how wide the window is, to centre what it opens on the bar.
+  function applyFitted(pose) {
+    const fit = fitWindow({ centre: pose, reach, wayland: !system.placeable });
+    const now = bar.getBounds();
+    const { width, height } = fit.bounds;
+    let inner = fit.inner;
+    let room = 0; // Wayland: no room above that can be known; it opens below
+    if (system.placeable) {
+      const next = { ...fit.bounds, x: whole(fit.bounds.x), y: whole(fit.bounds.y) };
+      if (['x', 'y', 'width', 'height'].some((k) => now[k] !== next[k])) bar.setBounds(next);
+      const [left, top] = bar.getPosition(); // where the system let it go
+      inner = { x: pose.x - left, y: pose.y - top };
+      room = pose.y - screen.getDisplayNearestPoint({ x: whole(pose.x), y: whole(pose.y) }).workArea.y;
+    } else if (now.width !== width || now.height !== height) bar.setBounds({ width, height });
+    tell({
+      type: 'pose',
+      ...inner,
+      scale: pose.scale,
+      opacity: pose.opacity,
+      room,
+      mid: width / 2,
+    });
+  }
   const at = () => glide.pose();
+  // The page says how far what it draws reaches from the capsule's middle: on Linux the window
+  // is fitted round it again.
+  function setReach(next) {
+    const keys = ['up', 'down', 'left', 'right'];
+    if (!keys.every((k) => Number.isFinite(next?.[k]))) return;
+    const clean = Object.fromEntries(keys.map((k) => [k, Math.max(0, Math.min(2000, Math.ceil(next[k])))]));
+    if (reach && keys.every((k) => reach[k] === clean[k])) return;
+    reach = clean;
+    if (!system.clickThrough && barShowing() && at() && !glide.moving()) glide.set(at());
+  }
   // Keeps the whole capsule on the display.
   // (GROWTH: the room it needs to its right while recording, so Stop stays on screen.)
   const onDisplay = (point, area) => ({
@@ -237,6 +281,7 @@ function createBarWindow({
     // Out of the title bar: it appears over the docked controls and travels to its place.
     const out = from === 'docked' && host.slot && ms > 0;
     glide.set(out ? slotPose(host.slot) : homePose());
+    greet();
     bar.showInactive();
     tell({ type: 'shown', entrance: !out });
     if (out) glide.to(homePose(), ms);
@@ -252,12 +297,16 @@ function createBarWindow({
     });
   }
 
+  // What the page needs to know about the system before it draws: on Wayland the capsule is
+  // where the compositor moves the window from (ADR 0026).
+  const greet = () => tell({ type: 'system', dragRegion: !system.placeable });
+
   function hideWindow() {
     dragFrom = null;
     if (!barShowing()) return;
     // Hidden under the pointer it would otherwise keep taking clicks when next shown; and it
     // gives back the keyboard if it was typing.
-    bar.setIgnoreMouseEvents(true, { forward: true });
+    if (system.clickThrough) bar.setIgnoreMouseEvents(true, { forward: true });
     bar.setFocusable(false);
     tell({ type: 'hidden' });
     bar.hide();
@@ -269,6 +318,7 @@ function createBarWindow({
     if (!alive(bar)) return;
     bar.setFocusable(false);
     if (place !== 'floating' || !barShowing()) return;
+    greet();
     tell({ type: 'shown', entrance: false });
     if (at() && !glide.moving()) glide.set(at()); // a move under way sends its own
   }
@@ -315,9 +365,10 @@ function createBarWindow({
   engine.onState(settle);
 
   // Over the bar or its chooser the window takes the pointer; elsewhere clicks go through.
-  // Applied every time it is said, never skipped as unchanged (see ui/bar/pointer.js).
+  // Applied every time it is said, never skipped as unchanged (see ui/bar/pointer.js). Where
+  // clicks cannot pass through (Linux) the window takes them all.
   function barPointer(inside) {
-    if (alive(bar)) bar.setIgnoreMouseEvents(!inside, { forward: true });
+    if (alive(bar) && system.clickThrough) bar.setIgnoreMouseEvents(!inside, { forward: true });
   }
 
   // Dragged from the page: { start }, then { move } as the pointer moves, then { end }. The
@@ -330,8 +381,10 @@ function createBarWindow({
       dragFrom = null;
       return;
     }
-    // Not while it is on its way somewhere: that move finishes first.
-    if (place !== 'floating' || !barShowing() || glide.moving()) return;
+    // Not while it is on its way somewhere: that move finishes first. Not on Wayland, which
+    // neither says where the cursor is nor lets a window be put anywhere: the compositor
+    // moves the bar from its capsule there (greet).
+    if (place !== 'floating' || !barShowing() || glide.moving() || !system.placeable) return;
     const cursor = screen.getCursorScreenPoint();
     if (start || !dragFrom) dragFrom = { centre: at(), cursor };
     if (!move) return;
@@ -390,6 +443,7 @@ function createBarWindow({
     hideBar: makeWay,
     setHost,
     displaysChanged,
+    setReach,
     // A preference or setup changed: where the bar belongs is worked out again.
     settle,
     place: () => place,

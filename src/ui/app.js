@@ -192,10 +192,12 @@ function render(force = false) {
     // Where the docked controls are, so the floating bar can glide to and from them.
     if (dock) reportDock();
     // The recorder bar's controls come in one after another.
-    if (surface === 'recorder')
+    if (surface === 'recorder') {
       root
         .querySelectorAll('.rbar > *')
         .forEach((el, index) => el.style.setProperty('--i', index));
+      bar.drawn();
+    }
     if (surface === 'panel') {
       const header = root.querySelector('.ph'),
         body = root.querySelector('.pb'),

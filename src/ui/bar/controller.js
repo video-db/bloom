@@ -28,8 +28,15 @@ export function createBarController(root, { state, render, docked = false }) {
   // Where the capsule's centre is in the window, from its top (main/bar-window.js): the
   // middle, except near the top of the screen, where the window can go no higher.
   let barY = 440;
+  let barX = 310;
+  // On Linux main says how much room there is above the bar on its display (its window is
+  // fitted round the bar, so the window's top says nothing about it; ADR 0026); 0 on Wayland,
+  // where everything opens below. Elsewhere it is not said and the window's top is used.
+  let room = null;
+  const roomAbove = () => room ?? barY;
   // What shows beside the bar needs this much room above it; otherwise it goes below.
   const ROOM = 400;
+  let reached = ''; // how far the page draws from the capsule's middle, as last said
   let windowsShown = ''; // the open windows the chooser's pictures were asked for
   const redraw = () => render(true);
   let dragging = false; // while dragged, what shows beside the bar does not change sides
@@ -263,7 +270,7 @@ export function createBarController(root, { state, render, docked = false }) {
     // How the bar is drawn now: which side things open on, what was just said, the note being
     // written, the speaker notes.
     options: () => ({
-      below: docked || barY < ROOM,
+      below: docked || roomAbove() < ROOM,
       said,
       note,
       notes: notesOpen,
@@ -271,7 +278,9 @@ export function createBarController(root, { state, render, docked = false }) {
     }),
     // What main says about the window: 'shown' each time it appears, 'hidden' when it goes,
     // and 'pose' with where the capsule sits in it, how big and how solid.
-    message({ type, x, y, scale, opacity, text, at, entrance }) {
+    message({ type, x, y, scale, opacity, text, at, entrance, room: above, mid, dragRegion }) {
+      // On Wayland the compositor moves the bar's window by the capsule (ADR 0026).
+      if (type === 'system') document.body.classList.toggle('bar-region', !!dragRegion);
       // The main window's title bar is about to receive the floating bar: its controls fade
       // in as it arrives.
       if (type === 'handoff' && docked && !reduced()) {
@@ -294,14 +303,17 @@ export function createBarController(root, { state, render, docked = false }) {
       // The bar's whole pose, every time any of it changes (main/bar-window.js): where the
       // capsule sits in the window, its size and how solid it is. Nothing is kept from before.
       if (type === 'pose') {
-        const wasBelow = barY < ROOM;
+        const wasBelow = roomAbove() < ROOM;
         barY = y;
+        barX = x;
+        room = Number.isFinite(above) ? above : null;
+        if (Number.isFinite(mid)) root.style.setProperty('--stack-mid', `${mid}px`);
         root.style.setProperty('--bar-x', `${x}px`);
         root.style.setProperty('--bar-y', `${y}px`);
         root.style.setProperty('--bar-scale', String(scale));
         root.style.setProperty('--bar-opacity', String(opacity));
         // Redrawn only when what shows beside it has to change sides.
-        if (!dragging && wasBelow !== barY < ROOM) redraw();
+        if (!dragging && wasBelow !== roomAbove() < ROOM) redraw();
       }
       if (type === 'shown') {
         shown = true;
@@ -328,6 +340,27 @@ export function createBarController(root, { state, render, docked = false }) {
         redraw();
         window.bloom.ui('bar-hidden'); // main lets the chooser's pictures go
       }
+    },
+    // After each redraw: how far the bar and what it has open reach from the capsule's middle,
+    // said when it changes. On Linux main fits the window round it; everywhere the tip card
+    // keeps clear of it.
+    drawn() {
+      if (docked) return;
+      const boxes = [...root.querySelectorAll('.rbar, .rb-above > *, .rb-below > *')]
+        .map((el) => el.getBoundingClientRect())
+        .filter((box) => box.width && box.height);
+      if (!boxes.length) return;
+      const reach = {
+        up: barY - Math.min(...boxes.map((b) => b.top)),
+        down: Math.max(...boxes.map((b) => b.bottom)) - barY,
+        left: barX - Math.min(...boxes.map((b) => b.left)),
+        right: Math.max(...boxes.map((b) => b.right)) - barX,
+      };
+      for (const key in reach) reach[key] = Math.ceil(reach[key]);
+      const key = JSON.stringify(reach);
+      if (key === reached) return;
+      reached = key;
+      window.bloom.ui('bar-reach', reach);
     },
     // Called with each new state, before it is drawn.
     stateChanged() {

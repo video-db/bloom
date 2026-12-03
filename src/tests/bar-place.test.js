@@ -112,3 +112,30 @@ test('with no time to take, or nowhere to start from, it is simply there', () =>
   assert.equal(done, 2);
   assert.equal(w.running(), false);
 });
+
+test('on Linux the window is fitted round the bar and what it has open', () => {
+  const { fitWindow } = require('../main/bar-place');
+  const centre = { x: 720, y: 820 };
+  // Before the page has said: the capsule, room to grow while recording, a tooltip each side.
+  const rest = fitWindow({ centre, reach: null });
+  assert.equal(rest.bounds.x + rest.inner.x, 720, 'the capsule stays where it is');
+  assert.equal(rest.bounds.y + rest.inner.y, 820);
+  assert.equal(rest.inner.x * 2, rest.bounds.width, 'even about the bar');
+  assert.ok(rest.bounds.width < 620 && rest.bounds.height < 300, 'much smaller than the fixed window');
+  assert.ok(rest.inner.y >= 27 + 40, 'room for a tooltip above');
+  // The chooser opens above: the window grows upwards only.
+  const open = fitWindow({ centre, reach: { up: 470, down: 27, left: 196, right: 196 } });
+  assert.equal(open.bounds.y + open.inner.y, 820);
+  assert.ok(open.bounds.y <= 820 - 470);
+  assert.equal(open.bounds.height - open.inner.y, rest.bounds.height - rest.inner.y);
+  // What the page says is bounded.
+  const huge = fitWindow({ centre, reach: { up: 1e9, down: -5, left: NaN, right: 0 } });
+  assert.ok(huge.bounds.height <= 2000 + 27 + 40 + 64);
+  // Wayland: the compositor places it; it keeps its width and grows downwards from the bar.
+  const w = fitWindow({ centre, reach: { up: 470, down: 400, left: 196, right: 196 }, wayland: true });
+  assert.equal(w.bounds.x, undefined);
+  assert.equal(w.bounds.width, 620);
+  assert.equal(w.inner.x, 310);
+  assert.equal(w.inner.y, fitWindow({ centre, reach: null, wayland: true }).inner.y, 'the bar stays at its top');
+  assert.ok(w.bounds.height >= w.inner.y + 400);
+});

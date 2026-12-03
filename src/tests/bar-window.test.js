@@ -86,7 +86,7 @@ function fakeElectron({ displays = [display(1, 0)], cursor = { x: 0, y: 0 } } = 
       screen.displays.find((d) => inside(point, d.bounds)) || screen.displays[0],
     getDisplayMatching: (r) =>
       screen.getDisplayNearestPoint({ x: r.x + r.width / 2, y: r.y + r.height / 2 }),
-    getCursorScreenPoint: () => cursor,
+    getCursorScreenPoint: () => ({ ...cursor }),
   };
   return { electron: { BrowserWindow: Window, screen }, made, screen, cursor };
 }
@@ -185,4 +185,86 @@ test('a display unplugged from under the bar sends it back to its place; a chang
   bar.displaysChanged();
   const after = win.told('pose').at(-1);
   assert.ok(win.bounds.y + after.y <= 25 + 675 - 27, 'still wholly on screen');
+});
+
+test('macOS and Windows: one window of fixed size that lets clicks through where it draws nothing', () => {
+  for (const platform of ['darwin', 'win32']) {
+    const { bar, win } = makeBar({ platform });
+    assert.deepEqual(win.ignore[0], [true, { forward: true }]);
+    bar.barPointer(true);
+    assert.deepEqual(win.ignore.at(-1), [false, { forward: true }]);
+    bar.setReach({ up: 470, down: 27, left: 196, right: 196 });
+    assert.deepEqual([win.bounds.width, win.bounds.height], [620, 880], 'never resized');
+    assert.equal(win.told('pose').at(-1).room, undefined, 'the window top says where things open');
+    assert.equal(win.told('system')[0].dragRegion, false);
+  }
+});
+
+test('Linux on X11: no click-through; the window is the bar and what it has open, and is dragged', () => {
+  const { bar, win, fake, prefs } = makeBar({ platform: 'linux', env: { XDG_SESSION_TYPE: 'x11' } });
+  assert.equal(win.ignore.length, 0, 'never click-through: Linux cannot forward the pointer');
+  bar.barPointer(false);
+  assert.equal(win.ignore.length, 0);
+  const pose = () => win.told('pose').at(-1);
+  const centre = () => ({ x: win.bounds.x + pose().x, y: win.bounds.y + pose().y });
+  assert.deepEqual(centre(), { x: 720, y: 25 + 875 - 16 - 27 }, 'at the foot of the display');
+  assert.ok(win.bounds.width < 620 && win.bounds.height < 300);
+  assert.equal(pose().mid, win.bounds.width / 2);
+  assert.equal(pose().room, centre().y - 25, 'the room above it on its display');
+  // The chooser opens above it: the window grows to hold it, and the bar does not move.
+  const before = centre();
+  bar.setReach({ up: 470, down: 27, left: 196, right: 196 });
+  assert.deepEqual(centre(), before);
+  assert.ok(win.bounds.y <= before.y - 470);
+  // Closed again: back to the bar's size.
+  bar.setReach({ up: 27, down: 27, left: 183, right: 183 });
+  assert.ok(win.bounds.height < 300);
+  // Dragged by the cursor, as on the Mac.
+  fake.cursor.x = 100;
+  fake.cursor.y = 500;
+  bar.dragBar({ start: true });
+  fake.cursor.x = 0;
+  fake.cursor.y = 200;
+  bar.dragBar({ move: true });
+  bar.dragBar({ end: true });
+  assert.deepEqual(centre(), { x: before.x - 100, y: before.y - 300 });
+  assert.deepEqual(prefs.all().barAt, centre());
+  assert.equal(win.told('system').at(-1).dragRegion, false);
+});
+
+test('Linux on Wayland: the compositor places the bar; it is sized, and dragged by its capsule', () => {
+  const { bar, win, fake } = makeBar({ platform: 'linux', env: { XDG_SESSION_TYPE: 'wayland', WAYLAND_DISPLAY: 'wayland-0' } });
+  assert.equal(win.ignore.length, 0);
+  assert.deepEqual([win.bounds.x, win.bounds.y], [0, 0], 'never placed by the app');
+  assert.equal(win.bounds.width, 620);
+  const pose = win.told('pose').at(-1);
+  assert.equal(pose.x, 310);
+  assert.equal(pose.room, 0, 'what it opens goes below it');
+  assert.equal(win.told('system').at(-1).dragRegion, true, 'the capsule is a drag region');
+  const height = win.bounds.height;
+  bar.setReach({ up: 27, down: 470, left: 196, right: 196 });
+  assert.ok(win.bounds.height >= height + 400, 'grows downwards to hold the chooser');
+  assert.deepEqual([win.bounds.x, win.bounds.y], [0, 0]);
+  // No cursor to follow: the page's own drag does nothing.
+  const sent = win.sent.length;
+  fake.cursor.x = 500;
+  bar.dragBar({ start: true });
+  bar.dragBar({ move: true, dx: 300, dy: 0 });
+  assert.equal(win.sent.length, sent);
+});
+
+test('which system: Wayland only as a native Wayland client', () => {
+  const linux = (env, ozone) => windowSystem({ platform: 'linux', env, ozone });
+  assert.equal(linux({ XDG_SESSION_TYPE: 'wayland' }).wayland, true);
+  assert.equal(linux({ WAYLAND_DISPLAY: 'wayland-0' }).wayland, true);
+  assert.equal(linux({ XDG_SESSION_TYPE: 'wayland' }, 'x11').placeable, true, 'through XWayland');
+  assert.equal(linux({ XDG_SESSION_TYPE: 'x11' }).wayland, false);
+  assert.equal(linux({}, 'wayland').wayland, true);
+  assert.equal(linux({ XDG_SESSION_TYPE: 'wayland', ELECTRON_OZONE_PLATFORM_HINT: 'x11' }).wayland, false);
+  for (const platform of ['darwin', 'win32']) {
+    const s = windowSystem({ platform, env: { XDG_SESSION_TYPE: 'wayland' } });
+    assert.deepEqual([s.clickThrough, s.protectedFromCapture, s.placeable], [true, true, true]);
+  }
+  const x11 = linux({});
+  assert.deepEqual([x11.clickThrough, x11.protectedFromCapture, x11.placeable], [false, false, true]);
 });

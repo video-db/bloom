@@ -18,6 +18,7 @@ function createWindows({
   prefs,
   tray,
   isQuitting,
+  system, // what the system lets floating windows do (window-system.js)
 }) {
   let panel, mainWindow, onboarding;
   const ready = (state = engine.getState()) => setupReady(state, prefs.all());
@@ -197,6 +198,7 @@ function createWindows({
     openOnboarding,
     focusMain: () => alive(mainWindow) && summon(mainWindow),
     background,
+    ...(system ? { system } : {}),
     // The docked controls fade in as the floating bar arrives.
     handoff: () => alive(mainWindow) && mainWindow.webContents.send('bloom:bar', { type: 'handoff' }),
   });
@@ -393,6 +395,7 @@ function createWindows({
     barDisplaysChanged: barWindow.displaysChanged,
     barBounds: barWindow.barBounds,
     barPointer: barWindow.barPointer,
+    barReach: barWindow.setReach,
     dragBar: barWindow.dragBar,
     keyboard: barWindow.keyboard,
     tellBar,

@@ -176,6 +176,7 @@ function registerIpc({
     if (name === 'bar-close' && role === 'bar') windows.closeBar();
     if (name === 'bar-hidden' && role === 'bar') sourcePreviews.clear();
     if (name === 'bar-pointer' && role === 'bar') windows.barPointer(!!args.inside);
+    if (name === 'bar-reach' && role === 'bar') windows.barReach(args);
     // The camera window moves and sets up its own picture, and nothing else.
     if (role === 'camera') {
       const { camera } = floating;

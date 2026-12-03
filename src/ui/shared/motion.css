@@ -122,3 +122,19 @@
     animation: none;
   }
 }
+
+/* Reduced motion: switches, hover lifts, the progress bar and chevrons land at once too. */
+@media (prefers-reduced-motion: reduce) {
+  .tgl,
+  .tgl::after,
+  .switch,
+  .switch::after,
+  .setup-switch,
+  .setup-switch::after,
+  .collection-card,
+  .btn.capture-start,
+  .progress > i,
+  .sec-chev .ic {
+    transition: none !important;
+  }
+}

@@ -60,6 +60,7 @@ function createCardWindow({
 }) {
   let win = null;
   let card = null; // { id, armed, copied, readyAt, picture }
+  const deleting = new Set(); // recordings whose delete question is open
   let readyTimer = null;
   let copiedTimer = null;
   const alive = () => !!win && !win.isDestroyed();
@@ -196,8 +197,16 @@ function createCardWindow({
         return openRecording(id, action === 'make' ? 'make' : 'watch');
       }
       if (action === 'delete' && r.videoId) {
-        if (!(await confirmDelete(r))) return;
-        hide();
+        // The card never takes focus, so a second press can arrive while the question is open;
+        // and another recording's card may be showing by the time it is answered.
+        if (deleting.has(id)) return;
+        deleting.add(id);
+        try {
+          if (!(await confirmDelete(r))) return;
+        } finally {
+          deleting.delete(id);
+        }
+        if (card?.id === id) hide();
         deleteRecording(id);
       }
     },

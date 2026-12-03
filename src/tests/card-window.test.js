@@ -25,7 +25,7 @@ function fakeWindow() {
   return w;
 }
 
-function setup({ recordings, phase = 'saving', camera = null, still = async () => null } = {}) {
+function setup({ recordings, phase = 'saving', camera = null, still = async () => null, confirmDelete = async () => true } = {}) {
   let state = {
     phase,
     account: { status: 'signed-in' },
@@ -63,7 +63,7 @@ function setup({ recordings, phase = 'saving', camera = null, still = async () =
       return true;
     },
     openRecording: (id, mode) => did.push(['open', id, mode]),
-    confirmDelete: async () => true,
+    confirmDelete,
     deleteRecording: (id) => did.push(['delete', id]),
     timers: {
       setTimeout: (fn, ms) => timers.push({ fn, ms }) && timers.length,
@@ -203,4 +203,24 @@ test('the corner card never shows a discarded recording', () => {
   card.show('r1');
   assert.equal(made, 0);
   assert.equal(card.view().card, null);
+});
+
+test('Delete pressed twice asks once; answered after another card shows, it leaves that card up', async () => {
+  let answer;
+  let asked = 0;
+  const confirmDelete = () => {
+    asked++;
+    return new Promise((resolve) => (answer = resolve));
+  };
+  const other = { ...ready, id: 'r2', videoId: 'v2' };
+  const s = setup({ recordings: [ready, other], phase: 'finished', confirmDelete });
+  s.card.show('r1');
+  const first = s.card.act('delete');
+  s.card.act('delete');
+  assert.equal(asked, 1);
+  s.card.show('r2');
+  answer(true);
+  await first;
+  assert.deepEqual(s.did, [['delete', 'r1']]);
+  assert.equal(s.card.showingFor('r2'), true);
 });

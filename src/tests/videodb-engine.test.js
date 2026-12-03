@@ -1208,3 +1208,30 @@ test('a warning about a held recorder goes once the recorder is free', async (t)
   assert.equal(f.engine.getState().recorder.status, 'ready');
   assert.notEqual(f.engine.getState().problem?.kind, 'recorder-busy');
 });
+
+test('a recovery that fails once a held recorder is free is shown, not left unhandled', async (t) => {
+  const f = createFixture({ busyRetryMs: 20 });
+  t.after(() => f.engine.dispose());
+  const unhandled = [];
+  const heard = (error) => unhandled.push(error);
+  process.on('unhandledRejection', heard);
+  t.after(() => process.off('unhandledRejection', heard));
+  const channels = await f.recorder.channels();
+  let held = true;
+  f.recorder.channels = async () => {
+    if (held) throw Object.assign(new Error('already running'), { code: 'INSTANCE_ALREADY_RUNNING' });
+    return structuredClone(channels);
+  };
+  await f.command('signIn', { key: 'synthetic-key' });
+  assert.equal(f.engine.getState().recorder.busy, true);
+  f.recorder.recover = async () => {
+    throw Object.assign(new Error('offline'), { code: 'network' });
+  };
+  held = false;
+  for (let i = 0; i < 20 && f.engine.getState().recorder.status !== 'ready'; i++)
+    await new Promise((r) => setTimeout(r, 20));
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(f.engine.getState().recorder.status, 'ready');
+  assert.deepEqual(unhandled, []);
+  assert.ok(f.engine.getState().problem, 'the failure is shown');
+});

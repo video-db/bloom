@@ -32,11 +32,14 @@ function createAccess(
   }
   function whenFree() {
     if (busyTimer) return;
-    busyTimer = setTimeout(async () => {
+    busyTimer = setTimeout(() => {
       busyTimer = null;
       const state = ctx.get();
       if (state.account.status !== 'signed-in' || !state.recorder.busy) return;
-      if (await prepareRecorder()) await recover();
+      // A timer has no caller to hear a failure: it is shown as any command's would be.
+      ctx.run(async () => {
+        if (await prepareRecorder()) await recover();
+      });
     }, busyRetryMs);
     busyTimer.unref?.();
   }

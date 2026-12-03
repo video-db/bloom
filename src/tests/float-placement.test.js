@@ -174,3 +174,29 @@ test("AI Assist's tip card: beside the bar where it is kept out of recordings; o
   assert.equal(spot(wayland, { screen: 'display:1' }), null, 'Wayland: it cannot be put elsewhere');
   assert.deepEqual(spot(wayland, { window: 'w1' }), above);
 });
+
+test("AI Assist's tip card keeps clear of what the bar has open", () => {
+  const { coachSpot } = require('../main/float-placement');
+  const { windowSystem } = require('../main/window-system');
+  const size = { width: 316, height: 230 };
+  const mac = windowSystem({ platform: 'darwin' });
+  const spot = (bar) =>
+    coachSpot({ state: recording({ screen: 'display:1' }), displays: one, primary: one[0], bar, barDisplay: one[0], system: mac, size });
+  const bar = { x: 537, y: 800, width: 366, height: 54 };
+  // A tall list open above the bar at the foot of the screen: no room above it or below
+  // the bar, so the card goes to the bar's right.
+  const list = { x: 524, y: 200, width: 392, height: 654 };
+  const right = spot({ ...bar, reach: list });
+  assert.deepEqual(right, { x: 524 + 392, y: 900 - 230 });
+  const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  assert.equal(overlaps({ ...right, ...size }, list), false);
+  // A short menu: above it.
+  const menu = { x: 700, y: 640, width: 224, height: 214 };
+  assert.deepEqual(spot({ ...bar, reach: menu }), { x: 720 - 158, y: 640 - 230 });
+  // The bar at the top with its list below: under the list, if it fits.
+  const top = { x: 537, y: 30, width: 366, height: 54 };
+  assert.deepEqual(spot({ ...top, reach: { x: 524, y: 30, width: 392, height: 300 } }), { x: 720 - 158, y: 330 });
+  // Nothing open: above the bar, as before.
+  assert.deepEqual(spot({ ...bar, reach: null }), { x: 720 - 158, y: 800 - 230 });
+  assert.deepEqual(spot(bar), { x: 720 - 158, y: 570 });
+});

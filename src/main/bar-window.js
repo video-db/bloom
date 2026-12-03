@@ -71,6 +71,8 @@ function createBarWindow({
   // and still hear the pointer, so there the window is the size of the bar and what it has
   // open (fitWindow, ADR 0026), and takes every click on it.
   let reach = null; // how far what the page draws goes from the capsule's middle
+  const moved = []; // told after the bar moves (onMoved)
+  const tellMoved = () => moved.forEach((fn) => fn());
   // Kept out of recordings and screenshots unless Settings says to show the controls in them
   // (checked on macOS 26.5: ScreenCaptureKit leaves such a window out of a display capture).
   const hiddenFromCapture = () => !prefs.all().controlsInRecording;
@@ -128,23 +130,27 @@ function createBarWindow({
   const glide = createGlide({
     apply(pose) {
       if (!alive(bar)) return;
-      if (!system.clickThrough) return applyFitted(pose);
-      const next = {
-        x: whole(pose.x - BAR_WINDOW.width / 2),
-        y: whole(pose.y - BAR_WINDOW.height / 2),
-      };
-      const [x, y] = bar.getPosition();
-      if (x !== next.x || y !== next.y) bar.setPosition(next.x, next.y);
-      const [left, top] = bar.getPosition(); // where the system let it go
-      tell({
-        type: 'pose',
-        x: pose.x - left,
-        y: pose.y - top,
-        scale: pose.scale,
-        opacity: pose.opacity,
-      });
+      applyPose(pose);
+      tellMoved();
     },
   });
+  function applyPose(pose) {
+    if (!system.clickThrough) return applyFitted(pose);
+    const next = {
+      x: whole(pose.x - BAR_WINDOW.width / 2),
+      y: whole(pose.y - BAR_WINDOW.height / 2),
+    };
+    const [x, y] = bar.getPosition();
+    if (x !== next.x || y !== next.y) bar.setPosition(next.x, next.y);
+    const [left, top] = bar.getPosition(); // where the system let it go
+    tell({
+      type: 'pose',
+      x: pose.x - left,
+      y: pose.y - top,
+      scale: pose.scale,
+      opacity: pose.opacity,
+    });
+  }
   // Linux: the window round the bar and what it has open. Placed where the system allows it
   // (X11); on Wayland only its size is the app's, and the page draws the bar at its top. The
   // page is also told the room above the bar on its display, as the window's own top says
@@ -181,6 +187,7 @@ function createBarWindow({
     if (reach && keys.every((k) => reach[k] === clean[k])) return;
     reach = clean;
     if (!system.clickThrough && barShowing() && at() && !glide.moving()) glide.set(at());
+    else tellMoved();
   }
   // Keeps the whole capsule on the display.
   // (GROWTH: the room it needs to its right while recording, so Stop stays on screen.)
@@ -489,14 +496,29 @@ function createBarWindow({
       reducedMotion = !!value;
     },
     // Where the bar is, for what floats beside it (AI Assist mode's tips); null when hidden.
+    // reach: the capsule and whatever it has open (the camera list, the ⋮ menu, a note), so
+    // the tip card can keep clear of it; the capsule alone until the page has said.
     barBounds: () =>
       floatingNow() && at()
         ? {
             x: Math.round(at().x - CAPSULE.width / 2),
             y: Math.round(at().y - CAPSULE.height / 2),
             ...CAPSULE,
+            reach: reach
+              ? {
+                  x: Math.round(at().x - reach.left),
+                  y: Math.round(at().y - reach.up),
+                  width: reach.left + reach.right,
+                  height: reach.up + reach.down,
+                }
+              : null,
           }
         : null,
+    // fn() after the bar has moved or what it has open has changed: what floats beside it
+    // follows, also while paused, when no state arrives to move it.
+    onMoved(fn) {
+      moved.push(fn);
+    },
   };
 }
 

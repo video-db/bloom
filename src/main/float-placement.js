@@ -104,15 +104,30 @@ function reboxed(area, was, box) {
   };
 }
 
-// The tip card's top-left corner, above the bar and centred on it, or below it when the bar is
-// at the top of its display's work area `area`. size: the card's window.
+// The tip card's top-left corner beside the bar, clear of what the bar has open (bar.reach:
+// the capsule and its open list, menu or card, when known): above it and centred on the bar,
+// else below, else to its right or left, whichever fits in the display's work area `area`.
+// With no room anywhere, above the bar, or below it at the top of the screen, as before.
+// size: the card's window.
 function besideBar(bar, area, size) {
-  const left = bar.x + bar.width / 2 - size.width / 2;
-  const above = bar.y - size.height >= area.y;
-  return {
-    x: whole(Math.max(area.x, Math.min(left, area.x + area.width - size.width))),
-    y: whole(above ? bar.y - size.height : bar.y + bar.height),
-  };
+  const clear = bar.reach || bar;
+  const within = (value, from, room, length) => Math.max(from, Math.min(value, from + room - length));
+  const x = within(bar.x + bar.width / 2 - size.width / 2, area.x, area.width, size.width);
+  const middle = within(bar.y + bar.height / 2 - size.height / 2, area.y, area.height, size.height);
+  const fits = (at) =>
+    at.x >= area.x &&
+    at.y >= area.y &&
+    at.x + size.width <= area.x + area.width &&
+    at.y + size.height <= area.y + area.height;
+  const spot =
+    [
+      { x, y: clear.y - size.height },
+      { x, y: clear.y + clear.height },
+      { x: clear.x + clear.width, y: middle },
+      { x: clear.x - size.width, y: middle },
+    ].find(fits) ||
+    { x, y: bar.y - size.height >= area.y ? bar.y - size.height : bar.y + bar.height };
+  return { x: whole(spot.x), y: whole(spot.y) };
 }
 
 // Where AI Assist's tip card goes, or null when it should not show.

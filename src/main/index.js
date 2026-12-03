@@ -213,6 +213,8 @@ function start() {
       );
     },
   });
+  // AI Assist's tip card goes with the bar, wherever it is dragged or whatever it opens.
+  windows.onBarMoved(() => floating.follow());
   notifications = createNotifications({ engine, prefs, windows });
   shortcuts = createShortcuts({ engine, windows, notifications, prefs });
   const syncMenu = installMenu({

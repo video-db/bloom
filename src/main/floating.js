@@ -70,7 +70,9 @@ function createFloating({
     if (c.status === 'live') return !!c.tip;
     return ['connecting', 'unavailable'].includes(c.status) && !!c.message;
   };
+  let latest = null; // the state the card was last placed for
   function syncCoach(state) {
+    latest = state;
     const spot = coachWanted(state) && spotFor(state);
     if (!spot) {
       if (alive(coach) && coach.isVisible()) coach.hide();
@@ -95,6 +97,11 @@ function createFloating({
     sync(state) {
       camera.sync(state);
       syncCoach(state);
+    },
+    // The bar moved, or what it has open changed: the card follows, also while the recording
+    // is paused, when no new state comes to move it.
+    follow() {
+      if (latest && alive(coach) && coach.isVisible()) syncCoach(latest);
     },
     // A display was added, removed or changed. The camera is brought back if the display it
     // was on has gone.

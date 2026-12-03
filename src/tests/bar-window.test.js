@@ -303,3 +303,16 @@ test('Linux: the bar keeps off the display being recorded when there is another'
   single.engine.set({ phase: 'starting' });
   assert.ok(centreOf(single.win).x < 1440);
 });
+
+test('what floats beside the bar is told when the bar moves or opens something', () => {
+  const { bar } = makeBar({ engine: fakeEngine({ phase: 'paused' }) });
+  let told = 0;
+  bar.onMoved(() => told++);
+  bar.dragBar({ start: true });
+  bar.dragBar({ move: true, dx: 40, dy: -20 });
+  assert.equal(told, 1, 'dragged while paused');
+  bar.setReach({ up: 300, down: 27, left: 196, right: 196 });
+  assert.equal(told, 2, 'a list opened');
+  const at = bar.barBounds();
+  assert.deepEqual(at.reach, { x: at.x + 183 - 196, y: at.y + 27 - 300, width: 392, height: 327 });
+});

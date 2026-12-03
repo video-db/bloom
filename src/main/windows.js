@@ -396,6 +396,7 @@ function createWindows({
     barBounds: barWindow.barBounds,
     barPointer: barWindow.barPointer,
     barReach: barWindow.setReach,
+    onBarMoved: barWindow.onMoved,
     dragBar: barWindow.dragBar,
     keyboard: barWindow.keyboard,
     tellBar,

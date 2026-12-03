@@ -93,9 +93,16 @@ test('the bar has the same buttons in every state, and the unused ones do nothin
 
 test('sources are switched only when the engine will take it, and names are escaped', async () => {
   const { recorderBar } = await import('../ui/bar/bar.js');
-  const stuck = recorderBar(state({ phase: 'processing-error' }));
-  assert.doesNotMatch(stuck, /data-chooser/);
+  const stuck = recorderBar(state({ phase: 'stopping' }));
+  assert.doesNotMatch(stuck, /data-chooser="display"/);
   assert.doesNotMatch(stuck, /data-command="setSource"/);
+  // The last recording still being processed does not stand in the way of the next one.
+  const processing = recorderBar(
+    state({ phase: 'saving', sessionId: 's1', recordings: [{ sessionId: 's1', recordingId: 'r1' }] }),
+  );
+  assert.match(processing, /data-chooser="display"/);
+  assert.match(processing, /data-command="setSource"/);
+  assert.match(processing, /data-bar="start"/);
   const named = recorderBar(
     state({ channels: { displays: [{ id: 'display:1', name: '<b>"x"</b>' }] } }),
   );
@@ -150,4 +157,23 @@ test("the bar's place is a point or nothing", () => {
   for (const bad of ['left', { x: 'a', y: 1 }, { x: NaN, y: 1 }, 7])
     assert.equal(prefs.set('barAt', bad), false, JSON.stringify(bad));
   assert.equal(prefs.set('barAt', null), true);
+});
+
+test('the camera button opens a list of cameras and "Camera off", during a recording too', async () => {
+  const { recorderBar } = await import('../ui/bar/bar.js');
+  const { chooser } = await import('../ui/panel/sources.js');
+  chooser.toggle('camera');
+  try {
+    const off = recorderBar(state());
+    assert.match(off, /class="rb-pop cams"/);
+    assert.match(off, /No camera found\./); // none listed in this test
+    assert.match(off, /class="rbp-row on" data-camera-off/, 'off is ticked while the camera is off');
+    const live = recorderBar(
+      state({ phase: 'recording', sources: { screen: 'display:1', window: '', mic: true, camera: true } }),
+    );
+    assert.match(live, /class="rb-pop cams"/);
+    assert.match(live, /class="rbp-row " data-camera-off/);
+  } finally {
+    chooser.close();
+  }
 });

@@ -1,5 +1,5 @@
 const { EventEmitter } = require('node:events');
-const { initialState, pending } = require('./model');
+const { initialState, pending, canStart } = require('./model');
 const { safeError, ServiceError } = require('./errors');
 const { createCapture } = require('./capture');
 const { createJobs } = require('./jobs');
@@ -164,7 +164,9 @@ function createVideoDBEngine({
   });
   const practice = createPractice(ctx, { service, recorder, ...practiceOptions });
   const capture = createCapture(ctx, { service, recorder, jobs, practice, now });
-  const between = () => ['idle', 'finished'].includes(state.phase);
+  // Sources and the purpose are for the next recording: they can change whenever one may
+  // start, which the last recording still being processed never prevents (ADR 0004).
+  const between = () => canStart(state);
   // Takes start through the engine's own start (below), once commands exist.
   const takes = createTakes(ctx, service, {
     start: () => commands.start(),

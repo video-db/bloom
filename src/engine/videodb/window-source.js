@@ -1,10 +1,13 @@
 // Recording a single window instead of a display: which windows there are, which one is
 // chosen, and what happens when it has gone. A chosen window that is no longer there is
 // never replaced by the whole display; the person is asked again.
+const { canStart } = require('./model');
+
 const GONE = 'That window has closed. Choose what to record.';
 
 function createWindowSource(ctx, recorder) {
-  const between = () => ['idle', 'finished'].includes(ctx.get().phase);
+  // Whenever a recording may start, as for the other sources (engine.js).
+  const between = () => canStart(ctx.get());
   const chosen = () => ctx.get().sources.window;
   const recording = () => ['recording', 'paused'].includes(ctx.get().phase);
 

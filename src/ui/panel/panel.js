@@ -117,8 +117,8 @@ export function panel(s) {
         class="panel-open"
         data-ui="open-main"
         data-view="home"
-        aria-label="Open Record.md"
-        title="Open Record.md"
+        aria-label="Open Home"
+        title="Open Home"
         ${s.account.status !== 'signed-in' ? 'disabled' : ''}
       >
         ${icon('window')}

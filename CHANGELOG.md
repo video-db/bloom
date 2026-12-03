@@ -6,11 +6,11 @@
 
 - The recorder bar docks in the main window: while the window is open its controls sit in the title bar, and the floating bar glides up into them; closing or minimising the window sends it back down (the bar travels on a Mac; on Windows and Linux the controls change place at once). During a recording, switching to another app brings the floating bar back so Stop stays in reach. New recording is gone from the title bar.
 
-- The tray panel's button reads Record, as the bar's does.
+- The tray panel's button reads Record, as the bar's does, and its window button is Open Home.
 
 - Speaker notes: ⋮ › Speaker notes opens a glass notepad above the bar for what you want to say. It keeps its words, takes the keyboard only while open, and is never in the video.
 
-- The recorder bar has a ⋮ menu: Mark this moment while recording, AI Assist mode, Open Record.md, Settings and Quit, so nothing needs the menu-bar icon (a MacBook's notch can hide it). The bookmark button leaves the bar; ⇧⌘M still marks a moment.
+- The recorder bar has a ⋮ menu: Mark this moment while recording, AI Assist mode, Open Home, Settings and Quit, so nothing needs the menu-bar icon (a MacBook's notch can hide it). The bookmark button leaves the bar; ⇧⌘M still marks a moment.
 
 - Nothing waits for the last recording to finish processing: the shortcut, AI Assist mode and Re-record work straight away, as Record does.
 

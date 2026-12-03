@@ -189,7 +189,7 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.equal(await recorder.getByText('Refresh connection').count(), 0);
     assert.equal(await recorder.getByText('Recording title').count(), 0);
     assert.equal(
-      await recorder.getByRole('button', { name: 'Open Record.md' }).count(),
+      await recorder.getByRole('button', { name: 'Open Home' }).count(),
       1,
     );
     assert.equal(

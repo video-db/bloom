@@ -169,7 +169,7 @@ fs.mkdirSync(evidence, { recursive: true });
       'AI Assist mode',
       'Speaker notes',
       '—',
-      'Open Record.md',
+      'Open Home',
       'Settings…',
       '—',
       'Quit Record.md',

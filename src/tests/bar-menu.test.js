@@ -10,7 +10,7 @@ const labels = (menu) => menu.map((item) => item.label || '—');
 
 test('before a recording: AI Assist mode, speaker notes, then the ways into the app', () => {
   const menu = barMenu({ phase: 'idle', practice: { on: false }, recordings: [] }, { canStart, act });
-  assert.deepEqual(labels(menu), ['AI Assist mode', 'Speaker notes', '—', 'Open Record.md', 'Settings…', '—', 'Quit Record.md']);
+  assert.deepEqual(labels(menu), ['AI Assist mode', 'Speaker notes', '—', 'Open Home', 'Settings…', '—', 'Quit Record.md']);
   assert.equal(menu[0].enabled, true);
   menu[0].click();
   assert.deepEqual(done.pop(), ['assist', true]);
@@ -27,5 +27,5 @@ test('while recording: Add a note first; AI Assist mode is for the next recordin
 
 test('without AI Assist mode in the engine the menu is the ways into the app only', () => {
   const menu = barMenu({ phase: 'idle', recordings: [] }, { canStart, act });
-  assert.deepEqual(labels(menu), ['Speaker notes', '—', 'Open Record.md', 'Settings…', '—', 'Quit Record.md']);
+  assert.deepEqual(labels(menu), ['Speaker notes', '—', 'Open Home', 'Settings…', '—', 'Quit Record.md']);
 });

@@ -198,7 +198,7 @@ function chooserPop(s) {
 
 // Why Start is not available right now, in the bar's own words.
 function blocker(s) {
-  if (s.phase === 'stopped') return 'The last recording needs attention. Open Record.md from ⋮.';
+  if (s.phase === 'stopped') return 'The last recording needs attention. Open Home from ⋮.';
   if (s.account.status !== 'signed-in') return 'Finish setup to start recording.';
   if (!s.permissions.screen) return 'Allow screen recording in System Settings to start.';
   if (s.sources.mic && !s.permissions.mic)

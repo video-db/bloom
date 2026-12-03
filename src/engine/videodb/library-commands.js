@@ -15,7 +15,9 @@ function createLibraryCommands(
     const records = ctx.get().recordings;
     const operations = service.pendingOperations();
     const accepted = new Set(remote.map((r) => r.id));
-    const merged = remote.map((item) => {
+    // A joined take is kept in the collection, but it belongs to its recording, not the list.
+    const joined = new Set(records.map((r) => r.take?.videoId).filter(Boolean));
+    const merged = remote.filter((item) => !joined.has(item.id)).map((item) => {
       const local = records.find(
         (r) => r.videoId === item.id || r.id === item.id,
       );

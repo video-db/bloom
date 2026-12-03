@@ -943,6 +943,11 @@ test('a take recorded from a moment is joined to its recording, which stays as i
   const asked = f.calls.find(([n]) => n === 'joinTake')[1];
   assert.equal(asked.videoId, original.videoId);
   assert.equal(asked.from, 4);
+  // The joined video is in the collection, but the library does not list it as a recording.
+  const count = f.engine.getState().recordings.length;
+  await f.command('refresh');
+  assert.equal(f.engine.getState().recordings.length, count);
+  assert.equal(f.engine.getState().recordings.some((r) => r.videoId === joined.videoId), false);
   // The recording itself is unchanged; Use the original lets the take go.
   const after = f.engine.getState().recordings.find((r) => r.id === original.id);
   assert.equal(after.videoId, original.videoId);

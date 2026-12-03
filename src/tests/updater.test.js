@@ -628,3 +628,17 @@ test('Linux: the package must match the SHA-256 the feed signed, and a feed with
   assert.equal(await b.applyOnQuit({ reopen: false }), false, 'a package other than the signed one is not installed');
   assert.equal(fs.existsSync(wrong.calls), false);
 });
+
+test('Windows: an install that was started but left Record.md on its old version counts as a failure', async (t) => {
+  const s = await linuxSetup(t); // the bookkeeping is the same on every system
+  const dir = path.join(s.root, 'updates', '2.4.1');
+  const counts = () => JSON.parse(fs.readFileSync(path.join(s.root, 'updates', 'failures.json'), 'utf8'));
+  for (const expected of [1, 2]) {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'attempt'), '2.4.1');
+    s.updater().tidy();
+    assert.equal(counts()['2.4.1'], expected);
+    assert.equal(fs.existsSync(path.join(dir, 'attempt')), false);
+  }
+  assert.equal(fs.existsSync(dir), false, 'given up on after the second');
+});

@@ -327,10 +327,13 @@ fs.mkdirSync(evidence, { recursive: true });
     const phaseNow = () => app.evaluate(() => global.__bloom.getEngine().getState().phase);
     await wait(500);
     const go = bar.locator('.rb-go');
-    await go.click();
+    // A double-click on Record is one press: its second click does not stop the count.
+    await go.dblclick();
     await bar.locator('.rb-count').waitFor();
     assert.equal((await bar.locator('.rb-count').textContent()).trim(), '3');
     await shot(bar, '5-count-in');
+    await wait(350); // past the double-click's 0.3 s
+    assert.equal(await bar.locator('.rb-count').count(), 1, 'still counting after a double-click');
     await go.click();
     await bar.locator('.rb-count').waitFor({ state: 'detached' });
     await wait(1200);

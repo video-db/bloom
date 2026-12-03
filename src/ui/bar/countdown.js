@@ -7,6 +7,7 @@ let count = 0; // 3, 2, 1, then STARTING, then 0 again
 let timer = 0;
 let sent = false; // the start has gone to the recorder: too late to cancel
 let before = ''; // the problem showing when the start was sent: not this start's refusal
+let begunAt = 0; // when the count began (Date.now())
 
 export const counting = () => count;
 const problemKey = (problem) => (problem ? JSON.stringify(problem) : '');
@@ -17,6 +18,7 @@ export function countIn(onTick, { chime, start, problem = () => null }) {
   if (count) return;
   count = 3;
   sent = false;
+  begunAt = Date.now();
   onTick();
   // One timer at a time, each setting the next, so stopping is always one clearTimeout.
   const next = () => {
@@ -57,8 +59,11 @@ export function sawProblem(problem, onTick = () => {}) {
 }
 
 // Stops the count. False when there is none, or the start has already been sent.
-export function cancelCount(onTick) {
+// notWithin: a press this soon (ms) after the count began is the same press as the one that
+// began it (the second click of a double-click): it is taken, and the count goes on.
+export function cancelCount(onTick, { notWithin = 0 } = {}) {
   if (!count || sent) return false;
+  if (Date.now() - begunAt < notWithin) return true;
   endCount(onTick);
   return true;
 }

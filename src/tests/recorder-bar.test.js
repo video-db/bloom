@@ -103,6 +103,27 @@ test('a problem already showing does not end the count; one after the start was 
   }
 });
 
+test('a second click within 0.3 s of Record does not stop its own count', async () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  try {
+    const { countIn, counting, cancelCount, endCount } = await import('../ui/bar/countdown.js');
+    countIn(() => {}, { chime: () => 0, start() {} });
+    mock.timers.tick(150);
+    assert.equal(cancelCount(() => {}, { notWithin: 300 }), true, 'the press is taken');
+    assert.equal(counting(), 3, 'and the count goes on');
+    mock.timers.tick(200);
+    assert.equal(cancelCount(() => {}, { notWithin: 300 }), true);
+    assert.equal(counting(), 0, 'a press after that stops it');
+    // The shortcut and Esc stop it at once.
+    countIn(() => {}, { chime: () => 0, start() {} });
+    assert.equal(cancelCount(() => {}), true);
+    assert.equal(counting(), 0);
+    endCount();
+  } finally {
+    mock.timers.reset();
+  }
+});
+
 test('the bar has the same buttons in every state, and the unused ones do nothing', async () => {
   const { recorderBar } = await import('../ui/bar/bar.js');
   const idle = recorderBar(state());

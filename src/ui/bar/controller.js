@@ -151,9 +151,11 @@ export function createBarController(root, { state, render, docked = false }) {
     setTimeout(gone, 150);
   }
   // Record counts in on its own button, chimes (unless Settings turned it off) and starts;
-  // the bar stays as the recording's controls. Pressed during the count, it stops the count.
+  // the bar stays as the recording's controls. Pressed during the count, it stops the count,
+  // unless that press is the second click of the one that began it.
+  const DOUBLE_CLICK_MS = 300;
   function record() {
-    if (cancelCount(counted)) return;
+    if (cancelCount(counted, { notWithin: DOUBLE_CLICK_MS })) return;
     countIn(counted, {
       chime() {
         stopListening(); // the microphone is the recorder's from here

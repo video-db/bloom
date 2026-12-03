@@ -1,7 +1,7 @@
 // What is on screen in a recording, for the agent to place zooms and blurs: VideoDB reads the
 // text on screen and lists what is where, every 10 seconds, at 480p. Tested on dev 2 Dec: the
 // places are right for large things (a dialog, a panel, a message) and a few per cent off, so
-// the person checks each place (docs/research/2026-12-02-make-agent/screen-test).
+// the person checks each place.
 const { ServiceError } = require('./errors');
 
 const MAX_TEXT = 20000; // characters of screen notes given to the agent

@@ -2,7 +2,7 @@
 // settings, which the person checks and applies in the window. The plan is worked out by
 // VideoDB's model from what was said (timed lines), what is on screen when that is known, and
 // the settings as they are now. Nothing is changed here: the window applies the plan.
-// Tested on dev, 2 Dec: docs/research/2026-12-02-make-agent/ in the architectures repo.
+// Tried on VideoDB's development servers on 2 Dec 2026, with real recordings.
 const { safeError } = require('./errors');
 
 const MODEL = 'pro'; // the basic model inverted a request on a 33-minute meeting

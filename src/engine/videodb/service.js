@@ -13,7 +13,6 @@ const { createLive } = require('./live');
 
 const DEV_API = 'https://api.dev.videodb.io';
 const PROD_API = 'https://api.videodb.io';
-const SDK_BRANCH = 'release-0.3.3';
 const COLLECTION_NAME = 'Record.md Recordings';
 // Before the rename (ADR 0012) the collection was Bloom's; it is renamed on first sign-in.
 const EARLIER_COLLECTION_NAME = 'Bloom Recordings';
@@ -317,4 +316,4 @@ function createVideoDBService({
   return api;
 }
 
-module.exports = { createVideoDBService, DEV_API, PROD_API, SDK_BRANCH };
+module.exports = { createVideoDBService, DEV_API, PROD_API };

@@ -11,6 +11,7 @@ const {
   systemPreferences,
   powerSaveBlocker,
   shell,
+  clipboard,
 } = require('electron');
 const { createEngine } = require('../engine');
 const flags = require('./flags');
@@ -38,6 +39,8 @@ const { createScreenPreview } = require('./screen-preview');
 const { createSourcePreviews } = require('./source-previews');
 const { openFirstWindow } = require('./first-window');
 const { windowSystem, tipsWouldBeRecorded } = require('./window-system');
+const { createAfterStop } = require('./after-stop');
+const { copyRecordingLink } = require('./share');
 
 // A Linux machine with no GPU render node (a cloud VM, some remote desktops) cannot start
 // Chromium's GPU process, and Record.md's windows then never draw: draw in software instead.
@@ -307,6 +310,13 @@ function start() {
   theme.onChange(windows.repaint);
   windows.createPanel();
   engine.onState(appState.broadcast);
+  // After Stop: Settings › When a recording finishes.
+  const afterStop = createAfterStop({
+    prefs,
+    openRecording: (id) => windows.openMain(`recording/${id}`),
+    copyLink: (id) => copyRecordingLink({ engine, clipboard }, id),
+  });
+  engine.onState((state) => afterStop.observe(state));
   const keepAwake = createKeepAwake({ blocker: powerSaveBlocker });
   engine.onState((state) => keepAwake.observe(state));
   appState.broadcast(engine.getState());

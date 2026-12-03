@@ -1367,8 +1367,24 @@ fs.mkdirSync(evidence, { recursive: true });
       await app.evaluate(() => global.__bloom.getPrefs().recordingQuality),
       '1080p',
     );
+    // What happens after Stop: Show the card until changed, then the choice is kept.
+    const finish = main.getByRole('group', { name: 'When a recording finishes' });
+    assert.equal(
+      await finish.getByRole('button', { name: 'Show the card' }).getAttribute('aria-pressed'),
+      'true',
+    );
+    await finish.scrollIntoViewIfNeeded();
+    await main.screenshot({ path: path.join(evidence, `${theme}-add-settings-finish.png`) });
+    await finish.getByRole('button', { name: 'Copy the link when ready' }).click();
+    await finish
+      .locator('button[aria-pressed="true"]', { hasText: 'Copy the link when ready' })
+      .waitFor();
+    assert.equal(await app.evaluate(() => global.__bloom.getPrefs().whenFinished), 'copy');
+    await finish.getByRole('button', { name: 'Show the card' }).click();
+    await finish.locator('button[aria-pressed="true"]', { hasText: 'Show the card' }).waitFor();
     // Settings says nothing about where recordings are kept.
     assert.equal(await main.getByText('Where recordings go').count(), 0);
+    assert.equal(await main.getByText(/on this (Mac|computer)/).count(), 0);
     assert.equal(
       await main.getByRole('heading', { name: 'Permissions' }).count(),
       1,

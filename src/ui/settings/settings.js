@@ -82,6 +82,15 @@ const recording = (s) =>
         toggle(s, 'controlsInRecording', 'Show the controls in recordings'),
       )}
       ${row(
+        'When a recording finishes',
+        'What happens after Stop.',
+        choice(s, 'whenFinished', 'When a recording finishes', [
+          ['card', 'Show the card'],
+          ['copy', 'Copy the link when ready'],
+          ['open', 'Open the recording'],
+        ]),
+      )}
+      ${row(
         'Shortcuts',
         `Start or stop <kbd>${keys.record}</kbd> · Add a note <kbd>${keys.mark}</kbd>`,
         '<span class="soft">Fixed for now</span>',
@@ -242,9 +251,7 @@ export function settings(s) {
       </button>
       <h1>Settings</h1>
     </div>
-    <span class="soft set-note"
-      >Preferences are saved on this ${MAC ? 'Mac' : 'computer'}.</span
-    >
+    <span class="soft set-note">Changes are saved as you make them.</span>
     ${recording(s)}${practice(s)}${notifications(s)}${MAC ? permissions(s) : ''}${account(s)}${general(s)}
   </section>`;
 }

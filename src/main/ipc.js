@@ -11,7 +11,7 @@ const {
 } = require('electron');
 const { collectionMenu } = require('./collection-menu');
 const { createDownloads } = require('./downloads');
-const { mediaUrl } = require('../engine/videodb/library');
+const { findRecord, copyRecordingLink } = require('./share');
 
 const copyLink = () =>
   clipboard.writeText('https://example.invalid/sample-recording'); // sample data: there is no real link yet
@@ -19,11 +19,6 @@ const copyLink = () =>
 // Windows that only show something (the camera picture, AI Assist mode's tip card) may read
 // what they draw and send nothing that acts.
 const DISPLAY_ONLY = ['camera', 'coach'];
-
-// One of Record.md's own recordings, or one in the collection being browsed.
-const findRecord = (state, id) =>
-  state.recordings.find((r) => r.id === id) ||
-  state.browsing?.recordings?.find((r) => r.id === id);
 
 function registerIpc({
   engine,
@@ -246,24 +241,12 @@ function registerIpc({
     }
     if (name === 'copy-link') {
       if (engine.getState().sample) copyLink();
-      else {
-        const state = engine.getState();
-        const record = findRecord(state, args.id || state.result?.id);
-        // A version of the recording, when that is what is being watched.
-        const version =
-          typeof args.version === 'string'
-            ? record?.versions?.find((v) => v.id === args.version)
-            : null;
-        const url = mediaUrl(
-          args.version ? version?.playerUrl : record?.playerUrl,
+      else
+        copyRecordingLink(
+          { engine, clipboard },
+          args.id || engine.getState().result?.id,
+          args.version,
         );
-        if (url && record.status === 'ready') {
-          clipboard.writeText(url);
-          engine.notice?.(
-            'Link copied. Access follows your VideoDB collection settings.',
-          );
-        } else engine.notice?.('The playback link is not ready yet.');
-      }
     }
     if (name === 'copy-transcript' && typeof args.id === 'string') {
       const record = findRecord(engine.getState(), args.id);

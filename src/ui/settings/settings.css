@@ -87,6 +87,7 @@
   gap: 8px;
 }
 .set .srow > .soft,
+.set .srow > .seg,
 .set .srow > .chip,
 .set .srow > .btn {
   flex: none;

@@ -72,6 +72,11 @@ async function build() {
     run(path.join(dir, 'node_modules/.bin/electron-builder'), ['--win', 'nsis', '--x64', '--publish', 'never']);
     fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
     fs.copyFileSync(path.join(dir, 'dist', name), path.join(root, 'dist', name));
+    require('./source-stamp.cjs').writeStamp(path.join(root, 'dist', name), {
+      root,
+      test: process.env.RECORD_MD_TEST_VERSION,
+      servers: process.env.RECORD_MD_TEST_SERVERS,
+    });
     console.log(path.join(root, 'dist', name));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

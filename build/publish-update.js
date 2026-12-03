@@ -85,6 +85,10 @@ if (!ONLY) {
     throw new Error(`${path.basename(deb)} is not a Debian package.`);
   if (!header(exe, Buffer.from('MZ', 'latin1')))
     throw new Error(`${path.basename(exe)} is not a Windows program.`);
+  for (const file of [deb, exe]) {
+    const reason = require('./source-stamp.cjs').unfit(file, ROOT);
+    if (reason) throw new Error(reason);
+  }
 }
 const key = crypto.createPrivateKey(fs.readFileSync(KEY_FILE));
 // Signs a feed's payload and checks that the app accepts it with the key it ships with.

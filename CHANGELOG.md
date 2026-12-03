@@ -8,6 +8,8 @@
 
 - The tray panel's button reads Record, as the bar's does, and its window button is Open Home.
 
+- The ⋮ menu opens just above the bar (below it at the top of the screen and in the title bar), no longer over its own button and Record.
+
 - Speaker notes: ⋮ › Speaker notes opens a glass notepad above the bar for what you want to say. It keeps its words, takes the keyboard only while open, and is never in the video.
 
 - The recorder bar has a ⋮ menu: Mark this moment while recording, AI Assist mode, Open Home, Settings and Quit, so nothing needs the menu-bar icon (a MacBook's notch can hide it). The bookmark button leaves the bar; ⇧⌘M still marks a moment.

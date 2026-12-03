@@ -10,7 +10,7 @@ const {
   Menu,
 } = require('electron');
 const { cameraDevices } = require('./camera-menu');
-const { barMenu } = require('./bar-menu');
+const { barMenu, menuAt } = require('./bar-menu');
 const { canStart } = require('../engine/videodb/model');
 const { collectionMenu } = require('./collection-menu');
 const { createDownloads } = require('./downloads');
@@ -154,28 +154,28 @@ function registerIpc({
     if (name === 'bar-keyboard' && role === 'bar') windows.keyboard(!!args.on);
     if (name === 'dock-slot' && role === 'main') windows.setDockSlot(args);
     // The bar's ⋮ menu, from the floating bar or its docked controls in the main window.
-    if (name === 'bar-menu' && ['bar', 'main'].includes(role))
-      Menu.buildFromTemplate(
-        barMenu(engine.getState(), {
-          canStart,
-          act: {
-            note: () => windows.noteOnBar() || engine.command('mark'),
-            assist(on) {
-              engine.command('setPractice', { on });
-              windows.tellBar({
-                type: 'say',
-                text: on
-                  ? 'AI Assist is on: live tips while you record, feedback after'
-                  : 'AI Assist is off',
-              });
-            },
-            notes: () => windows.tellBar({ type: 'notes' }),
-            open: () => windows.openMain('home'),
-            settings: () => windows.openMain('settings'),
-            quit: () => app.quit(),
+    if (name === 'bar-menu' && ['bar', 'main'].includes(role)) {
+      const menu = barMenu(engine.getState(), {
+        canStart,
+        act: {
+          note: () => windows.noteOnBar() || engine.command('mark'),
+          assist(on) {
+            engine.command('setPractice', { on });
+            windows.tellBar({
+              type: 'say',
+              text: on
+                ? 'AI Assist is on: live tips while you record, feedback after'
+                : 'AI Assist is off',
+            });
           },
-        }),
-      ).popup({ window: from });
+          notes: () => windows.tellBar({ type: 'notes' }),
+          open: () => windows.openMain('home'),
+          settings: () => windows.openMain('settings'),
+          quit: () => app.quit(),
+        },
+      });
+      Menu.buildFromTemplate(menu).popup({ window: from, ...menuAt(menu, args) });
+    }
     // A camera chosen on the bar: the picture comes on showing that camera.
     if (
       name === 'camera-pick' &&

@@ -182,7 +182,15 @@ export function createBarController(root, { state, render, docked = false }) {
       }
       if (bar === 'menu') {
         closeChooser();
-        window.bloom.ui('bar-menu');
+        // Where ⋮ is, so the menu opens clear of the bar and not over it.
+        const button = target.closest('[data-bar="menu"]').getBoundingClientRect();
+        const capsule = (target.closest('.rbar') || target).getBoundingClientRect();
+        window.bloom.ui('bar-menu', {
+          x: button.left,
+          top: capsule.top,
+          bottom: capsule.bottom,
+          below: docked || barY < ROOM,
+        });
       }
       if (bar === 'start') record();
       if (opens) {

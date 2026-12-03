@@ -1,7 +1,7 @@
 // The recorder bar's ⋮ menu, built from the state without a window.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { barMenu } = require('../main/bar-menu');
+const { barMenu, menuAt } = require('../main/bar-menu');
 const { canStart } = require('../engine/videodb/model');
 
 const done = [];
@@ -28,4 +28,18 @@ test('while recording: Add a note first; AI Assist mode is for the next recordin
 test('without AI Assist mode in the engine the menu is the ways into the app only', () => {
   const menu = barMenu({ phase: 'idle', recordings: [] }, { canStart, act });
   assert.deepEqual(labels(menu), ['Speaker notes', '—', 'Open Home', 'Settings…', '—', 'Quit Record.md']);
+});
+
+test('the menu opens clear of the bar: above it, or below when the bar is at the top or docked', () => {
+  const menu = barMenu({ phase: 'idle', practice: { on: false }, recordings: [] }, { canStart, act });
+  const at = { x: 334.4, top: 413, bottom: 467 };
+  // On a Mac the last item is put just over the bar.
+  assert.deepEqual(menuAt(menu, at, 'darwin'), { x: 334, y: 380, positioningItem: 6 });
+  // Elsewhere the menu's top is, by its estimated height, the same distance above.
+  const other = menuAt(menu, at, 'win32');
+  assert.equal(other.x, 334);
+  assert.ok(other.y < at.top - 100 && other.positioningItem === undefined);
+  assert.deepEqual(menuAt(menu, { ...at, below: true }, 'darwin'), { x: 334, y: 473 });
+  // Without a place it opens at the pointer.
+  assert.deepEqual(menuAt(menu, {}, 'darwin'), {});
 });

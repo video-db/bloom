@@ -11,16 +11,16 @@
 //   the glide. Every transition goes from the pose it has now to a target pose, and the page
 //   is told the whole pose each time, so nothing it draws can be left over from a move that
 //   was interrupted.
-const { BrowserWindow, screen } = require('electron');
 const { controlsAvailable } = require('./access');
 const { cameraDisplay, whole } = require('./float-placement');
 const { barPlace, createGlide, LIVE } = require('./bar-place');
+const { windowSystem } = require('./window-system');
 
 const alive = (window) => !!window && !window.isDestroyed();
 // The bar travelling to or from the title bar. Measured on macOS (18 frames in 0.32 s, none
 // more than 21 ms apart). Not checked on Windows or Linux, where moving a see-through window
 // every frame may not be smooth: there the bar and the docked controls simply change places.
-const GLIDE_MS = process.platform === 'darwin' ? 340 : 0;
+const glideMs = (platform) => (platform === 'darwin' ? 340 : 0);
 
 // load(window, surface): loads the app's one page for a surface, with the navigation rules.
 // showPanel, hidePanel, openOnboarding, focusMain: the other windows.
@@ -37,7 +37,13 @@ function createBarWindow({
   focusMain = () => {},
   handoff = () => {},
   background = false, // an automated run: nothing takes the keyboard from the person at it
+  // What the system allows (window-system.js), and Electron's window and screen: given by
+  // tests, which run without Electron.
+  system = windowSystem({ platform: process.platform, env: process.env }),
+  electron = require('electron'),
 }) {
+  const { BrowserWindow, screen } = electron;
+  const GLIDE_MS = glideMs(system.platform);
   let bar; // the window
   let loading = false; // its page is not ready to be shown yet
   let waiting = []; // what its page is to be told once it has loaded
@@ -77,7 +83,7 @@ function createBarWindow({
       focusable: false,
       alwaysOnTop: true,
       hiddenInMissionControl: true, // not one of the app's windows to arrange or switch to
-      ...(process.platform === 'darwin' ? { type: 'panel' } : {}),
+      ...(system.platform === 'darwin' ? { type: 'panel' } : {}),
       webPreferences,
     });
     bar.setAlwaysOnTop(true, 'floating');
@@ -88,6 +94,17 @@ function createBarWindow({
     bar.setContentProtection(hiddenFromCapture());
     bar.setIgnoreMouseEvents(true, { forward: true });
     load(bar, 'recorder');
+    // A page that crashed is loaded again (windows.js); once it has, it is told again that it
+    // shows and where, as nothing it was told before survived.
+    let revived = false;
+    bar.webContents.on('render-process-gone', (_event, details) => {
+      if (details?.reason !== 'clean-exit') revived = true;
+    });
+    bar.webContents.on('did-finish-load', () => {
+      if (!revived) return;
+      revived = false;
+      redrawAfterReload();
+    });
     bar.on('close', (event) => {
       if (isQuitting()) return;
       event.preventDefault();
@@ -244,6 +261,16 @@ function createBarWindow({
     bar.setFocusable(false);
     tell({ type: 'hidden' });
     bar.hide();
+  }
+
+  // The page came back after a crash: its typing went with it, and it is told it shows and
+  // where the capsule is, from the pose the bar has now.
+  function redrawAfterReload() {
+    if (!alive(bar)) return;
+    bar.setFocusable(false);
+    if (place !== 'floating' || !barShowing()) return;
+    tell({ type: 'shown', entrance: false });
+    if (at() && !glide.moving()) glide.set(at()); // a move under way sends its own
   }
 
   // ---- what changes the facts ---------------------------------------------------------------

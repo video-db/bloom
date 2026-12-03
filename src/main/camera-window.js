@@ -2,7 +2,6 @@
 // the camera is on. It never takes focus from the app being recorded and stays above other
 // windows. It is not hidden from capture: on a display recording the picture is meant to be
 // seen. Closing the window is what releases the camera.
-const { cameraMenu } = require('./camera-menu');
 const {
   cameraBox,
   cameraDisplay,
@@ -20,7 +19,6 @@ function createCameraWindow({
   still = false, // automated runs: draw the picture without opening the camera
   allowCamera = async () => true, // asks macOS for the camera; false when refused
   cameraRefused = () => {},
-  turnCameraOff = () => {}, // the menu's "Turn camera off"
 }) {
   let camera = null;
   let asking = false; // macOS is being asked for the camera
@@ -151,9 +149,6 @@ function createCameraWindow({
       remember();
     },
     set,
-    // The picture's menu, for the cameras its window found.
-    menu: (devices) =>
-      cameraMenu(prefs.all(), devices, { set, turnOff: turnCameraOff }),
     state,
     is: (window) => alive() && window === camera,
     send(channel, payload) {

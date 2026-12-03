@@ -792,8 +792,45 @@ body.recorder #root {
 }
 /* The camera's list: short rows, the one in use ticked. */
 .rb-pop.cams {
-  width: 260px;
+  width: 300px;
   padding: 6px;
+}
+/* A camera option: its name, then its choices in one row. */
+.rbp-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 2px 4px 2px 10px;
+  font-size: var(--t-body);
+}
+.rbp-opts {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.rbp-opts button {
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--mid);
+  font-size: var(--t-label);
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+.rbp-opts button.is-hover {
+  color: var(--ink);
+}
+.rbp-opts button.on {
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--ink);
 }
 .rbp-rows {
   display: grid;

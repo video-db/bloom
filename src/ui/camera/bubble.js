@@ -1,7 +1,8 @@
 // The floating camera: a picture of the camera that sits on screen while the camera is on. It
-// is moved by dragging, and its sizes show under the pointer. Its menu, from the "more" button
-// or a right-click, holds its shape, mirroring and which camera it shows; the main process
-// builds that menu and sends back what was chosen as this window's state.
+// is moved by dragging, and its sizes show under the pointer. Its "more" button and a
+// right-click open the recorder bar's camera list, which holds its shape, size, mirroring and
+// which camera it shows: this window is recorded, so it opens no menu of its own. What was
+// chosen comes back as this window's state.
 // The picture is only shown here; nothing is recorded or sent by this window.
 const SIZES = [
   ['s', 'Small'],
@@ -79,19 +80,7 @@ export function mountCamera(root) {
   }
   window.addEventListener('beforeunload', () => close(stream));
 
-  // The cameras to choose from. They have names only once one of them is open. The main
-  // process takes at most 12, each with at most 200 characters.
-  const cameras = async () =>
-    stream
-      ? (await navigator.mediaDevices.enumerateDevices())
-          .filter((d) => d.kind === 'videoinput' && d.deviceId)
-          .slice(0, 12)
-          .map((d) => ({ id: d.deviceId, label: d.label.slice(0, 200) }))
-      : [];
-  const openMenu = async () =>
-    window.bloom.ui('camera-menu', {
-      devices: await cameras().catch(() => []),
-    });
+  const openMenu = () => window.bloom.ui('camera-menu');
 
   // Dragging moves the window. A drag region would swallow the pointer, and with it the
   // buttons, so the movement is reported and the main process moves the window.

@@ -46,7 +46,6 @@ src/
     after-update.js   after an update, clears a stale Screen Recording entry so setup can ask again
     floating.js       windows that float beside the recorder bar: AI Assist mode's tip card, and the wiring for the camera picture
     camera-window.js  the camera picture's window: shown while the camera is on, dragged, sized and shaped
-    camera-menu.js    the camera picture's menu: shape, size, mirror, which camera, off
     float-placement.js  where the camera picture goes so it is in the recording, how big its window is, and where it settles when dropped
     source-previews.js  pictures of each screen and window for the recorder bar's chooser
     clock.js          mm:ss formatting shared by the tray and notifications

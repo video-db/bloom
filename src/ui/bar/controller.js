@@ -195,6 +195,9 @@ export function createBarController(root, { state, render, docked = false }) {
         if (chooser.current() === opens) closeChooser();
         else openChooser(opens);
       }
+      // The picture's shape, size or mirroring: the list stays open for the next choice.
+      const { camSet, value } = target.dataset;
+      if (camSet) window.bloom.ui('camera-set', { key: camSet, value: camSet === 'camMirror' ? value === 'true' : value });
       // A camera turns the picture on with that camera; "Camera off" takes it away.
       if (camera !== undefined) window.bloom.ui('camera-pick', { id: camera });
       if (cameraOff !== undefined) window.bloom.command('setCamera', { value: false });
@@ -251,6 +254,8 @@ export function createBarController(root, { state, render, docked = false }) {
       }
       if (type === 'say' && typeof text === 'string') say(text);
       if (type === 'notes') showNotes(!notesOpen);
+      // The camera picture's ⋯ or right-click: its options are in the camera list.
+      if (type === 'cameras' && chooser.current() !== 'camera') openChooser('camera');
       // Add a note: the moment is kept from now; the field opens and takes the keyboard.
       if (type === 'note' && Number.isFinite(at)) {
         note = at;

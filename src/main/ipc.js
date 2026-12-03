@@ -9,7 +9,6 @@ const {
   dialog,
   Menu,
 } = require('electron');
-const { cameraDevices } = require('./camera-menu');
 const { collectionMenu } = require('./collection-menu');
 const { createDownloads } = require('./downloads');
 const { mediaUrl } = require('../engine/videodb/library');
@@ -155,6 +154,14 @@ function registerIpc({
     // opens its field; without one on screen the moment is marked.
     if (name === 'bar-note' && ['bar', 'main'].includes(role))
       windows.noteOnBar() || engine.command('mark');
+    // The camera picture's shape, size or mirroring, chosen in the bar's camera list.
+    if (
+      name === 'camera-set' &&
+      ['bar', 'main'].includes(role) &&
+      ['camShape', 'camSize', 'camMirror'].includes(args.key) &&
+      floating.camera.set(args.key, args.value)
+    )
+      appState.broadcast(engine.getState());
     // A camera chosen on the bar: the picture comes on showing that camera.
     if (
       name === 'camera-pick' &&
@@ -175,10 +182,11 @@ function registerIpc({
       if (name === 'camera-drag') camera.drag(args.dx, args.dy);
       if (name === 'camera-drop') camera.drop();
       if (name === 'camera-size') camera.set('camSize', args.size);
+      // Its ⋯ or a right-click: its options are in the bar's camera list, which is kept out of
+      // recordings; a menu here would be recorded with the picture.
       if (name === 'camera-menu') {
-        const devices = cameraDevices(args.devices);
-        if (devices)
-          Menu.buildFromTemplate(camera.menu(devices)).popup({ window: from });
+        windows.showBar();
+        windows.tellBar({ type: 'cameras' });
       }
       return;
     }

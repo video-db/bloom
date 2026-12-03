@@ -22,7 +22,7 @@
 
 - The screen, window and microphone for the next recording can be changed while the last one is still being processed.
 
-- The camera picture has a menu (the ⋯ under the pointer, or a right-click): Shape (Circle, Rounded, Wide, Tall), Size, Mirror, Camera when there is more than one, and Turn camera off. Dropped near an edge or corner of the screen it settles against it. Its white rim now shows over the live picture too.
+- The camera's options are on the recorder bar's camera list, opened from the camera button or from the picture's ⋯ (or a right-click): the cameras, Camera off, and while the camera is on Shape (Circle, Rounded, Wide, Tall), Size and Mirror. Nothing of it is in the recording. Dropped near an edge or corner of the screen it settles against it. Its white rim now shows over the live picture too.
 
 - The menu bar shows the icon alone while recording; the time is on the recorder bar.
 

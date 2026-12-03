@@ -194,7 +194,6 @@ function start() {
         'Record.md cannot use the camera. Allow it in System Settings, under Privacy & Security, Camera.',
       );
     },
-    turnCameraOff: () => engine.command('setCamera', { value: false }),
   });
   notifications = createNotifications({ engine, prefs, windows });
   shortcuts = createShortcuts({ engine, windows, notifications, prefs });
@@ -520,6 +519,4 @@ global.__bloom = {
     reopen = false;
   },
   floatingCameraShowing: () => floating.camera.showing(),
-  // The camera picture's menu as it would open, which automation cannot click in a native menu.
-  cameraMenu: (devices) => floating.camera.menu(devices),
 };

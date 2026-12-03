@@ -163,46 +163,37 @@ for (const folder of [evidence, cameraEvidence])
       { x: open[0], y: open[1] },
     );
 
-    // Its menu is a native one, which cannot be clicked from here: the same menu is built
-    // in the main process, as for someone with two cameras, read, and an item of it chosen.
-    const menu = (...choose) =>
-      app.evaluate((_electron, choose) => {
-        const items = global.__bloom.cameraMenu([
-          { id: 'built-in', label: 'FaceTime HD Camera' },
-          { id: 'desk', label: 'Desk camera' },
-        ]);
-        const outline = items.map((item) =>
-          item.submenu
-            ? `${item.label}: ${item.submenu.map((i) => (i.checked ? `[${i.label}]` : i.label)).join(', ')}`
-            : item.type === 'checkbox'
-              ? `${item.label}: ${item.checked ? 'on' : 'off'}`
-              : item.label || '—',
-        );
-        const [first, second] = choose;
-        if (first) {
-          const top = items.find((item) => item.label === first);
-          (second ? top.submenu.find((i) => i.label === second) : top).click();
-        }
-        return outline;
-      }, choose);
-    assert.deepEqual(await menu(), [
-      'Shape: [Circle], Rounded, Wide, Tall',
-      'Size: Small, Medium, [Large]',
-      'Mirror: on',
-      'Camera: [System default], FaceTime HD Camera, Desk camera',
-      '—',
-      'Turn camera off',
-    ]);
+    // Its ⋯ and a right-click open the recorder bar's camera list: the picture's window is
+    // recorded, so it opens no menu of its own. The list holds the cameras, Camera off, and
+    // the picture's shape, size and mirroring.
+    await app.evaluate(({ Menu }) => {
+      global.__systemMenus = 0;
+      Menu.prototype.popup = () => (global.__systemMenus += 1);
+    });
+    await cam.getByRole('button', { name: 'Camera options' }).dispatchEvent('click');
+    let bar;
+    for (let i = 0; i < 100 && !bar; i++) {
+      bar = app.windows().find((p) => p.url().includes('surface=recorder'));
+      if (!bar) await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    await bar.emulateMedia({ colorScheme: theme });
+    const list = bar.getByRole('dialog', { name: 'Camera' });
+    await list.waitFor();
+    assert.equal(await app.evaluate(() => global.__bloom.barShowing()), true, 'the bar comes up');
+    const chosen = (group) =>
+      list.getByRole('group', { name: group }).locator('button[aria-pressed="true"]').innerText();
+    assert.equal(await chosen('Shape'), 'Circle');
+    assert.equal(await chosen('Size'), 'Large');
     // Each shape: the window takes its size with the bottom-left corner kept, and the
     // controls show under the pointer.
     const kept = await corner();
     for (const [shape, label, box] of [
-      ['circle', 'Circle', [280, 280]],
       ['rounded', 'Rounded', [280, 280]],
       ['wide', 'Wide', [280, 158]],
+      ['circle', 'Circle', [280, 280]],
       ['tall', 'Tall', [210, 280]],
     ]) {
-      await menu('Shape', label);
+      await list.getByRole('group', { name: 'Shape' }).getByRole('button', { name: label }).click();
       await settles(camSize, box, label);
       await cam.locator(`.cam[data-shape="${shape}"]`).waitFor();
       assert.deepEqual(await corner(), kept, `${label} keeps its corner`);
@@ -220,62 +211,26 @@ for (const folder of [evidence, cameraEvidence])
         omitBackground: true,
       });
     }
-    assert.equal((await menu())[0], 'Shape: Circle, Rounded, Wide, [Tall]');
+    assert.equal(await chosen('Shape'), 'Tall', 'the list stays open and says what is chosen');
+    await bar.screenshot({ path: path.join(cameraEvidence, `bar-list-${theme}.png`), omitBackground: true });
     // Mirrored until Mirror is unticked.
     const flipped = () =>
       cam
         .locator('video')
         .evaluate((video) => getComputedStyle(video).transform);
     assert.equal(await flipped(), 'matrix(-1, 0, 0, 1, 0, 0)');
-    await menu('Mirror');
+    await list.getByRole('button', { name: 'Mirror' }).click();
     await settles(flipped, 'none');
-    assert.equal((await menu())[2], 'Mirror: off');
-    // A camera chosen by name is the one kept (this run opens none).
-    await menu('Camera', 'Desk camera');
-    assert.equal(
-      (await menu())[3],
-      'Camera: System default, FaceTime HD Camera, [Desk camera]',
-    );
-    assert.equal(
-      await app.evaluate(() => global.__bloom.getPrefs().camDevice),
-      'desk',
-    );
-    // The "more" button and a right-click both ask the main process for the menu. What
-    // would pop up is kept instead, so that no real menu is left open on the screen.
-    await app.evaluate(({ Menu }) => {
-      global.poppedUp = [];
-      Menu.prototype.popup = function () {
-        global.poppedUp.push(this.items.map((item) => item.label));
-      };
-    });
-    await cam
-      .getByRole('button', { name: 'Camera options' })
-      .dispatchEvent('click');
+    await list.locator('[data-cam-set="camMirror"][aria-pressed="false"]').waitFor();
+    // A right-click asks for the same list; nothing opens a menu of the system's.
     await cam.locator('.cam').dispatchEvent('contextmenu');
-    const offered = ['Shape', 'Size', 'Mirror', '', 'Turn camera off'];
-    await settles(
-      () => app.evaluate(() => global.poppedUp),
-      [offered, offered],
-    );
-    // A camera window that sends anything but a short list of cameras gets no menu.
-    await cam.evaluate(() => {
-      window.bloom.ui('camera-menu', { devices: 'all of them' });
-      window.bloom.ui('camera-menu', {
-        devices: Array.from({ length: 13 }, (_, i) => ({
-          id: `c${i}`,
-          label: '',
-        })),
-      });
-      window.bloom.ui('camera-menu', { devices: [] });
-    });
-    await settles(
-      () => app.evaluate(() => global.poppedUp.length),
-      3,
-      'only the last of the three is a list the main process takes',
-    );
-    // Turned off from its menu, and on again from the panel: it comes back as it was left.
+    await list.waitFor();
+    assert.equal(await app.evaluate(() => global.__systemMenus), 0, 'no system menu');
+    // Turned off from the list, and on again from the panel: it comes back as it was left.
     const [left, foot] = await corner();
-    await menu('Turn camera off');
+    await list.getByRole('button', { name: 'Camera off' }).click();
+    await settles(() => app.evaluate(() => global.__bloom.floatingCameraShowing()), false);
+    await app.evaluate(() => global.__bloom.showPanel());
     await panel.getByRole('button', { name: 'Camera: Off' }).click();
     await panel.getByRole('button', { name: 'Camera: On' }).waitFor();
     cam = await cameraWindow();
@@ -372,7 +327,7 @@ for (const folder of [evidence, cameraEvidence])
     );
     assert.deepEqual(errors, []);
     console.log(
-      `Window ${theme} walkthrough passes: camera sized, dragged, settled by an edge, shaped, mirrored and turned off from its menu, named, switched, hidden, shown, recording bar, paused, stopped.`,
+      `Window ${theme} walkthrough passes: camera sized, dragged, settled by an edge, shaped, mirrored and turned off from the bar's camera list, named, switched, hidden, shown, recording bar, paused, stopped.`,
     );
   } finally {
     await app

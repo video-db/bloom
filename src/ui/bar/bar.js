@@ -112,22 +112,56 @@ function camera(s) {
   });
 }
 
+// The camera picture's shapes and sizes, as main/prefs.js takes them.
+const SHAPES = [
+  ['circle', 'Circle'],
+  ['rounded', 'Rounded'],
+  ['wide', 'Wide'],
+  ['tall', 'Tall'],
+];
+const SIZES = [
+  ['s', 'Small'],
+  ['m', 'Medium'],
+  ['l', 'Large'],
+];
+
 // Which camera, or none. The one in use is ticked: the one chosen, or the system's own (the
-// first) when none has been.
+// first) when none has been. While the camera is on, the picture's shape, size and mirroring
+// too: everything the camera offers is here, on the bar, which is kept out of recordings (the
+// picture's own window is recorded, so it opens this list rather than a menu of its own).
 function cameraPop(s) {
   const on = !!s.sources.camera;
+  const p = s.prefs || {};
   const list = cameras();
-  const chosen = list.some((c) => c.id === s.prefs?.camDevice) ? s.prefs.camDevice : list[0]?.id;
+  const chosen = list.some((c) => c.id === p.camDevice) ? p.camDevice : list[0]?.id;
   const row = (attrs, label, ticked) =>
     /* HTML */ `<button class="rbp-row ${ticked ? 'on' : ''}" ${attrs} aria-pressed="${ticked}">
       <span class="rbp-meta"><b>${esc(label)}</b></span>${ticked ? tick : ''}
     </button>`;
-  return /* HTML */ `<div class="rb-pop cams" role="dialog" aria-label="Choose a camera" data-enter="cams" data-enter-kind="rb-pop">
+  const field = (key, name, choices) => /* HTML */ `<div class="rbp-field">
+      <span>${name}</span
+      ><span class="rbp-opts" role="group" aria-label="${name}"
+        >${choices
+          .map(
+            ([value, label]) =>
+              `<button class="${p[key] === value ? 'on' : ''}" data-cam-set="${key}" data-value="${value}" aria-pressed="${p[key] === value}">${label}</button>`,
+          )
+          .join('')}</span
+      >
+    </div>`;
+  const looks = on
+    ? `<hr class="rbp-rule" />${field('camShape', 'Shape', SHAPES)}${field('camSize', 'Size', SIZES)}${row(
+        `data-cam-set="camMirror" data-value="${!p.camMirror}"`,
+        'Mirror',
+        !!p.camMirror,
+      )}`
+    : '';
+  return /* HTML */ `<div class="rb-pop cams" role="dialog" aria-label="Camera" data-enter="cams" data-enter-kind="rb-pop">
     <div class="rbp-rows">
       ${
         list.map((c) => row(`data-camera="${esc(c.id)}"`, c.label, on && c.id === chosen)).join('') ||
         '<p class="rbp-none">No camera found.</p>'
-      }${row('data-camera-off', 'Camera off', !on)}
+      }${row('data-camera-off', 'Camera off', !on)}${looks}
     </div>
   </div>`;
 }

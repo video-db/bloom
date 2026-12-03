@@ -40,6 +40,7 @@ function createBarWindow({
 }) {
   let bar; // the window
   let loading = false; // its page is not ready to be shown yet
+  let waiting = []; // what its page is to be told once it has loaded
   // The facts.
   let wanted = false; // the person opened the bar and has not closed it
   let dismissed = false; // they closed it during this recording: it stays away
@@ -199,6 +200,7 @@ function createBarWindow({
       bar.once('ready-to-show', () => {
         loading = false;
         if (place === 'floating') floatFrom(from);
+        for (const message of waiting.splice(0)) tell(message);
       });
       return;
     }
@@ -355,7 +357,11 @@ function createBarWindow({
     keyboard,
     // Something for the floating bar's page to show (a short line, the speaker notes). False
     // when it is not the one on screen, so windows.js can tell the docked controls instead.
-    tellBar: (message) => floatingNow() && (tell(message), true),
+    // Asked for as it opens, it is told once its page has loaded.
+    tellBar(message) {
+      if (loading && place === 'floating') return waiting.push(message) > 0;
+      return floatingNow() && (tell(message), true);
+    },
     // Settings changed whether the controls may be in the recording.
     applyProtection() {
       if (alive(bar)) bar.setContentProtection(hiddenFromCapture());

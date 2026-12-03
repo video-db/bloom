@@ -79,10 +79,8 @@ function createBarWindow({
     cameraDisplay(state, screen.getAllDisplays(), screen.getPrimaryDisplay());
   // The capsule's centre is what is placed and remembered; the window is centred on it and
   // may reach past the screen's edges, where it draws nothing.
-  const capsuleCentre = () => {
-    const b = bar.getBounds();
-    return { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2) };
-  };
+  let centre = null; // where the capsule's centre is on screen
+  const capsuleCentre = () => centre;
   // Keeps the whole capsule on the display.
   // (GROWTH: the room it needs to its right while recording, so Stop stays on screen.)
   const onDisplay = (at, area) => ({
@@ -92,13 +90,23 @@ function createBarWindow({
     ),
     y: Math.max(area.y + CAPSULE.height / 2, Math.min(at.y, area.y + area.height - CAPSULE.height / 2)),
   });
-  function moveBar(centre) {
+  // The window is centred on the capsule where the system allows. macOS will not put a
+  // window's top above the menu bar, so near the top of the screen the window stops and the
+  // capsule moves up inside it: the page is told where in the window to draw it.
+  function moveBar(to) {
+    centre = { x: whole(to.x), y: whole(to.y) };
     const next = {
       x: whole(centre.x - BAR_WINDOW.width / 2),
       y: whole(centre.y - BAR_WINDOW.height / 2),
     };
     const [x, y] = bar.getPosition();
     if (x !== next.x || y !== next.y) bar.setPosition(next.x, next.y);
+    const [left, top] = bar.getPosition(); // where the system let it go
+    bar.webContents.send('bloom:bar', {
+      type: 'at',
+      x: centre.x - left,
+      y: centre.y - top,
+    });
   }
   function placeBar() {
     if (!alive(bar)) return;
@@ -180,7 +188,7 @@ function createBarWindow({
     placeBar();
     const arriving = !bar.isVisible();
     bar.showInactive();
-    if (arriving) bar.webContents.send('bloom:view', 'bar-shown');
+    if (arriving) bar.webContents.send('bloom:bar', { type: 'shown' });
   }
 
   function hideBar() {
@@ -188,7 +196,7 @@ function createBarWindow({
     if (!barShowing()) return;
     // Hidden under the pointer it would otherwise keep taking clicks when next shown.
     bar.setIgnoreMouseEvents(true, { forward: true });
-    bar.webContents.send('bloom:view', 'bar-hidden');
+    bar.webContents.send('bloom:bar', { type: 'hidden' });
     bar.hide();
   }
 
@@ -240,7 +248,7 @@ function createBarWindow({
     dragBar,
     // Where the bar is, for what floats beside it (AI Assist mode's tips); null when hidden.
     barBounds: () => {
-      if (!barShowing()) return null;
+      if (!barShowing() || !centre) return null;
       const c = capsuleCentre();
       return {
         x: Math.round(c.x - CAPSULE.width / 2),

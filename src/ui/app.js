@@ -13,7 +13,6 @@ import { bindActions } from './actions.js';
 import { motion as animate } from './shared/motion.js';
 import { recorderBar } from './bar/bar.js';
 import { createBarController } from './bar/controller.js';
-import { roomAbove } from './bar/pointer.js';
 import { morph } from './shared/morph.js';
 
 // Which system draws the windows: Windows and Linux get small adjustments (shared/platform.css).
@@ -124,7 +123,7 @@ function render(force = false) {
     );
     releasePlayer();
     // The floating bars are updated in place, so a change does not replay their entrance.
-    if (surface === 'recorder') morph(root, recorderBar(state, { below: !roomAbove() }));
+    if (surface === 'recorder') morph(root, recorderBar(state, { below: bar.below() }));
     else root.innerHTML =
       surface === 'panel'
         ? panel(state)
@@ -231,7 +230,8 @@ const bar =
   surface === 'recorder'
     ? createBarController(root, { state: () => state, render })
     : null;
-window.bloom.onView(bar ? bar.view : go);
+if (bar) window.bloom.onBar(bar.message);
+else window.bloom.onView(go);
 const receive = (next) => {
   if (!next) return;
   if (firstRun) return firstRun.receive(next);

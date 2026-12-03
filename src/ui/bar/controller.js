@@ -19,8 +19,14 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // state(): the latest app state. render(force): redraw the bar.
 export function createBarController(root, { state, render }) {
   let shown = false;
+  // Where the capsule's centre is in the window, from its top (main/bar-window.js): the
+  // middle, except near the top of the screen, where the window can go no higher.
+  let barY = 440;
+  // What shows beside the bar needs this much room above it; otherwise it goes below.
+  const ROOM = 400;
   let windowsShown = ''; // the open windows the chooser's pictures were asked for
   const redraw = () => render(true);
+  let dragging = false; // while dragged, what shows beside the bar does not change sides
   const busy = () => BUSY.includes(state()?.phase);
 
   // The level is heard only while the bar is up between recordings with the microphone on
@@ -82,8 +88,14 @@ export function createBarController(root, { state, render }) {
   bindBarPointer(root, {
     // Dragging folds the chooser; once dropped the bar is redrawn, as what shows beside it
     // may now belong on its other side.
-    dragStart: () => closeChooser(),
-    dragEnd: redraw,
+    dragStart() {
+      dragging = true;
+      closeChooser();
+    },
+    dragEnd() {
+      dragging = false;
+      redraw();
+    },
   });
 
   root.addEventListener(
@@ -109,10 +121,18 @@ export function createBarController(root, { state, render }) {
   );
 
   return {
-    // What main says about the window: 'bar-shown' each time it appears, 'bar-hidden' when
-    // it goes.
-    view(name) {
-      if (name === 'bar-shown') {
+    // Whether what shows beside the bar goes under it.
+    below: () => barY < ROOM,
+    // What main says about the window: 'shown' each time it appears, 'hidden' when it goes,
+    // and 'at' with where the capsule sits in it.
+    message({ type, x, y }) {
+      if (type === 'at') {
+        barY = y;
+        root.style.setProperty('--bar-x', `${x}px`);
+        root.style.setProperty('--bar-y', `${y}px`);
+        if (!dragging) redraw();
+      }
+      if (type === 'shown') {
         shown = true;
         redraw();
         if (!reduced()) {
@@ -124,7 +144,7 @@ export function createBarController(root, { state, render }) {
         syncLevel();
       }
       // Hidden, the page is left at rest, so nothing stale shows when it next appears.
-      if (name === 'bar-hidden') {
+      if (type === 'hidden') {
         shown = false;
         endCount();
         chooser.close();

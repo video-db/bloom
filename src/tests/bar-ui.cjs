@@ -104,6 +104,28 @@ fs.mkdirSync(evidence, { recursive: true });
     const [x1, y1] = await at();
     assert.deepEqual([x1 - x0, y1 - y0], [-120, -90]);
     assert.ok((await app.evaluate(() => global.__bloom.getPrefs().barAt)).x > 0);
+    // Dragged to the top of the screen it goes all the way: the system stops the window under
+    // the menu bar, and the capsule moves up inside it. What it opens goes below it there.
+    const drag = (dy) =>
+      bar.evaluate((d) => {
+        window.bloom.ui('bar-drag', { dx: 0, dy: d });
+        window.bloom.ui('bar-drag', { end: true });
+      }, dy);
+    const capsuleTop = async () => {
+      const [, windowTop] = await at();
+      return windowTop + (await bar.locator('.rbar').evaluate((el) => el.getBoundingClientRect().top));
+    };
+    const top = await app.evaluate(({ screen }) => screen.getPrimaryDisplay().workArea.y);
+    await drag(-5000);
+    for (let i = 0; i < 40 && Math.abs((await capsuleTop()) - top) > 1; i++) await wait(50);
+    assert.ok(Math.abs((await capsuleTop()) - top) <= 1, 'the bar reaches the top of the screen');
+    await bar.locator('[data-chooser="display"]').click();
+    await bar.locator('.rb-below .rb-pop').waitFor();
+    await shot(bar, '0-at-the-top');
+    await bar.locator('[data-chooser="display"]').click();
+    await bar.locator('.rb-pop').waitFor({ state: 'detached' });
+    await drag(5000);
+    await wait(300);
     // The controls switch at once and the state follows. Icons only: no names on the bar,
     // and no system-audio control.
     assert.equal(await bar.getByRole('button', { name: /^System audio/ }).count(), 0);

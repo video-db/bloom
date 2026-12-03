@@ -76,8 +76,3 @@ export function bindBarPointer(root, { dragStart = () => {}, dragEnd = () => {} 
   root.addEventListener('pointerup', release);
   root.addEventListener('pointercancel', release);
 }
-
-// Whether the chooser has room above the bar; below it otherwise (the bar is in the middle of
-// its window, so either side is inside the window).
-export const roomAbove = () =>
-  window.screenY + window.innerHeight / 2 - (window.screen.availTop || 0) > 440;

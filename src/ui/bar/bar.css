@@ -32,9 +32,10 @@ body.recorder #root {
   gap: 8px;
   justify-self: start;
   width: max-content;
-  /* Between recordings it is 350 wide (CAPSULE in main/windows.js) and centred in the 620
-     window; it keeps this left edge as it grows. */
-  margin-left: 135px;
+  /* Between recordings it is 350 wide (CAPSULE in main/bar-window.js), drawn about the
+     point main gives (--bar-x, --bar-y: the middle of the window, except near the top of
+     the screen); it keeps this left edge as it grows. */
+  margin-left: calc(var(--bar-x, 310px) - 175px);
   padding: 7px 7px 7px 9px;
   border-radius: 999px;
   color: var(--ink);
@@ -361,7 +362,7 @@ body.recorder #root {
 /* ---- around the bar ---- */
 .rb-stack {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-rows: calc(var(--bar-y, 440px) - 27px) auto minmax(0, 1fr);
   justify-items: center;
   height: 100vh;
 }

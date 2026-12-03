@@ -1,6 +1,6 @@
 // Copying a recording's link: from the main window, the tray panel, the corner card, or by
 // itself after Stop when Settings says so. Only a ready recording has a link to give.
-const { mediaUrl } = require('../engine/videodb/library');
+const { mediaUrl } = require('../engine');
 
 // One of Record.md's own recordings, or one in the collection being browsed.
 const findRecord = (state, id) =>

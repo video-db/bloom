@@ -330,7 +330,7 @@ async function mainHarness(prefOverrides = {}, savePreference = null) {
       name === 'electron'
         ? electron
         : name === '../engine'
-          ? { createEngine: createSampleEngine }
+          ? { ...require('../engine'), createEngine: createSampleEngine }
           : name === './prefs'
             ? {
                 createPrefs: () => ({

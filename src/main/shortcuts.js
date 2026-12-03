@@ -1,7 +1,7 @@
 // Global shortcuts, and the start/stop toggle the record shortcut drives.
 const { globalShortcut } = require('electron');
 const { setupReady } = require('./access');
-const { canStart } = require('../engine/videodb/model');
+const { canStart } = require('../engine');
 
 function createShortcuts({ engine, windows, notifications, prefs }) {
   // From anywhere: stop a running capture, start one if nothing is in the way, otherwise show why not.

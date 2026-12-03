@@ -1,6 +1,6 @@
 // The application menu, and the About panel it opens.
 const { app, Menu } = require('electron');
-const { canSignOut } = require('../engine/videodb/model');
+const { canSignOut } = require('../engine');
 const { setupReady, controlsAvailable } = require('./access');
 
 const PREVIEW_SCENARIOS = [

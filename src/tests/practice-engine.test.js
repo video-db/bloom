@@ -311,6 +311,28 @@ test('a practice take whose recording ends without Stop is finished once, with w
   }
 });
 
+test('a discarded practice take is not sent for the paid review', async (t) => {
+  const { f, time, transcript, prompts } = practiceFixture();
+  t.after(() => f.engine.dispose());
+  await f.command('signIn', { key: 'synthetic-key' });
+  await f.command('setPractice', { on: true });
+  await f.command('setPracticeGoal', { text: 'Talk practice' });
+  await f.command('start');
+  await time.advance(10);
+  const base = time.now() / 1000;
+  transcript.say(line('So this is the intro to our product and what it does for you and your team every single day of the week', base + 1, base + 5));
+  await time.advance(3000);
+  f.engine.command('discardRecording');
+  await time.advance(5000);
+  await f.engine.whenIdle();
+  await time.advance(10);
+  assert.equal(prompts.filter(({ options }) => options.model === 'pro').length, 0);
+  const record = f.engine.getState().recordings[0];
+  assert.ok(Number.isFinite(record.discardedAt));
+  assert.equal(record.feedback.status, 'ready', 'the rules still give feedback, if it is restored');
+  assert.equal(f.engine.getState().coach, null);
+});
+
 test('the saved goal fills an empty one, and the commands check their arguments', async (t) => {
   const { f } = practiceFixture();
   t.after(() => f.engine.dispose());

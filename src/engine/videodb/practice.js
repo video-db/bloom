@@ -4,7 +4,7 @@
 // Transcript words stay in memory and in the recording's feedback; the log gets kinds, never words.
 const coach = require('./practice-coach');
 const { safeError } = require('./errors');
-const { canStart } = require('./model');
+const { canStart, discarded } = require('./model');
 
 const LIVE_WAIT_MS = 3 * 60 * 1000; // VideoDB opens the live streams a little after capture starts
 const LIVE_POLL_MS = 2000;
@@ -263,7 +263,9 @@ function createPractice(ctx, { service, recorder, clock = () => Date.now(), time
       ctx.update(t.recordId, { feedback: { status: 'pending', goal: t.goal } });
       const heard = t.segments.reduce((n, s) => n + coach.wordCount(s.text), 0);
       let review = null;
-      if (heard >= 20) {
+      // A discarded take gets the rules' feedback only: the paid review is not asked for one
+      // the person threw away.
+      if (heard >= 20 && !discarded(ctx.find(t.recordId))) {
         try {
           const { model, format, maxTokens } = coach.REVIEW_MODEL;
           const prompt = coach.reviewPrompt({ goal: t.goal, segments: t.segments, length: seconds });

@@ -130,17 +130,24 @@ function createCardWindow({
       card.copied = false;
       send();
     }, 3000);
+    copiedTimer?.unref?.(); // a timer for the card never keeps the app running
   }
 
   function sync(state = getState()) {
     if (!card) return;
     const r = state.recordings.find((item) => item.id === card.id);
-    if (!r || CAPTURING.includes(state.phase) || state.account?.status !== 'signed-in')
+    if (
+      !r ||
+      r.discardedAt || // discarded from the bar: nothing to share
+      CAPTURING.includes(state.phase) ||
+      state.account?.status !== 'signed-in'
+    )
       return hide();
     const ready = r.status === 'ready' && !!r.playerUrl;
     if (ready && !card.readyAt) {
       card.readyAt = Date.now();
       readyTimer = timers.setTimeout(hide, readyFor);
+      readyTimer?.unref?.();
       // Copy when ready was pressed while it was processed.
       if (card.armed && copyLink(r.id)) copied();
     }
@@ -153,7 +160,7 @@ function createCardWindow({
       if (isQuitting()) return;
       const state = getState();
       hide();
-      if (!state.recordings.some((r) => r.id === id)) return;
+      if (!state.recordings.some((r) => r.id === id && !r.discardedAt)) return;
       card = { id, armed: false, copied: false, readyAt: null, picture: '' };
       create();
       const display = recordedDisplay(state, screen);

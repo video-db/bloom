@@ -185,3 +185,22 @@ test('the card draws its recording and nothing else of the account', async () =>
   assert.match(busy, /data-card="delete" disabled/);
   assert.doesNotMatch(busy, /upload|retry/i);
 });
+
+test('the corner card never shows a discarded recording', () => {
+
+  let state = {
+    phase: 'finished',
+    account: { status: 'signed-in' },
+    recordings: [{ id: 'r1', title: 'Take', status: 'processing', discardedAt: Date.now() }],
+  };
+  let made = 0;
+  const card = createCardWindow({
+    screen: { getAllDisplays: () => [], getDisplayNearestPoint: () => ({ workArea: { x: 0, y: 0, width: 1000, height: 800 } }), getCursorScreenPoint: () => ({ x: 0, y: 0 }) },
+    surface: () => { made += 1; throw new Error('no window for a discarded recording'); },
+    getState: () => state,
+    isQuitting: () => false,
+  });
+  card.show('r1');
+  assert.equal(made, 0);
+  assert.equal(card.view().card, null);
+});

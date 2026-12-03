@@ -198,6 +198,7 @@ function createNotifications({ engine, prefs, windows, cardShows = () => false }
       });
     }
   }, 1000);
+  reminderTimer.unref?.(); // a reminder poll never keeps the app (or a test) running
 
   return {
     // Called with every engine state change.

@@ -12,6 +12,8 @@
 
 - Recording quality: Settings ▸ Recording offers 720p (the default) and 1080p, which keeps small text sharper. The screen's shape is kept, and the choice is used from the next recording.
 
+- AI Assist on the recorder bar: ⋮ › AI Assist mode… and the bar's lit AI Assist button open a card with the switch, your goal and the presets, so setting it up needs only the bar.
+
 - Speaker notes: ⋮ › Speaker notes opens a glass notepad above the bar for what you want to say. It keeps its words, takes the keyboard only while open, and is never in the video.
 
 - The recorder bar has a ⋮ menu: Add a note while recording, AI Assist mode, Speaker notes, Open Home, Settings and Quit, so nothing needs the menu-bar icon (a MacBook's notch can hide it). The bookmark button leaves the bar; ⇧⌘M still marks a moment.

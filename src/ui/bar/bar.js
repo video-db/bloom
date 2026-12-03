@@ -14,6 +14,7 @@ import { chooser } from '../panel/sources.js';
 import { sourceChooser } from '../shared/source-chooser.js';
 import { cameras } from './cameras.js';
 import { canStart } from '../panel/tray-states.js';
+import { PRESETS } from '../panel/practice.js';
 import { micName } from './level.js';
 import { counting, STARTING } from './countdown.js';
 
@@ -188,7 +189,7 @@ function menuPop(s, { live, notesOpen }) {
       ${live ? row('data-menu="note"', 'Add a note…', { hint: keys.mark }) : ''}${
         assist
           ? // For the next recording: chosen before it starts.
-            row('data-menu="assist"', 'AI Assist mode', { ticked: !!assist.on, disabled: !canStart(s) })
+            row('data-menu="assist"', 'AI Assist mode…', { ticked: !!assist.on, disabled: !canStart(s) })
           : ''
       }${row('data-menu="notes"', 'Speaker notes', { ticked: notesOpen })}${rule}${row(
         'data-ui="open-main" data-view="home"',
@@ -198,8 +199,40 @@ function menuPop(s, { live, notesOpen }) {
   </div>`;
 }
 
+// AI Assist mode before a recording, as the tray panel has it: the switch, then the goal and
+// the presets once it is on, so the bar alone is enough to set it up. The switch, the presets
+// and the goal's typing are actions.js's, as in the panel.
+function assistPop(s) {
+  const { on, goal } = s.practice;
+  return /* HTML */ `<div class="rb-pop assist" role="dialog" aria-label="AI Assist mode" data-enter="assist" data-enter-kind="rb-pop">
+    <div class="rbp-switch">
+      <span class="rbp-meta"><b>AI Assist mode</b><small>Live tips, only you see them</small></span>
+      <button class="tgl ${on ? 'on' : ''}" data-practice="${!on}" aria-pressed="${on}" aria-label="AI Assist mode"></button>
+    </div>
+    ${
+      on
+        ? /* HTML */ `<input
+            class="field rbp-goal"
+            data-practice-goal
+            data-focus="assist-goal"
+            maxlength="500"
+            placeholder="Your goal, for example: 60 seconds, hook early"
+            aria-label="Your goal"
+            value="${esc(goal)}"
+          />
+          <div class="practice-presets rbp-presets" role="group" aria-label="Goal presets">
+            ${PRESETS.map(
+              ([name, text], index) =>
+                `<button class="chip ${goal === text ? 'on' : ''}" data-preset="${index}" aria-pressed="${goal === text}">${name}</button>`,
+            ).join('')}
+          </div>`
+        : ''
+    }
+  </div>`;
+}
+
 // AI Assist mode, shown whenever it is on, lit, so the bar says so. Before a recording a press
-// turns it off; during one it works the live tips: mutes them while one shows, turns them back
+// opens its goal and presets (assistPop); during one it works the live tips: mutes them while one shows, turns them back
 // on, or opens the panel when tips are set to show there. It is never disabled: a press with
 // nothing to do says what AI Assist is doing (controller.js, data-assist).
 function assist(s, live) {
@@ -210,7 +243,7 @@ function assist(s, live) {
       glyph: 'coach',
       label: 'AI Assist: On',
       tip: 'AI Assist on',
-      attrs: 'data-assist="off" aria-pressed="true"',
+      attrs: `data-chooser="assist" aria-haspopup="dialog" aria-expanded="${chooser.current() === 'assist'}"`,
       on: true,
       extra: 'coach',
     });
@@ -344,6 +377,8 @@ export function recorderBar(s, { below = false, said = '', note = null, notes: n
       ? cameraPop(s)
       : popped === 'menu'
         ? menuPop(s, { live, notesOpen })
+        : popped === 'assist' && !live && s.practice
+          ? assistPop(s)
         : popped === 'display' && !live
           ? chooserPop(s)
           : '';

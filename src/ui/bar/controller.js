@@ -14,6 +14,7 @@ import { chime, CHIME_MS } from './chime.js';
 import { bindBarPointer, bindHover } from './pointer.js';
 import { loadPreviews } from '../shared/source-previews.js';
 import { loadCameras } from './cameras.js';
+import { PRESETS } from '../panel/practice.js';
 import { clock } from '../shared/dom.js';
 import { tooltipFor } from './tooltip.js';
 
@@ -70,7 +71,16 @@ export function createBarController(root, { state, render, docked = false }) {
   // The floating bar's window takes the keyboard only while something is being typed; the
   // main window has it anyway.
   function keyboard() {
-    if (!docked) window.bloom.ui('bar-keyboard', { on: note !== null || notesOpen });
+    if (!docked)
+      window.bloom.ui('bar-keyboard', { on: note !== null || notesOpen || typingGoal });
+  }
+  // AI Assist's goal is being typed: the bar takes the keyboard from a press on the field
+  // until the field is left or its card closes.
+  let typingGoal = false;
+  function typeGoal(on) {
+    if (typingGoal === on) return;
+    typingGoal = on;
+    keyboard();
   }
   const busy = () => BUSY.includes(state()?.phase);
 
@@ -97,6 +107,7 @@ export function createBarController(root, { state, render, docked = false }) {
 
   // name: 'display' (what to record), 'camera' (which camera, or none) or 'menu' (⋮).
   function openChooser(name) {
+    typeGoal(false);
     chooser.close();
     chooser.toggle(name);
     if (name === 'camera') loadCameras(redraw);
@@ -110,6 +121,7 @@ export function createBarController(root, { state, render, docked = false }) {
   }
   // wait: how long a pick stays lit before the chooser folds away.
   function closeChooser(wait = 0) {
+    typeGoal(false);
     if (chooser.isOpen()) foldChooser(root, render, wait);
   }
 
@@ -170,10 +182,6 @@ export function createBarController(root, { state, render, docked = false }) {
       if (target.dataset.command === 'stop') endNote(true);
       // AI Assist's sparkle: off before a recording; during one, what it is doing.
       const { assist } = target.dataset;
-      if (assist === 'off') {
-        window.bloom.command('setPractice', { on: false });
-        say('AI Assist is off');
-      }
       if (assist === 'status')
         say('AI Assist is listening: tips appear here as you speak', 4200);
       if (target.closest('.rb-note-save')) {
@@ -183,13 +191,18 @@ export function createBarController(root, { state, render, docked = false }) {
       // The ⋮ menu's own rows; Open Home, Settings and Quit are actions.js's.
       const { menu } = target.dataset;
       if (menu === 'note') window.bloom.ui('bar-note');
+      // AI Assist from the menu: on, with its goal and presets open to choose from.
       if (menu === 'assist') {
-        const on = !state()?.practice?.on;
-        window.bloom.command('setPractice', { on });
-        say(on ? 'AI Assist is on: live tips while you record, feedback after' : 'AI Assist is off');
+        if (!state()?.practice?.on) window.bloom.command('setPractice', { on: true });
+        openChooser('assist');
+      }
+      // A preset fills the goal (actions.js); a field already typed in shows it too.
+      if (target.dataset.preset !== undefined) {
+        const field = root.querySelector('[data-practice-goal]');
+        if (field) field.value = PRESETS[target.dataset.preset]?.[1] ?? field.value;
       }
       if (menu === 'notes') showNotes(!notesOpen);
-      if (target.closest('.rb-pop.menu')) closeChooser();
+      if (target.closest('.rb-pop.menu') && menu !== 'assist') closeChooser();
       if (bar === 'start') record();
       if (opens) {
         if (chooser.current() === opens) closeChooser();
@@ -222,6 +235,21 @@ export function createBarController(root, { state, render, docked = false }) {
   }, true);
   root.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && note !== null) endNote(false);
+    if (event.key === 'Escape' && typingGoal) closeChooser();
+  });
+  // A press on AI Assist's goal: the keyboard is taken, then the field is given it.
+  root.addEventListener(
+    'pointerdown',
+    (event) => {
+      const field = event.target.closest?.('[data-practice-goal]');
+      if (!field || typingGoal) return;
+      typeGoal(true);
+      setTimeout(() => field.focus(), 0);
+    },
+    true,
+  );
+  root.addEventListener('focusout', (event) => {
+    if (event.target.dataset?.practiceGoal !== undefined) typeGoal(false);
   });
   root.addEventListener('focusout', (event) => {
     if (!event.target.closest?.('.rb-note') || note === null) return;
@@ -308,7 +336,7 @@ export function createBarController(root, { state, render, docked = false }) {
       if (busy()) {
         // The recording began: the button is Stop now, and the screen chooser has gone.
         endCount();
-        if (chooser.current() === 'display') chooser.close();
+        if (['display', 'assist'].includes(chooser.current())) chooser.close();
       }
       // A start that was refused: the reason shows, so the button comes back with it.
       if (s.problem && counting() === STARTING) endCount();

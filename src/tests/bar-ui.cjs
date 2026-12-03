@@ -166,7 +166,7 @@ fs.mkdirSync(evidence, { recursive: true });
     await bar.getByRole('button', { name: 'More', exact: true }).click();
     await menu.waitFor();
     assert.deepEqual(await menu.locator('button').allTextContents().then((all) => all.map((t) => t.trim())), [
-      'AI Assist mode',
+      'AI Assist mode…',
       'Speaker notes',
       'Open Home',
       'Settings…',
@@ -181,15 +181,30 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.ok(menuBox.y + menuBox.height <= moreBox.y, 'the menu is above the bar');
     await wait(300);
     await shot(bar, '2e-menu');
-    // AI Assist from the menu: its sparkle shows on the bar, lit, and a line says it is on.
-    await menu.getByRole('menuitemcheckbox', { name: 'AI Assist mode' }).click();
+    // AI Assist from the menu: it comes on, its sparkle shows on the bar, lit, and its card
+    // opens above the bar with the goal and the presets, so the tray panel is not needed.
+    await menu.getByRole('menuitemcheckbox', { name: 'AI Assist mode…' }).click();
     await menu.waitFor({ state: 'detached' });
+    const card = bar.getByRole('dialog', { name: 'AI Assist mode' });
+    await card.waitFor();
     await bar.getByRole('button', { name: 'AI Assist: On' }).waitFor();
-    await bar.locator('.rb-tip.said', { hasText: 'AI Assist is on' }).waitFor();
+    const practice = () => app.evaluate(() => global.__bloom.getEngine().getState().practice);
+    await card.getByRole('button', { name: 'Pitch' }).click();
+    await card.locator('.chip.on', { hasText: 'Pitch' }).waitFor();
+    assert.match((await practice()).goal, /^2-minute pitch/);
+    assert.match(await card.getByRole('textbox', { name: 'Your goal' }).inputValue(), /^2-minute pitch/);
+    await card.getByRole('textbox', { name: 'Your goal' }).fill('90 seconds, one idea');
+    for (let i = 0; i < 40 && (await practice()).goal !== '90 seconds, one idea'; i++) await wait(50);
+    assert.equal((await practice()).goal, '90 seconds, one idea', 'typed goals are kept');
+    await wait(300);
     await shot(bar, '2b-assist-on');
+    // The lit button closes and opens the same card; the switch in it turns AI Assist off.
     await bar.getByRole('button', { name: 'AI Assist: On' }).click();
-    await bar.locator('.rb-tip.said', { hasText: 'AI Assist is off' }).waitFor();
-    assert.equal(await app.evaluate(() => global.__bloom.getEngine().getState().practice.on), false);
+    await card.waitFor({ state: 'detached' });
+    await bar.getByRole('button', { name: 'AI Assist: On' }).click();
+    await card.getByRole('button', { name: 'AI Assist mode' }).click();
+    for (let i = 0; i < 40 && (await practice()).on; i++) await wait(50);
+    assert.equal((await practice()).on, false);
     // Speaker notes: a glass notepad above the bar that takes the keyboard while it is open
     // and keeps its words.
     await bar.getByRole('button', { name: 'More', exact: true }).click();

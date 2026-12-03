@@ -795,6 +795,27 @@ body.recorder #root {
   width: 300px;
   padding: 6px;
 }
+/* AI Assist mode's card: the switch, the goal, the presets (bar.js assistPop). */
+.rb-pop.assist {
+  display: grid;
+  gap: 10px;
+  width: 340px;
+  padding: 12px;
+}
+.rbp-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.rbp-goal {
+  width: 100%;
+  box-sizing: border-box;
+}
+.rbp-presets .chip.is-hover {
+  color: var(--ink);
+}
+
 /* A camera option: its name, then its choices in one row. */
 .rbp-field {
   display: flex;

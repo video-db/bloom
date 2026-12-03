@@ -187,7 +187,7 @@ test('the ⋮ menu is drawn by the bar: a note while recording, AI Assist for th
   chooser.toggle('menu');
   try {
     const idle = recorderBar(state({ practice: { on: true } }));
-    assert.deepEqual(rows(idle), ['AI Assist mode', 'Speaker notes', 'Open Home', 'Settings…', 'Quit Record.md']);
+    assert.deepEqual(rows(idle), ['AI Assist mode…', 'Speaker notes', 'Open Home', 'Settings…', 'Quit Record.md']);
     assert.match(idle, /aria-checked="true"\s+data-menu="assist"/);
     // Without AI Assist in the engine there is no row for it.
     assert.deepEqual(rows(recorderBar(state())), ['Speaker notes', 'Open Home', 'Settings…', 'Quit Record.md']);
@@ -196,6 +196,28 @@ test('the ⋮ menu is drawn by the bar: a note while recording, AI Assist for th
     assert.match(live, /data-menu="assist"\s+disabled/, 'chosen before a recording, not during one');
     // Open speaker notes are ticked.
     assert.match(recorderBar(state(), { notes: true }), /aria-checked="true"\s+data-menu="notes"/);
+  } finally {
+    chooser.close();
+  }
+});
+
+test("AI Assist's card on the bar: the switch, then the goal and presets once it is on", async () => {
+  const { recorderBar } = await import('../ui/bar/bar.js');
+  const { chooser } = await import('../ui/panel/sources.js');
+  chooser.toggle('assist');
+  try {
+    const off = recorderBar(state({ practice: { on: false, goal: '' } }));
+    assert.match(off, /role="dialog" aria-label="AI Assist mode"/);
+    assert.match(off, /data-practice="true"/);
+    assert.equal(count(off, 'data-preset='), 0, 'no goal or presets while it is off');
+    const on = recorderBar(state({ practice: { on: true, goal: '2-minute pitch: problem, one number, the ask' } }));
+    assert.equal(count(on, 'data-preset='), 5);
+    assert.match(on, /class="chip on" data-preset="1" aria-pressed="true">Pitch/);
+    assert.match(on, /data-practice-goal[^>]*value="2-minute pitch/);
+    // The lit button opens it rather than turning AI Assist off.
+    assert.match(on, /data-chooser="assist"[^>]*aria-expanded="true"/);
+    // Not during a recording: the button works the live tips then.
+    assert.doesNotMatch(recorderBar(state({ phase: 'recording', practice: { on: true, goal: '' } })), /aria-label="AI Assist mode" data-enter/);
   } finally {
     chooser.close();
   }

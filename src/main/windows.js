@@ -21,6 +21,9 @@ function createWindows({
   system, // what the system lets floating windows do (window-system.js)
 }) {
   let panel, mainWindow, onboarding;
+  // The pages counting in to a recording (the floating bar, the docked controls), so the record
+  // shortcut stops the count instead of starting at once.
+  const counting = new Set();
   const ready = (state = engine.getState()) => setupReady(state, prefs.all());
   let hadAccess = ready();
   let mainReady = false,
@@ -64,6 +67,7 @@ function createWindows({
     // recorder bar are how a recording is stopped. A few times only, never in a loop.
     let reloads = 0;
     window.webContents.on('render-process-gone', (_event, details) => {
+      counting.delete(window); // its count went with it
       if (details?.reason === 'clean-exit' || window.isDestroyed()) return;
       if (reloads++ < 3) window.webContents.reload();
     });
@@ -396,6 +400,16 @@ function createWindows({
     barBounds: barWindow.barBounds,
     barPointer: barWindow.barPointer,
     barReach: barWindow.setReach,
+    setCounting(window, on) {
+      if (on && alive(window)) counting.add(window);
+      else counting.delete(window);
+    },
+    // The record shortcut during a count: the count stops. False when nothing is counting.
+    cancelCount() {
+      const pages = [...counting].filter(alive);
+      for (const window of pages) window.webContents.send('bloom:bar', { type: 'cancel-count' });
+      return pages.length > 0;
+    },
     onBarMoved: barWindow.onMoved,
     dragBar: barWindow.dragBar,
     keyboard: barWindow.keyboard,

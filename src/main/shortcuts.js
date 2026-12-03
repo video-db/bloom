@@ -14,6 +14,12 @@ function createShortcuts({ engine, windows, notifications, prefs }) {
       engine.command('stop');
       return;
     }
+    // The bar is counting in: the shortcut stops the count, as pressing Record again does,
+    // rather than starting at once without the count and the chime.
+    if (windows.cancelCount?.()) {
+      console.log('[record] toggle: count stopped');
+      return;
+    }
     // The last recording still being processed is no reason to wait (ADR 0004).
     if (!canStart(state)) {
       console.log(`[record] toggle: busy (${phase})`);

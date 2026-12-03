@@ -106,10 +106,20 @@ export function createBarController(root, { state, render, docked = false }) {
     if (wanted) listen(redraw);
     else stopListening();
   }
+  // Main is told whether a count is running, so the record shortcut stops it rather than start
+  // a second way at once (main/shortcuts.js).
+  let countSaid = false;
+  function sayCount() {
+    const on = counting() !== 0;
+    if (on === countSaid) return;
+    countSaid = on;
+    window.bloom.ui('bar-count', { on });
+  }
   // A count that moves or ends: the bar is redrawn, and the level follows.
   const counted = () => {
     redraw();
     syncLevel();
+    sayCount();
   };
 
   // name: 'display' (what to record), 'camera' (which camera, or none) or 'menu' (⋮).
@@ -134,7 +144,7 @@ export function createBarController(root, { state, render, docked = false }) {
 
   // Closing lets the bar slide away first.
   function close() {
-    endCount(); // a count must not start a recording behind a bar that has gone
+    endCount(counted); // a count must not start a recording behind a bar that has gone
     const gone = () => window.bloom.ui('bar-close');
     if (reduced()) return gone();
     root.classList.add('leaving');
@@ -291,6 +301,8 @@ export function createBarController(root, { state, render, docked = false }) {
         receiving = setTimeout(() => root.classList.remove('receiving'), 420);
       }
       if (type === 'say' && typeof text === 'string') say(text);
+      // The record shortcut, pressed during the count.
+      if (type === 'cancel-count') cancelCount(counted);
       if (type === 'notes') showNotes(!notesOpen);
       // The camera picture's ⋯ or right-click: its options are in the camera list.
       if (type === 'cameras' && chooser.current() !== 'camera') openChooser('camera');
@@ -332,7 +344,7 @@ export function createBarController(root, { state, render, docked = false }) {
         notesOpen = false;
         said = '';
         shown = false;
-        endCount();
+        endCount(counted);
         chooser.close();
         root.classList.remove('leaving', 'arriving');
         root.querySelector('.is-hover')?.classList.remove('is-hover');
@@ -376,6 +388,7 @@ export function createBarController(root, { state, render, docked = false }) {
       // problem that came after the start was sent says so (countdown.js).
       sawProblem(s.problem);
       syncLevel();
+      sayCount();
       // New windows while the chooser is open: their pictures are asked for.
       const windows = s.windows.list.map((w) => w.id).join();
       if (chooser.isOpen() && windows !== windowsShown) {

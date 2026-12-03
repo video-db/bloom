@@ -173,6 +173,7 @@ async function mainHarness(prefOverrides = {}, savePreference = null) {
       Object.assign(this.webContents, {
         send: (name, value) => messages.push({ window: this, name, value }),
         isDevToolsOpened: () => false,
+        reload: () => {},
       });
       windows.push(this);
     }
@@ -474,6 +475,35 @@ test('old notifications cannot affect a later capture session and Stop works aft
     engine.command('setPermission', { key: 'screen', value: false });
     h.api.toggleCapture();
     assert.equal(engine.getState().phase, 'saving');
+  } finally {
+    h.dispose();
+  }
+});
+
+test('the record shortcut during the bar\'s count stops the count instead of starting at once', async () => {
+  const h = await mainHarness();
+  try {
+    const engine = h.api.getEngine();
+    h.api.showBar();
+    const bar = h.windows.find((w) => w.surface === 'recorder');
+    assert(bar);
+    h.ui(bar, 'bar-count', { on: true });
+    h.api.toggleCapture();
+    assert.equal(engine.getState().phase, 'idle', 'nothing started');
+    assert(
+      h.messages.some((m) => m.window === bar && m.name === 'bloom:bar' && m.value.type === 'cancel-count'),
+      'the bar was told to stop its count',
+    );
+    // The count ended: the shortcut starts as before.
+    h.ui(bar, 'bar-count', { on: false });
+    h.api.toggleCapture();
+    assert.equal(engine.getState().phase, 'starting');
+    // A page that crashed while counting is not left counting.
+    engine.command('cancel');
+    h.ui(bar, 'bar-count', { on: true });
+    bar.webContents.emit('render-process-gone', {}, { reason: 'crashed' });
+    h.api.toggleCapture();
+    assert.equal(engine.getState().phase, 'starting');
   } finally {
     h.dispose();
   }

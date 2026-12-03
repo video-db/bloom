@@ -1,5 +1,5 @@
 const { EventEmitter } = require('node:events');
-const { initialState, pending, canStart } = require('./model');
+const { initialState, pending, canStart, discarded } = require('./model');
 const { safeError, ServiceError } = require('./errors');
 const { createCapture } = require('./capture');
 const { createJobs } = require('./jobs');
@@ -131,7 +131,8 @@ function createVideoDBEngine({
       takes.onReady(id);
       // Background work: a request that is slow or refused goes to the log, never to the person as
       // a problem with a recording that is fine. The transcript shows when VideoDB has it.
-      if (autoTranscribe)
+      // A discarded recording waits: it is asked for if the recording is restored.
+      if (autoTranscribe && !discarded(ctx.find(id)))
         ctx.run(() =>
           commands.requestTranscript({ id }).catch((error) => {
             const safe = safeError(error);
@@ -291,6 +292,43 @@ function createVideoDBEngine({
     // turned on or off at any time, recording or not.
     setCamera({ value }) {
       ctx.set({ sources: { ...state.sources, camera: value } });
+    },
+    // Discard, or Start over, on the recorder bar: the recording is stopped as usual and goes
+    // on to VideoDB in the background (the recorder is told nothing new); Record.md marks it
+    // discarded, hides it, and deletes it from VideoDB 7 days on (clearDiscarded). The next
+    // recording can start at once, with the same sources.
+    async discardRecording() {
+      if (!['recording', 'paused'].includes(state.phase)) return;
+      const session = state.sessionId;
+      const record = state.recordings.find((r) => r.sessionId === session);
+      if (record) ctx.update(record.id, { discardedAt: Date.now() });
+      await capture.commands.stop();
+      if (
+        state.sessionId === session &&
+        ['saving', 'finished'].includes(state.phase) &&
+        canStart(state)
+      )
+        ctx.set({
+          phase: 'idle',
+          sessionId: null,
+          result: null,
+          upload: null,
+          elapsed: 0,
+          marks: [],
+          problem: null,
+        });
+    },
+    // Back from the Discarded filter: it shows again, and gets the transcript it waited for.
+    restoreDiscarded({ id }) {
+      ownLibrary.commands.restoreDiscarded({ id });
+      const record = ctx.find(id);
+      if (
+        autoTranscribe &&
+        record?.status === 'ready' &&
+        record.transcriptStatus === 'not-requested' &&
+        !record.transcriptRequested
+      )
+        return commands.requestTranscript({ id });
     },
     retryRecording: ({ id }) => jobs.retry(id),
     resumeUpload: ({ id }) => jobs.retry(id),

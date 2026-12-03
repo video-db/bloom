@@ -68,6 +68,11 @@ function newRecord({ id, sessionId, title, duration = 0, marks = [] }) {
 // A recording Record.md made that VideoDB does not have yet.
 const unfinished = (r) => !r.videoId && r.status !== 'ready';
 
+// A discarded recording is kept, hidden, for this long, so it can be restored; then it is
+// deleted from VideoDB at the next launch.
+const KEEP_DISCARDED_MS = 7 * 24 * 60 * 60 * 1000;
+const discarded = (r) => Number.isFinite(r?.discardedAt);
+
 // True when a new recording may start: nothing is being captured, and the last recording's
 // file, if there is one, is safely on this Mac (it has a recorder id). What happens to that
 // file afterwards is background work and never stands in the way (ADR 0004).
@@ -120,6 +125,8 @@ function pending(records) {
               ? 'waiting'
               : 'processing',
       progress: r.progress ?? null,
+      // Still processed, but not shown: the person threw it away.
+      discarded: discarded(r),
     }));
 }
 
@@ -129,6 +136,8 @@ module.exports = {
   datedTitle,
   pending,
   unfinished,
+  discarded,
+  KEEP_DISCARDED_MS,
   canStart,
   canSignOut,
 };

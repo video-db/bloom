@@ -1,5 +1,5 @@
 const { randomUUID } = require('node:crypto');
-const { newRecord, unfinished } = require('./model');
+const { newRecord, unfinished, discarded } = require('./model');
 
 const CAPTURING = ['starting', 'recording', 'paused', 'stopping', 'stopped'];
 const { ServiceError } = require('./errors');
@@ -103,7 +103,12 @@ function createJobs(
         title: record.requestedTitle || video.title,
         duration: video.duration || record.duration,
       });
-      if (ctx.get().sessionId === sessionId) {
+      // Discarded: nothing to show, and the bar is ready for the next one (while it is still
+      // being stopped, the discard does that once the stop is confirmed).
+      if (ctx.get().sessionId === sessionId && discarded(ctx.find(record.id))) {
+        if (!CAPTURING.includes(ctx.get().phase))
+          ctx.set({ phase: 'idle', sessionId: null, upload: null, problem: null, result: null });
+      } else if (ctx.get().sessionId === sessionId) {
         const ready = ctx.find(record.id);
         ctx.set({
           phase: 'finished',

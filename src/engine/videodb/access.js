@@ -72,6 +72,8 @@ function createAccess(
     await library.refresh();
     // Recovery is background work; signing in and launching do not wait for it (ADR 0004).
     if (ready) ctx.run(recover);
+    // So is deleting what was discarded 7 days ago or more.
+    if (library.clearDiscarded) ctx.run(library.clearDiscarded);
   }
 
   // `method` tells setup how the saved sign-in was made, so it can ask for the same again.

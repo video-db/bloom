@@ -59,6 +59,8 @@ const commandArgs = {
   pause: none,
   resume: none,
   newRecording: none,
+  discardRecording: none,
+  restoreDiscarded: (a) => id(a.id),
   setPermission: (a) =>
     ['screen', 'mic'].includes(a.key) && typeof a.value === 'boolean',
   setSource: (a) =>

@@ -15,6 +15,8 @@
 //   uploads    resumeUpload | discardUpload
 //   library    rename | renameRecording | deleteRecording | restoreRecording | saveDraft |
 //              retryRecording
+//   discarding discardRecording (stop the recording and hide it, kept 7 days) |
+//              restoreDiscarded — the VideoDB engine only, for the recorder bar
 //   versions   saveVersion | renameVersion | deleteVersion
 //   practice   setPractice | setPracticeGoal | muteCoach | showLastTip | seenCoach |
 //              recordAnotherTake

@@ -1,7 +1,7 @@
 // What the app knows about the account beyond its own recordings: collections, the balance,
 // the collection being browsed and the last search. Read-only: a browsed collection's videos
 // can be played and read, never changed.
-const { newRecord } = require('./model');
+const { newRecord, discarded } = require('./model');
 
 const noSearch = () => ({ query: '', status: 'idle', results: [] }); // idle | searching | ready | error
 const cleared = () => ({
@@ -158,7 +158,7 @@ function createExploreCommands(ctx, service) {
             // Only moments in recordings this window can open.
             results: found.flatMap((moment) => {
               const record = records.find((r) => r.videoId === moment.videoId);
-              return record
+              return record && !discarded(record)
                 ? [{ ...moment, id: record.id, title: record.title }]
                 : [];
             }),

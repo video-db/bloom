@@ -35,6 +35,7 @@ const fields = [
   'takeOf', // a take: the recording it continues, and from when
   'take', // a recording's joined take, once made
   'screen', // what is on screen, read once for the agent
+  'discardedAt', // when the person discarded it; hidden, and deleted from VideoDB 7 days on
 ];
 
 function createRecordingCache(file) {

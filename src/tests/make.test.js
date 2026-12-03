@@ -1123,3 +1123,14 @@ test('a follow-up to the agent keeps the new request whole; the earliest words g
   assert.ok(!asked.includes('first'));
   assert.equal(followUp('a', 'y'.repeat(1200)).length, 1000);
 });
+
+test('the arrow keys move a trim handle a second at a time, keeping a second between the ends', async () => {
+  const { nudgeTrim } = await import('../ui/workspace/lane-drag.js');
+  assert.deepEqual(nudgeTrim(null, 'l', 'ArrowRight', 60), { from: 1, to: 60 });
+  assert.deepEqual(nudgeTrim(null, 'r', 'ArrowLeft', 60), { from: 0, to: 59 });
+  assert.equal(nudgeTrim({ from: 1, to: 60 }, 'l', 'ArrowLeft', 60), null, 'back to the whole recording');
+  assert.equal(nudgeTrim(null, 'l', 'ArrowLeft', 60), null, 'not before the start');
+  assert.deepEqual(nudgeTrim({ from: 10, to: 11 }, 'l', 'ArrowRight', 60), { from: 10, to: 11 });
+  assert.deepEqual(nudgeTrim({ from: 10, to: 11 }, 'r', 'ArrowLeft', 60), { from: 10, to: 11 });
+  assert.equal(nudgeTrim(null, 'l', 'Enter', 60), undefined, 'other keys are left alone');
+});

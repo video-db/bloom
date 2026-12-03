@@ -7,6 +7,22 @@ const CLICK = 4; // pixels: less movement than this is a click
 const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
 const tidy = (n) => Math.round(n * 100) / 100;
 
+// A trim handle moved from the keyboard: a second at a time, keeping a second between the ends.
+// Returns Make's next trim (null when it keeps it all), or undefined for a key it does not use.
+const STEPS = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 };
+export function nudgeTrim(trim, side, key, total) {
+  const step = STEPS[key];
+  if (!step || !total) return undefined;
+  const start = trim || { from: 0, to: total };
+  const next =
+    side === 'l'
+      ? { from: clamp(start.from + step, 0, start.to - 1), to: start.to }
+      : { from: start.from, to: clamp(start.to + step, start.from + 1, total) };
+  const from = tidy(next.from);
+  const to = tidy(next.to);
+  return from <= 0.05 && to >= total - 0.05 ? null : { from, to };
+}
+
 // find(id): the item a block stands for. add(kind, at, to?): a new one. pick(id, at): open it.
 // trim(): Make's trim or null; setTrim({ from, to }): a new one (null when it keeps it all).
 export function bindLaneDrag(root, { find, add, pick, trim, setTrim, render }) {
@@ -81,6 +97,29 @@ export function bindLaneDrag(root, { find, add, pick, trim, setTrim, render }) {
       };
     }
     follow(move, finish);
+  });
+
+  // From the keyboard: Enter or Space on a block opens it, as a click does; the arrow keys
+  // move a trim handle.
+  root.addEventListener('keydown', (event) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const handle = event.target.closest?.('[data-trim]');
+    if (handle) {
+      const total = Number(root.querySelector('.lanes[data-total]')?.dataset.total) || 0;
+      const next = nudgeTrim(trim(), handle.dataset.trim, event.key, total);
+      if (next === undefined) return;
+      event.preventDefault();
+      setTrim(next);
+      render(true);
+      return;
+    }
+    const block = event.target.closest?.('[data-span]');
+    if (!block || (event.key !== 'Enter' && event.key !== ' ')) return;
+    const item = find(block.dataset.span);
+    if (!item) return;
+    event.preventDefault();
+    pick(item.id, item.from);
+    render(true);
   });
 
   const follow = (move, finish) => {

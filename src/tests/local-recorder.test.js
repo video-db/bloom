@@ -382,7 +382,7 @@ test('Recover says plainly when the recorder never had a recording, and never se
   });
   await assert.rejects(f.recorder.relay('from-2.3'), {
     code: 'not-found',
-    message: /earlier version of Bloom/,
+    message: /earlier version of the app/,
   });
   await f.recorder.relay('rec-done');
   assert.equal(f.named('relay').length, 0);

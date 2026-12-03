@@ -368,7 +368,7 @@ function createVideoDBEngine({
           problem: {
             kind: 'recorder-exited',
             message:
-              'The recorder stopped unexpectedly. Recovery must be checked before starting again.',
+              'The recorder stopped unexpectedly. Checking what it kept before the next recording.',
           },
         });
         practiceLost();

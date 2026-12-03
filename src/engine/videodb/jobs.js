@@ -290,7 +290,7 @@ function createJobs(
         record = newRecord({
           id: `local-${randomUUID()}`,
           sessionId: job.sessionId || `recovered-${job.recordingId}`,
-          title: 'Recovered recording',
+          title: 'Untitled recording',
         });
         record.recordingId = job.recordingId;
         ctx.records([record, ...ctx.get().recordings]);

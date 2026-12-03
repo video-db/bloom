@@ -499,7 +499,7 @@ function createLocalRecorder({
       if (!job || FORGOTTEN.includes(job.stage))
         throw new ServiceError(
           'not-found',
-          'This recording was made by an earlier version of Bloom and cannot be recovered here.',
+          'This recording is from an earlier version of the app and cannot be finished here.',
         );
       if (job.stage === 'complete' && job.result?.videoId) {
         tell('processing-complete', recordingId, {

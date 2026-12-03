@@ -1094,7 +1094,7 @@ test('a failed recorder job that captured nothing is not shown as a recording, a
   cache.save('a'.repeat(64), [
     {
       id: 'local-earlier',
-      title: 'Recovered recording',
+      title: 'Untitled recording',
       sessionId: 'recovered-job-refused-before',
       recordingId: 'job-refused-before',
       status: 'error',

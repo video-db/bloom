@@ -2,6 +2,7 @@
 // bar-window.js.
 // Owns their creation, placement and visibility, and knows which of them a renderer message came from.
 const path = require('node:path');
+const { whenReady } = require('./when-ready');
 const { BrowserWindow, screen } = require('electron');
 const { setupReady, captureActive, controlsAvailable } = require('./access');
 const { createBarWindow } = require('./bar-window');
@@ -161,7 +162,7 @@ function createWindows({
     }
     if (!alive(panel)) {
       createPanel();
-      panel.once('ready-to-show', showPanel);
+      whenReady(panel, showPanel);
       return;
     }
     placePanel();
@@ -288,7 +289,7 @@ function createWindows({
       if (mainWindow === window) mainReady = false;
     });
     load(window, 'workspace', { hash: view || 'home' });
-    window.once('ready-to-show', () => {
+    whenReady(window, () => {
       if (alive(window) && ready()) summon(window);
     });
     // Native close is asynchronous; a new request must not target the window being closed.
@@ -336,7 +337,7 @@ function createWindows({
       webPreferences,
     });
     load(onboarding, 'onboarding');
-    onboarding.once('ready-to-show', () => summon(onboarding));
+    whenReady(onboarding, () => summon(onboarding));
     // Closing onboarding ends only the capture it started itself.
     onboarding.on('closed', () => {
       onboarding = null;

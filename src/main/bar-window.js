@@ -23,6 +23,7 @@ const {
   GROWTH,
 } = require('./bar-place');
 const { windowSystem } = require('./window-system');
+const { whenReady } = require('./when-ready');
 
 const alive = (window) => !!window && !window.isDestroyed();
 // The bar travelling to or from the title bar. Measured on macOS (18 frames in 0.32 s, none
@@ -297,21 +298,18 @@ function createBarWindow({
     if (!alive(bar)) {
       createBar();
       loading = true;
-      // Shown once its page is ready. Electron does not send ready-to-show for this hidden,
-      // transparent window on Linux under Wayland, so there the page having loaded counts too.
-      // macOS and Windows keep waiting for the first paint.
+      // Shown once its page is ready (on Linux under Wayland, once it has loaded: when-ready.js).
       const created = bar;
-      let ready = false;
-      const onReady = () => {
-        if (ready || created !== bar) return;
-        ready = true;
-        loading = false;
-        if (place === 'floating') floatFrom(from);
-        for (const message of waiting.splice(0)) tell(message);
-      };
-      bar.once('ready-to-show', onReady);
-      if (system.platform === 'linux')
-        bar.webContents.once('did-finish-load', () => setTimeout(onReady, 50));
+      whenReady(
+        bar,
+        () => {
+          if (created !== bar) return;
+          loading = false;
+          if (place === 'floating') floatFrom(from);
+          for (const message of waiting.splice(0)) tell(message);
+        },
+        { platform: system.platform },
+      );
       return;
     }
     if (loading) return; // its page is not ready: the first call shows it

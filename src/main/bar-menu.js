@@ -20,7 +20,8 @@ function barMenu(state, { canStart, act }) {
           },
         ]
       : []),
-    ...(recording || assist ? [{ type: 'separator' }] : []),
+    { label: 'Speaker notes', click: act.notes },
+    { type: 'separator' },
     { label: 'Open Record.md', click: act.open },
     { label: 'Settings…', accelerator: 'CmdOrCtrl+,', click: act.settings },
     { type: 'separator' },

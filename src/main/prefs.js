@@ -30,6 +30,7 @@ const DEFAULTS = {
   lastDisplay: { id: '', name: '' }, // the display chosen last, used again when it is connected
   practiceTips: 'control', // where Practice mode's live tips show: beside the control | in the panel
   practiceGoal: '', // the last practice goal, for the next take (at most 500 characters)
+  speakerNotes: '', // the recorder bar's speaker notes (at most 5000 characters)
 };
 
 const CHOICES = {
@@ -69,6 +70,8 @@ function createPrefs(file) {
       );
     if (key === 'practiceGoal')
       return typeof value === 'string' && value.length <= 500;
+    if (key === 'speakerNotes')
+      return typeof value === 'string' && value.length <= 5000;
     if (key === 'camDevice')
       return typeof value === 'string' && value.length <= 200;
     return typeof value === typeof DEFAULTS[key];

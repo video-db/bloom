@@ -10,13 +10,12 @@
 //    and the system's tooltips do not follow reliably while the window lets clicks through.
 import { tooltipFor } from './tooltip.js';
 
-const SOLID = '.rbar, .rb-pop, .rb-notes, .rb-tip';
+const SOLID = '.rbar, .rb-pop, .rb-notes, .rb-tip, .rb-note, .rb-pad';
 
 // dragStart, dragEnd: called as a drag of the bar begins and ends.
-export function bindBarPointer(root, { dragStart = () => {}, dragEnd = () => {} } = {}) {
-  const send = (name, args) => window.bloom.ui(name, args);
-  let over = null;
-  let sentAt = 0;
+// Hover and tooltips drawn from the pointer, for the bar's buttons inside `scope` (a selector).
+// Returns the function that moves the hover, so the floating bar can share it.
+export function bindHover(root, scope = '') {
   let hover = null;
   const hoverTo = (el) => {
     tooltipFor(el);
@@ -25,6 +24,21 @@ export function bindBarPointer(root, { dragStart = () => {}, dragEnd = () => {} 
     hover = el;
     hover?.classList.add('is-hover');
   };
+  if (scope)
+    root.addEventListener(
+      'mousemove',
+      (event) =>
+        hoverTo(event.target.closest?.(`${scope} button:not(:disabled)`) || null),
+      { passive: true },
+    );
+  return hoverTo;
+}
+
+export function bindBarPointer(root, { dragStart = () => {}, dragEnd = () => {} } = {}) {
+  const send = (name, args) => window.bloom.ui(name, args);
+  let over = null;
+  let sentAt = 0;
+  const hoverTo = bindHover(root);
   document.addEventListener(
     'mousemove',
     (event) => {

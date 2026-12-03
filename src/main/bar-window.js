@@ -9,7 +9,8 @@ const { cameraDisplay, whole } = require('./float-placement');
 const alive = (window) => !!window && !window.isDestroyed();
 
 // load(window, surface): loads the app's one page for a surface, with the navigation rules.
-// ready(state): setup is complete. showPanel, hidePanel, openOnboarding: the other windows.
+// ready(state): setup is complete. showPanel, hidePanel, openOnboarding, focusMain: the other
+// windows.
 function createBarWindow({
   engine,
   prefs,
@@ -20,10 +21,16 @@ function createBarWindow({
   showPanel,
   hidePanel,
   openOnboarding,
+  focusMain = () => {},
 }) {
   let bar; // the recorder bar
   let barDismissed = false; // closed by the person during this recording: it stays away
   let barLoading = false; // the bar's page is not ready to be shown yet
+  // While the main window is open its title bar holds the controls and the floating bar gives
+  // way (ADR 0016); main/windows.js says when.
+  let docked = false;
+  let gliding = 0; // the timer moving the bar to or from the title bar
+  let reducedMotion = false;
   // The bar's window never changes size: resizing a see-through window makes macOS draw the old
   // frame at the new place for a moment, which shows as flicker (found in Call.md). The capsule
   // sits in the middle with room for its chooser above or below; where the window draws nothing,
@@ -162,7 +169,10 @@ function createBarWindow({
   const recording = (state) =>
     ['starting', 'recording', 'paused'].includes(state.phase);
 
-  function showBar() {
+  // quiet: shown without its entrance, when it glides out of the title bar instead.
+  function showBar({ quiet = false } = {}) {
+    // Docked, the controls are in the main window: asking for the bar brings that forward.
+    if (docked) return focusMain();
     barDismissed = false; // asked for: it comes back
     const state = engine.getState();
     if (!controlsAvailable(state, prefs.all())) {
@@ -197,7 +207,7 @@ function createBarWindow({
     const arriving = !bar.isVisible();
     bar.showInactive();
     if (arriving) {
-      bar.webContents.send('bloom:bar', { type: 'shown' });
+      bar.webContents.send('bloom:bar', { type: 'shown', quiet });
       if (drawnAt) bar.webContents.send('bloom:bar', { type: 'at', ...drawnAt });
     }
   }
@@ -222,6 +232,7 @@ function createBarWindow({
   // up, unless the person closed it during this recording or Settings turned the on-screen
   // controls off.
   function syncBar(state = engine.getState()) {
+    if (docked) return; // the main window's title bar has the controls
     if (!recording(state)) {
       barDismissed = false;
       return;
@@ -243,19 +254,83 @@ function createBarWindow({
   // write on, so the caller can keep the moment without words.
   function noteOnBar() {
     const state = engine.getState();
-    if (!barShowing() || !['recording', 'paused'].includes(state.phase)) return false;
+    if (docked || !barShowing() || !['recording', 'paused'].includes(state.phase)) return false;
     bar.setFocusable(true);
     bar.webContents.focus();
     bar.webContents.send('bloom:bar', { type: 'note', at: state.elapsed || 0 });
     return true;
   }
-  // The note is written or left: the keyboard goes back to the app being recorded.
-  function typingDone() {
-    if (alive(bar)) bar.setFocusable(false);
+  // Whether the page is taking typing (a note, the speaker notes): the bar is focusable only
+  // then, and takes the keyboard without making Record.md the active app.
+  function keyboard(on) {
+    if (!alive(bar)) return;
+    bar.setFocusable(!!on);
+    if (on) bar.webContents.focus();
   }
-  // A short line above the bar saying what just happened.
-  function sayOnBar(text) {
-    if (barShowing()) bar.webContents.send('bloom:bar', { type: 'say', text });
+  // Something for the floating bar's page to show (a short line, the speaker notes). False
+  // when it is not on screen, so main/windows.js can send it to the docked controls instead.
+  function tellBar(message) {
+    if (docked || !barShowing()) return false;
+    bar.webContents.send('bloom:bar', message);
+    return true;
+  }
+
+  // ---- docking: the bar glides into the main window's title bar and back out (ADR 0016) ----
+  // From where the capsule is to `to` (a screen point), its scale from one value to another,
+  // over about 0.3 s, easing out; then done(). At once with reduced motion.
+  function glide(to, scale, done) {
+    clearInterval(gliding); // a glide still under way gives way to this one
+    gliding = 0;
+    const from = centre;
+    const started = Date.now();
+    const ms = reducedMotion || !from ? 0 : 280;
+    const step = () => {
+      const t = ms ? Math.min(1, (Date.now() - started) / ms) : 1;
+      const eased = 1 - (1 - t) ** 3;
+      if (from) moveBar({ x: from.x + (to.x - from.x) * eased, y: from.y + (to.y - from.y) * eased });
+      else moveBar(to);
+      bar.webContents.send('bloom:bar', {
+        type: 'scale',
+        value: scale[0] + (scale[1] - scale[0]) * eased,
+      });
+      if (t < 1) return;
+      clearInterval(gliding);
+      gliding = 0;
+      done();
+    };
+    step();
+    if (ms) gliding = setInterval(step, 16);
+  }
+  const middleOf = (slot) => ({ x: slot.x + slot.width / 2, y: slot.y + slot.height / 2 });
+  // slot: where the docked controls are on screen. The floating bar, if up, glides there and
+  // gives way.
+  function dock(slot) {
+    if (docked) return;
+    docked = true;
+    if (!barShowing()) return;
+    dragFrom = null;
+    glide(middleOf(slot), [1, slot.height / CAPSULE.height], () => {
+      if (docked) hideBar();
+    });
+  }
+  // The main window has gone, or the recording needs the floating bar: it glides out of the
+  // title bar (slot) to where it floated before, unless it is not wanted.
+  function undock(slot) {
+    if (!docked) return;
+    docked = false;
+    const state = engine.getState();
+    if (recording(state) && (!prefs.all().floatingControl || barDismissed)) return;
+    if (!controlsAvailable(state, prefs.all())) return;
+    if (!alive(bar)) return showBar(); // never shown yet: it simply appears
+    // Where it will settle: where it was left, or the foot of the screen.
+    placeBar();
+    const home = centre;
+    if (slot) {
+      moveBar(middleOf(slot));
+      bar.webContents.send('bloom:bar', { type: 'scale', value: slot.height / CAPSULE.height });
+    }
+    showBar({ quiet: !!slot });
+    if (slot && home) glide(home, [slot.height / CAPSULE.height, 1], () => {});
   }
 
   // Settings changed whether the controls may be in the recording.
@@ -279,8 +354,14 @@ function createBarWindow({
     barPointer,
     dragBar,
     noteOnBar,
-    typingDone,
-    sayOnBar,
+    keyboard,
+    tellBar,
+    dock,
+    undock,
+    isDocked: () => docked,
+    setReducedMotion(value) {
+      reducedMotion = !!value;
+    },
     // Where the bar is, for what floats beside it (AI Assist mode's tips); null when hidden.
     barBounds: () => {
       if (!barShowing() || !centre) return null;

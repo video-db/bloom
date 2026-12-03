@@ -502,6 +502,7 @@ global.__bloom = {
   showBar: () => windows.showBar(),
   noteOnBar: () => windows.noteOnBar(),
   barBounds: () => windows.barBounds(),
+  docked: () => ({ docked: windows.isDocked(), slot: windows.dockSlot() }),
   // Walkthroughs that skip setup mark it finished, as a returning person's is.
   finishSetup: () => prefs.set('onboardingComplete', true),
   barShowing: () => windows.barShowing(),

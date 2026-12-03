@@ -57,7 +57,7 @@ function registerIpc({
   );
   // Pictures of the screens and windows, for the chooser in the recorder bar and the panel.
   ipcMain.handle('bloom:source-previews', (event) =>
-    ['bar', 'panel'].includes(roleOf(BrowserWindow.fromWebContents(event.sender)))
+    ['bar', 'panel', 'main'].includes(roleOf(BrowserWindow.fromWebContents(event.sender)))
       ? sourcePreviews.capture(engine.getState())
       : null,
   );
@@ -151,8 +151,10 @@ function registerIpc({
     // The tip card sends nothing that acts (reduced-motion is its to say).
     if (role === 'coach' && name !== 'reduced-motion') return;
     if (name === 'bar-drag' && role === 'bar') windows.dragBar(args);
-    if (name === 'bar-typing-done' && role === 'bar') windows.typingDone();
-    if (name === 'bar-menu' && role === 'bar')
+    if (name === 'bar-keyboard' && role === 'bar') windows.keyboard(!!args.on);
+    if (name === 'dock-slot' && role === 'main') windows.setDockSlot(args);
+    // The bar's ⋮ menu, from the floating bar or its docked controls in the main window.
+    if (name === 'bar-menu' && ['bar', 'main'].includes(role))
       Menu.buildFromTemplate(
         barMenu(engine.getState(), {
           canStart,
@@ -160,12 +162,14 @@ function registerIpc({
             note: () => windows.noteOnBar() || engine.command('mark'),
             assist(on) {
               engine.command('setPractice', { on });
-              windows.sayOnBar(
-                on
+              windows.tellBar({
+                type: 'say',
+                text: on
                   ? 'AI Assist is on: live tips while you record, feedback after'
                   : 'AI Assist is off',
-              );
+              });
             },
+            notes: () => windows.tellBar({ type: 'notes' }),
             open: () => windows.openMain('home'),
             settings: () => windows.openMain('settings'),
             quit: () => app.quit(),
@@ -175,7 +179,7 @@ function registerIpc({
     // A camera chosen on the bar: the picture comes on showing that camera.
     if (
       name === 'camera-pick' &&
-      role === 'bar' &&
+      ['bar', 'main'].includes(role) &&
       typeof args.id === 'string' &&
       args.id.length <= 200
     ) {
@@ -206,6 +210,7 @@ function registerIpc({
     )
       windows.resizePanel(args.height);
     if (name === 'reduced-motion' && typeof args.value === 'boolean') {
+      windows.setReducedMotion(args.value);
       tray.setReducedMotion(!!args.value);
       tray.paint(engine.getState());
     }
@@ -334,7 +339,6 @@ function registerIpc({
     // on the same step, because the account is saved and the step follows from state.
     if (name === 'relaunch' && role === 'onboarding') restart();
     if (name === 'show-panel') windows.showPanel();
-    if (name === 'show-bar' && role === 'main') windows.showBar();
     if (name === 'open-onboarding') {
       windows.hidePanel();
       windows.hideBar();

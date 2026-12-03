@@ -1,15 +1,17 @@
 // The recorder bar's own behaviour, apart from drawing it (bar.js): its buttons, the chooser,
-// arriving and leaving, the count-in, the microphone level's life and the chooser's pictures.
-// app.js creates one for the bar's window and passes it what main says and each new state.
-// Its click listener runs before the shared one in actions.js and stops there for the chooser,
-// so that is handled once, here. The bar's window takes the keyboard only while a note is
-// being written (main/bar-window.js); everything else is done with the pointer.
+// arriving and leaving, the count-in, notes, speaker notes, the microphone level's life and
+// the chooser's pictures. app.js creates one for the bar's window, and one for the bar docked
+// in the main window's title bar (ADR 0016), and passes each what main says and each new
+// state. Its click listener runs before the shared one in actions.js and stops there for the
+// chooser, so that is handled once, here. The floating bar's window takes the keyboard only
+// while something is being typed (main/bar-window.js); everything else is done with the
+// pointer.
 import { chooser } from '../panel/sources.js';
 import { foldChooser } from './bar.js';
 import { listen, stop as stopListening } from './level.js';
 import { countIn, counting, cancelCount, endCount, STARTING } from './countdown.js';
 import { chime, CHIME_MS } from './chime.js';
-import { bindBarPointer } from './pointer.js';
+import { bindBarPointer, bindHover } from './pointer.js';
 import { loadPreviews } from '../shared/source-previews.js';
 import { loadCameras } from './cameras.js';
 import { clock } from '../shared/dom.js';
@@ -19,8 +21,8 @@ import { tooltipFor } from './tooltip.js';
 const BUSY = ['starting', 'recording', 'paused', 'stopping'];
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// state(): the latest app state. render(force): redraw the bar.
-export function createBarController(root, { state, render }) {
+// state(): the latest app state. render(force): redraw the bar. docked: in the main window.
+export function createBarController(root, { state, render, docked = false }) {
   let shown = false;
   // Where the capsule's centre is in the window, from its top (main/bar-window.js): the
   // middle, except near the top of the screen, where the window can go no higher.
@@ -52,8 +54,22 @@ export function createBarController(root, { state, render }) {
       say(text ? `Note at ${clock(note)} saved` : `Moment at ${clock(note)} kept`);
     }
     note = null;
-    window.bloom.ui('bar-typing-done'); // the keyboard goes back
+    keyboard();
     redraw();
+  }
+  // The speaker notes: open or not, and their words kept as they are typed.
+  let notesOpen = false;
+  let saving = 0;
+  function showNotes(open) {
+    notesOpen = open;
+    keyboard();
+    redraw();
+    if (open) root.querySelector('[data-speaker-notes]')?.focus();
+  }
+  // The floating bar's window takes the keyboard only while something is being typed; the
+  // main window has it anyway.
+  function keyboard() {
+    if (!docked) window.bloom.ui('bar-keyboard', { on: note !== null || notesOpen });
   }
   const busy = () => BUSY.includes(state()?.phase);
 
@@ -62,6 +78,7 @@ export function createBarController(root, { state, render }) {
   function syncLevel() {
     const s = state();
     const wanted =
+      !docked &&
       shown &&
       !!s?.livePreviews &&
       s.sources.mic &&
@@ -118,17 +135,25 @@ export function createBarController(root, { state, render }) {
     });
   }
 
-  bindBarPointer(root, {
-    // Dragging folds the chooser; once dropped the bar is redrawn, as what shows beside it
-    // may now belong on its other side.
-    dragStart() {
-      dragging = true;
-      closeChooser();
-    },
-    dragEnd() {
-      dragging = false;
-      redraw();
-    },
+  if (docked) bindHover(root, '.rb-dock');
+  else
+    bindBarPointer(root, {
+      // Dragging folds the chooser; once dropped the bar is redrawn, as what shows beside it
+      // may now belong on its other side.
+      dragStart() {
+        dragging = true;
+        closeChooser();
+      },
+      dragEnd() {
+        dragging = false;
+        redraw();
+      },
+    });
+  root.addEventListener('input', (event) => {
+    if (event.target.dataset.speakerNotes === undefined) return;
+    clearTimeout(saving);
+    const value = event.target.value;
+    saving = setTimeout(() => window.bloom.ui('set-pref', { key: 'speakerNotes', value }), 400);
   });
 
   root.addEventListener(
@@ -139,6 +164,7 @@ export function createBarController(root, { state, render }) {
       tooltipFor(null); // a press needs no name
       const { bar, chooser: opens, pick, id, camera, cameraOff } = target.dataset;
       if (bar === 'close') close();
+      if (target.dataset.pad === 'close') showNotes(false);
       // Stop with a note open: the note is saved first (commands arrive in order).
       if (target.dataset.command === 'stop') endNote(true);
       // AI Assist's sparkle: off before a recording; during one, what it is doing.
@@ -195,12 +221,23 @@ export function createBarController(root, { state, render }) {
   });
 
   return {
-    // How the bar is drawn now: which side things open on, what was just said, the note.
-    options: () => ({ below: barY < ROOM, said, note }),
+    // How the bar is drawn now: which side things open on, what was just said, the note being
+    // written, the speaker notes.
+    options: () => ({
+      below: docked || barY < ROOM,
+      said,
+      note,
+      notes: notesOpen,
+      docked,
+    }),
     // What main says about the window: 'shown' each time it appears, 'hidden' when it goes,
     // and 'at' with where the capsule sits in it.
-    message({ type, x, y, text, at }) {
+    message({ type, x, y, text, at, value, quiet }) {
+      // Gliding to or from the title bar, the capsule grows or shrinks with it.
+      if (type === 'scale' && Number.isFinite(value))
+        root.style.setProperty('--bar-scale', String(value));
       if (type === 'say' && typeof text === 'string') say(text);
+      if (type === 'notes') showNotes(!notesOpen);
       // Add a note: the moment is kept from now; the field opens and takes the keyboard.
       if (type === 'note' && Number.isFinite(at)) {
         note = at;
@@ -216,7 +253,7 @@ export function createBarController(root, { state, render }) {
       if (type === 'shown') {
         shown = true;
         redraw();
-        if (!reduced()) {
+        if (!reduced() && !quiet) {
           root.classList.remove('arriving');
           void root.offsetWidth; // play the entrance again
           root.classList.add('arriving');
@@ -227,6 +264,7 @@ export function createBarController(root, { state, render }) {
       // Hidden, the page is left at rest, so nothing stale shows when it next appears.
       if (type === 'hidden') {
         note = null;
+        notesOpen = false;
         said = '';
         shown = false;
         endCount();

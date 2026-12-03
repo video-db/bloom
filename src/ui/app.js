@@ -75,6 +75,19 @@ const firstRun = surface === 'onboarding' ? createOnboarding(root) : null;
 const cameraView = surface === 'camera' ? mountCamera(root) : null;
 
 let redrawAfterFullScreen = false;
+// The docked controls' place on screen, said to main whenever it changes (main/windows.js).
+let dockAt = '';
+function reportDock() {
+  const box = root.querySelector('.rb-dock .rbar')?.getBoundingClientRect();
+  if (!box) return;
+  const at = { x: box.left, y: box.top, width: box.width, height: box.height };
+  const key = JSON.stringify(at);
+  if (key === dockAt) return;
+  dockAt = key;
+  window.bloom.ui('dock-slot', at);
+}
+if (surface === 'workspace') window.addEventListener('resize', () => reportDock());
+
 function render(force = false) {
   if (!state) return;
   // A redraw would take the video out of full screen; it waits until full screen ends.
@@ -130,7 +143,14 @@ function render(force = false) {
         ? panel(state)
         : surface === 'coach'
             ? coachCard(state)
-            : workspace(state, route(), browse, tab, page);
+            : workspace(
+                state,
+                route(),
+                browse,
+                tab,
+                page,
+                dock ? recorderBar(state, dock.options()) : '',
+              );
     for (const el of root.querySelectorAll('details[data-keep]'))
       if (opened.includes(el.dataset.keep)) el.open = true;
     if (note !== undefined && root.querySelector('input[name="note"]'))
@@ -169,6 +189,8 @@ function render(force = false) {
       open && page.mode === 'make' ? { ...focusPreview(page), ramp: RAMP } : null,
     );
     mountPlayer(open ? playable(open, page) : null);
+    // Where the docked controls are, so the floating bar can glide to and from them.
+    if (dock) reportDock();
     // The recorder bar's controls come in one after another.
     if (surface === 'recorder')
       root
@@ -226,13 +248,19 @@ bindActions(root, {
   activeId: () => activeId,
   render,
 });
-// The recorder bar's window has its own controller; every other window takes a view to go to.
+// The recorder bar's window has its own controller, and so do its controls docked in the main
+// window's title bar; every window but the bar's takes a view to go to.
 const bar =
   surface === 'recorder'
     ? createBarController(root, { state: () => state, render })
     : null;
+const dock =
+  surface === 'workspace'
+    ? createBarController(root, { state: () => state, render, docked: true })
+    : null;
 if (bar) window.bloom.onBar(bar.message);
 else window.bloom.onView(go);
+if (dock) window.bloom.onBar(dock.message);
 const receive = (next) => {
   if (!next) return;
   if (firstRun) return firstRun.receive(next);
@@ -267,6 +295,7 @@ const receive = (next) => {
   }
   state = next;
   bar?.stateChanged();
+  dock?.stateChanged();
   render();
 };
 window.bloom.onState(receive);

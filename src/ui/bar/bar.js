@@ -242,9 +242,28 @@ function go(s, { live, starting, stopping, ready }) {
   </button>`;
 }
 
+// The speaker notes: a glass notepad of what the person wants to say. Only they see it: its
+// window is kept out of recordings (main/bar-window.js) and so is the main window's.
+const pad = (text) => /* HTML */ `<section class="rb-pad" aria-label="Speaker notes">
+  <header class="rb-pad-head">
+    ${icon('private')}<span>Notes hidden in video</span
+    ><button class="rb-pad-close" data-pad="close" aria-label="Close speaker notes">${icon('close')}</button>
+  </header>
+  <textarea
+    data-speaker-notes
+    data-focus="speaker-notes"
+    maxlength="5000"
+    placeholder="What you want to say. # starts a section."
+    aria-label="Speaker notes"
+  >${esc(text)}</textarea>
+  <footer class="rb-pad-foot">Only you see this</footer>
+</section>`;
+
 // below: what shows beside the bar goes under it, when there is no room above. said: a short
 // line saying what just happened. note: the moment a note is being written for, if one is.
-export function recorderBar(s, { below = false, said = '', note = null } = {}) {
+// notes: whether the speaker notes are open. docked: drawn in the main window's title bar
+// (ADR 0016): no Close, and what shows beside it opens below.
+export function recorderBar(s, { below = false, said = '', note = null, notes: notesOpen = false, docked = false } = {}) {
   const live = ['recording', 'paused'].includes(s.phase);
   const starting = s.phase === 'starting' || counting() === STARTING;
   const ready = canStart(s);
@@ -255,7 +274,8 @@ export function recorderBar(s, { below = false, said = '', note = null } = {}) {
   const popped = starting ? null : chooser.current();
   const pop =
     popped === 'camera' ? cameraPop(s) : popped === 'display' && !live ? chooserPop(s) : '';
-  const notes = problems(s);
+  // Docked, the window shows notices itself.
+  const notes = docked ? '' : problems(s);
   // Beside the bar: a note being written, what just happened, or what stops a start.
   const tip = blocked
     ? `<p class="rb-tip warn" role="status">${esc(blocked)}</p>`
@@ -263,18 +283,23 @@ export function recorderBar(s, { below = false, said = '', note = null } = {}) {
       ? `<p class="rb-tip said" role="status" data-enter="${esc(said)}" data-enter-kind="rb-said">${esc(said)}</p>`
       : '';
   const writing = live && note !== null ? noteField(note) : '';
-  const beside = `${notes ? `<div class="rb-notes">${notes}</div>` : ''}${pop}${writing}${tip}`;
+  const padOpen = notesOpen ? pad(s.prefs?.speakerNotes || '') : '';
+  const beside = `${notes ? `<div class="rb-notes">${notes}</div>` : ''}${padOpen}${pop}${writing}${tip}`;
   const bar = /* HTML */ `<div
     class="rbar"
     role="group"
     aria-label="${live ? 'Recording' : 'New recording'}"
   >
-    ${button({
-      glyph: 'close',
-      label: live ? 'Hide the controls' : 'Close',
-      tip: live ? 'Hide' : 'Close',
-      attrs: `data-bar="close" ${starting ? 'disabled' : ''}`,
-    })}<span class="rb-well" role="group" aria-label="${live ? 'Recording controls' : 'What to record'}" ${starting ? 'inert' : ''}
+    ${
+      docked
+        ? ''
+        : button({
+            glyph: 'close',
+            label: live ? 'Hide the controls' : 'Close',
+            tip: live ? 'Hide' : 'Close',
+            attrs: `data-bar="close" ${starting ? 'disabled' : ''}`,
+          })
+    }<span class="rb-well" role="group" aria-label="${live ? 'Recording controls' : 'What to record'}" ${starting ? 'inert' : ''}
       >${first(s, live)}${mic(s, live)}${camera(s)}${assist(s, live)}${button({
         glyph: 'window',
         label: s.windowHidden ? 'Show window' : 'Hide window',
@@ -290,6 +315,10 @@ export function recorderBar(s, { below = false, said = '', note = null } = {}) {
       attrs: 'data-bar="menu" aria-haspopup="menu"',
     })}${go(s, { live, starting, stopping, ready: ready && !blocked })}
   </div>`;
+  if (docked)
+    return /* HTML */ `<div class="rb-dock nodrag" aria-label="Record.md">
+      ${bar}<div class="rb-dock-beside">${beside}</div>
+    </div>`;
   // The bar is in the middle of its window; what shows beside it is above, or below when
   // the bar is near the top of the screen.
   return /* HTML */ `<section class="rb-stack" aria-label="Record.md">

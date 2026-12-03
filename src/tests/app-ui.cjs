@@ -1005,12 +1005,14 @@ fs.mkdirSync(evidence, { recursive: true });
       await main.getByRole('button', { name: 'Recording controls' }).count(),
       0,
     );
+    // The recorder bar's controls are docked in the title bar; New recording has gone.
     assert.equal(
       await main
         .getByRole('button', { name: 'New recording', exact: true })
         .count(),
-      1,
+      0,
     );
+    assert.equal(await main.locator('header.bar .rb-dock .rbar').count(), 1);
     // The app shell: places in the sidebar, no recording list beside the page.
     assert.deepEqual(
       await main
@@ -1049,20 +1051,33 @@ fs.mkdirSync(evidence, { recursive: true });
     // Home has no heading and no second recorder: the latest recordings as tiles.
     await main.locator('.home .tile').first().waitFor();
     assert.equal(await main.locator('.view h1').count(), 0);
-    assert.equal(await main.locator('.stat, .rbar').count(), 0);
+    assert.equal(await main.locator('.view .stat, .view .rbar').count(), 0);
     assert.equal(await main.locator('.home .tile').count(), 1);
-    // New recording, in the title bar, brings up the recorder bar; search sits beside it.
-    await main.getByRole('button', { name: 'New recording', exact: true }).click();
-    for (let i = 0; i < 40 && !(await app.evaluate(() => global.__bloom.barShowing())); i++)
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    assert.equal(await app.evaluate(() => global.__bloom.barShowing()), true);
-    await app
-      .windows()
-      .find((p) => p.url().includes('surface=recorder'))
-      .evaluate(() => window.bloom.ui('bar-close'));
-    for (let i = 0; i < 40 && (await app.evaluate(() => global.__bloom.barShowing())); i++)
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    await app.evaluate(() => global.__bloom.openMain('home'));
+    // Docked (ADR 0016): while the window is open the floating bar gives way; minimised, the
+    // window sends it back out, and restored it docks again.
+    const barUp = () => app.evaluate(() => global.__bloom.barShowing());
+    const until = async (want) => {
+      for (let i = 0; i < 60 && (await barUp()) !== want; i++)
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      return barUp();
+    };
+    assert.equal(
+      await until(false),
+      false,
+      `docked: no floating bar (${JSON.stringify(await app.evaluate(({ BrowserWindow }) => {
+        const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes('surface=workspace'));
+        return { phase: global.__bloom.getEngine().getState().phase, visible: w.isVisible(), min: w.isMinimized(), focused: w.isFocused(), ...global.__bloom.docked() };
+      }))})`,
+    );
+    const mainWindow = (call) =>
+      app.evaluate(({ BrowserWindow }, how) => {
+        const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes('surface=workspace'));
+        w[how]();
+      }, call);
+    await mainWindow('minimize');
+    assert.equal(await until(true), true, 'minimised: the bar floats again');
+    await mainWindow('restore');
+    assert.equal(await until(false), false, 'restored: docked again');
     assert.equal(await main.locator('.bar .bar-search').count(), 1);
     await main.screenshot({ path: path.join(evidence, `${theme}-home.png`) });
     await main.locator('.sidebar .place', { hasText: 'Recordings' }).click();

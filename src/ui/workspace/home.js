@@ -1,6 +1,6 @@
 // Home: no heading, no second recorder (the floating bar is the one way to start). The latest
 // recordings as tiles under Today, Yesterday and so on, the way Recordings shows them.
-import { esc } from '../shared/dom.js';
+import { esc, keys } from '../shared/dom.js';
 import { newestFirst } from './format.js';
 import { tiles } from './recordings.js';
 
@@ -22,7 +22,7 @@ export function home(s) {
           </div>`
         : /* HTML */ `<div class="page-empty">
             <b>No recordings yet</b>
-            <p>Start one with New recording, or from the menu bar.</p>
+            <p>Press Record above, or ${keys.record} from anywhere.</p>
           </div>`
     }
   </section>`;

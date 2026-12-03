@@ -10,7 +10,8 @@ import { recording, editing, barHead } from './recording.js';
 // route: { place, id } — 'home', 'recordings', 'recording' with an id, or 'settings'.
 // browse: { filter, order } — how Recordings is being looked at. tab: the open recording's tab.
 // page: the open recording's mode, what is playing and the Make choices.
-export function workspace(s, route, browse, tab, page) {
+// dock: the recorder bar's controls for the title bar.
+export function workspace(s, route, browse, tab, page, dock = '') {
   // Out of reach is not signed out: someone who has signed in is told what is wrong.
   if (s.account.status === 'checking')
     return '<main class="page-empty"><h1 role="status">Connecting…</h1></main>';
@@ -40,7 +41,7 @@ export function workspace(s, route, browse, tab, page) {
   const edit =
     route.place === 'recording' ? editing(s, route.id, page) : null;
   return /* HTML */ `<div class="app">
-    ${titleBar(s, edit ? barHead(s, edit, page) : '')}
+    ${titleBar(s, edit ? barHead(s, edit, page) : '', dock)}
     <div class="body ${edit ? 'folded' : ''}">
       ${sidebar(s, known ? current : PLACES[0].id, !!edit)}
       <main class="view" data-enter="${esc(route.place === 'recording' ? `recording/${route.id}` : route.place)}" data-enter-kind="view">${problems(s)}${content}</main>

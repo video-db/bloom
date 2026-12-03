@@ -167,6 +167,7 @@ fs.mkdirSync(evidence, { recursive: true });
     for (let i = 0; i < 40 && !(await app.evaluate(() => global.__barMenu)); i++) await wait(50);
     assert.deepEqual(await app.evaluate(() => global.__barMenu), [
       'AI Assist mode',
+      'Speaker notes',
       '—',
       'Open Record.md',
       'Settings…',
@@ -181,6 +182,25 @@ fs.mkdirSync(evidence, { recursive: true });
     await bar.getByRole('button', { name: 'AI Assist: On' }).click();
     await bar.locator('.rb-tip.said', { hasText: 'AI Assist is off' }).waitFor();
     assert.equal(await app.evaluate(() => global.__bloom.getEngine().getState().practice.on), false);
+    // Speaker notes: a glass notepad above the bar that takes the keyboard while it is open
+    // and keeps its words.
+    await bar.getByRole('button', { name: 'More', exact: true }).click();
+    for (let i = 0; i < 40 && !(await app.evaluate(() => global.__barMenuItems)); i++) await wait(50);
+    await app.evaluate(() => global.__barMenuItems.find((i) => i.label === 'Speaker notes').click());
+    const pad = bar.locator('.rb-pad textarea');
+    await pad.waitFor();
+    const focusable = () =>
+      app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('surface=recorder')).isFocusable(),
+      );
+    assert.equal(await focusable(), true);
+    await pad.fill('# Intro\nHi team');
+    for (let i = 0; i < 40 && !(await app.evaluate(() => global.__bloom.getPrefs().speakerNotes)); i++) await wait(50);
+    assert.equal(await app.evaluate(() => global.__bloom.getPrefs().speakerNotes), '# Intro\nHi team');
+    await shot(bar, '2d-speaker-notes');
+    await bar.getByRole('button', { name: 'Close speaker notes' }).click();
+    await bar.locator('.rb-pad').waitFor({ state: 'detached' });
+    assert.equal(await focusable(), false, 'the keyboard goes back');
     // The sources sit together in their own section; the capsule round it is what is dragged.
     assert.equal(await bar.locator('.rb-well button:not(.gone)').count(), 3);
     await bar.getByRole('button', { name: 'Record', exact: true }).hover();

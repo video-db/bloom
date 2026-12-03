@@ -36,6 +36,8 @@ body.recorder #root {
      point main gives (--bar-x, --bar-y: the middle of the window, except near the top of
      the screen); it keeps this left edge as it grows. */
   margin-left: calc(var(--bar-x, 310px) - 183px);
+  /* Smaller as it glides into the main window's title bar (main/bar-window.js glide). */
+  transform: scale(var(--bar-scale, 1));
   padding: 7px 7px 7px 9px;
   border-radius: 999px;
   color: var(--ink);
@@ -357,6 +359,105 @@ body.recorder #root {
 .rb.mic > .ic {
   position: relative;
   z-index: 1;
+}
+
+/* ---- docked in the main window's title bar (ADR 0016) ---- */
+.rb-dock {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-left: 8px;
+}
+.rb-dock .rbar {
+  margin: 0;
+  padding: 0;
+  /* zoom, not a transform, so the title bar makes room for it at this size */
+  zoom: 0.8;
+  transform: none;
+  /* On the title bar itself: no card round the controls. */
+  background: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  animation: rb-fade-plain 0.2s ease both;
+}
+/* What opens beside the docked controls hangs below them, at their right edge. */
+.rb-dock-beside {
+  position: absolute;
+  top: calc(100% + 2px);
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.rb-dock-beside:empty {
+  display: none;
+}
+
+/* ---- speaker notes: a glass notepad (bar.js pad) ---- */
+.rb-pad {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  width: 460px;
+  height: 260px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--paper) 66%, transparent);
+  backdrop-filter: blur(28px) saturate(1.5);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--line) 85%, transparent),
+    0 30px 70px -28px rgba(10, 12, 20, 0.55);
+  animation: rb-pop-in 0.24s var(--rb-spring) both;
+  transform-origin: 50% 100%;
+}
+.rb-pad-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 11px 12px 4px;
+  color: var(--soft);
+  font-size: var(--t-label);
+}
+.rb-pad-head .ic {
+  width: 15px;
+  height: 15px;
+}
+.rb-pad-close {
+  position: absolute;
+  right: 10px;
+  top: 8px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--soft);
+}
+.rb-pad-close.is-hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.rb-pad textarea {
+  min-height: 0;
+  padding: 6px 22px;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: none;
+  color: var(--ink);
+  font: var(--w-text) 17px / 1.55 var(--font);
+  scrollbar-width: thin;
+}
+.rb-pad textarea::placeholder {
+  color: var(--soft);
+}
+.rb-pad-foot {
+  padding: 4px 16px 12px;
+  color: var(--soft);
+  font-size: var(--t-label);
 }
 
 /* ---- tooltips (tooltip.js): a few words, calm: a short fade and a 2px drift ---- */
@@ -798,6 +899,8 @@ body.recorder #root {
   .leaving .rb-tip,
   .leaving .rb-pop,
   .rb-pop.enter,
+  .rb-pad,
+  .rb-dock .rbar,
   .rb-tip.said.enter,
   .rb-note,
   .rb-count.enter,

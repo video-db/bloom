@@ -56,15 +56,6 @@
   align-items: center;
   margin-left: auto;
 }
-.bar-record {
-  height: 28px;
-  padding: 0 12px;
-  font-size: var(--t-body);
-  border-radius: 7px;
-}
-.bar-record .bloom-logo .bl-dot {
-  fill: currentColor;
-}
 .badge {
   display: inline-flex;
   align-items: center;

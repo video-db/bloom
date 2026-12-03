@@ -4,6 +4,10 @@
 
 - The recorder bar. Opening Record.md (Spotlight, the Dock, or opening it again) puts one bar on the screen: choose a screen or a window by its picture, switch the microphone (its level shows in the button) and the camera, and press Record. It counts 3, 2, 1 on the button, chimes and starts; another press cancels. The same bar stays through the recording, with nothing changing place: the screen chooser becomes Pause, the microphone and the camera stay where they are, Mark joins them, and Record becomes Stop with the time. It replaces the separate floating control, and Close hides it while the recording goes on. After Stop it stays where it is, ready for the next recording. It never takes focus, so using it does not switch desktops or take the keyboard from the app you are in. It can be dragged, remembers its place, and is left out of recordings and screenshots unless Settings ▸ Show the controls in recordings is on. Opened at login, Record.md stays in the menu bar. Settings ▸ Chime when recording starts.
 
+- The recorder bar docks in the main window: while the window is open its controls sit in the title bar, and the floating bar glides up into them; closing or minimising the window sends it back down. During a recording, switching to another app brings the floating bar back so Stop stays in reach. New recording is gone from the title bar.
+
+- Speaker notes: ⋮ › Speaker notes opens a glass notepad above the bar for what you want to say. It keeps its words, takes the keyboard only while open, and is never in the video.
+
 - The recorder bar has a ⋮ menu: Mark this moment while recording, AI Assist mode, Open Record.md, Settings and Quit, so nothing needs the menu-bar icon (a MacBook's notch can hide it). The bookmark button leaves the bar; ⇧⌘M still marks a moment.
 
 - Nothing waits for the last recording to finish processing: the shortcut, AI Assist mode and Re-record work straight away, as Record does.

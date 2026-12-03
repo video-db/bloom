@@ -957,6 +957,29 @@ test('a take recorded from a moment is joined to its recording, which stays as i
   assert.equal(f.engine.getState().phase === 'recording', false);
 });
 
+test('a discarded take is not joined into its recording, unless it is restored', async (t) => {
+  const f = await recorded(t);
+  const original = f.record();
+  await f.command('recordTake', { id: original.id, from: 4 });
+  const session = f.engine.getState().sessionId;
+  const takeRecord = f.engine.getState().recordings.find((r) => r.takeOf);
+  await f.command('discardRecording');
+  f.recorder.finish(session);
+  for (let i = 0; i < 5; i++) await flush();
+  await f.engine.whenIdle();
+  assert.equal(f.engine.getState().recordings.find((r) => r.id === takeRecord.id).status, 'ready');
+  assert.equal(f.calls.filter(([n]) => n === 'joinTake').length, 0, 'not joined');
+  assert.equal(f.engine.getState().recordings.find((r) => r.id === original.id).take, undefined);
+  // Restored: it joins as it would have.
+  await f.command('restoreDiscarded', { id: takeRecord.id });
+  for (let i = 0; i < 5; i++) await flush();
+  await f.engine.whenIdle();
+  assert.equal(f.calls.filter(([n]) => n === 'joinTake').length, 1);
+  const joined = f.engine.getState().recordings.find((r) => r.id === original.id).take;
+  assert.equal(joined.status, 'ready');
+  assert.equal(joined.takeId, takeRecord.id);
+});
+
 test('the agent turns a request into a plan held to what the editor can do', async (t) => {
   const { checkPlan, linesOf, checkCurrent } = require('../engine/videodb/agent');
   const current = checkCurrent({ captions: { on: true, style: 'clean' } }, 'Demo');

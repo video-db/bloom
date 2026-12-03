@@ -129,12 +129,14 @@ function createVideoDBEngine({
     ...(retryDelay ? { retryDelay } : {}),
     // A new recording is ready to play: transcribe and summarise it if the person wants that.
     onReady: (id) => {
+      // A discarded recording waits: a take is joined, and a transcript asked for, only if it
+      // is restored.
+      if (discarded(ctx.find(id))) return;
       // A take joins the recording it continues.
       takes.onReady(id);
       // Background work: a request that is slow or refused goes to the log, never to the person as
       // a problem with a recording that is fine. The transcript shows when VideoDB has it.
-      // A discarded recording waits: it is asked for if the recording is restored.
-      if (autoTranscribe && !discarded(ctx.find(id)))
+      if (autoTranscribe)
         ctx.run(() =>
           commands.requestTranscript({ id }).catch((error) => {
             const safe = safeError(error);
@@ -325,8 +327,14 @@ function createVideoDBEngine({
     },
     // Back from the Discarded filter: it shows again, and gets the transcript it waited for.
     restoreDiscarded({ id }) {
+      if (!discarded(ctx.find(id))) return;
       ownLibrary.commands.restoreDiscarded({ id });
       const record = ctx.find(id);
+      // A take that was discarded before it joined joins now, unless its recording has
+      // another take since.
+      const original = record?.takeOf && ctx.find(record.takeOf.id);
+      if (record?.status === 'ready' && (!original?.take || original.take.status === 'error'))
+        takes.onReady(id);
       if (
         autoTranscribe &&
         record?.status === 'ready' &&

@@ -390,6 +390,7 @@ function createWindows({
     closeBar: barWindow.closeBar,
     applyProtection: barWindow.applyProtection,
     syncBar: barWindow.settle,
+    barDisplaysChanged: barWindow.displaysChanged,
     barBounds: barWindow.barBounds,
     barPointer: barWindow.barPointer,
     dragBar: barWindow.dragBar,

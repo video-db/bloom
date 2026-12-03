@@ -270,13 +270,17 @@ function start() {
     (contents, permission, _origin, details) =>
       may(contents, permission, [details?.mediaType]),
   );
-  // Displays come and go: the camera must not be left on one that is no longer there.
+  // Displays come and go: the bar and the camera must not be left on one that is no longer
+  // there. The bar first: the tip card is placed beside it.
   for (const change of [
     'display-added',
     'display-removed',
     'display-metrics-changed',
   ])
-    screen.on(change, () => floating.displaysChanged(engine.getState()));
+    screen.on(change, () => {
+      windows.barDisplaysChanged();
+      floating.displaysChanged(engine.getState());
+    });
 
   appState.applyPrefs(); // before any window exists, so the first one opens in the right theme
   tray.onClick(windows.togglePanel);

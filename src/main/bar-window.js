@@ -348,6 +348,21 @@ function createBarWindow({
     });
   }
 
+  // A display was added, removed or changed. A bar whose middle is on no display any more goes
+  // back to its place on the display that will be recorded; one still on a display is kept
+  // within it, as its work area may have changed. Either way the window and the page are told
+  // where it is again.
+  function displaysChanged() {
+    if (place !== 'floating' || !barShowing() || !at() || glide.moving()) return;
+    dragFrom = null;
+    const centre = { x: whole(at().x), y: whole(at().y) };
+    const within = (r) =>
+      centre.x >= r.x && centre.x < r.x + r.width && centre.y >= r.y && centre.y < r.y + r.height;
+    if (!screen.getAllDisplays().some((d) => within(d.bounds))) return glide.set(homePose());
+    const area = screen.getDisplayNearestPoint(centre).workArea;
+    glide.set({ ...at(), ...onDisplay(at(), area) });
+  }
+
   // Add a note: the moment is kept now and the bar's field takes the keyboard to write it.
   // The bar is a non-activating panel, so taking the keyboard does not make Record.md the
   // active app or switch desktops (checked on macOS 26.5). False when there is no bar to
@@ -374,6 +389,7 @@ function createBarWindow({
     closeBar,
     hideBar: makeWay,
     setHost,
+    displaysChanged,
     // A preference or setup changed: where the bar belongs is worked out again.
     settle,
     place: () => place,

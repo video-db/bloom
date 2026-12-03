@@ -159,3 +159,30 @@ test('after its page reloads, the bar is told again that it shows and where', ()
   assert.deepEqual(win.told('pose').at(-1), pose, 'the same place, not the window middle');
   assert.equal(win.focusable, false, 'the keyboard went with the page');
 });
+
+test('a display unplugged from under the bar sends it back to its place; a changed one keeps it on screen', () => {
+  const displays = [display(1, 0), display(2, 1440)];
+  const { bar, win, fake, prefs } = makeBar({ displays });
+  // Dragged onto the second display.
+  fake.cursor.x = 0;
+  bar.dragBar({ start: true });
+  bar.dragBar({ move: true, dx: 1440, dy: -300 });
+  bar.dragBar({ end: true });
+  assert.ok(win.bounds.x >= 1440 - 310, 'its window is on the second display');
+  assert.ok(prefs.all().barAt.x > 1440);
+  // That display goes.
+  fake.screen.displays = [display(1, 0)];
+  win.sent.length = 0;
+  bar.displaysChanged();
+  const pose = win.told('pose').at(-1);
+  assert.ok(pose, 'the page is told where the bar is now');
+  const centre = { x: win.bounds.x + pose.x, y: win.bounds.y + pose.y };
+  assert.ok(centre.x > 0 && centre.x < 1440, 'back on the display that is left');
+  assert.equal(centre.y, 25 + 875 - 16 - 27, 'at the foot of it');
+  // The display shrinks under it: kept within its work area, and told again.
+  fake.screen.displays = [display(1, 0, 1280, 700)];
+  win.sent.length = 0;
+  bar.displaysChanged();
+  const after = win.told('pose').at(-1);
+  assert.ok(win.bounds.y + after.y <= 25 + 675 - 27, 'still wholly on screen');
+});

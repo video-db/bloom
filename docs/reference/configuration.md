@@ -37,6 +37,20 @@ Release packages (macOS and Linux) use `https://api.videodb.io`. A launch from s
 
 Pass flags after `--`, for example `npm start -- --production`. Each flag can also be set as an environment variable, `RECORD_MD_<FLAG>=1` with dashes as underscores. A packaged app ignores `--fresh`, `--fixture`, `--skip-onboarding` and `--keep-open`.
 
+### Build-time settings
+
+The build and release scripts read these environment variables; an installed Record.md does not.
+
+| Variable | Effect |
+|---|---|
+| `RECORD_MD_TEST_VERSION=x.y.z` | `build/windows.cjs` and `build/linux.cjs` give the build this version instead of `package.json`'s, making a test copy for trying an update. With `--only linux` or `--only win32`, `build/publish-update.js` names this version in a test feed. A test copy is never published |
+| `RECORD_MD_TEST_SERVERS=dev` | With `RECORD_MD_TEST_VERSION` only: the test copy uses VideoDB's development servers instead of production. The Windows and Linux builds refuse it without a test version |
+| `RECORD_MD_UPDATE_KEY` | The private key file that signs the update feeds, for `build/update-key.js` (which creates it) and `build/publish-update.js`. Default: `update-signing-key.pem` in the release signing folder under `~/Library/Application Support/` |
+| `RECORD_MD_UPDATE_BASE` | The address `build/publish-update.js` writes into the feeds for each version's files, for a feed served from elsewhere while testing. Default: `https://artifacts.videodb.io/record.md` |
+| `RECORD_MD_DOCK_TEST_DIR` | Set by `src/tests/dock-ui.cjs` for the Electron app it launches: the isolated data folder and blank page the Dock check uses. Not set by hand |
+
+The Windows and Linux builds write `<file>.build.json` beside the file they make in `dist/` (`build/source-stamp.cjs`): `source`, a SHA-256 fingerprint of `package.json`, `package-lock.json`, `src/`, `build/` and `vendor/`; `test`, whether `RECORD_MD_TEST_VERSION` was set; and `servers`, `production` unless `RECORD_MD_TEST_SERVERS` named others. `build/publish-update.js` refuses for a release a file without its stamp, a test copy, one on other servers, or one whose fingerprint differs from the checkout it publishes from. See the [runbook](../runbook.md#build-and-install-locally).
+
 ## Platform permissions
 
 macOS screen recording and microphone permissions are controlled in System Settings → Privacy & Security. Screen recording also covers system audio. The camera picture needs the Camera permission, which macOS asks for the first time the camera is turned on. The camera is shown on screen by Record.md; it is not a source the recorder captures. The packaged app identity is `com.videodb.record-md`; permission behaviour can differ between development Electron and an installed Record.md build.

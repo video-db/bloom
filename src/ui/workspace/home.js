@@ -1,14 +1,15 @@
 // Home: no heading, no second recorder (the floating bar is the one way to start). The latest
 // recordings as tiles under Today, Yesterday and so on, the way Recordings shows them.
 import { esc, keys } from '../shared/dom.js';
-import { newestFirst } from './format.js';
+import { newestFirst, isDiscarded } from './format.js';
 import { tiles } from './recordings.js';
 
 const RECENT = 9;
 
 export function home(s) {
-  // A take is part of the recording it continues, not one of its own.
-  const own = s.recordings.filter((r) => !r.takeOf);
+  // A take is part of the recording it continues, not one of its own; a discarded one is
+  // only in Recordings' Discarded.
+  const own = s.recordings.filter((r) => !r.takeOf && !isDiscarded(r));
   const recent = [...own].sort(newestFirst).slice(0, RECENT);
   return /* HTML */ `<section class="page home">
     ${

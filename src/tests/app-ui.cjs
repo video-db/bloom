@@ -1101,6 +1101,45 @@ fs.mkdirSync(evidence, { recursive: true });
       await main.locator('.browse-menu summary').click();
       await main.getByRole('menuitemradio', { name, exact: true }).click();
     };
+    // A recording discarded from the recorder bar is not among them, nor in the sidebar's
+    // count; Discarded has it, with Restore, which puts it back.
+    const tilesShown = await main.locator('.tile').count();
+    const recordingsPlace = main.locator('.sidebar .place', { hasText: 'Recordings' });
+    const counted = await recordingsPlace.innerText();
+    await app.evaluate(async () => {
+      const engine = global.__bloom.getEngine();
+      engine.command('start');
+      await engine.whenIdle();
+      const session = engine.getState().sessionId;
+      engine.command('discardRecording');
+      await engine.whenIdle();
+      global.__bloom.getFixture().recorder.finish(session);
+    });
+    await phase('idle');
+    for (let i = 0; i < 40; i++) {
+      const done = await app.evaluate(() =>
+        global.__bloom.getEngine().getState().recordings.some((r) => r.discardedAt && r.status === 'ready'),
+      );
+      if (done) break;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    await main.getByRole('heading', { name: 'Recordings', exact: true }).waitFor();
+    assert.equal(await main.locator('.tile').count(), tilesShown, 'a discarded recording is not shown');
+    assert.equal(await recordingsPlace.innerText(), counted, 'nor counted');
+    await browse('Discarded');
+    const binned = main.locator('.tile.discarded');
+    await binned.waitFor();
+    assert.equal(await binned.count(), 1);
+    assert.match(await binned.locator('small').innerText(), /7 days left$/);
+    assert.equal(await main.locator('.browse-dot').count(), 1, 'a filter is on');
+    await main.screenshot({ path: path.join(evidence, `${theme}-recordings-discarded.png`) });
+    await binned.getByRole('button', { name: 'Restore', exact: true }).click();
+    await main.getByText('Nothing discarded', { exact: true }).waitFor();
+    await main.screenshot({ path: path.join(evidence, `${theme}-recordings-discarded-empty.png`) });
+    await browse('All');
+    for (let i = 0; i < 40 && (await main.locator('.tile').count()) === tilesShown; i++)
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(await main.locator('.tile').count(), tilesShown + 1, 'restored');
     await main.locator('.browse-menu summary').click();
     assert.deepEqual(
       await main
@@ -1115,6 +1154,7 @@ fs.mkdirSync(evidence, { recursive: true });
         ['All', 'true'],
         ['Processing', 'false'],
         ['Needs attention', 'false'],
+        ['Discarded', 'false'],
         ['Newest', 'true'],
         ['Oldest', 'false'],
         ['A–Z', 'false'],

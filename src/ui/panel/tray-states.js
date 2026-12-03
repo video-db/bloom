@@ -195,7 +195,8 @@ export function pending(s) {
     ? current(s)?.id
     : null;
   const others = s.pending
-    .filter((p) => p.id !== shown)
+    // A discarded recording is still processed, out of sight.
+    .filter((p) => p.id !== shown && !p.discarded)
     .map((p) => ({
       ...p,
       jobStage: p.stage,

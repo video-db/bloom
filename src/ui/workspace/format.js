@@ -22,6 +22,14 @@ export const meta = (r) =>
     .filter(Boolean)
     .join(' · ');
 export const newestFirst = (a, b) => (b.createdAt || 0) - (a.createdAt || 0);
+// Discarded on the recorder bar: hidden everywhere but Recordings' Discarded filter, which
+// can restore it for 7 days (engine/videodb/model.js).
+export const isDiscarded = (r) => Number.isFinite(r?.discardedAt);
+const KEEP_DAYS = 7;
+export function daysLeft(r, now = Date.now()) {
+  const left = Math.ceil((r.discardedAt + KEEP_DAYS * 864e5 - now) / 864e5);
+  return left > 1 ? `${left} days left` : 'Last day';
+}
 // Which group a recording falls in when listed by date, as Finder names them: Today,
 // Yesterday, Previous 7 Days, Previous 30 Days, then the month, then the year.
 export function period(createdAt, now = Date.now()) {

@@ -10,6 +10,7 @@ function createSourcePreviews({ capturer, screen, allowed }) {
   let takenAt = 0;
   let takenOf = ''; // which screens and windows the pictures are of
   let inFlight = null;
+  let cleared = 0; // counts the times the bar went, so pictures taken before are dropped
   const listOf = (state) =>
     JSON.stringify([
       (state.channels?.displays || []).map((d) => d.id),
@@ -63,8 +64,10 @@ function createSourcePreviews({ capturer, screen, allowed }) {
       const of = listOf(state);
       if (latest && of === takenOf && Date.now() - takenAt < FRESH_MS)
         return Promise.resolve(latest);
+      const round = cleared;
       inFlight ||= take(state)
         .then((result) => {
+          if (round !== cleared) return result; // the bar went while they were taken
           latest = result;
           takenAt = Date.now();
           takenOf = of;
@@ -77,6 +80,7 @@ function createSourcePreviews({ capturer, screen, allowed }) {
     },
     // The bar has gone: the pictures are not kept.
     clear() {
+      cleared++;
       latest = null;
     },
   };

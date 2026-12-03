@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- The recorder bar on Linux: its window is the size of the bar and whatever it has open, so it can be clicked (Linux cannot let clicks through a window's empty part). On X11 it is dragged as on a Mac; on Wayland the desktop places it, it is dragged by the bar itself, and what it opens shows below it. As Linux cannot keep a window out of a recording, when a whole display is recorded and there is another, the bar and AI Assist's tips keep to the other display; with one display there are no live tips on Linux, and feedback comes after.
+
+- AI Assist's live tips show when the one display there is is recorded whole on a Mac and on Windows, where the tip card is kept out of the recording. The card keeps clear of the bar's camera list, ⋮ menu and notes, and follows the bar while a recording is paused.
+
+- The recorder bar: the record shortcut during the 3, 2, 1 stops the count instead of starting at once; a double-click on Record no longer stops its own count; Esc folds what the bar has open while it has the keyboard; a problem already showing no longer stops the count at the chime; the bar comes back on screen when its display is unplugged, and is drawn in its place after its page reloads.
+
+- AI Assist: a take started within seconds of the last one's Stop keeps its live tips.
+
 - The recorder bar. Opening Record.md (Spotlight, the Dock, or opening it again) puts one bar on the screen: choose a screen or a window by its picture, switch the microphone (its level shows in the button) and the camera, and press Record. It counts 3, 2, 1 on the button, chimes and starts; another press cancels. The same bar stays through the recording, with nothing changing place: the screen chooser becomes Pause, the microphone and the camera stay where they are, Mark joins them, and Record becomes Stop with the time. It replaces the separate floating control, and Close hides it while the recording goes on. After Stop it stays where it is, ready for the next recording. It never takes focus, so using it does not switch desktops or take the keyboard from the app you are in. It can be dragged, remembers its place, and is left out of recordings and screenshots unless Settings ▸ Show the controls in recordings is on. Opened at login, Record.md stays in the menu bar. Settings ▸ Chime when recording starts.
 
 - The recorder bar docks in the main window: while the window is open its controls sit in the title bar, and the floating bar glides up into them; closing or minimising the window sends it back down (the bar travels on a Mac; on Windows and Linux the controls change place at once). During a recording, switching to another app brings the floating bar back so Stop stays in reach. New recording is gone from the title bar.

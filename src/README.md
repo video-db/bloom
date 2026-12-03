@@ -30,7 +30,8 @@ src/
     tray.js           tray icon and title
     windows.js        panel, workspace and onboarding windows
     bar-window.js     the recorder bar's window: when it shows, where, dragging, click-through
-    bar-place.js      where the bar's controls belong (docked, floating, hidden), worked out from facts, and the one mover that takes it there
+    bar-place.js      where the bar's controls belong (docked, floating, hidden), worked out from facts, the one mover that takes it there, and its window's size on Linux
+    window-system.js  what the system lets the floating windows do: let clicks through, be kept out of recordings, be placed (Linux, Wayland)
     first-window.js   which window opens at launch
     access.js         when setup is complete and the recording controls are available
     notifications.js  notifications and reminders
@@ -46,7 +47,7 @@ src/
     after-update.js   after an update, clears a stale Screen Recording entry so setup can ask again
     floating.js       windows that float beside the recorder bar: AI Assist mode's tip card, and the wiring for the camera picture
     camera-window.js  the camera picture's window: shown while the camera is on, dragged, sized and shaped
-    float-placement.js  where the camera picture goes so it is in the recording, how big its window is, and where it settles when dropped
+    float-placement.js  where the camera picture goes so it is in the recording, how big its window is, and where it settles when dropped; where the tip card goes beside the bar, and on Linux the displays that are not recorded
     source-previews.js  pictures of each screen and window for the recorder bar's chooser
     clock.js          mm:ss formatting shared by the tray and notifications
   engine/

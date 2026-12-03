@@ -246,7 +246,9 @@ function createPractice(ctx, { service, recorder, clock = () => Date.now(), time
     // Stop: the last lines, then feedback on the recording.
     async finish({ durationSeconds } = {}) {
       const t = take;
-      if (!t) return;
+      // Finished once: a lost recording finishes it, and Stop afterwards must not again.
+      if (!t || t.finishing) return;
+      t.finishing = true;
       timers.clearInterval(t.tick);
       const seconds = Number.isFinite(durationSeconds) ? durationSeconds : elapsed();
       await service.stopTranscript?.(t.stream);

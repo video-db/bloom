@@ -273,6 +273,44 @@ test('a take started within seconds of Stop keeps its coach when the last one fi
   assert.equal(f.engine.getState().coach, null);
 });
 
+test('a practice take whose recording ends without Stop is finished once, with what was heard', async (t) => {
+  for (const lose of ['recorder exits', 'local recording fails']) {
+    const { f, time, transcript, prompts } = practiceFixture();
+    try {
+      await f.command('signIn', { key: 'synthetic-key' });
+      await f.command('setPractice', { on: true });
+      await f.command('setPracticeGoal', { text: 'Talk practice' });
+      await f.command('start');
+      await time.advance(10);
+      assert.equal(f.engine.getState().coach.status, 'live', lose);
+      const base = time.now() / 1000;
+      transcript.say(line('So this is the intro to our product and what it does for you and your team every single day of the week', base + 1, base + 5));
+      await time.advance(3000);
+      const session = f.engine.getState().sessionId;
+      if (lose === 'recorder exits') f.recorder.emit('error', {});
+      else f.recorder.emit('local-recording-failed', { sessionId: session });
+      await time.advance(5000);
+      await f.engine.whenIdle();
+      await time.advance(10);
+      const state = f.engine.getState();
+      assert.equal(state.phase, 'stopped', lose);
+      assert.equal(state.coach, null, `${lose}: the tips end`);
+      assert.equal(transcript.closed, true, `${lose}: the live transcript is closed`);
+      assert.equal(state.recordings[0].feedback.status, 'ready', lose);
+      const reviews = () => prompts.filter(({ options }) => options.model === 'pro').length;
+      assert.equal(reviews(), 1, lose);
+      // Stop afterwards does not finish it again.
+      f.engine.command('stop');
+      await time.advance(5000);
+      await f.engine.whenIdle();
+      await time.advance(10);
+      assert.equal(reviews(), 1, `${lose}: reviewed once`);
+    } finally {
+      f.engine.dispose();
+    }
+  }
+});
+
 test('the saved goal fills an empty one, and the commands check their arguments', async (t) => {
   const { f } = practiceFixture();
   t.after(() => f.engine.dispose());

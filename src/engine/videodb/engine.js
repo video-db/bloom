@@ -123,9 +123,16 @@ function createVideoDBEngine({
       }
     },
   };
+  // A practice take whose recording ended without Stop is finished with what was heard, so its
+  // tips and live transcript end and a later Stop does not finish it again.
+  const practiceLost = () =>
+    practice
+      .finish()
+      .catch((error) => console.warn(`[practice] feedback did not finish: ${safeError(error).code}`));
   const jobs = createJobs(ctx, {
     service,
     recorder,
+    onCaptureLost: practiceLost,
     ...(retryDelay ? { retryDelay } : {}),
     // A new recording is ready to play: transcribe and summarise it if the person wants that.
     onReady: (id) => {
@@ -364,6 +371,7 @@ function createVideoDBEngine({
               'The recorder stopped unexpectedly. Recovery must be checked before starting again.',
           },
         });
+        practiceLost();
       }
       await jobs.event(name, payload);
     });

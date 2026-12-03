@@ -16,6 +16,7 @@ function createJobs(
     service,
     recorder,
     onReady = () => {},
+    onCaptureLost = () => {}, // the recording being made has ended without Stop
     retryDelay = (attempt) =>
       RETRY_MINUTES[Math.min(attempt, RETRY_MINUTES.length - 1)] * 60 * 1000,
   },
@@ -170,6 +171,7 @@ function createJobs(
             'The local recording failed. Capture stop has not been confirmed; use Stop before starting again.',
         },
       });
+      onCaptureLost();
     } else if (ctx.get().sessionId === sessionId)
       ctx.set({
         phase: 'processing-error',

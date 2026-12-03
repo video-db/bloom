@@ -33,10 +33,10 @@ import {
 } from './workspace/make-focus.js';
 
 // state: () => latest app state. browse: how Recordings is looked at. go: change view.
-// render(force): redraw this window.
+// render(force): redraw this window. onRecording(): the recording's page is the one shown.
 export function bindActions(
   root,
-  { state, browse, go, setTab, page, activeId, render },
+  { state, browse, go, setTab, page, activeId, onRecording, render },
 ) {
   const openRecord = () =>
     state()?.recordings.find((r) => r.id === activeId()) || null;
@@ -549,8 +549,14 @@ export function bindActions(
     }
   });
   document.addEventListener('keydown', (event) => {
-    // ⌘K opens the Agent in Make, with the cursor in its box.
-    if ((event.metaKey || event.ctrlKey) && event.key === 'k' && page.mode === 'make') {
+    // ⌘K opens the Agent in Make, with the cursor in its box. Make keeps its mode while
+    // another page is shown (Settings and back), so the recording's page must be the one shown.
+    if (
+      (event.metaKey || event.ctrlKey) &&
+      event.key === 'k' &&
+      page.mode === 'make' &&
+      onRecording()
+    ) {
       event.preventDefault();
       page.panel = 'agent';
       const record = openRecord();

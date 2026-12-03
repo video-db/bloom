@@ -266,6 +266,7 @@ bindActions(root, {
   },
   page,
   activeId: () => activeId,
+  onRecording: () => surface === 'workspace' && route().place === 'recording',
   render,
 });
 // The recorder bar's window has its own controller, and so do its controls docked in the main

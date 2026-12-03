@@ -505,3 +505,12 @@ export function foldChooser(root, render, wait = 0) {
     folding = setTimeout(close, 170);
   }, wait);
 }
+
+// Another chooser opening while one folds: the fold is called off, or it would close the new
+// one, which is drawn in the same place (morph keeps the element and its 'closing').
+export function stopFolding(root) {
+  if (!folding) return;
+  clearTimeout(folding);
+  folding = 0;
+  root.querySelector('.rb-pop')?.classList.remove('closing');
+}

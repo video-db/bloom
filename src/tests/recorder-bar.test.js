@@ -319,3 +319,37 @@ test("AI Assist's card on the bar: the switch, then the goal and presets once it
   }
 });
 
+test('a chooser opened while the last one folds away is not closed by that fold', async () => {
+  const { foldChooser, stopFolding } = await import('../ui/bar/bar.js');
+  const { chooser } = await import('../ui/panel/sources.js');
+  const classes = new Set();
+  // The bar draws every chooser in the one .rb-pop element (morph keeps it).
+  const pop = {
+    classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c) },
+  };
+  const root = { querySelector: (s) => (s === '.rb-pop' ? pop : null) };
+  globalThis.matchMedia = () => ({ matches: false });
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    chooser.close();
+    chooser.toggle('display');
+    foldChooser(root, () => {}, 550); // a pick lights, then folds
+    mock.timers.tick(600); // the fold has begun: 'closing' is on
+    stopFolding(root); // the camera button, before the fold ends
+    chooser.close();
+    chooser.toggle('camera');
+    mock.timers.tick(1000);
+    assert.equal(chooser.current(), 'camera');
+    assert.ok(!classes.has('closing'));
+    // Once called off, a later fold still works.
+    foldChooser(root, () => {}, 0);
+    mock.timers.tick(10);
+    mock.timers.tick(200);
+    assert.equal(chooser.current(), null);
+  } finally {
+    mock.timers.reset();
+    delete globalThis.matchMedia;
+    chooser.close();
+  }
+});
+

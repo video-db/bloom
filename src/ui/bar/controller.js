@@ -7,7 +7,7 @@
 // while something is being typed (main/bar-window.js); everything else is done with the
 // pointer.
 import { chooser } from '../panel/sources.js';
-import { foldChooser } from './bar.js';
+import { foldChooser, stopFolding } from './bar.js';
 import { listen, stop as stopListening } from './level.js';
 import { countIn, counting, cancelCount, endCount, sawProblem, STARTING } from './countdown.js';
 import { chime, CHIME_MS } from './chime.js';
@@ -129,6 +129,7 @@ export function createBarController(root, { state, render, docked = false }) {
   // name: 'display' (what to record), 'camera' (which camera, or none) or 'menu' (⋮).
   function openChooser(name) {
     typeGoal(false);
+    stopFolding(root);
     chooser.close();
     chooser.toggle(name);
     if (name === 'camera') loadCameras(redraw);

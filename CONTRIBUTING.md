@@ -24,7 +24,7 @@ npm start
 1. Fork the repo and create a feature branch from `stage`
 2. Make your changes with clear commit messages
 3. Run the [verification checks](docs/runbook.md#verify) and update code-coupled docs in the same PR.
-4. Open a Pull Request against `stage` (it is squash-merged; `stage` goes into `main` for a release); link the paired architectures PR when architecture, decisions or plans change.
+4. Open a Pull Request against `stage` (it is squash-merged; `stage` goes into `main` for a release). VideoDB staff: when architecture, decisions or plans change, also update the team's internal architecture docs.
 
 Read [AGENTS.md](AGENTS.md) for documentation placement and contributor checks.
 

@@ -2,10 +2,12 @@
 
 ## Supported Versions
 
-| Version | Supported |
-| ------- | --------- |
-| 2.x     | Yes       |
-| < 2.0   | No        |
+| Version                 | Supported |
+| ----------------------- | --------- |
+| Record.md 2.5 and later | Yes       |
+| Bloom 2.4 and earlier   | No        |
+
+Bloom does not update itself into Record.md; install Record.md to stay supported.
 
 ## Reporting a Vulnerability
 

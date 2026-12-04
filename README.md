@@ -44,7 +44,7 @@ Record.md then updates itself. **Coming from Bloom?** Record.md is Bloom's new n
 ## Quick start
 
 1. Download and install Record.md (above).
-2. Click **Sign in with VideoDB** and sign in or sign up with Google, GitHub or email. A new VideoDB account comes with free credits.
+2. Click **Sign in with VideoDB** and sign in or sign up with Google, GitHub or email. A new VideoDB account comes with free credits. An API key works too, under **Use an API key instead**.
 3. Allow screen recording and the microphone. On a Mac, turn Record.md on in System Settings, then reopen it.
 4. Press **Record**, or ⇧⌘R on a Mac (Ctrl+Shift+R on Windows and Linux). Stop the same way, then copy the link.
 
@@ -73,7 +73,7 @@ Recordings, transcripts and summaries go to your own VideoDB account, and links 
 
 ## More
 
-- [The guide](docs/guide.md): every feature, shortcuts, platforms and their limits, where data lives, troubleshooting, and building from source.
+- [The guide](docs/guide.md): every feature, shortcuts, platforms and their limits, where data lives, troubleshooting, and building from source. A launch from source uses VideoDB's development servers unless `--production` is passed.
 - [Changelog](CHANGELOG.md)
 - Support: [docs.videodb.io](https://docs.videodb.io), [GitHub Issues](https://github.com/video-db/bloom/issues), [Discord](https://discord.gg/py9P639jGz)
 

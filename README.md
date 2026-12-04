@@ -1,3 +1,5 @@
+> **Bloom is now Record.md.** Same recordings, new name and new features. Bloom 2.4.1 is the last Bloom: it offers to install Record.md, opens it and moves itself to the Trash.
+
 <!-- PROJECT SHIELDS -->
 <!-- videodb-agents-badges:start -->
 [![Add to Claude](https://img.shields.io/badge/Add%20to%20Claude-VideoDB-D97757?style=for-the-badge&logo=claude&logoColor=white)](https://videodb.io/claude?ref=bloom)

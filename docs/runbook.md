@@ -34,6 +34,7 @@ With Playwright available, run the Electron walkthroughs one at a time (the app 
 | `node src/tests/quit-ui.cjs` | Quitting while a recording is being processed exits with no question |
 | `node src/tests/onboarding-ui.cjs light` | First run with a fake service and recorder: key check, automatic advance, recorder failure, reopen, optional microphone, hand-off to the menu bar |
 | `node src/tests/sign-in-ui.cjs light` | Setup's Sign in with VideoDB with a stand-in browser: waiting, open again, cancel, cancelled in the browser, the API key instead, connected |
+| `node src/tests/record-md-ui.cjs light` | The Bloom is now Record.md card in the tray panel and on Home: offered, waiting for a recording to finish, could not be installed; no offer while recording |
 
 On macOS, `node src/tests/dock-ui.cjs` checks native Dock visibility through tray creation/show/hide, workspace/setup and window closure, plus preservation of accessory mode for background automation. It uses isolated blank windows without accounts or capture.
 
@@ -49,7 +50,7 @@ For a change that must not alter any screen, set `BLOOM_STYLE_SNAPSHOT=1` and a 
 
 ## Build and install locally
 
-1. Confirm the branch and `package.json` version. The current internal build is 2.4.0; main can have a different version.
+1. Confirm the branch and `package.json` version. The current internal build is 2.4.1, the last Bloom; main can have a different version.
 2. Install dependencies with `npm ci`.
 3. Build an unpacked app with `npm run pack`, or DMGs with `npm run dist`. On the release Mac the build is signed with Bloom's own certificate (see Publish an update); elsewhere it is signed ad hoc, which is fine for trying a change but must not be published. The macOS installer configuration builds arm64 and x64. Output is under `dist/`, with DMGs named `bloom-<version>-mac-<arch>.dmg`.
 4. Select the artifact matching the Mac architecture (`uname -m`: arm64 for Apple Silicon, x86_64 for Intel; x64 and AMD64 mean x86_64).
@@ -108,6 +109,12 @@ A packaged Bloom checks `https://artifacts.videodb.io/bloom/latest-mac.json` thr
 Installed versions before 2.3.10 have no updater: install 2.3.10 by hand once. Bloom does not update itself from source, from a disk image, from a translocated copy (opened straight from Downloads without moving to Applications), or from a folder it cannot write to. Downloaded updates are kept in the `updates` folder of Bloom's data until they are in place.
 
 Builds made on that Mac are signed with Bloom's certificate (the build log says "Signing with Bloom Release Signing"), so macOS keeps Bloom's permissions across updates. A build on a Mac without it is signed ad hoc, and macOS would forget Screen Recording at each update; Bloom then opens setup at the permissions step and says why. Never ship an ad hoc build after a certificate-signed one: the updater refuses it, and people would have to grant permissions again.
+
+### Bloom is now Record.md
+
+Bloom 2.4.1 is the last Bloom; it reaches people as an ordinary update. On the Mac it checks `https://artifacts.videodb.io/record.md/latest-mac.json` at launch and every four hours. Until that feed answers with a feed signed with the release key, naming this Mac's architecture with https files on `artifacts.videodb.io`, Bloom 2.4.1 behaves as 2.4.0 did and says nothing (a 403, 404 or network error is only logged). Once it does, Bloom shows one notification per launch and a "Bloom is now Record.md" card in the tray panel and at the top of Home, with Install Record.md and Later (hidden until Bloom next opens).
+
+Install Record.md waits while anything is being recorded, saved, processed or made into a version, and then goes ahead by itself. It reads the feed again, downloads the zip and checks it as an update of Bloom is checked: size and SHA-256 from the feed, unpacked afresh with `ditto`, exactly one `Record.md.app` (a real folder), bundle id `com.videodb.record-md`, the feed's version, `codesign --verify --deep --strict`, and, when Bloom is signed with its own certificate, Bloom's designated requirement with its identifier changed to `com.videodb.record-md` (the same certificate root, Record.md's identifier). Record.md goes beside Bloom, normally `/Applications/Record.md.app`; a Record.md already there of the same or a newer version that passes the same checks is used as it is, and an older one goes to the Trash. Bloom then opens Record.md, moves `Bloom.app` to the Trash and quits. If any step fails, Bloom stays, says "Record.md could not be installed. Download it from artifacts.videodb.io/record.md.", and logs why under `[record.md]`. `BLOOM_RECORD_MD_FEED` points a packaged Bloom at another feed for testing; it must still be signed with the release key.
 
 ## Reset local state
 

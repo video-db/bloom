@@ -19,6 +19,7 @@ function createNotifications({ engine, prefs, windows }) {
     lastAsk = null;
 
   let permissionNotice = null;
+  let recordMdNotice = null; // held, like permissionNotice, so it is not cleared away
   function notify({ title, body, actions = [], onAction, onClick, sticky }) {
     if (!Notification.isSupported()) return;
     const n = new Notification({
@@ -209,6 +210,14 @@ function createNotifications({ engine, prefs, windows }) {
         body: 'Turn on Screen Recording for Bloom to record.',
         actions: ['Review'],
         onAction: windows.showPanel,
+      });
+    },
+    // Once per launch, when Record.md is published. A click opens the tray panel and its card.
+    recordMdPublished() {
+      recordMdNotice = notify({
+        title: 'Bloom is now Record.md',
+        body: 'Same recordings, new name and new features. Install it once; you’ll allow screen recording and the microphone again and sign in.',
+        onClick: windows.showPanel,
       });
     },
     dispose() {

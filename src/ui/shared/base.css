@@ -179,6 +179,31 @@ strong {
   color: var(--mid);
   font-size: var(--t-label);
 }
+/* Bloom is now Record.md: the card in the tray panel and on Home. */
+.record-md {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+}
+.record-md-title {
+  font-size: var(--t-body);
+  font-weight: 600;
+  color: var(--ink);
+}
+.record-md-line {
+  margin: 0;
+  font-size: var(--t-label);
+  color: var(--mid);
+}
+.record-md-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+}
 .label {
   font-size: var(--t-label);
   font-weight: 500;

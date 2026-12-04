@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## [2.4.1] - 2026-12-04
+
+- The last Bloom. Bloom is now Record.md: Bloom offers to install Record.md, opens it and moves itself to the Trash.
 
 - Sign in with VideoDB: setup opens VideoDB's sign-in page in the browser and comes back signed in. An API key stays available under "Use an API key instead". A browser sign-in lasts 30 days; Bloom then asks to sign in again. Recordings stay with the same VideoDB account across sign-ins.
 

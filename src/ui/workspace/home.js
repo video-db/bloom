@@ -1,6 +1,7 @@
 // Home: what you have recorded and what is still being prepared.
 import { thumbnail } from '../shared/thumbnail.js';
 import { esc } from '../shared/dom.js';
+import { recordMdCard } from '../shared/record-md.js';
 import { meta, status, total, newestFirst } from './format.js';
 
 const RECENT = 5;
@@ -32,6 +33,7 @@ export function home(s) {
       <h1>Home</h1>
       <span class="grow"></span><span class="caption">${today}</span>
     </header>
+    ${recordMdCard(s)}
     <div class="stats">
       ${stat(s.recordings.length, 'Recordings')}${stat(total(recorded), 'Recorded')}
     </div>

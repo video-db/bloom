@@ -17,6 +17,7 @@ const flags = require('./flags');
 const { createPrefs } = require('./prefs');
 const { afterUpdate } = require('./after-update');
 const { createUpdater } = require('./updater');
+const { createRecordMdMove, FEED_URL: RECORD_MD_FEED } = require('./record-md');
 const { createKeepAwake } = require('./keep-awake');
 const path = require('node:path');
 const { createTheme } = require('./theme');
@@ -79,8 +80,11 @@ let engine,
   shortcuts,
   quitGuard,
   fixture,
-  updater;
+  updater,
+  recordMd,
+  appState;
 let quitting = false,
+  handedOff = false, // Record.md is open and Bloom is on its way to the Trash
   shutdownPending = false,
   reopen = false; // Bloom was asked to reopen once it has quit
 
@@ -194,7 +198,7 @@ function start() {
           );
         }),
   });
-  const appState = createAppState({
+  appState = createAppState({
     syncMenu,
     engine,
     prefs,
@@ -268,6 +272,11 @@ function start() {
       check: () => updater?.checkNow(),
       install: () => updater?.installNow(),
     },
+    // The Bloom is now Record.md card.
+    recordMd: {
+      install: () => recordMd?.install(),
+      later: () => recordMd?.later(),
+    },
   });
   shortcuts.register();
   // A newer Bloom is downloaded in the background and goes in only when Bloom is not in
@@ -300,6 +309,31 @@ function start() {
     });
     updater.start();
     appState.broadcast(engine.getState());
+  }
+  // Bloom is now Record.md: once Record.md's signed feed is published, Bloom offers to
+  // install it, then opens it and moves itself to the Trash. Until then nothing changes.
+  if (app.isPackaged && process.platform === 'darwin' && !flags.automated()) {
+    recordMd = createRecordMdMove({
+      appPath: path.resolve(app.getPath('exe'), '..', '..', '..'),
+      updatesDir: path.join(app.getPath('userData'), 'updates'),
+      feedUrl: process.env.BLOOM_RECORD_MD_FEED || RECORD_MD_FEED,
+      getState: () => engine.getState(),
+      fetchImpl: (url, options) => net.fetch(url, options),
+      trash: (item) => shell.trashItem(item),
+      quit() {
+        handedOff = true;
+        updater?.stop();
+        app.quit();
+      },
+      announce: () => notifications.recordMdPublished(),
+      log: (message) => console.log(`[record.md] ${message}`),
+    });
+    recordMd.onChange((shown) => {
+      appState.setRecordMd(shown);
+      appState.broadcast(engine.getState());
+    });
+    engine.onState((state) => recordMd.observe(state));
+    recordMd.start();
   }
 }
 
@@ -407,7 +441,8 @@ app.on('will-quit', (event) => {
   // A downloaded update goes in as Bloom quits: quitting waits the few seconds it takes to
   // check it again and start the swap, then carries on. If Bloom was to reopen, the update
   // does it.
-  if (updater?.hasUpdate()) {
+  // Handing over to Record.md: Bloom.app is in the Trash and no update goes in.
+  if (updater?.hasUpdate() && !handedOff) {
     event.preventDefault();
     updater
       .applyOnQuit({ reopen })
@@ -448,4 +483,10 @@ global.__bloom = {
     reopen = false;
   },
   floatingCameraShowing: () => floating.cameraShowing(),
+  // Shows the Bloom is now Record.md card in a given state, for walkthroughs; never when packaged.
+  showRecordMd(shown) {
+    if (app.isPackaged) return;
+    appState.setRecordMd(shown);
+    appState.broadcast(engine.getState());
+  },
 };

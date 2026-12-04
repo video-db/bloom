@@ -83,12 +83,13 @@ function newer(candidate, current) {
   return false;
 }
 
-// https, or plain http to this Mac only (for testing a feed locally).
-function allowedUrl(value) {
+// https (on one of `hosts`, when given), or plain http to this Mac only (for testing a feed
+// locally).
+function allowedUrl(value, hosts) {
   try {
     const url = new URL(value);
     return (
-      url.protocol === 'https:' ||
+      (url.protocol === 'https:' && (!hosts || hosts.includes(url.hostname))) ||
       (url.protocol === 'http:' &&
         ['127.0.0.1', 'localhost'].includes(url.hostname))
     );
@@ -99,7 +100,12 @@ function allowedUrl(value) {
 
 // The feed's payload, only when Bloom's key signed it and it says what an update must.
 // A feed for another platform is refused; the Mac feed predates the field, so it may leave it out.
-function verifiedPayload(feed, publicKey = PUBLIC_KEY, platform = 'darwin') {
+function verifiedPayload(
+  feed,
+  publicKey = PUBLIC_KEY,
+  platform = 'darwin',
+  { hosts } = {},
+) {
   if (typeof feed?.payload !== 'string' || typeof feed?.signature !== 'string')
     return null;
   try {
@@ -122,7 +128,7 @@ function verifiedPayload(feed, publicKey = PUBLIC_KEY, platform = 'darwin') {
       return null;
     for (const file of Object.values(files))
       if (
-        !allowedUrl(file?.url) ||
+        !allowedUrl(file?.url, hosts) ||
         !/^[a-f0-9]{64}$/.test(file?.sha256) ||
         !Number.isInteger(file?.size) ||
         file.size <= 0 ||
@@ -135,15 +141,17 @@ function verifiedPayload(feed, publicKey = PUBLIC_KEY, platform = 'darwin') {
   }
 }
 
+// Nothing being recorded, written, sent or made into a version.
+const quiet = (state) =>
+  ['idle', 'finished', 'processing-error'].includes(state?.phase) &&
+  !(state.pending || []).some((p) => p.status === 'processing') &&
+  !(state.recordings || []).some((r) => r.making?.status === 'working');
+
 // When an update can go in without anyone noticing. Nothing being recorded, written, sent
 // or made into a version; and either no Bloom window open and a minute without use, or
 // half an hour away from the Mac with a window left open.
 function idle({ state, windowsOpen, systemIdleSeconds }) {
-  const quiet =
-    ['idle', 'finished', 'processing-error'].includes(state?.phase) &&
-    !(state.pending || []).some((p) => p.status === 'processing') &&
-    !(state.recordings || []).some((r) => r.making?.status === 'working');
-  if (!quiet) return false;
+  if (!quiet(state)) return false;
   return windowsOpen ? systemIdleSeconds >= 30 * 60 : systemIdleSeconds >= 60;
 }
 
@@ -164,6 +172,117 @@ const run = (file, args, timeout = 5 * 60 * 1000) =>
       error ? reject(error) : resolve(String(stdout).trim()),
     ),
   );
+
+// Downloads a file the feed names, refusing it as soon as it is larger than the feed says,
+// and unless its size and SHA-256 are what the feed says.
+async function download(fetchImpl, file, to) {
+  const response = await fetchImpl(file.url, {
+    signal: AbortSignal.timeout(30 * 60 * 1000),
+  });
+  if (!response.ok || !response.body)
+    throw new Error(`download answered ${response.status}`);
+  const hash = crypto.createHash('sha256');
+  const out = fs.createWriteStream(to, { mode: 0o600 });
+  let size = 0;
+  try {
+    for await (const chunk of Readable.fromWeb(response.body)) {
+      size += chunk.length;
+      if (size > file.size)
+        throw new Error('download is larger than the feed says');
+      hash.update(chunk);
+      if (!out.write(chunk)) await new Promise((r) => out.once('drain', r));
+    }
+  } finally {
+    await new Promise((r) => out.end(r));
+  }
+  if (size !== file.size || hash.digest('hex') !== file.sha256)
+    throw new Error('download does not match the feed');
+}
+
+const sha256Of = (file) =>
+  new Promise((resolve, reject) => {
+    const hash = crypto.createHash('sha256');
+    fs.createReadStream(file)
+      .on('error', reject)
+      .on('data', (chunk) => hash.update(chunk))
+      .on('end', () => resolve(hash.digest('hex')));
+  });
+
+// The downloaded file is still the one the feed names.
+async function checkDownload(zip, file) {
+  if (
+    !fs.existsSync(zip) ||
+    fs.statSync(zip).size !== file.size ||
+    (await sha256Of(zip)) !== file.sha256
+  )
+    throw new Error('the downloaded update does not match the feed');
+}
+
+// The running app's requirement made to name another app of the same publisher: the same
+// certificate, that app's identifier. Null unless it names exactly one identifier.
+function requirementFor(required, bundleId) {
+  const named = String(required || '').match(/identifier "[^"]*"/g);
+  if (!named || named.length !== 1) return null;
+  return required.replace(/identifier "[^"]*"/, `identifier "${bundleId}"`);
+}
+
+// An app on disk is the one asked for: its bundle id, its version (when given), a valid
+// signature, and the running app's certificate. `asIdentifier` names the app in that last
+// check when it is another app of the same publisher rather than a newer running app.
+async function checkApp({
+  app,
+  bundleId,
+  version,
+  runningApp,
+  asIdentifier = null,
+  requirementOfApp = requirementOf,
+}) {
+  const plist = path.join(app, 'Contents', 'Info.plist');
+  if (!fs.lstatSync(plist).isFile())
+    throw new Error('the update has no Info.plist');
+  const read = (key) =>
+    run('/usr/bin/plutil', ['-extract', key, 'raw', '-o', '-', plist]);
+  if ((await read('CFBundleIdentifier')) !== bundleId)
+    throw new Error(`the update is not ${path.basename(app, '.app')}`);
+  if (version && (await read('CFBundleShortVersionString')) !== version)
+    throw new Error('the update is not the version the feed says');
+  await run('/usr/bin/codesign', ['--verify', '--deep', '--strict', app]);
+  // Once Bloom is signed with its own certificate, an update must be signed with the same
+  // one: the running app's requirement names it ("certificate root" for a self-signed
+  // one). An ad hoc Bloom names only its own build's hash.
+  let required = await requirementOfApp(runningApp);
+  if (/certificate (leaf|root)/.test(required || '')) {
+    if (asIdentifier) required = requirementFor(required, asIdentifier);
+    if (!required) throw new Error('the running app names no single identifier');
+    await run('/usr/bin/codesign', [
+      '--verify',
+      '--deep',
+      '--strict',
+      `-R=${required}`,
+      app,
+    ]);
+  }
+}
+
+// Unpacks a checked zip into a fresh folder and checks the one app in it. Nothing left on
+// disk from before is trusted: the folder is Bloom's, but anything running as the person
+// can write to it. Returns the app's path.
+async function unpackApp({ zip, file, into, appName, ...check }) {
+  await checkDownload(zip, file);
+  fs.rmSync(into, { recursive: true, force: true });
+  await run('/usr/bin/ditto', ['-x', '-k', zip, into]);
+  const app = path.join(into, appName);
+  const entries = fs.readdirSync(into);
+  // Exactly the one app, a real folder, not a link to somewhere else.
+  if (
+    entries.length !== 1 ||
+    entries[0] !== appName ||
+    !fs.lstatSync(app).isDirectory()
+  )
+    throw new Error(`the update holds no single ${appName}`);
+  await checkApp({ app, ...check });
+  return app;
+}
 
 function createUpdater({
   enabled = true,
@@ -271,97 +390,31 @@ function createUpdater({
     fs.writeFileSync(failuresFile, JSON.stringify(counts));
   }
 
-  async function download(file, to) {
-    const response = await fetchImpl(file.url, {
-      signal: AbortSignal.timeout(30 * 60 * 1000),
-    });
-    if (!response.ok || !response.body)
-      throw new Error(`download answered ${response.status}`);
-    const hash = crypto.createHash('sha256');
-    const out = fs.createWriteStream(to, { mode: 0o600 });
-    let size = 0;
-    try {
-      for await (const chunk of Readable.fromWeb(response.body)) {
-        size += chunk.length;
-        if (size > file.size)
-          throw new Error('download is larger than the feed says');
-        hash.update(chunk);
-        if (!out.write(chunk)) await new Promise((r) => out.once('drain', r));
-      }
-    } finally {
-      await new Promise((r) => out.end(r));
-    }
-    if (size !== file.size || hash.digest('hex') !== file.sha256)
-      throw new Error('download does not match the feed');
-  }
-
-  const sha256Of = (file) =>
-    new Promise((resolve, reject) => {
-      const hash = crypto.createHash('sha256');
-      fs.createReadStream(file)
-        .on('error', reject)
-        .on('data', (chunk) => hash.update(chunk))
-        .on('end', () => resolve(hash.digest('hex')));
-    });
-
-  // Unpacks the checked zip afresh and checks the app in it. Nothing left on disk from
-  // before is trusted: the folder is Bloom's, but anything running as the person can
-  // write to it. Returns the app's path.
+  // Unpacks the checked download afresh and checks what is in it. Returns the app's path
+  // (on Linux, the package's).
   async function unpack(dir, payload, file) {
     const zip = path.join(dir, LINUX ? 'update.deb' : 'update.zip');
-    if (
-      !fs.existsSync(zip) ||
-      fs.statSync(zip).size !== file.size ||
-      (await sha256Of(zip)) !== file.sha256
-    )
-      throw new Error('the downloaded update does not match the feed');
+    if (!LINUX)
+      return unpackApp({
+        zip,
+        file,
+        into: path.join(dir, 'unpacked'),
+        appName: 'Bloom.app',
+        bundleId,
+        version: payload.version,
+        runningApp: appPath,
+      });
     // Linux: the feed names the package itself; it must be Bloom, for amd64, this version.
-    if (LINUX) {
-      if (!fs.lstatSync(zip).isFile()) throw new Error('the update is not a file');
-      const [pkg, ver, archName] = String(await debFields(zip))
-        .split('\n')
-        .map((line) => line.replace(/^[^:]*:\s*/, '').trim());
-      if (pkg !== LINUX_PACKAGE) throw new Error('the update is not Bloom');
-      if (ver !== payload.version)
-        throw new Error('the update is not the version the feed says');
-      if (archName !== 'amd64') throw new Error('the update is not for amd64');
-      return zip;
-    }
-    const unpacked = path.join(dir, 'unpacked');
-    fs.rmSync(unpacked, { recursive: true, force: true });
-    await run('/usr/bin/ditto', ['-x', '-k', zip, unpacked]);
-    const app = path.join(unpacked, 'Bloom.app');
-    const entries = fs.readdirSync(unpacked);
-    // Exactly Bloom.app, a real folder, not a link to somewhere else.
-    if (
-      entries.length !== 1 ||
-      entries[0] !== 'Bloom.app' ||
-      !fs.lstatSync(app).isDirectory()
-    )
-      throw new Error('the update holds no single Bloom.app');
-    const plist = path.join(app, 'Contents', 'Info.plist');
-    if (!fs.lstatSync(plist).isFile())
-      throw new Error('the update has no Info.plist');
-    const read = (key) =>
-      run('/usr/bin/plutil', ['-extract', key, 'raw', '-o', '-', plist]);
-    if ((await read('CFBundleIdentifier')) !== bundleId)
-      throw new Error('the update is not Bloom');
-    if ((await read('CFBundleShortVersionString')) !== payload.version)
+    await checkDownload(zip, file);
+    if (!fs.lstatSync(zip).isFile()) throw new Error('the update is not a file');
+    const [pkg, ver, archName] = String(await debFields(zip))
+      .split('\n')
+      .map((line) => line.replace(/^[^:]*:\s*/, '').trim());
+    if (pkg !== LINUX_PACKAGE) throw new Error('the update is not Bloom');
+    if (ver !== payload.version)
       throw new Error('the update is not the version the feed says');
-    await run('/usr/bin/codesign', ['--verify', '--deep', '--strict', app]);
-    // Once Bloom is signed with its own certificate, an update must be signed with the same
-    // one: the running app's requirement names it ("certificate root" for a self-signed
-    // one). An ad hoc Bloom names only its own build's hash.
-    const required = await requirementOf(appPath);
-    if (/certificate (leaf|root)/.test(required || ''))
-      await run('/usr/bin/codesign', [
-        '--verify',
-        '--deep',
-        '--strict',
-        `-R=${required}`,
-        app,
-      ]);
-    return app;
+    if (archName !== 'amd64') throw new Error('the update is not for amd64');
+    return zip;
   }
 
   // Downloads one version, unless its checked zip is already here, and checks it. Leaves
@@ -375,7 +428,7 @@ function createUpdater({
       app = await unpack(dir, payload, file);
     } catch {
       fs.rmSync(zip, { force: true });
-      await download(file, zip);
+      await download(fetchImpl, file, zip);
       app = await unpack(dir, payload, file);
     }
     ready = { payload, file, dir, app };
@@ -581,6 +634,13 @@ module.exports = {
   verifiedPayload,
   newer,
   idle,
+  quiet,
+  run,
+  download,
+  unpackApp,
+  checkApp,
+  requirementOf,
+  requirementFor,
   INSTALL_SCRIPT,
   LINUX_INSTALL_SCRIPT,
   FEED_URL,

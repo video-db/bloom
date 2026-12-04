@@ -121,9 +121,14 @@ test('Sign in with VideoDB signs in with the browser’s token, and a cancel lea
   assert.deepEqual(tokens, [{ token: 'synthetic-console-token', userId: 'u-1', expiresAt: null }]);
 });
 
-test('Sign in with VideoDB says so when the build cannot open a browser', async (t) => {
-  const f = fixture(t);
+test('Sign in with VideoDB says so when it cannot open a browser, and points nowhere else', async (t) => {
+  const f = createFixture({
+    browserSignIn: { available: () => false, pending: () => false, start() {}, cancel() {} },
+  });
+  t.after(() => f.engine.dispose());
   await f.command('signInWithBrowser');
-  assert.equal(f.engine.getState().problem.kind, 'unavailable');
-  assert.equal(f.engine.getState().account.status, 'signed-out');
+  const { problem, account } = f.engine.getState();
+  assert.equal(problem.kind, 'unavailable');
+  assert.equal(problem.message, 'Sign in with VideoDB isn’t available right now. Try again in a moment.');
+  assert.equal(account.status, 'signed-out');
 });

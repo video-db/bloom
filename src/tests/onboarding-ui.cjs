@@ -49,13 +49,13 @@ fs.mkdirSync(evidence, { recursive: true });
     await page.emulateMedia({ colorScheme: theme });
     // Closing first-run setup must not strand a running menu-bar app.
     for (const event of ['activate', 'second-instance']) {
-      await page.getByLabel('VideoDB API key').waitFor();
+      await page.getByRole('button', { name: 'Sign in with VideoDB', exact: true }).waitFor();
       await page.close();
       const reopened = app.waitForEvent('window');
       await main(({ app: electron }, event) => electron.emit(event), event);
       page = await reopened;
       await page.waitForURL(/surface=onboarding/);
-      await page.getByLabel('VideoDB API key').waitFor();
+      await page.getByRole('button', { name: 'Sign in with VideoDB', exact: true }).waitFor();
       assert.equal(
         await main(
           ({ BrowserWindow }) =>
@@ -68,7 +68,6 @@ fs.mkdirSync(evidence, { recursive: true });
         1,
       );
     }
-    const key = page.getByLabel('VideoDB API key');
     const heading = (name) => page.getByRole('heading', { name });
     const button = (name) => page.getByRole('button', { name, exact: true });
     // The window never has OS focus under automation, so say when the person "comes back".
@@ -93,27 +92,41 @@ fs.mkdirSync(evidence, { recursive: true });
         camera: false,
       };
       global.__channels = fixture.recorder.channels;
+      // The fixture's browser approves at once; VideoDB's answer to the token is held here.
       global.__signIn = (answer) => {
-        fixture.service.signIn = () =>
+        global.__answer = null;
+        fixture.service.signInWithToken = () =>
           new Promise((resolve, reject) => {
             global.__answer = () =>
               answer === 'good'
                 ? resolve({ scopeId: fixture.scopeId })
                 : reject(
                     // The service reports failures by code, never as raw SDK errors.
-                    Object.assign(new Error('synthetic'), {
-                      code:
-                        answer === 'wrong' ? 'authentication' : 'unavailable',
-                    }),
+                    answer === 'wrong'
+                      ? Object.assign(new Error('synthetic'), { code: 'authentication', status: 401 })
+                      : Object.assign(new Error('synthetic'), { code: 'unavailable' }),
                   );
           });
       };
     });
 
-    // ---- 1 · Connect: empty, checking in place, wrong key, no connection ----
-    await key.waitFor();
+    // VideoDB answers once Record.md has asked it, a moment after the click.
+    const answer = async () => {
+      for (let i = 0; i < 100; i++) {
+        if (await main(() => typeof global.__answer === 'function'))
+          return main(() => global.__answer());
+        await page.waitForTimeout(50);
+      }
+      throw new Error('Record.md never asked VideoDB about the sign-in');
+    };
+
+    // ---- 1 · Connect: ready, waiting in place, refused, no connection ----
+    const signInButton = button('Sign in with VideoDB');
+    await signInButton.waitFor();
     await page.evaluate(() => document.fonts.ready);
-    assert.equal(await button('Connect to VideoDB').isDisabled(), true);
+    // Sign in with VideoDB is the only way in: no key field and no word of one.
+    assert.equal(await page.locator('input').count(), 0);
+    assert.equal(await page.getByText(/API key/).count(), 0);
     // The two buttons are apart, not touching.
     const edges = (selector) =>
       page
@@ -123,61 +136,34 @@ fs.mkdirSync(evidence, { recursive: true });
       (await edges('.setup-create')).top -
         (await edges('.setup-form .btn')).bottom >=
         10,
-      'space between Connect and Create account',
+      'space between Sign in and Create account',
     );
     assert.equal(await button('Next').count(), 0);
     await page.waitForTimeout(600);
-    await shot(page, '1-connect-empty');
+    await shot(page, '1-connect-ready');
 
-    await main(({ clipboard }) => {
-      global.__signIn('wrong');
-      clipboard.writeText('  synthetic-wrong-key \n');
-    });
-    await button('Paste').click(); // one click: takes the key and checks it
-    await button('Connecting…').waitFor();
-    assert.equal(
-      await key.inputValue(),
-      'synthetic-wrong-key',
-      'the key stays while checking',
-    );
-    assert.equal(await key.isDisabled(), true);
+    await main(() => global.__signIn('wrong'));
+    await signInButton.click();
+    await page.getByText('Waiting for your browser…').waitFor();
     assert.equal(
       await heading('Your work, ready to share.').isVisible(),
       true,
       'same page',
     );
-    await shot(page, '1-connect-checking');
-    await main(() => global.__answer());
-    await page.getByText('That key wasn’t accepted').waitFor();
-    assert.equal(
-      await key.inputValue(),
-      'synthetic-wrong-key',
-      'the wrong key is kept',
-    );
-    assert.equal(await key.getAttribute('aria-invalid'), 'true');
-    await shot(page, '1-connect-invalid');
-    // The rejected key is selected, so typing replaces it.
-    await key.pressSequentially('synthetic-second-key');
-    assert.equal(await key.inputValue(), 'synthetic-second-key');
-    assert.equal(
-      await page.getByText('That key wasn’t accepted').count(),
-      0,
-      'typing clears it',
-    );
+    await shot(page, '1-connect-waiting');
+    await answer();
+    await page.getByText('Reconnect your VideoDB account and try again.').waitFor();
+    await signInButton.waitFor();
+    await shot(page, '1-connect-refused');
 
     await main(() => global.__signIn('offline'));
-    await button('Connect to VideoDB').click();
-    await main(() => global.__answer());
+    await signInButton.click();
+    await answer();
     await page.getByText('VideoDB could not complete the request.').waitFor();
-    assert.equal(
-      await key.inputValue(),
-      'synthetic-second-key',
-      'the key is kept when offline',
-    );
     await button('Try again').waitFor();
     await shot(page, '1-connect-offline');
 
-    // ---- a good key moves on by itself; a recorder failure is not a key failure ----
+    // ---- an accepted sign-in moves on by itself; a recorder failure is not a sign-in failure ----
     await main(() => {
       global.__signIn('good');
       global.__bloom.getFixture().recorder.channels = async () => {
@@ -185,8 +171,8 @@ fs.mkdirSync(evidence, { recursive: true });
       };
     });
     await button('Try again').click();
-    await button('Connecting…').waitFor();
-    await main(() => global.__answer());
+    await page.getByText('Waiting for your browser…').waitFor();
+    await answer();
     await button('Connected').waitFor();
     await shot(page, '1-connect-connected');
     await heading('You’re in control.').waitFor({ timeout: 3000 });
@@ -313,7 +299,7 @@ fs.mkdirSync(evidence, { recursive: true });
 
     assert.deepEqual(errors, []);
     console.log(
-      `Onboarding ${theme} walkthrough passes: key checked in place, automatic advance, recorder failure kept separate, reopen, optional microphone, hand-off with one hint.`,
+      `Onboarding ${theme} walkthrough passes: Sign in with VideoDB in place, automatic advance, recorder failure kept separate, reopen, optional microphone, hand-off with one hint.`,
     );
   } finally {
     await main(({ app: electron }) => {

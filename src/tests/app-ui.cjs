@@ -114,7 +114,10 @@ fs.mkdirSync(evidence, { recursive: true });
       app.windows().some((p) => p.url().includes('surface=workspace')),
       false,
     );
-    await onboarding.getByLabel('VideoDB API key').waitFor();
+    await onboarding
+      .getByRole('button', { name: 'Sign in with VideoDB', exact: true })
+      .waitFor();
+    assert.equal(await onboarding.getByText(/API key/).count(), 0);
     assert.equal(
       await onboarding
         .getByRole('button', { name: 'Next', exact: true })
@@ -146,14 +149,10 @@ fs.mkdirSync(evidence, { recursive: true });
     await app.evaluate(({ shell }) => {
       shell.openExternal = global.__originalOpenExternal;
     });
-    await onboarding.getByLabel('VideoDB API key').focus();
-    await onboarding.screenshot({
-      path: path.join(evidence, `${theme}-key-focus.png`),
-    });
     // First run is covered in depth by onboarding-ui.cjs; here it only has to hand over.
-    await onboarding.getByLabel('VideoDB API key').fill('synthetic-ui-key');
+    // The fixture's browser approves the sign-in at once.
     await onboarding
-      .getByRole('button', { name: 'Connect to VideoDB', exact: true })
+      .getByRole('button', { name: 'Sign in with VideoDB', exact: true })
       .click();
     await onboarding
       .getByRole('heading', { name: 'You’re in control.' })
@@ -1634,7 +1633,9 @@ fs.mkdirSync(evidence, { recursive: true });
     ]);
     assert.equal(await app.evaluate(() => global.__bloom.hasTray()), false);
     const reconnect = await windowFor('onboarding');
-    await reconnect.getByLabel('VideoDB API key').waitFor();
+    await reconnect
+      .getByRole('button', { name: 'Sign in with VideoDB', exact: true })
+      .waitFor();
     await app.evaluate(() => global.__bloom.openMain('home'));
     assert.equal(
       app.windows().some((p) => p.url().includes('surface=workspace')),

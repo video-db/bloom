@@ -17,7 +17,9 @@ function createFixture({
   records = [],
   autoRestore = false,
   retryDelay,
-  browserSignIn = null, // true: a stand-in browser the test answers through `browser`
+  // Sign in with VideoDB. true: a stand-in browser the test answers through `browser`; an object:
+  // the test's own; otherwise the browser approves at once, as a person signing in would.
+  browserSignIn = null,
   practiceOptions,
   busyRetryMs,
   tipsHidden, // (state) => whether AI Assist's tips would be in the recording
@@ -48,6 +50,16 @@ function createFixture({
         return promise;
       },
       cancel: () => browser.reject('cancelled', 'Sign-in was cancelled.'),
+    };
+  else if (!browserSignIn || typeof browserSignIn !== 'object')
+    browserSignIn = {
+      available: () => true,
+      pending: () => false,
+      async start() {
+        browser.opened += 1;
+        return { token: 'synthetic-console-token', userId: 'u-fixture', expiresAt: null };
+      },
+      cancel: () => false,
     };
   const events = new EventEmitter();
   const outcomes = new Map();

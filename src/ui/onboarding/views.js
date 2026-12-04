@@ -44,40 +44,7 @@ function shell(step, body) {
 
 // ---- 1 · Connect -----------------------------------------------------------------------
 
-// What the Connect step is showing, from the account state and what this window did.
-export function connectStatus(s, flow) {
-  const { status } = s.account;
-  if (status === 'checking') return 'checking';
-  if (status === 'signed-in') return 'connected';
-  // Typing again withdraws the complaint about the previous attempt.
-  if (!flow.cleared) {
-    // A rejection this window did not cause means the saved key stopped working.
-    if (status === 'invalid') return flow.attempted ? 'invalid' : 'expired';
-    if (status === 'offline') return 'offline';
-  }
-  return flow.key ? 'typed' : 'empty';
-}
-
-const connectButton = {
-  empty: `<button class="btn pri setup-action" disabled>Connect to VideoDB</button>`,
-  typed: `<button class="btn pri setup-action">Connect to VideoDB</button>`,
-  checking: `<button class="btn pri setup-action busy" disabled><i class="setup-spinner"></i>Connecting…</button>`,
-  connected: `<button class="btn pri setup-action done" disabled>${icons.check}Connected</button>`,
-  invalid: `<button class="btn pri setup-action">Connect to VideoDB</button>`,
-  offline: `<button class="btn pri setup-action">Try again</button>`,
-  expired: `<button class="btn pri setup-action" disabled>Connect to VideoDB</button>`,
-};
-
-const connectMessage = {
-  invalid: `<p class="setup-message bad" role="alert">${icons.warning}<span>That key wasn’t accepted. Check it and try again.</span></p>`,
-};
-
-// Sign in with VideoDB is the default whenever the build can open a browser; the key field
-// shows only when the person chooses it: the API key is the secondary way in.
-export function usesKey(s, flow) {
-  return !s.browserSignIn || flow.useKey === true;
-}
-
+// Sign in with VideoDB is the one way in: the console's page opens in the browser.
 export function browserStatus(s, flow) {
   const { status } = s.account;
   if (status === 'checking') return flow.browser ? 'waiting' : 'checking';
@@ -100,7 +67,7 @@ const browserButton = {
   offline: `<button class="btn pri setup-action" data-act="retry">Try again</button>`,
 };
 
-function signInWithBrowser(s, flow) {
+export function connect(s, flow) {
   const status = browserStatus(s, flow);
   const locked = ['waiting', 'checking', 'connected'].includes(status);
   const message =
@@ -109,87 +76,20 @@ function signInWithBrowser(s, flow) {
       : status === 'unfinished'
         ? `<p class="setup-message bad" role="alert">${icons.warning}<span>${esc(s.problem.message)}</span></p>`
         : '';
-  const below =
-    status === 'waiting'
-      ? `<p class="setup-links"><button type="button" class="setup-link" data-act="browser">Open the page again</button><button type="button" class="setup-link" data-act="cancel-sign-in">Cancel</button></p>`
-      : `<p class="setup-links"><button type="button" class="setup-link" data-act="use-key" ${locked ? 'disabled' : ''}>Use an API key instead</button></p>`;
-  return /* HTML */ `${
-    status === 'ran-out'
-      ? `<p class="setup-notice" role="status">${icons.warning}<span>${s.account.method === 'key' ? 'Your saved key stopped working.' : 'Your sign-in ran out.'} Sign in again to keep recording.</span></p>`
-      : ''
-  }
-    <div class="setup-form">${message}${browserButton[status]}</div>
-    ${below}
-    <button
-      type="button"
-      class="btn setup-create"
-      data-ui="get-api-key"
-      aria-label="Create a VideoDB account (opens browser)"
-      ${locked ? 'disabled' : ''}
-    >
-      Create a VideoDB account
-    </button>`;
-}
-
-export function connect(s, flow) {
-  if (!usesKey(s, flow))
-    return shell(
-      0,
-      /* HTML */ `<section class="setup-content" aria-labelledby="setup-title">
-        <h1 id="setup-title">Your work, ready to share.</h1>
-        <p class="setup-lede">Connect VideoDB to save and share recordings.</p>
-        ${signInWithBrowser(s, flow)}
-      </section>`,
-    );
-  return keyForm(s, flow);
-}
-
-function keyForm(s, flow) {
-  const status = connectStatus(s, flow);
-  const locked = status === 'checking' || status === 'connected';
-  // While a saved key is being checked there is nothing in the field to show.
-  const restoring = locked && !flow.key;
   return shell(
     0,
     /* HTML */ `<section class="setup-content" aria-labelledby="setup-title">
       <h1 id="setup-title">Your work, ready to share.</h1>
       <p class="setup-lede">Connect VideoDB to save and share recordings.</p>
       ${
-        status === 'expired'
-          ? `<p class="setup-notice" role="status">${icons.warning}<span>Your saved key stopped working. Paste a new one to keep recording.</span></p>`
+        status === 'ran-out'
+          ? `<p class="setup-notice" role="status">${icons.warning}<span>${s.account.method === 'key' ? 'Your sign-in stopped working.' : 'Your sign-in ran out.'} Sign in again to keep recording.</span></p>`
           : ''
       }
-      <form data-form="connect" class="setup-form" novalidate>
-        <label for="setup-key">VideoDB API key</label>
-        <div class="setup-field">
-          <input
-            id="setup-key"
-            name="key"
-            type="password"
-            class="field ${status === 'invalid' ? 'invalid' : ''}"
-            placeholder="${restoring ? 'Using your saved key' : 'Paste your API key'}"
-            autocomplete="off"
-            spellcheck="false"
-            maxlength="4096"
-            data-focus="key"
-            ${status === 'invalid' ? 'aria-invalid="true"' : ''}
-            ${locked ? 'disabled' : ''}
-          />
-          ${
-            flow.key || locked
-              ? ''
-              : `<button type="button" class="setup-paste" data-act="paste">Paste</button>`
-          }
-        </div>
-        ${
-          status === 'offline'
-            ? `<p class="setup-message warn" role="alert">${icons.warning}<span>${esc(s.problem?.message || 'Can’t reach VideoDB. Check your connection.')}</span></p>`
-            : connectMessage[status] || ''
-        }${connectButton[status]}
-      </form>
+      <div class="setup-form">${message}${browserButton[status]}</div>
       ${
-        s.browserSignIn
-          ? `<p class="setup-links"><button type="button" class="setup-link" data-act="use-browser" ${locked ? 'disabled' : ''}>Sign in with VideoDB instead</button></p>`
+        status === 'waiting'
+          ? `<p class="setup-links"><button type="button" class="setup-link" data-act="browser">Open the page again</button><button type="button" class="setup-link" data-act="cancel-sign-in">Cancel</button></p>`
           : ''
       }
       <button
@@ -313,7 +213,7 @@ export function permissions(s, flow) {
         }
       </section>
       <footer class="setup-foot">
-        <button class="btn quiet" data-act="change-key">Change key</button>
+        <button class="btn quiet" data-act="change-account">Change account</button>
         <button
           class="btn pri"
           data-act="continue"

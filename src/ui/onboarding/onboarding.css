@@ -148,46 +148,6 @@
   flex-direction: column;
   gap: 10px;
 }
-.setup-form label {
-  font-size: var(--t-label);
-  font-weight: var(--w-medium);
-}
-.setup-field {
-  position: relative;
-}
-.setup-field .field {
-  height: 40px;
-  padding-right: 70px;
-}
-.setup-field .field:focus {
-  outline: none; /* the glow is the focus indicator */
-  border-color: color-mix(in srgb, var(--brand) 30%, var(--line2));
-  background: color-mix(in srgb, var(--setup-glow) 45%, var(--paper));
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--setup-glow) 85%, transparent);
-}
-.setup-field .field.invalid {
-  border-color: var(--bad);
-}
-.setup-field .field.invalid:focus {
-  background: var(--paper);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--bad) 14%, transparent);
-}
-.setup-paste {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: var(--sub);
-  font-size: var(--t-label);
-  font-weight: var(--w-medium);
-  color: var(--mid);
-}
-.setup-paste:hover {
-  color: var(--ink);
-}
 .setup-message {
   display: flex;
   align-items: flex-start;
@@ -214,7 +174,7 @@
   color: var(--warn);
   font-size: var(--t-label);
 }
-/* Quiet choices under the main button: another way to sign in, or leave the browser. */
+/* Quiet choices under the main button while the browser is open: open the page again, or cancel. */
 .setup-links {
   display: flex;
   justify-content: center;

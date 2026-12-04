@@ -1,13 +1,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const flow = { attempted: true, cleared: false, key: 'synthetic-key' };
+const flow = { attempted: true, browser: false };
 test('setup shows the actionable sign-in failure instead of assuming a network outage', async () => {
   const { connect } = await import('../ui/onboarding/views.js');
   for (const [kind, message] of [
     [
       'credential-storage',
-      'Your API key could not be saved. Check disk space and file permissions, then try again.',
+      'Your sign-in could not be saved. Check disk space and file permissions, then try again.',
     ],
     ['collection-ambiguous', 'More than one Record.md collection exists.'],
     ['timeout', 'The request took too long. Try again when connected.'],
@@ -19,7 +19,6 @@ test('setup shows the actionable sign-in failure instead of assuming a network o
     assert(html.includes(message));
     assert(!html.includes('Check your connection.'));
     assert(!html.includes('Encrypted on this Mac'));
-    assert(!html.includes(flow.key), 'key values are never inserted into HTML');
   }
 });
 test('setup escapes the problem message and retains a fallback for older state', async () => {
@@ -36,17 +35,21 @@ test('setup escapes the problem message and retains a fallback for older state',
   );
 });
 
-test('Connect leads with Sign in with VideoDB when the build can open a browser', async () => {
-  const { connect } = await import('../ui/onboarding/views.js');
-  const fresh = { attempted: false, cleared: false, key: '', browser: false, useKey: null };
+test('Connect offers only Sign in with VideoDB', async () => {
+  const { connect, permissions } = await import('../ui/onboarding/views.js');
+  const fresh = { attempted: false, browser: false };
+  const words = (html) => html.replace(/<[^>]*>/g, ' '); // what a person reads, labels aside
   const draw = (account, extra = {}, f = fresh) =>
-    connect({ browserSignIn: true, account, problem: null, ...extra }, f);
+    connect({ account, problem: null, ...extra }, f);
 
   const ready = draw({ status: 'signed-out' });
   assert.match(ready, /data-act="browser">Sign in with VideoDB</);
-  assert.match(ready, /Use an API key instead/);
   assert.match(ready, /Create a VideoDB account/);
-  assert.doesNotMatch(ready, /setup-key/, 'no key field until asked for');
+  for (const html of [ready, connect({ browserSignIn: false, account: { status: 'signed-out' } }, fresh)]) {
+    assert.doesNotMatch(html, /setup-key|<input|<form/i, 'no key field');
+    assert.doesNotMatch(words(html), /key/i, 'and no word of one');
+    assert.match(html, /Sign in with VideoDB/);
+  }
 
   const waiting = draw({ status: 'checking' }, {}, { ...fresh, browser: true, attempted: true });
   assert.match(waiting, /Waiting for your browser…/);
@@ -58,11 +61,11 @@ test('Connect leads with Sign in with VideoDB when the build can open a browser'
     draw({ status: 'invalid', method: 'token' }),
     /Your sign-in ran out. Sign in again to keep recording./,
   );
-  // A saved key that stopped working also leads with Sign in with VideoDB.
+  // A saved key that stopped working is told as a sign-in, and leads with Sign in with VideoDB.
   const keyRanOut = draw({ status: 'invalid', method: 'key' });
-  assert.match(keyRanOut, /Your saved key stopped working. Sign in again to keep recording./);
+  assert.match(keyRanOut, /Your sign-in stopped working. Sign in again to keep recording./);
   assert.match(keyRanOut, /data-act="browser">Sign in with VideoDB</);
-  assert.doesNotMatch(keyRanOut, /setup-key/);
+  assert.doesNotMatch(words(keyRanOut), /key/i);
 
   const browser = { ...fresh, browser: true, attempted: true };
   assert.match(
@@ -74,12 +77,19 @@ test('Connect leads with Sign in with VideoDB when the build can open a browser'
     /setup-message/,
     'a cancel the person clicked is not explained back to them',
   );
+  const offline = draw({ status: 'offline' }, { problem: { message: 'VideoDB could not complete the request.' } });
+  assert.match(offline, /data-act="retry">Try again</);
 
-  const keyed = draw({ status: 'signed-out' }, {}, { ...fresh, useKey: true });
-  assert.match(keyed, /setup-key/);
-  assert.match(keyed, /Sign in with VideoDB instead/);
-  // A build that cannot open a browser keeps today's step exactly.
-  const plain = connect({ account: { status: 'signed-out' }, problem: null }, fresh);
-  assert.match(plain, /setup-key/);
-  assert.doesNotMatch(plain, /Sign in with VideoDB/);
+  // The Permissions step changes the account, not a key.
+  const step2 = permissions(
+    {
+      account: { status: 'signed-in' },
+      permissions: { screen: false, mic: false },
+      recorder: { status: 'ready' },
+      prefs: {},
+    },
+    { screenAsked: false, micAsking: false },
+  );
+  assert.match(step2, /data-act="change-account">Change account</);
+  assert.doesNotMatch(words(step2), /key/i);
 });

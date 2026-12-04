@@ -96,6 +96,10 @@ The first Record.md, Bloom's successor, for the Mac, Windows and Linux.
 
 - Record.md for Ubuntu x64 (`record.md-<version>-linux-x64.deb`), built on Ubuntu 22.04 with the Linux recorder 0.3.6: production servers and Sign in with VideoDB, as on the Mac. It updates itself from a signed `latest-linux.json`: the package is downloaded and checked in the background and installed when Record.md quits, after Ubuntu asks for the administrator password. GNOME desktops can bind start/stop and mark commands as custom keyboard shortcuts. The earlier Linux preview, on the development servers, is replaced.
 
+## [2.4.1] - 2026-12-04
+
+- The last Bloom. Bloom is now Record.md: Bloom offers to install Record.md, opens it and moves itself to the Trash.
+
 ## [2.4.0] - 2026-11-19
 
 - The recorder now sends a recording to VideoDB itself, reports how far it has got, and clears its copy once VideoDB has it; Bloom no longer handles recording files at all. Uses SDK 0.5.3 (`release-0-5-3` at `65b1fc9`, recorder `0.3.3-managed.7`), which retries a delivery by itself for up to 24 hours, picks up deliveries left from the last run, keeps recording through display sleep, keeps its folder private and removes its receipts 7 days after a recording is complete.

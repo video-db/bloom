@@ -13,7 +13,7 @@ Bloom keeps its data in the `bloom-next` folder under the system application-sup
 | Path | Purpose |
 |---|---|
 | `prefs.json` | Saved preferences: appearance, recording defaults, notifications, open at login, setup completion, the version that ran last |
-| `updates/` | A downloaded update until it is in place, and how earlier installs went; see the [runbook](../runbook.md#publish-an-update) |
+| `updates/` | A downloaded update until it is in place, and how earlier installs went; from 2.4.1 also Record.md while it is being installed (`record-md/`); see the [runbook](../runbook.md#publish-an-update) |
 | `videodb-dev/` or `videodb-prod/` | Per-environment local credential, operation receipts and cached library metadata; see [persistence](videodb-integration.md#persistence-and-errors) |
 
 A recording's media is the recorder's: it keeps it until VideoDB confirms the recording and then clears it (architecture ADR 0007). Bloom keeps no file, path or list of files; a `local-recordings.json` left by 2.3.12 or earlier is no longer read. Automated runs use a separate `bloom-next-test` folder so they never read a person's data.
@@ -21,6 +21,8 @@ A recording's media is the recorder's: it keeps it until VideoDB confirms the re
 ## Environment and flags
 
 The packaged macOS app reads its update feed from `https://artifacts.videodb.io/bloom/latest-mac.json`; `BLOOM_UPDATE_FEED` points it elsewhere, for testing a release. The feed must still be signed with the release key.
+
+From 2.4.1 the packaged macOS app also reads Record.md's feed, `https://artifacts.videodb.io/record.md/latest-mac.json`, to offer Record.md; `BLOOM_RECORD_MD_FEED` points it elsewhere, for testing. That feed must also be signed with the release key. See [Bloom is now Record.md](../runbook.md#bloom-is-now-recordmd).
 
 The Linux package reads `https://artifacts.videodb.io/bloom/latest-linux.json`, signed with the same release key. See the [Linux build and update instructions](../runbook.md#build-and-install-locally).
 

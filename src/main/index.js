@@ -62,7 +62,7 @@ if (process.platform === 'linux') {
   app.commandLine.appendSwitch('enable-features', [features, 'GlobalShortcutsPortal'].filter(Boolean).join(','));
 }
 // What the floating windows may do here: let clicks through, be kept out of recordings, be
-// placed (ADR 0026). Read once: Chromium's choice of Wayland or X11 is made at launch.
+// placed, which Linux limits. Read once: Chromium's choice of Wayland or X11 is made at launch.
 const floatingSystem = windowSystem({
   platform: process.platform,
   env: process.env,
@@ -467,7 +467,8 @@ app.on('before-quit', (event) => {
   if (engine && !engine.getState().sample && !quitting) {
     event.preventDefault();
     if (shutdownPending) return;
-    // Only capture, or a file still being written, is worth a question (ADR 0004).
+    // Only capture, or a file still being written, is worth a question: processing goes
+    // on after the next launch.
     const prompt = recordingQuitPrompt(engine.getState());
     if (!prompt) return quitQuietly();
     if (dialog.showMessageBoxSync(prompt) !== 1) {
@@ -494,7 +495,8 @@ app.on('before-quit', (event) => {
     return;
   }
   // The older question about a recording still being processed belongs to the sample engine
-  // only; with the real engine, quitting never asks about processing (ADR 0004).
+  // only; with the real engine, quitting never asks about processing, which
+  // goes on after the next launch.
   if (
     engine?.getState().sample &&
     !quitting &&

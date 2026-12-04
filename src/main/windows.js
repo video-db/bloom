@@ -208,7 +208,7 @@ function createWindows({
     handoff: () => alive(mainWindow) && mainWindow.webContents.send('bloom:bar', { type: 'handoff' }),
   });
 
-  // ---- the main window as the bar's host (ADR 0016) ---------------------------------------
+  // ---- the main window as the bar's host --------------------------------------------------
   // While it is open its title bar holds the bar's controls. This side only reports facts
   // about the window; where the bar goes is bar-window.js's to decide. A window opening or
   // closing fires several events in a row, so the facts are read once it has settled, never

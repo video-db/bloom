@@ -1,4 +1,4 @@
-// The windows that float over the person's work (ADR 0005), besides the recorder bar: Practice
+// The windows that float over the person's work, besides the recorder bar: Practice
 // mode's tip card above the bar, the camera picture (camera-window.js) and the corner card
 // after Stop (card-window.js). Neither takes focus
 // from the app being recorded and both stay above other windows. The recording controls are the

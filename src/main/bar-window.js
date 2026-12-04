@@ -1,12 +1,12 @@
 // The recorder bar's window: what opens when the person opens Record.md, and the recording's
-// controls (ADR 0015). It owns the window's creation, placement, dragging, click-through and
+// controls. It owns the window's creation, placement, dragging, click-through and
 // when it shows; what it draws is ui/bar/. windows.js creates one and passes in the parts of
 // the other windows it needs.
 //
 // How it is kept sound (bar-place.js has the two pure parts):
 // - Facts, then a decision. Clicks, the recorder and the main window only change facts
 //   (wanted, dismissed, host). settle() then works out the one place the bar belongs:
-//   hidden, floating, or docked in the main window's title bar (ADR 0016).
+//   hidden, floating, or docked in the main window's title bar.
 // - One pose, one mover. Where the capsule is, how big and how solid are one pose, held by
 //   the glide. Every transition goes from the pose it has now to a target pose, and the page
 //   is told the whole pose each time, so nothing it draws can be left over from a move that
@@ -70,7 +70,7 @@ function createBarWindow({
   // chooser above or below; where the window draws nothing, clicks pass through
   // (ui/bar/pointer.js says when the pointer is over the bar). Linux cannot pass clicks through
   // and still hear the pointer, so there the window is the size of the bar and what it has
-  // open (fitWindow, ADR 0026), and takes every click on it.
+  // open (fitWindow), and takes every click on it.
   let reach = null; // how far what the page draws goes from the capsule's middle
   const moved = []; // told after the bar moves (onMoved)
   const tellMoved = () => moved.forEach((fn) => fn());
@@ -213,7 +213,7 @@ function createBarWindow({
     ),
   });
   // Where nothing keeps the bar out of a recording (Linux) and it is to be kept out, it keeps
-  // to a display that is not being recorded whenever there is one (ADR 0026).
+  // to a display that is not being recorded whenever there is one.
   const keptOff = () => !system.protectedFromCapture && system.placeable && hiddenFromCapture();
   // Floating: where it was last left on the display that will be recorded, or the foot of it;
   // on Linux on another display when there is one.
@@ -345,7 +345,7 @@ function createBarWindow({
   }
 
   // What the page needs to know about the system before it draws: on Wayland the capsule is
-  // where the compositor moves the window from (ADR 0026).
+  // where the compositor moves the window from.
   const greet = () => tell({ type: 'system', dragRegion: !system.placeable });
 
   function hideWindow() {

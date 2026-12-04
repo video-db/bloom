@@ -1,6 +1,5 @@
 // What the system lets Record.md's floating windows do, worked out once from the platform, so
-// the recorder bar and the tip card can follow it and the Linux paths can be tested anywhere
-// (ADR 0026).
+// the recorder bar and the tip card can follow it and the Linux paths can be tested anywhere.
 //
 // - clickThrough: a window can let clicks through where it draws nothing and still hear the
 //   pointer (setIgnoreMouseEvents with `forward`): macOS and Windows only.

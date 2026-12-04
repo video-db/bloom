@@ -1,7 +1,8 @@
 const { canStart } = require('../engine');
 
 // True when Record.md can quit or restart without asking: nothing is being captured and the last
-// recording's file is on this Mac. Processing continues on the next launch (ADR 0004).
+// recording's file is on this Mac. Processing continues on the next launch,
+// so it never holds up quitting.
 const quitsQuietly = (state) => canStart(state);
 
 // The question asked before quitting while Record.md is capturing or still writing the file:

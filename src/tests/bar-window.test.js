@@ -1,5 +1,5 @@
 // The recorder bar's window with a stand-in for Electron: what it is told after its page
-// reloads, where it goes when displays change, and what it does on each platform (ADR 0026).
+// reloads, where it goes when displays change, and what it does on each platform.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');

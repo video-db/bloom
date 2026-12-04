@@ -10,7 +10,7 @@
 //    ends exactly on its target, so the bar cannot be left at a size it was only passing
 //    through.
 // 3. fitWindow: on Linux, where a window cannot let clicks through, the window round the bar
-//    and whatever it has open (ADR 0026).
+//    and whatever it has open, so clicks beside it reach the apps below.
 
 const LIVE = ['starting', 'recording', 'paused'];
 
@@ -25,13 +25,14 @@ function barPlace({ available, wanted, dismissed, phase, floatingControl, host }
   if (!available) return 'hidden';
   const live = LIVE.includes(phase);
   // In the main window while it is open. During a recording only while it is the window in
-  // front: recording another app, the controls stay within reach, floating (ADR 0016).
+  // front: recording another app, the controls stay within reach, floating.
   if (host?.open && host.slot && (!live || host.focused)) return 'docked';
   if (live) return floatingControl && !dismissed ? 'floating' : 'hidden';
   return wanted ? 'floating' : 'hidden';
 }
 
-// The bar's window on macOS and Windows: it never changes size (ADR 0018). Wide enough for
+// The bar's window on macOS and Windows: it never changes size, as resizing a
+// see-through window flickers on macOS. Wide enough for
 // the capsule's middle at its middle and the bar grown by GROWTH to its right, with its shadow.
 const BAR_WINDOW = { width: 800, height: 880 };
 // The bar between recordings; it grows to the right while recording (ui/bar/bar.css .rbar).

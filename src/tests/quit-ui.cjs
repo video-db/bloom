@@ -1,5 +1,6 @@
-// Quitting never asks about a recording that is being processed (ADR 0004): with the real
-// engine on a fake recorder, quit during processing must exit with no dialog.
+// Quitting never asks about a recording that is being processed, which goes on after the next
+// launch: with the real engine on a fake recorder, quit during processing must exit with no
+// dialog.
 // Usage: node src/tests/quit-ui.cjs
 const assert = require('node:assert/strict');
 const path = require('node:path');

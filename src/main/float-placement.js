@@ -1,6 +1,6 @@
 // Where the camera picture goes and how big its window is: on the display being recorded, where
 // it is meant to be seen. Where the recorder bar and AI Assist's tip card may go on a system
-// that cannot keep a window out of a recording (Linux, ADR 0026), and where the card goes
+// that cannot keep a window out of a recording (Linux), and where the card goes
 // beside the bar.
 
 const SIDE = { s: 140, m: 200, l: 280 }; // the picture's longer side for each size
@@ -135,7 +135,7 @@ function besideBar(bar, area, size) {
 // it is on. system: what the system allows (window-system.js).
 // Where windows are kept out of recordings, or a single window is recorded, it is beside the
 // bar. On Linux, with a display recorded whole, only a display that is not recorded will do:
-// beside the bar if the bar is on one, otherwise at the foot of one (ADR 0026); and nowhere on
+// beside the bar if the bar is on one, otherwise at the foot of one; and nowhere on
 // Wayland, where it cannot be put there.
 function coachSpot({ state, displays, primary, bar, barDisplay, system, size }) {
   if (!bar) return null;

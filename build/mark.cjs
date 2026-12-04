@@ -1,4 +1,4 @@
-// The Record.md mark (option B, chosen by the owner on 1 Dec 2026): a pixel R built like
+// The Record.md mark (option B, chosen on 1 Dec 2026): a pixel R built like
 // Call.md's C, with an orange record dot. One geometry on a 512 grid feeds the app icons, the
 // menu-bar icons, the README wordmark (build/make-icons.cjs) and the in-app mark
 // (src/ui/shared/mark.js keeps its own copy, since the renderer cannot read build/).

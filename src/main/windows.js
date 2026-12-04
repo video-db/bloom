@@ -1,8 +1,11 @@
-// The three windows: the tray panel, the main workspace and onboarding.
+// The windows: the tray panel, the main workspace and onboarding; the recorder bar's is in
+// bar-window.js.
 // Owns their creation, placement and visibility, and knows which of them a renderer message came from.
 const path = require('node:path');
+const { whenReady } = require('./when-ready');
 const { BrowserWindow, screen } = require('electron');
 const { setupReady, captureActive, controlsAvailable } = require('./access');
+const { createBarWindow } = require('./bar-window');
 
 const alive = (window) => !!window && !window.isDestroyed();
 
@@ -16,8 +19,12 @@ function createWindows({
   prefs,
   tray,
   isQuitting,
+  system, // what the system lets floating windows do (window-system.js)
 }) {
   let panel, mainWindow, onboarding;
+  // The pages counting in to a recording (the floating bar, the docked controls), so the record
+  // shortcut stops the count instead of starting at once.
+  const counting = new Set();
   const ready = (state = engine.getState()) => setupReady(state, prefs.all());
   let hadAccess = ready();
   let mainReady = false,
@@ -58,9 +65,10 @@ function createWindows({
       if (url.split('#')[0] !== window.webContents.getURL().split('#')[0])
         event.preventDefault();
     }); // A page that crashes is loaded again rather than left blank: the tray panel and the
-    // floating control are how a recording is stopped. A few times only, never in a loop.
+    // recorder bar are how a recording is stopped. A few times only, never in a loop.
     let reloads = 0;
     window.webContents.on('render-process-gone', (_event, details) => {
+      counting.delete(window); // its count went with it
       if (details?.reason === 'clean-exit' || window.isDestroyed()) return;
       if (reloads++ < 3) window.webContents.reload();
     });
@@ -98,7 +106,26 @@ function createWindows({
     panel.on('blur', () => {
       if (!keepOpen && !panel.webContents.isDevToolsOpened()) panel.hide();
     });
+    panel.on('show', () => seeCoach());
   }
+
+  // AI Assist mode with tips in the panel: the panel on screen shows the live coach, so its
+  // latest tip has been seen and the dot on the Coach button goes. Asked of main, not the
+  // panel's page, because a hidden panel still reports itself visible.
+  function seeCoach(state = engine.getState()) {
+    if (
+      alive(panel) &&
+      panel.isVisible() &&
+      state.coach?.fresh &&
+      prefs.all().practiceTips === 'panel' &&
+      ['recording', 'paused'].includes(state.phase)
+    )
+      engine.command('seenCoach');
+  }
+  // After the state has reached every window, so none is left with the older one.
+  engine.onState((state) => {
+    if (state.coach?.fresh) setImmediate(() => seeCoach());
+  });
 
   function placePanel() {
     const t = tray.getBounds();
@@ -126,6 +153,8 @@ function createWindows({
 
   function showPanel() {
     const state = engine.getState();
+    // Between recordings the panel takes the bar's place; while recording the bar stays.
+    barWindow.hideBar();
     if (!controlsAvailable(state, prefs.all())) {
       hidePanel();
       openOnboarding();
@@ -133,7 +162,7 @@ function createWindows({
     }
     if (!alive(panel)) {
       createPanel();
-      panel.once('ready-to-show', showPanel);
+      whenReady(panel, showPanel);
       return;
     }
     placePanel();
@@ -162,6 +191,67 @@ function createWindows({
     if (panel.isVisible()) placePanel();
   }
 
+  // ---- recorder bar: its own module; it needs the panel and setup to make way for ----------
+  const barWindow = createBarWindow({
+    engine,
+    prefs,
+    webPreferences,
+    load,
+    isQuitting,
+    showPanel,
+    hidePanel,
+    openOnboarding,
+    focusMain: () => alive(mainWindow) && summon(mainWindow),
+    background,
+    ...(system ? { system } : {}),
+    // The docked controls fade in as the floating bar arrives.
+    handoff: () => alive(mainWindow) && mainWindow.webContents.send('bloom:bar', { type: 'handoff' }),
+  });
+
+  // ---- the main window as the bar's host --------------------------------------------------
+  // While it is open its title bar holds the bar's controls. This side only reports facts
+  // about the window; where the bar goes is bar-window.js's to decide. A window opening or
+  // closing fires several events in a row, so the facts are read once it has settled, never
+  // per event.
+  let dockIn = null; // where the page draws the docked controls, in the window
+  let hostSlot = null; // the same on screen, kept after the window has gone
+  let hostTimer = 0;
+  function reportHost() {
+    // A window that has begun to close is no longer mainWindow (release, below).
+    const open = alive(mainWindow) && mainWindow.isVisible() && !mainWindow.isMinimized();
+    if (open && dockIn) {
+      const content = mainWindow.getContentBounds();
+      hostSlot = { ...dockIn, x: content.x + dockIn.x, y: content.y + dockIn.y };
+    }
+    barWindow.setHost({
+      open,
+      focused: open && mainWindow.isFocused(),
+      slot: hostSlot,
+    });
+  }
+  const hostChanged = () => {
+    clearTimeout(hostTimer);
+    hostTimer = setTimeout(reportHost, 60);
+  };
+  function setDockSlot(at) {
+    const ok = ['x', 'y', 'width', 'height'].every((k) => Number.isFinite(at?.[k]));
+    if (!ok) return;
+    dockIn = { x: at.x, y: at.y, width: at.width, height: at.height };
+    hostChanged();
+  }
+  const docked = () => barWindow.place() === 'docked';
+  // Something for the bar's page: the floating bar, or the docked controls when docked.
+  function tellBar(message) {
+    if (barWindow.tellBar(message)) return;
+    if (docked() && alive(mainWindow)) mainWindow.webContents.send('bloom:bar', message);
+  }
+
+  // At login: nothing to see unless setup needs the person.
+  function settleAtLogin() {
+    if (!controlsAvailable(engine.getState(), prefs.all())) openOnboarding();
+  }
+
+
   // ---- main window: library and editor ----------------------------------------------------
   // A requested view waits here until the renderer says it can take it.
   function deliverPendingView() {
@@ -188,6 +278,7 @@ function createWindows({
       minHeight: 620,
       titleBarStyle: 'hiddenInset',
       trafficLightPosition: { x: 16, y: 16 },
+      ...theme.titleBar(),
       show: false,
       backgroundColor: theme.paper(),
       webPreferences,
@@ -198,7 +289,7 @@ function createWindows({
       if (mainWindow === window) mainReady = false;
     });
     load(window, 'workspace', { hash: view || 'home' });
-    window.once('ready-to-show', () => {
+    whenReady(window, () => {
       if (alive(window) && ready()) summon(window);
     });
     // Native close is asynchronous; a new request must not target the window being closed.
@@ -210,6 +301,9 @@ function createWindows({
     };
     window.on('close', release);
     window.on('closed', release);
+    // The bar's host: each change is reported once the window has settled (reportHost).
+    const changes = ['show', 'focus', 'blur', 'minimize', 'restore', 'hide', 'move', 'resize', 'close'];
+    for (const change of changes) window.on(change, hostChanged);
   }
 
   function mainRendererReady() {
@@ -237,12 +331,13 @@ function createWindows({
       resizable: false,
       fullscreenable: false,
       titleBarStyle: 'hiddenInset',
+      ...theme.titleBar(),
       show: false,
       backgroundColor: theme.paper(),
       webPreferences,
     });
     load(onboarding, 'onboarding');
-    onboarding.once('ready-to-show', () => summon(onboarding));
+    whenReady(onboarding, () => summon(onboarding));
     // Closing onboarding ends only the capture it started itself.
     onboarding.on('closed', () => {
       onboarding = null;
@@ -264,18 +359,20 @@ function createWindows({
   }
 
   // ---- all windows ------------------------------------------------------------------------
-  const open = () => [panel, mainWindow, onboarding].filter(alive);
+  const open = () => [panel, barWindow.window(), mainWindow, onboarding].filter(alive);
 
-  // 'panel' | 'main' | 'onboarding', or null for anything that is not one of our live windows.
+  // 'panel' | 'bar' | 'main' | 'onboarding', or null for anything that is not one of our live windows.
   function roleOf(window) {
     if (!alive(window)) return null;
     if (window === panel) return 'panel';
+    if (window === barWindow.window()) return 'bar';
     if (window === mainWindow) return 'main';
     if (window === onboarding) return 'onboarding';
     return null;
   }
 
-  // True when the user cannot currently see Bloom, so a notification is worth sending.
+  // True when the user cannot currently see Record.md, so a notification is worth sending.
+  // The recorder bar does not count: it shows no questions or results.
   const outOfSight = () =>
     !(alive(panel) && panel.isVisible()) &&
     !(alive(mainWindow) && mainWindow.isFocused()) &&
@@ -288,12 +385,51 @@ function createWindows({
         pendingMainView = null;
         if (alive(mainWindow)) mainWindow.close();
         hidePanel();
+        barWindow.settle();
         openOnboarding();
       }
       hadAccess = allowed;
     },
     createPanel,
     showPanel,
+    showBar: barWindow.showBar,
+    hideBar: barWindow.hideBar,
+    closeBar: barWindow.closeBar,
+    applyProtection: barWindow.applyProtection,
+    syncBar: barWindow.settle,
+    barDisplaysChanged: barWindow.displaysChanged,
+    barBounds: barWindow.barBounds,
+    barPointer: barWindow.barPointer,
+    barReach: barWindow.setReach,
+    setCounting(window, on) {
+      if (on && alive(window)) counting.add(window);
+      else counting.delete(window);
+    },
+    // The record shortcut during a count: the count stops. False when nothing is counting.
+    cancelCount() {
+      const pages = [...counting].filter(alive);
+      for (const window of pages) window.webContents.send('bloom:bar', { type: 'cancel-count' });
+      return pages.length > 0;
+    },
+    onBarMoved: barWindow.onMoved,
+    dragBar: barWindow.dragBar,
+    keyboard: barWindow.keyboard,
+    tellBar,
+    setDockSlot,
+    isDocked: docked,
+    dockSlot: () => hostSlot,
+    setReducedMotion: barWindow.setReducedMotion,
+    // Add a note: written on the floating bar, or on the docked controls in the main window.
+    noteOnBar() {
+      if (barWindow.noteOnBar()) return true;
+      const state = engine.getState();
+      if (!docked() || !alive(mainWindow) || !['recording', 'paused'].includes(state.phase))
+        return false;
+      mainWindow.webContents.send('bloom:bar', { type: 'note', at: state.elapsed || 0 });
+      return true;
+    },
+    barShowing: barWindow.barShowing,
+    settleAtLogin,
     togglePanel,
     hidePanel,
     resizePanel,
@@ -305,7 +441,7 @@ function createWindows({
       onboardingSession = sessionId;
     },
     roleOf,
-    // Whether any of Bloom's own windows is showing: the update waits while one is.
+    // Whether any of Record.md's own windows is showing: the update waits while one is.
     anyVisible: () => open().some((window) => window.isVisible()),
     // Another window of the app, with the same isolation and navigation rules.
     surface(name, options, loadOptions = {}) {
@@ -318,7 +454,9 @@ function createWindows({
       for (const w of open()) w.webContents.send(channel, payload);
     },
     repaint() {
-      for (const w of open()) w.setBackgroundColor(theme.paper());
+      // The bar is see-through and draws its own surface.
+      for (const w of open())
+        if (w !== barWindow.window()) w.setBackgroundColor(theme.paper());
     },
   };
 }

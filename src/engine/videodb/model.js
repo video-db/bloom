@@ -11,6 +11,9 @@ function initialState() {
     sessionId: null,
     elapsed: 0,
     purpose: '',
+    take: null, // { of, from, title } while a take is being started
+    practice: { on: false, goal: '' }, // Practice mode for the next recording, and its goal
+    coach: null, // live tips during a practice take (see practice.js)
     sources: {
       screen: '',
       mic: true,
@@ -62,12 +65,17 @@ function newRecord({ id, sessionId, title, duration = 0, marks = [] }) {
   };
 }
 
-// A recording Bloom made that VideoDB does not have yet.
+// A recording Record.md made that VideoDB does not have yet.
 const unfinished = (r) => !r.videoId && r.status !== 'ready';
+
+// A discarded recording is kept, hidden, for this long, so it can be restored; then it is
+// deleted from VideoDB at the next launch.
+const KEEP_DISCARDED_MS = 7 * 24 * 60 * 60 * 1000;
+const discarded = (r) => Number.isFinite(r?.discardedAt);
 
 // True when a new recording may start: nothing is being captured, and the last recording's
 // file, if there is one, is safely on this Mac (it has a recorder id). What happens to that
-// file afterwards is background work and never stands in the way (ADR 0004).
+// file afterwards is background work and never stands in the way.
 function canStart(state) {
   if (['idle', 'finished', 'processing-error'].includes(state.phase))
     return true;
@@ -78,7 +86,7 @@ function canStart(state) {
 
 // True when signing out may happen: nothing is being recorded or finished, and no recording
 // is being processed at this moment. A recording that needs recovery will not finish by
-// itself, so it never stands in the way (ADR 0004).
+// itself, so it never stands in the way.
 function canSignOut(state) {
   return (
     ['idle', 'finished', 'processing-error'].includes(state.phase) &&
@@ -117,6 +125,8 @@ function pending(records) {
               ? 'waiting'
               : 'processing',
       progress: r.progress ?? null,
+      // Still processed, but not shown: the person threw it away.
+      discarded: discarded(r),
     }));
 }
 
@@ -126,6 +136,8 @@ module.exports = {
   datedTitle,
   pending,
   unfinished,
+  discarded,
+  KEEP_DISCARDED_MS,
   canStart,
   canSignOut,
 };

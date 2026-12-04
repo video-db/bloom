@@ -10,15 +10,14 @@ const { ServiceError } = require('./errors');
 // token means signing in again. The token is returned to the caller, which keeps it as it keeps
 // a key; nothing here writes it to disk.
 
-const CONSOLES = {
-  'https://api.dev.videodb.io': 'https://console.dev.videodb.io',
-  'https://api.videodb.io': 'https://console.videodb.io',
-};
-// Client IDs VideoDB issues for Bloom, per console. Until one is issued, Bloom registers itself
-// (RFC 7591) and keeps that registration per console.
+const API_URL = 'https://api.videodb.io';
+const CONSOLE = 'https://console.videodb.io';
+// Record.md's own client ID (public: PKCE, no secret), registered as "Record.md by VideoDB" and
+// allowed by VideoDB. For a console without one, Record.md would register itself (RFC 7591) and
+// keep that registration.
 const ISSUED_CLIENT_IDS = {
-  'https://console.dev.videodb.io': null,
-  'https://console.videodb.io': null,
+  [CONSOLE]:
+    'vdba_GCSYLmyhCeUDNal8j7efV6RJV4E0qx1s_zSdt0qqnlcHH6BAEevRvrqziVoBS_oWOpns6GsNLk5e0ajlLSHO-xxbTfa4ez9hjjN687PtrS58qJvv0IEh_cTgbR2kvf2Ts5soT-sMBlsCx-QUVyh6Kn_OJ_3Dlo5uZ7vpj5qe',
 };
 const CLIENT_ID = /^vdba_[A-Za-z0-9_-]{4,400}$/;
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
@@ -28,13 +27,13 @@ const REQUEST_TIMEOUT = 20 * 1000;
 const MESSAGES = {
   network: 'Can’t reach VideoDB. Check your connection and try again.',
   'sign-in-unavailable':
-    'Sign in with VideoDB isn’t available right now. Use an API key instead.',
+    'Sign in with VideoDB isn’t available right now. Try again in a moment.',
   unsafe: 'VideoDB’s sign-in page didn’t check out, so sign-in stopped.',
   timeout: 'Sign-in took too long. Try again.',
   cancelled: 'Sign-in was cancelled.',
   denied: 'Sign-in was cancelled in the browser.',
   unfinished: 'Sign-in didn’t finish. Try again.',
-  rejected: 'VideoDB didn’t accept this sign-in. Use an API key instead.',
+  rejected: 'VideoDB didn’t accept this sign-in. Sign in again.',
 };
 
 const b64url = (bytes) =>
@@ -81,14 +80,14 @@ const escapeHtml = (text) =>
 // The page the browser lands on. No scripts and nothing from the network; its address holds
 // the sign-in code, so it sends no referrer.
 function callbackPage(ok, message) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Bloom</title>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Record.md</title>
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
 <style>
 html{color-scheme:light dark}body{margin:0;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;background:Canvas;color:CanvasText}
 main{max-width:520px;margin:0 auto;padding:clamp(48px,16vh,160px) 28px}
 h1{margin:0;font-size:28px;font-weight:600;letter-spacing:-.01em}p{margin:10px 0 0;opacity:.72}
 </style></head><body><main>
-<h1>${ok ? 'You’re signed in to Bloom' : 'Sign-in didn’t finish'}</h1>
+<h1>${ok ? 'You’re signed in to Record.md' : 'Sign-in didn’t finish'}</h1>
 <p>${escapeHtml(message)}</p>
 </main></body></html>`;
 }
@@ -99,11 +98,11 @@ function deadline(signal, ms) {
 }
 
 function createBrowserSignIn({
-  apiUrl,
+  apiUrl = API_URL,
   openExternal,
   fetch = globalThis.fetch,
   registrationFile, // where a self-registered client ID is kept, per console
-  issuer = CONSOLES[apiUrl],
+  issuer = CONSOLE,
   clientId = ISSUED_CLIENT_IDS[issuer] || null,
   timeoutMs = SIGN_IN_TIMEOUT,
   requestTimeoutMs = REQUEST_TIMEOUT,
@@ -183,7 +182,7 @@ function createBrowserSignIn({
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          client_name: 'Bloom by VideoDB',
+          client_name: 'Record.md by VideoDB',
           redirect_uris: ['http://127.0.0.1/callback'],
           grant_types: ['authorization_code'],
           response_types: ['code'],
@@ -227,7 +226,7 @@ function createBrowserSignIn({
         };
         // A stale or foreign tab: answer it, but keep waiting for the real one.
         if (url.searchParams.get('state') !== expectedState)
-          return respond(false, 'This sign-in link is out of date. Start again from Bloom.');
+          return respond(false, 'This sign-in link is out of date. Start again from Record.md.');
         // RFC 9207: the answer names the server that sent it.
         const iss = url.searchParams.get('iss');
         if ((iss !== null || requireIss) && trimSlash(iss) !== issuer) {
@@ -260,7 +259,7 @@ function createBrowserSignIn({
           port: server.address().port,
           wait: () => code.finally(() => clearTimeout(timer)),
           stop: (error) => settle.rej(error),
-          // An idle browser connection must not keep the server, or Bloom, waiting.
+          // An idle browser connection must not keep the server, or Record.md, waiting.
           close: () => {
             server.close();
             server.closeAllConnections?.();
@@ -274,7 +273,7 @@ function createBrowserSignIn({
   async function user(token, signal) {
     const answer = await getJson(
       `${trimSlash(apiUrl)}/user`,
-      { headers: { 'x-access-token': token, 'x-videodb-client': 'bloom' } },
+      { headers: { 'x-access-token': token, 'x-videodb-client': 'record-md' } },
       signal,
     );
     if (!answer.ok) return null;
@@ -345,7 +344,7 @@ function createBrowserSignIn({
               ? now() + expiresIn * 1000
               : null,
         };
-        respond(true, 'Bloom is ready to record. You can close this tab.');
+        respond(true, 'Record.md is ready to record. You can close this tab.');
         return credential;
       } catch (error) {
         respond(false, error.message || MESSAGES.unfinished);
@@ -395,6 +394,6 @@ module.exports = {
   pkcePair,
   isWebUrl,
   callbackPage,
-  CONSOLES,
+  CONSOLE,
   ISSUED_CLIENT_IDS,
 };

@@ -1,6 +1,10 @@
 // Settings in the main window: grouped cards of rows, each a name, a one-line hint and its
 // control. Only rows the running app can honour are shown.
-import { esc } from '../shared/dom.js';
+import { esc, keys, MAC } from '../shared/dom.js';
+import { icon } from '../shared/icons.js';
+
+// Linux has no login item Record.md can set, so the switch is not shown there.
+const LINUX = /Linux/i.test(globalThis.navigator?.platform || '') && !MAC;
 
 const row = (name, hint, control) =>
   /* HTML */ `<div class="srow">
@@ -47,8 +51,18 @@ const recording = (s) =>
       )}
       ${row(
         'Include system audio by default',
-        'Meetings and app sound. Covered by the same macOS permission as the screen.',
+        MAC
+          ? 'Meetings and app sound. Covered by the same macOS permission as the screen.'
+          : 'Meetings and app sound.',
         toggle(s, 'defaultSystemAudio', 'Include system audio by default'),
+      )}
+      ${row(
+        'Recording quality',
+        '720p is lighter and is ready sooner. 1080p keeps small text sharper. Used from your next recording.',
+        choice(s, 'recordingQuality', 'Recording quality', [
+          ['720p', '720p'],
+          ['1080p', '1080p'],
+        ]),
       )}
       ${row(
         'Transcribe new recordings',
@@ -57,22 +71,109 @@ const recording = (s) =>
       )}
       ${row(
         'Show controls on screen while recording',
-        'A small floating control for Stop, Pause and each sound source. Shown only where it cannot appear in the recording.',
+        'While recording, the recorder bar stays as Stop with the time, Pause, the microphone and the camera.',
         toggle(s, 'floatingControl', 'Show controls on screen while recording'),
+      )}${row(
+        'Chime when recording starts',
+        'After the 3, 2, 1 on Record, a short chime says the recording has begun.',
+        toggle(s, 'startChime', 'Chime when recording starts'),
+      )}${row(
+        'Show the controls in recordings',
+        'Off: the controls stay out of the video and screenshots. On: they are recorded with the screen.',
+        toggle(s, 'controlsInRecording', 'Show the controls in recordings'),
+      )}
+      ${row(
+        'When a recording finishes',
+        'What happens after Stop.',
+        choice(s, 'whenFinished', 'When a recording finishes', [
+          ['card', 'Show the card'],
+          ['copy', 'Copy the link when ready'],
+          ['open', 'Open the recording'],
+        ]),
       )}
       ${row(
         'Shortcuts',
-        'Start or stop <kbd>⇧⌘R</kbd> · Mark a moment <kbd>⇧⌘M</kbd>',
+        `Start or stop <kbd>${keys.record}</kbd> · Add a note <kbd>${keys.mark}</kbd>`,
         '<span class="soft">Fixed for now</span>',
       )}
     </div>`;
+
+// AI apps: VideoDB in Claude, ChatGPT and Cursor through their own pages, and in Claude Code
+// and Codex through a command the person runs once. Record.md opens or copies; it writes no
+// file of another app's. Main holds the addresses and the commands (main/links.js).
+export const AI_COMMANDS = {
+  'claude-code': 'claude mcp add --transport http --scope user videodb https://mcp.videodb.io/mcp',
+  codex: 'codex mcp add videodb --url https://mcp.videodb.io/mcp',
+};
+const aiRow = (glyph, name, hint, action, command = '') =>
+  /* HTML */ `<div class="srow ai-row">
+    <span class="ai-ico">${icon(glyph)}</span>
+    <div>
+      <b>${name}</b><small>${hint}</small>${command
+        ? `<code class="ai-cmd">${esc(command)}</code>`
+        : ''}
+    </div>
+    ${action}
+  </div>`;
+const addTo = (key, app) =>
+  /* HTML */ `<button class="btn sm ai-add" data-ui="open-link" data-key="${key}" aria-label="Add to ${app}">
+    Add ${icon('external')}
+  </button>`;
+const copyCommand = (key, app) =>
+  /* HTML */ `<button class="btn sm ai-copy" data-ui="copy-command" data-key="${key}" aria-label="Copy the command for ${app}">
+    ${icon('copy')}<span>Copy command</span>
+  </button>`;
+const aiApps = () =>
+  /* HTML */ `<h2 id="ai-apps" data-section="ai-apps">AI apps</h2>
+    <div class="card">
+      ${aiRow('chat', 'Claude', 'Ask about your recordings in Claude.', addTo('add-claude', 'Claude'))}
+      ${aiRow('chat', 'ChatGPT', 'Ask about your recordings in ChatGPT.', addTo('add-chatgpt', 'ChatGPT'))}
+      ${aiRow(
+        'terminal',
+        'Claude Code',
+        'Run once in Terminal, then sign in from /mcp.',
+        copyCommand('claude-code', 'Claude Code'),
+        AI_COMMANDS['claude-code'],
+      )}
+      ${aiRow(
+        'terminal',
+        'Codex',
+        'Run once in Terminal, then sign in from Codex.',
+        copyCommand('codex', 'Codex'),
+        AI_COMMANDS.codex,
+      )}
+      ${aiRow('code', 'Cursor', 'Use your recordings in Cursor.', addTo('add-cursor', 'Cursor'))}
+    </div>
+    <span class="soft ai-foot">Your recordings are in the Record.md Recordings collection in VideoDB.</span>`;
+
+// Practice mode: where live tips appear, and what live transcription costs. The switch
+// itself is in the tray panel, per recording. Only with an engine that has Practice mode.
+const practice = (s) =>
+  s.practice
+    ? /* HTML */ `<h2>AI Assist mode</h2>
+        <div class="card">
+          ${row(
+            'Show tips',
+            'Where live tips appear. Only you see them.',
+            choice(s, 'practiceTips', 'Show tips', [
+              ['control', 'Beside the controls'],
+              ['panel', 'In the panel'],
+            ]),
+          )}
+          ${row(
+            'Live transcription uses more credit',
+            'AI Assist recordings are transcribed while you speak.',
+            '<button class="page-link set-link" data-ui="get-api-key">Credit use</button>',
+          )}
+        </div>`
+    : '';
 
 const notifications = (s) =>
   /* HTML */ `<h2>Notifications</h2>
     <div class="card">
       ${row(
         'Link ready',
-        'Only when Bloom is out of sight.',
+        'Only when Record.md is out of sight.',
         toggle(s, 'notifyLinkReady', 'Link ready notifications'),
       )}
       ${row(
@@ -127,13 +228,13 @@ function account(s) {
     </div>`;
 }
 
-// The version and, in an installed Bloom, its updates: Check for updates, then Restart to
-// update once a newer Bloom is downloaded and checked. Updates still install by themselves.
+// The version and, in an installed Record.md, its updates: Check for updates, then Restart to
+// update once a newer Record.md is downloaded and checked. Updates still install by themselves.
 function version(s) {
   const u = s.update;
-  const current = `Bloom ${esc(s.version)}`;
+  const current = `Record.md ${esc(s.version)}`;
   if (!u) return row('Version', '', `<span class="soft">${current}</span>`);
-  const next = u.version ? `Bloom ${esc(u.version)}` : 'A new Bloom';
+  const next = u.version ? `Record.md ${esc(u.version)}` : 'A new Record.md';
   const at = u.checkedAt
     ? new Date(u.checkedAt).toLocaleTimeString([], {
         hour: 'numeric',
@@ -157,7 +258,7 @@ function version(s) {
       `<button class="btn sm pri" data-ui="install-update" ${recording || processing ? 'disabled' : ''}>Restart to update</button>`,
     ],
     failed: [`${current} · Couldn’t check`, check()],
-    unavailable: [`${current} · Move Bloom to Applications to update`, ''],
+    unavailable: [`${current} · Move Record.md to Applications to update`, ''],
   }[u.state] || [current, check()];
   return row('Version', hint, control);
 }
@@ -167,18 +268,20 @@ const general = (s) =>
     <div class="card">
       ${row(
         'Appearance',
-        'Follows macOS unless you choose.',
+        MAC
+          ? 'Follows macOS unless you choose.'
+          : 'Follows the system unless you choose.',
         choice(s, 'appearance', 'Appearance', [
           ['system', 'System'],
           ['light', 'Light'],
           ['dark', 'Dark'],
         ]),
       )}
-      ${row(
-        'Open Bloom when I log in',
+      ${LINUX ? '' : row(
+        'Open Record.md when I log in',
         s.loginSupported ? '' : 'Available in the installed app.',
         s.loginSupported
-          ? toggle(s, 'openAtLogin', 'Open Bloom when I log in')
+          ? toggle(s, 'openAtLogin', 'Open Record.md when I log in')
           : '<span class="soft">Not available</span>',
       )}
       ${s.version ? version(s) : ''}
@@ -197,7 +300,7 @@ export function settings(s) {
       </button>
       <h1>Settings</h1>
     </div>
-    <span class="soft set-note">Preferences are saved on this Mac.</span>
-    ${recording(s)}${notifications(s)}${permissions(s)}${account(s)}${general(s)}
+    <span class="soft set-note">Changes are saved as you make them.</span>
+    ${recording(s)}${aiApps()}${practice(s)}${notifications(s)}${MAC ? permissions(s) : ''}${account(s)}${general(s)}
   </section>`;
 }

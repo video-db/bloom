@@ -1,13 +1,13 @@
-// Bloom's own code-signing certificate. Builds signed with it share one designated
+// Record.md's own code-signing certificate. Builds signed with it share one designated
 // requirement (the certificate, not a build's hash), so macOS keeps Screen Recording,
-// Microphone and Camera across updates and whichever copy of Bloom it finds. It is
+// Microphone and Camera across updates and whichever copy of Record.md it finds. It is
 // self-signed: no Apple account, and no notarisation.
 //
 // Create it once, on the Mac that builds releases:   node build/signing-identity.js
 // Everything lives in ~/Library/Application Support/bloom-release/ (mode 700): a keychain
 // of its own holding the certificate and key, its password, and a .p12 backup with its
 // password. Keep a copy of that folder somewhere safe and never commit it: a new
-// certificate means every Mac grants Bloom's permissions once more.
+// certificate means every Mac grants Record.md's permissions once more.
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -24,6 +24,8 @@ const KEYCHAIN = path.join(HOME, 'bloom-signing.keychain-db');
 const PASSWORD = path.join(HOME, 'bloom-signing.password');
 const BACKUP = path.join(HOME, 'bloom-signing.p12');
 const BACKUP_PASSWORD = path.join(HOME, 'bloom-signing.p12.password');
+// Named before the rename to Record.md (30 Nov 2026) and kept: only codesign shows it, and a new
+// certificate would mean a new trust step on the release Mac.
 const NAME = 'Bloom Release Signing';
 
 const security = (...args) =>

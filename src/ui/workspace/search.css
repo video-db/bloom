@@ -50,7 +50,7 @@
   gap: 8px;
 }
 .hit-head b {
-  font-weight: 500;
+  font-weight: var(--w-medium);
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;

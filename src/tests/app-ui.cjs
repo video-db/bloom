@@ -2,11 +2,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { _electron } = require(
-  process.env.BLOOM_PLAYWRIGHT_MODULE || 'playwright',
+  process.env.RECORD_MD_PLAYWRIGHT_MODULE || 'playwright',
 );
 const root = path.resolve(__dirname, '../..');
 const evidence =
-  process.env.BLOOM_UI_EVIDENCE || path.join(root, '.context/app-ui');
+  process.env.RECORD_MD_UI_EVIDENCE || path.join(root, '.context/app-ui');
 fs.mkdirSync(evidence, { recursive: true });
 
 (async () => {
@@ -27,6 +27,7 @@ fs.mkdirSync(evidence, { recursive: true });
     ],
   });
   require('./helpers/style-snapshot').watchAll(app);
+
   const errors = [];
   app.on('window', (page) => {
     page.on('pageerror', (error) => errors.push(error.message));
@@ -45,12 +46,21 @@ fs.mkdirSync(evidence, { recursive: true });
     }
     throw new Error(`Missing ${surface} window`);
   }
+  // Electron now and then drops an evaluation's promise while a window is being opened
+  // ("Resulting promise was garbage collected"); asking again is safe for a read.
+  async function read(fn, arg) {
+    for (let i = 0; ; i++) {
+      try {
+        return await app.evaluate(fn, arg);
+      } catch (error) {
+        if (i >= 3 || !/garbage collected/.test(String(error?.message))) throw error;
+      }
+    }
+  }
   async function phase(value) {
     for (let i = 0; i < 100; i++) {
       if (
-        (await app.evaluate(
-          () => global.__bloom.getEngine().getState().phase,
-        )) === value
+        (await read(() => global.__bloom.getEngine().getState().phase)) === value
       )
         return;
       await new Promise((resolve) => setTimeout(resolve, 20));
@@ -71,7 +81,7 @@ fs.mkdirSync(evidence, { recursive: true });
     );
     assert.equal(
       await signedOutPanel
-        .getByRole('button', { name: 'Start recording', exact: true })
+        .getByRole('button', { name: 'Record', exact: true })
         .isDisabled(),
       true,
     );
@@ -104,7 +114,10 @@ fs.mkdirSync(evidence, { recursive: true });
       app.windows().some((p) => p.url().includes('surface=workspace')),
       false,
     );
-    await onboarding.getByLabel('VideoDB API key').waitFor();
+    await onboarding
+      .getByRole('button', { name: 'Sign in with VideoDB', exact: true })
+      .waitFor();
+    assert.equal(await onboarding.getByText(/API key/).count(), 0);
     assert.equal(
       await onboarding
         .getByRole('button', { name: 'Next', exact: true })
@@ -136,14 +149,10 @@ fs.mkdirSync(evidence, { recursive: true });
     await app.evaluate(({ shell }) => {
       shell.openExternal = global.__originalOpenExternal;
     });
-    await onboarding.getByLabel('VideoDB API key').focus();
-    await onboarding.screenshot({
-      path: path.join(evidence, `${theme}-key-focus.png`),
-    });
     // First run is covered in depth by onboarding-ui.cjs; here it only has to hand over.
-    await onboarding.getByLabel('VideoDB API key').fill('synthetic-ui-key');
+    // The fixture's browser approves the sign-in at once.
     await onboarding
-      .getByRole('button', { name: 'Connect to VideoDB', exact: true })
+      .getByRole('button', { name: 'Sign in with VideoDB', exact: true })
       .click();
     await onboarding
       .getByRole('heading', { name: 'You’re in control.' })
@@ -176,7 +185,7 @@ fs.mkdirSync(evidence, { recursive: true });
       .getByRole('button', { name: 'Continue', exact: true })
       .click();
     await onboarding
-      .getByRole('button', { name: 'Open Bloom', exact: true })
+      .getByRole('button', { name: 'Open Record.md', exact: true })
       .click();
     assert.equal(await app.evaluate(() => global.__bloom.hasTray()), true);
     const recorder = await windowFor('panel');
@@ -189,7 +198,7 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.equal(await recorder.getByText('Refresh connection').count(), 0);
     assert.equal(await recorder.getByText('Recording title').count(), 0);
     assert.equal(
-      await recorder.getByRole('button', { name: 'Open Bloom' }).count(),
+      await recorder.getByRole('button', { name: 'Open Home' }).count(),
       1,
     );
     assert.equal(
@@ -235,22 +244,23 @@ fs.mkdirSync(evidence, { recursive: true });
         .count(),
       0,
     );
-    // Choosing a single window: the chooser's second list, grouped by app.
+    // Choosing a single window: the same chooser as the recorder bar's, windows as rows.
     await recorder
       .getByRole('button', { name: 'Choose what to record' })
       .click();
     await recorder
-      .getByRole('button', { name: 'Windows', exact: true })
+      .getByRole('button', { name: 'Window', exact: true })
       .click();
-    await recorder.locator('.window-row').nth(2).waitFor();
-    assert.deepEqual(await recorder.locator('.window-app').allInnerTexts(), [
+    await recorder.locator('.rbp-window').nth(2).waitFor();
+    assert.deepEqual(await recorder.locator('.rbp-window .rbp-meta b').allInnerTexts(), [
+      'Google Chrome',
       'Google Chrome',
       'Figma',
     ]);
     await recorder.screenshot({
       path: path.join(evidence, `${theme}-tray-windows.png`),
     });
-    await recorder.locator('.window-row', { hasText: 'Checkout flow' }).click();
+    await recorder.locator('.rbp-window', { hasText: 'Checkout flow' }).click();
     assert.match(
       await recorder.locator('.source-what').innerText(),
       /Window · Figma · Checkout flow/,
@@ -259,12 +269,12 @@ fs.mkdirSync(evidence, { recursive: true });
     await recorder.screenshot({
       path: path.join(evidence, `${theme}-tray-window-chosen.png`),
     });
-    // If that window closes, Bloom says so and asks again; it never records the display instead.
+    // If that window closes, Record.md says so and asks again; it never records the display instead.
     await app.evaluate(() => {
       const fake = global.__bloom.getFixture().recorder;
       fake.openWindows = fake.openWindows.filter((w) => w.id !== 'window:c');
     });
-    await recorder.getByRole('button', { name: /Start recording/ }).click();
+    await recorder.getByRole('button', { name: 'Record', exact: true }).click();
     await recorder
       .getByText('That window has closed. Choose what to record.')
       .waitFor();
@@ -277,7 +287,7 @@ fs.mkdirSync(evidence, { recursive: true });
       .getByRole('button', { name: 'Choose what to record' })
       .click();
     await recorder
-      .getByRole('button', { name: 'Displays', exact: true })
+      .getByRole('button', { name: 'Screen', exact: true })
       .click();
     await recorder.screenshot({
       path: path.join(evidence, `${theme}-tray-displays.png`),
@@ -315,11 +325,11 @@ fs.mkdirSync(evidence, { recursive: true });
       ),
       ['pause', 'resume'],
     );
-    await recorder.getByLabel('Mark a moment').fill('First point');
-    await recorder.getByLabel('Mark a moment').press('Enter');
+    await recorder.getByLabel('Note this moment').fill('First point');
+    await recorder.getByLabel('Note this moment').press('Enter');
     await recorder.locator('.tray-marks').getByText('First point').waitFor();
     assert.equal(
-      await recorder.getByLabel('Mark a moment').inputValue(),
+      await recorder.getByLabel('Note this moment').inputValue(),
       '',
       'the note became a mark',
     );
@@ -344,7 +354,7 @@ fs.mkdirSync(evidence, { recursive: true });
     await recorder.locator('.tray-card', { hasText: 'Processing' }).waitFor();
     assert.equal(
       await recorder
-        .getByRole('button', { name: /Start recording/ })
+        .getByRole('button', { name: 'Record', exact: true })
         .isEnabled(),
       true,
     );
@@ -373,6 +383,37 @@ fs.mkdirSync(evidence, { recursive: true });
     await recorder.screenshot({
       path: path.join(evidence, `${theme}-tray-progress.png`),
     });
+    // The corner card after Stop: the recording, how far processing is, Copy when ready.
+    const cornerCard = await windowFor('card');
+    await cornerCard.getByText('Processing 43%').waitFor();
+    assert.equal(await cornerCard.getByRole('button', { name: 'Make', exact: true }).isDisabled(), true);
+    await cornerCard.evaluate(() => document.fonts.ready);
+    await cornerCard.locator('.cc').screenshot({
+      path: path.join(evidence, `${theme}-add-card-processing.png`),
+    });
+    const cardBox = await app.evaluate(({ BrowserWindow, screen }) => {
+      const w = BrowserWindow.getAllWindows().find((x) =>
+        x.webContents.getURL().includes('surface=card'),
+      );
+      // The fixture's display is not a real one, so the card is where the pointer is.
+      const area = screen.getDisplayMatching(w.getBounds()).workArea;
+      return {
+        bounds: w.getBounds(),
+        area,
+        focusable: w.isFocusable(),
+        onTop: w.isAlwaysOnTop(),
+      };
+    });
+    assert.equal(cardBox.focusable, false);
+    assert.equal(cardBox.onTop, true);
+    assert.ok(cardBox.bounds.x < cardBox.area.x + 40, 'on the left');
+    assert.ok(
+      cardBox.bounds.y + cardBox.bounds.height > cardBox.area.y + cardBox.area.height - 40,
+      'at the bottom',
+    );
+    await app.evaluate(({ clipboard }) => clipboard.writeText(''));
+    await cornerCard.getByRole('button', { name: 'Copy when ready', exact: true }).click();
+    await cornerCard.locator('button.wait.armed').waitFor();
     // The connection lets it down: it waits for a better one by itself, with nothing to
     // press, and Start stays free.
     await app.evaluate(() => {
@@ -392,7 +433,7 @@ fs.mkdirSync(evidence, { recursive: true });
     );
     assert.equal(
       await recorder
-        .getByRole('button', { name: /Start recording/ })
+        .getByRole('button', { name: 'Record', exact: true })
         .isEnabled(),
       true,
     );
@@ -400,7 +441,7 @@ fs.mkdirSync(evidence, { recursive: true });
     await recorder.screenshot({
       path: path.join(evidence, `${theme}-tray-waiting.png`),
     });
-    // Bloom's own next try (here at once rather than after a minute).
+    // Record.md's own next try (here at once rather than after a minute).
     await app.evaluate(() => {
       const engine = global.__bloom.getEngine();
       const id = engine.getState().recordings[0].id;
@@ -411,18 +452,45 @@ fs.mkdirSync(evidence, { recursive: true });
       await app.evaluate(() => global.__bloom.getEngine().getState().result),
       null,
     );
-    await app.evaluate(() => global.__bloom.getFixture().recorder.finish());
+    await read(() => global.__bloom.getFixture().recorder.finish());
     await phase('finished');
     assert.equal(await app.evaluate(() => global.__bloom.hasTray()), true);
     assert.equal(await recorder.getByText('Ready to play').count(), 1);
     assert.equal(
-      await recorder.getByRole('button', { name: /Start recording/ }).count(),
+      await recorder.getByRole('button', { name: 'Record', exact: true }).count(),
       1,
       'the next recording is one click away',
     );
     await recorder.screenshot({
       path: path.join(evidence, `${theme}-tray-finished.png`),
     });
+    // Ready: Copy when ready has copied the link by itself, and the button says so.
+    await cornerCard.getByText('Ready to play').waitFor();
+    await cornerCard.getByRole('button', { name: 'Link copied' }).waitFor();
+    assert.equal(
+      await app.evaluate(({ clipboard }) => clipboard.readText()),
+      'https://player.example/video',
+    );
+    await cornerCard.locator('.cc').screenshot({
+      path: path.join(evidence, `${theme}-add-card-copied.png`),
+    });
+    await cornerCard.getByRole('button', { name: 'Copy link', exact: true }).waitFor({ timeout: 5000 });
+    await cornerCard.locator('.cc').screenshot({
+      path: path.join(evidence, `${theme}-add-card-ready.png`),
+    });
+    assert.equal(await cornerCard.getByText(/upload|retry/i).count(), 0);
+    await cornerCard.locator('.cc-more > summary').click();
+    await cornerCard.getByRole('button', { name: 'Delete…' }).waitFor();
+    await cornerCard.locator('.cc').screenshot({
+      path: path.join(evidence, `${theme}-add-card-menu.png`),
+    });
+    await cornerCard.locator('.cc-more > summary').click();
+    // Closed, it goes.
+    await Promise.all([
+      cornerCard.waitForEvent('close'),
+      cornerCard.getByRole('button', { name: 'Close' }).click(),
+    ]);
+    assert.equal(await app.evaluate(() => global.__bloom.cardFor()), null);
     const panel = await windowFor('panel');
     await panel
       .getByRole('button', { name: 'Open recording', exact: true })
@@ -443,7 +511,8 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.deepEqual(await main.locator('.tab').allInnerTexts(), [
       'Summary',
       'Transcript',
-      'Marks',
+      'Notes',
+      'Turn into',
     ]);
     // The video is the main thing: wider than the reading column beside it, with its own
     // playbar, a timeline of the summary's chapters and the marks, and what is playing.
@@ -468,7 +537,7 @@ fs.mkdirSync(evidence, { recursive: true });
     await main
       .locator('[data-player]')
       .evaluate((el) => (el.dataset.kept = 'yes'));
-    await main.getByRole('tab', { name: 'Marks' }).click();
+    await main.getByRole('tab', { name: 'Notes' }).click();
     assert.equal(
       await main.locator('.player video').getAttribute('data-kept'),
       'yes',
@@ -483,16 +552,150 @@ fs.mkdirSync(evidence, { recursive: true });
       path: path.join(evidence, `${theme}-marks.png`),
     });
     await main.getByRole('tab', { name: 'Summary' }).click();
+    // Ask AI beside Copy link: Ask Claude and Ask ChatGPT copy a request naming the recording
+    // and open the chat empty; Copy for AI copies the recording as Markdown. A note says so.
+    await app.evaluate(({ shell }) => {
+      global.__opened = [];
+      global.__realOpen = shell.openExternal;
+      shell.openExternal = async (url) => global.__opened.push(url);
+    });
+    await main.locator('details.ask-ai > summary').click();
+    await main.getByRole('button', { name: /Ask Claude/ }).waitFor();
+    await main.screenshot({ path: path.join(evidence, `${theme}-add-ask-ai.png`) });
+    await main.getByRole('button', { name: /Ask Claude/ }).click();
+    await main.locator('.toast', { hasText: 'Request copied' }).waitFor();
+    assert.equal(await main.locator('details.ask-ai[open]').count(), 0, 'the menu closes');
+    const request = await app.evaluate(({ clipboard }) => clipboard.readText());
+    assert.match(
+      request,
+      /^In VideoDB, open my Record\.md recording ".+" \(video video-\S+ in collection collection-1, recorded \d{4}-\d\d-\d\d\)\. Read its transcript, then $/,
+    );
+    await main.locator('details.ask-ai > summary').click();
+    await main.getByRole('button', { name: /Ask ChatGPT/ }).click();
+    await main.locator('details.ask-ai > summary').click();
+    await main.getByRole('button', { name: /Copy for AI/ }).click();
+    await main.locator('.toast', { hasText: 'Copied for AI' }).waitFor();
+    await main.waitForTimeout(400); // the note's short entrance
+    await main.screenshot({ path: path.join(evidence, `${theme}-add-copied-for-ai.png`) });
+    const copied = await app.evaluate(({ clipboard }) => clipboard.readText());
+    assert.match(copied, /^# .+\n/);
+    assert.match(copied, /## Summary\n\nA short walk through two thoughts\./);
+    assert.match(copied, /## Transcript\n\n\[0:00\] Recorded words here\./);
+    assert.match(copied, /Link: https:\/\/player\.example\/video/);
+    assert.match(copied, /VideoDB: video video-\S+ in collection collection-1\n$/);
+    assert.deepEqual(await app.evaluate(() => global.__opened), [
+      'https://claude.ai/new',
+      'https://chatgpt.com/',
+    ]);
+    await app.evaluate(({ shell }) => {
+      shell.openExternal = global.__realOpen;
+    });
+    // Turn into: five choices; a bug report is written from what was said, kept, copied
+    // whole as Markdown, and written again on Make another.
+    await main.getByRole('tab', { name: 'Turn into' }).click();
+    await main.getByText('Made from what was said. Uses VideoDB credits.').waitFor();
+    assert.equal(await main.locator('.turn').count(), 5);
+    assert.equal(await main.locator('.turn-into').getByText(/frame|picture|the screen/i).count(), 0);
+    // The earlier note has gone, and the tab's underline has moved.
+    await main.evaluate(() => document.querySelector('.toast')?.remove());
+    await main.waitForTimeout(500);
+    await main.screenshot({ path: path.join(evidence, `${theme}-add-turn-into.png`) });
+    await main.locator('.turn', { hasText: 'Bug report' }).click();
+    await main.locator('.doc h3', { hasText: 'Steps to reproduce' }).waitFor();
+    assert.equal(await main.locator('.doc ol .ts').count(), 2);
+    await main.waitForTimeout(300);
+    await main.screenshot({ path: path.join(evidence, `${theme}-add-turn-bug.png`) });
+    await main.getByRole('button', { name: 'Copy', exact: true }).click();
+    await main.getByRole('button', { name: 'Copied', exact: true }).waitFor();
+    const report = await app.evaluate(({ clipboard }) => clipboard.readText());
+    assert.match(report, /^# .+\n\n\[Recording\]\(https:\/\/player\.example\/video\) · 0:10\n\n/);
+    assert.match(report, /## Steps to reproduce/);
+    const written = () =>
+      app.evaluate(
+        () => global.__bloom.getFixture().calls.filter(([name]) => name === 'generateText').length,
+      );
+    const before = await written();
+    // Back to the list and in again: kept, so nothing is asked of VideoDB.
+    await main.locator('[data-turn-back]').click();
+    await main.locator('.turn', { hasText: 'Bug report' }).click();
+    await main.locator('.doc h3', { hasText: 'Steps to reproduce' }).waitFor();
+    assert.equal(await written(), before);
+    await main.getByRole('button', { name: 'Make another', exact: true }).click();
+    await main.locator('.doc h3', { hasText: 'Steps to reproduce' }).waitFor();
+    assert.equal(await written(), before + 1);
+    await main.locator('[data-turn-back]').click();
+    await main.getByRole('tab', { name: 'Summary' }).click();
+    // Copy for AI is in the ••• menu where Copy transcript was.
+    await main.locator('.record-menu summary').click();
+    assert.equal(await main.locator('.record-menu').getByText('Copy transcript').count(), 0);
+    await main.locator('.record-menu').getByRole('button', { name: 'Copy for AI' }).waitFor();
+    await main.locator('.record-menu summary').click();
     // Make: the same page as a light editor. The choices say what they do in numbers,
     // and the lanes under the timeline show it.
     await main.getByRole('button', { name: 'Make', exact: true }).click();
     await main.locator('.make-panel .recipe.on').waitFor();
-    // The recipe is one compact line.
+    // The divider between the video and the column: dragged, it widens the column; Edit and
+    // Agent keep their own widths; double-click puts it back.
+    const panelWidth = () =>
+      main
+        .locator('.watch.make')
+        .evaluate((el) => parseInt(getComputedStyle(el).gridTemplateColumns.split(' ').pop(), 10));
+    await main.locator('[data-make-divider]').dblclick();
+    assert.equal(await panelWidth(), 340);
+    const bar = await main.locator('[data-make-divider]').boundingBox();
+    await main.mouse.move(bar.x + bar.width / 2, bar.y + 200);
+    await main.mouse.down();
+    await main.mouse.move(bar.x + bar.width / 2 - 100, bar.y + 200, { steps: 5 });
+    await main.mouse.up();
+    assert.ok(Math.abs((await panelWidth()) - 440) <= 2, `edit width ${await panelWidth()}`);
+    await main.locator('[data-make-divider]').hover();
+    await main.screenshot({ path: path.join(evidence, `${theme}-make-wide.png`) });
+    await main.getByRole('tab', { name: /Agent/ }).click();
+    await main.locator('[data-make-divider="agent"]').dblclick();
+    assert.equal(await panelWidth(), 340, 'the Agent keeps its own width');
+    await main.getByRole('tab', { name: 'Edit' }).click();
+    assert.ok(Math.abs((await panelWidth()) - 440) <= 2);
+    await main.locator('[data-make-divider]').focus();
+    await main.keyboard.press('ArrowRight');
+    assert.ok(Math.abs((await panelWidth()) - 420) <= 2, 'the arrow keys move it too');
+    await main.locator('[data-make-divider]').dblclick();
+    assert.equal(await panelWidth(), 340);
+    // Editing has the window: the header is in the title bar, the sidebar is icons.
+    assert.equal(await main.locator('.sidebar.folded').count(), 1);
+    assert.equal(await main.locator('.sidebar.folded .collections').count(), 0);
+    assert.equal(await main.locator('.bar .bar-head h1').count(), 1);
+    assert.equal(await main.locator('.page .watch-head').count(), 0);
+    // Two recipes to start from, each two short lines; Walkthrough is chosen.
+    assert.deepEqual(
+      await main
+        .locator('.recipe')
+        .evaluateAll((els) =>
+          els.map((el) => el.innerText.replace(/\s+/g, ' ').trim()),
+        ),
+      ['Walkthrough Tight, easy to follow', 'Just tidy Cuts only'],
+    );
     assert.ok(
       (await main
         .locator('.recipe.on')
-        .evaluate((el) => el.getBoundingClientRect().height)) < 32,
+        .evaluate((el) => el.getBoundingClientRect().height)) < 64,
     );
+    // The choices are sections; Cut is open and each closed one says what it will do.
+    const sections = () =>
+      main
+        .locator('.sec-head')
+        .evaluateAll((els) =>
+          els.map((el) => [
+            el.innerText.replace(/\s+/g, ' ').replace(/ [▸▾]$/, '').trim(),
+            el.getAttribute('aria-expanded'),
+          ]),
+        );
+    assert.deepEqual(await sections(), [
+      ['Cut 2 silences · saves 0:06', 'true'],
+      ['Captions Clean · bottom', 'false'],
+      ['Look Off', 'false'],
+      ['Focus Off', 'false'],
+      ['Text Title · Chapters', 'false'],
+    ]);
     const options = () =>
       main
         .locator('.opt-row')
@@ -503,18 +706,14 @@ fs.mkdirSync(evidence, { recursive: true });
           ]),
         );
     assert.deepEqual(await options(), [
-      ['✓ Remove 2 silences saves 0:06', 'true'],
-      ['✓ Subtitles', 'true'],
-      ['✓ Title', 'true'],
-      ['✓ Chapters 2 chapters', 'true'],
-      ['End card', 'false'],
+      ['Remove 2 silences Pauses with nothing said · saves 0:06', 'true'],
     ]);
     assert.match(
       await main.locator('.make-length').innerText(),
       /0:03\s+from 0:10/,
     );
     assert.equal(await main.locator('.tl-cut').count(), 2);
-    assert.equal(await main.locator('.lane i.x').count(), 2);
+    assert.equal(await main.locator('.lane .cut-block.x').count(), 2);
     assert.equal(await main.locator('.lane i.t').count(), 1);
     // The lanes start where the timeline does, so a cut sits above its block.
     const left = (selector) =>
@@ -532,6 +731,95 @@ fs.mkdirSync(evidence, { recursive: true });
       /0:10\s+from 0:10/,
     );
     await main.getByRole('checkbox', { name: /Remove 2 silences/ }).click();
+    // A cut on the lane opens its card; kept, it is an outline and the length grows.
+    await main.locator('.lane .cut-block').first().click();
+    assert.match(
+      await main.locator('.cut-card').innerText(),
+      /Silence · 0:01 to 0:03\s+Cut in this version/,
+    );
+    await main.screenshot({ path: path.join(evidence, `${theme}-make-cut.png`) });
+    await main.getByRole('button', { name: 'Keep this one' }).click();
+    assert.equal(await main.locator('.lane .cut-block.kept').count(), 1);
+    assert.equal(await main.locator('.tl-cut').count(), 1);
+    assert.match(
+      await main.locator('.make-length').innerText(),
+      /0:06\s+from 0:10/,
+    );
+    assert.match(await main.locator('.sec-head').first().innerText(), /1 silence/);
+    await main.getByRole('button', { name: 'Cut it again' }).click();
+    assert.equal(await main.locator('.lane .cut-block.kept').count(), 0);
+    await main.locator('.lane .cut-block').first().click();
+    assert.equal(await main.locator('.cut-card').count(), 0, 'clicked again, it closes');
+    // Cut a stretch: at the playhead, or by dragging across the Cuts lane; it is a block
+    // with its own card. Trim: the timeline's ends.
+    await main.getByRole('button', { name: 'Cut at the playhead' }).click();
+    assert.equal(await main.locator('.lane .span-block.m').count(), 1);
+    assert.match(await main.locator('.cut-card').innerText(), /Your cut · 0:00 to 0:03/);
+    await main.locator('[data-manual-remove]').click();
+    assert.equal(await main.locator('.lane .span-block.m').count(), 0);
+    // Between the silences, from 0:04 to 0:05.
+    const cutsLane = await main.locator('.lane[data-lane-add="cut"]').boundingBox();
+    await main.mouse.move(cutsLane.x + cutsLane.width * 0.4, cutsLane.y + cutsLane.height / 2);
+    await main.mouse.down();
+    await main.mouse.move(cutsLane.x + cutsLane.width * 0.5, cutsLane.y + cutsLane.height / 2, { steps: 4 });
+    await main.mouse.up();
+    assert.equal(await main.locator('.lane .span-block.m').count(), 1);
+    const end = await main.locator('.tl-trim.r').boundingBox();
+    await main.mouse.move(end.x + end.width / 2, end.y + end.height / 2);
+    await main.mouse.down();
+    await main.mouse.move(end.x - cutsLane.width * 0.15, end.y + end.height / 2, { steps: 4 });
+    await main.mouse.up();
+    assert.match(
+      await main.locator('.sec-head', { hasText: 'Cut' }).first().innerText(),
+      /1 cut · trimmed/,
+    );
+    await main.screenshot({ path: path.join(evidence, `${theme}-make-trim.png`) });
+    await main.getByRole('button', { name: 'Undo trim' }).click();
+    // Taken out again, so the lengths below are the silences' alone.
+    await main.locator('.lane .span-block.m').click();
+    await main.locator('[data-manual-remove]').click();
+    // Just tidy is cuts only: Captions and Text say Off, and a changed choice marks the
+    // recipe as edited. Walkthrough puts every choice back.
+    await main.getByRole('button', { name: /Just tidy/ }).click();
+    assert.deepEqual(await sections(), [
+      ['Cut 2 silences · saves 0:06', 'true'],
+      ['Captions Off', 'false'],
+      ['Look Off', 'false'],
+      ['Focus Off', 'false'],
+      ['Text Off', 'false'],
+    ]);
+    await main.getByRole('button', { name: /^Walkthrough/ }).click();
+    await main.getByRole('button', { name: /^Captions/ }).click();
+    assert.deepEqual(await options(), [
+      ['Subtitles from what was said', 'true'],
+    ]);
+    await main.getByRole('checkbox', { name: /Subtitles/ }).click();
+    assert.match(
+      await main.locator('.recipe.on').innerText(),
+      /Walkthrough · edited/,
+    );
+    await main.getByRole('checkbox', { name: /Subtitles/ }).click();
+    // Six caption styles; the four that mark the word being said have a colour.
+    assert.equal(await main.locator('.cap-style').count(), 6);
+    assert.equal(await main.locator('[data-highlight]').count(), 0);
+    await main.locator('[data-caption-style="karaoke"]').click();
+    await main.locator('[data-caption-position="top"]').click();
+    await main.locator('[data-highlight="green"]').click();
+    assert.match(
+      await main.locator('.sec-head', { hasText: 'Captions' }).innerText(),
+      /Karaoke · top/,
+    );
+    // While paused the player shows the first words in that style, at the top.
+    assert.equal(await main.locator('.cap-preview.top .cap.karaoke').count(), 1);
+    await main.screenshot({
+      path: path.join(evidence, `${theme}-make-captions.png`),
+    });
+    await main.getByRole('button', { name: /^Text/ }).click();
+    assert.deepEqual(await options(), [
+      ['Title Words at the start', 'true'],
+      ['End card Closing words after the recording', 'false'],
+      ['Chapters 2 chapters, in the player', 'true'],
+    ]);
     // The title has three styles. The chosen one is drawn over the picture at the start,
     // and a card says in the length that it adds time.
     assert.deepEqual(
@@ -570,8 +858,8 @@ fs.mkdirSync(evidence, { recursive: true });
     // An end card is off until asked for, and has its own words.
     await main.getByRole('checkbox', { name: 'End card' }).click();
     await main.getByLabel('End card text').fill('Thanks for watching');
-    await main.getByRole('checkbox', { name: 'Subtitles' }).click();
-    await main.getByRole('checkbox', { name: 'Subtitles' }).click();
+    await main.getByRole('checkbox', { name: 'Chapters' }).click();
+    await main.getByRole('checkbox', { name: 'Chapters' }).click();
     assert.match(
       await main.locator('.make-length').innerText(),
       /0:09\s+from 0:10 · includes the opening and end cards/,
@@ -585,11 +873,87 @@ fs.mkdirSync(evidence, { recursive: true });
     await main.screenshot({
       path: path.join(evidence, `${theme}-make-titles.png`),
     });
+    // Look: a frame on a background, a crop drawn on the video, and a colour.
+    await main.getByRole('button', { name: /^Look/ }).click();
+    await main.getByRole('checkbox', { name: /Frame/ }).click();
+    await main.getByRole('button', { name: 'Navy' }).click();
+    assert.equal(await main.locator('.player.framed').count(), 1);
+    await main.getByRole('button', { name: 'Crop…' }).click();
+    const handle = await main.locator('.crop-handle.se').boundingBox();
+    await main.mouse.move(handle.x + 6, handle.y + 6);
+    await main.mouse.down();
+    await main.mouse.move(handle.x - 60, handle.y - 30, { steps: 4 });
+    await main.mouse.up();
+    await main.screenshot({
+      path: path.join(evidence, `${theme}-make-crop.png`),
+    });
+    await main.getByRole('button', { name: 'Done' }).click();
+    assert.match(
+      await main.locator('.sec-head', { hasText: 'Look' }).innerText(),
+      /Framed · Navy · Cropped/,
+    );
+    assert.match(
+      await main.locator('[data-player]').getAttribute('style'),
+      /object-view-box: ?inset/,
+    );
+    await main.screenshot({
+      path: path.join(evidence, `${theme}-make-look.png`),
+    });
+    // Focus: nothing yet, so the card says how. Zoom at the marks; draw a hidden box with
+    // the Hide tool; click an empty spot on the Zoom lane; stretch a block on its lane.
+    await main.getByRole('button', { name: /^Focus/ }).click();
+    assert.equal(await main.locator('.focus-steps li').count(), 3);
+    await main.locator('[data-focus-add="marks"]').click();
+    const marked = await main.locator('.lane .span-block.z').count();
+    assert.ok(marked >= 1, 'a zoom for each mark');
+    assert.equal(await main.locator('.frow.on').count(), 1, 'the new zoom is open');
+    assert.equal(await main.locator('.zoom-frame').count(), 1);
+    await main.locator('[data-zoom-amount="2.5"]').click();
+    const zoomFrame = await main.locator('.zoom-frame').boundingBox();
+    await main.mouse.move(zoomFrame.x + zoomFrame.width / 2, zoomFrame.y + zoomFrame.height / 2);
+    await main.mouse.down();
+    await main.mouse.move(zoomFrame.x + zoomFrame.width / 2 + 60, zoomFrame.y + zoomFrame.height / 2 - 30, { steps: 4 });
+    await main.mouse.up();
+    // Esc puts a tool down.
+    await main.locator('[data-focus-tool="zoom"]').click();
+    assert.equal(await main.locator('.draw-area').count(), 1);
+    await main.keyboard.press('Escape');
+    assert.equal(await main.locator('.draw-area').count(), 0);
+    // Hide: drag a box over the picture.
+    await main.locator('[data-focus-tool="hide"]').click();
+    const area = await main.locator('.draw-area').boundingBox();
+    await main.mouse.move(area.x + area.width * 0.2, area.y + area.height * 0.2);
+    await main.mouse.down();
+    await main.mouse.move(area.x + area.width * 0.45, area.y + area.height * 0.35, { steps: 5 });
+    await main.mouse.up();
+    assert.equal(await main.locator('.lane .span-block.h').count(), 1);
+    assert.equal(await main.locator('.hide-box').count(), 1);
+    assert.equal(await main.locator('.draw-area').count(), 0, 'one box, then the tool is put down');
+    // Stretch the hidden block by its right end.
+    const edge = await main.locator('.span-block.h .span-edge.r').boundingBox();
+    await main.mouse.move(edge.x + 2, edge.y + edge.height / 2);
+    await main.mouse.down();
+    await main.mouse.move(edge.x + 60, edge.y + edge.height / 2, { steps: 4 });
+    await main.mouse.up();
+    // A click on an empty spot of the Zoom lane adds one there.
+    const zoomLane = await main.locator('.lane[data-lane-add="zoom"]').boundingBox();
+    await main.mouse.click(zoomLane.x + zoomLane.width * 0.95, zoomLane.y + zoomLane.height / 2);
+    assert.equal(await main.locator('.lane .span-block.z').count(), marked + 1);
+    assert.match(
+      await main.locator('.sec-head', { hasText: 'Focus' }).innerText(),
+      new RegExp(`${marked + 1} zooms · 1 hidden`),
+    );
+    await main.screenshot({
+      path: path.join(evidence, `${theme}-make-focus.png`),
+    });
     await main.getByRole('button', { name: 'Make video' }).click();
     // The version is made: back in Watch with it playing, the original one click away.
     await main
       .locator('.now-playing .version.on', { hasText: 'Walkthrough' })
       .waitFor();
+    // Watch has its sidebar and header back.
+    assert.equal(await main.locator('.sidebar.folded').count(), 0);
+    assert.equal(await main.locator('.page .watch-head').count(), 1);
     assert.deepEqual(
       await main
         .locator('.now-playing .version')
@@ -608,6 +972,24 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.equal(asked.titleStyle, 'card');
     assert.equal(asked.endText, 'Thanks for watching');
     assert.equal(asked.subtitles, true);
+    assert.deepEqual(asked.captions, {
+      style: 'karaoke',
+      size: 'M',
+      position: 'top',
+      colour: 'green',
+    });
+    assert.equal(asked.look.frame, true);
+    assert.ok(asked.zooms.length >= 1);
+    assert.equal(asked.zooms[0].amount, 2.5);
+    assert.notEqual(asked.zooms[0].x, 0.5, 'the dragged frame');
+    assert.equal(asked.hides.length, 1);
+    assert.ok(asked.hides[0].to - asked.hides[0].from > 0.5, 'stretched on its lane');
+    assert.ok(asked.hides[0].box.left > 0.1, 'the drawn box');
+    assert.equal(asked.look.background, 'navy');
+    assert.ok(
+      asked.look.crop.right > 0.1 && asked.look.crop.bottom > 0.1,
+      'the drawn crop',
+    );
     assert.equal(asked.ranges.length, 2);
     assert.match(
       await main.locator('[data-player-time]').innerText(),
@@ -669,6 +1051,71 @@ fs.mkdirSync(evidence, { recursive: true });
     await main.screenshot({
       path: path.join(evidence, `${theme}-summary.png`),
     });
+    // Re-record from here: a take from the playhead, recorded with the same sources; the
+    // panel says where it starts; once joined, Make shows it on a Takes row.
+    await main.getByRole('button', { name: 'Make', exact: true }).click();
+    await main.locator('.focus-tools [data-take-record]').waitFor();
+    await main.locator('.focus-tools [data-take-record]').click();
+    await phase('recording');
+    await app.evaluate(() => global.__bloom.showPanel());
+    await recorder.locator('.take-cue').waitFor();
+    // From where the video was paused, with the words said before it to pick up from.
+    assert.match(
+      await recorder.locator('.take-cue').innerText(),
+      /Take · from 0:09[\s\S]*You last said “…Recorded words here\./,
+    );
+    await recorder.screenshot({ path: path.join(evidence, `${theme}-tray-take.png`) });
+    await read(() => global.__bloom.getEngine().command('stop'));
+    await read(() => global.__bloom.getFixture().recorder.finish());
+    await main.locator('.lane i.take.new').waitFor();
+    assert.match(
+      await main.locator('.take-card').innerText(),
+      /Take · from 0:09[\s\S]*Replaces 0:09–0:10/,
+    );
+    // The take is part of its recording, not one of its own.
+    assert.equal(
+      await app.evaluate(() =>
+        global.__bloom.getEngine().getState().recordings.filter((r) => r.takeOf).length,
+      ),
+      1,
+    );
+    await main.screenshot({ path: path.join(evidence, `${theme}-make-take.png`) });
+    await main.getByRole('button', { name: 'Use the original' }).click();
+    await main.locator('.take-card').waitFor({ state: 'detached' });
+    // The Agent: a suggestion becomes a plan of changes; one is left out; the rest apply in
+    // one step and undo in one step.
+    await main.getByRole('tab', { name: /Agent/ }).click();
+    assert.equal(await main.locator('.prompt-list button').count(), 4);
+    await main.screenshot({ path: path.join(evidence, `${theme}-agent-ask.png`) });
+    await main.locator('[data-agent-input]').fill('Tighten it and zoom on the second thought');
+    await main.keyboard.press('Enter');
+    await main.locator('.plan .prows').waitFor();
+    const planRows = await main
+      .locator('.prow .chg-text b')
+      .allInnerTexts();
+    assert.ok(planRows.some((t) => /^Cut 0:01–0:03/.test(t)), planRows.join(' | '));
+    assert.ok(planRows.some((t) => /^Captions: Karaoke · bottom/.test(t)));
+    assert.ok(planRows.some((t) => /^Zoom /.test(t)));
+    assert.equal(await main.locator('.lane i.proposed').count(), 2, 'the cut and the zoom, dashed');
+    await main.screenshot({ path: path.join(evidence, `${theme}-agent-plan.png`) });
+    await main.locator('.prow').filter({ hasText: 'Zoom' }).locator('[data-agent-skip]').click();
+    assert.equal(await main.locator('.prow.left-out').count(), 1);
+    const zoomsBefore = await main.locator('.lane .span-block.z').count();
+    await main.locator('[data-agent-apply]').click();
+    await main.locator('.applied').waitFor();
+    assert.equal(await main.locator('.lane .span-block.z').count(), zoomsBefore, 'the zoom was left out');
+    await main.getByRole('tab', { name: 'Edit' }).click();
+    assert.match(
+      await main.locator('.sec-head', { hasText: 'Captions' }).innerText(),
+      /Karaoke · bottom/,
+    );
+    const cutsAfter = await main.locator('.lane .span-block.m').count();
+    assert.ok(cutsAfter >= 1, 'the cut is a block of its own');
+    await main.getByRole('tab', { name: /Agent/ }).click();
+    await main.locator('[data-agent-undo]').click();
+    assert.equal(await main.locator('.lane .span-block.m').count(), cutsAfter - 1);
+    await main.getByRole('tab', { name: 'Edit' }).click();
+    await main.getByRole('button', { name: 'Watch', exact: true }).click();
     await main.getByRole('tab', { name: 'Transcript' }).click();
     await main.locator('.para').first().waitFor();
     // The transcript reads as paragraphs, each starting with its time.
@@ -704,40 +1151,28 @@ fs.mkdirSync(evidence, { recursive: true });
       await main.getByRole('button', { name: 'Recording controls' }).count(),
       0,
     );
+    // The recorder bar's controls are docked in the title bar; New recording has gone.
     assert.equal(
       await main
         .getByRole('button', { name: 'New recording', exact: true })
         .count(),
-      1,
+      0,
     );
+    assert.equal(await main.locator('header.bar .rb-dock .rbar').count(), 1);
     // The app shell: places in the sidebar, no recording list beside the page.
     assert.deepEqual(
       await main
         .locator('.sidebar .place > span:first-of-type')
         .allInnerTexts(),
-      ['Home', 'Recordings', 'Search'],
+      ['Home', 'Recordings', 'Collections', 'Search'],
     );
-    // The account's collections and balance, from VideoDB.
-    const collections = await main
-      .locator('.collection > span:first-child')
-      .allInnerTexts();
-    assert.deepEqual(collections.slice(0, 2), [
-      'Bloom Recordings',
-      'Product reviews',
-    ]);
-    assert.equal(collections.length, 32);
-    // A long list scrolls by itself; it never squeezes the places above it.
+    // Collections are a place: the sidebar lists none of them.
+    assert.equal(await main.locator('.sidebar [data-collection]').count(), 0);
     assert.deepEqual(
       await main
         .locator('.sidebar .place')
         .evaluateAll((els) => els.map((el) => el.offsetHeight)),
-      [32, 32, 32],
-    );
-    assert.equal(
-      await main
-        .locator('.collections')
-        .evaluate((el) => el.scrollHeight > el.clientHeight),
-      true,
+      [32, 32, 32, 32],
     );
     assert.match(
       await main.locator('.balance').innerText(),
@@ -759,9 +1194,37 @@ fs.mkdirSync(evidence, { recursive: true });
       0,
     );
     await main.getByRole('button', { name: 'Home', exact: true }).click();
-    await main.getByRole('heading', { name: 'Home', exact: true }).waitFor();
-    assert.equal(await main.locator('.stat').count(), 2);
-    assert.equal(await main.locator('.recent-row').count(), 1);
+    // Home has no heading and no second recorder: the latest recordings as tiles.
+    await main.locator('.home .tile').first().waitFor();
+    assert.equal(await main.locator('.view h1').count(), 0);
+    assert.equal(await main.locator('.view .stat, .view .rbar').count(), 0);
+    assert.equal(await main.locator('.home .tile').count(), 1);
+    // Docked: while the window is open the floating bar gives way; minimised, the
+    // window sends it back out, and restored it docks again.
+    const barUp = () => app.evaluate(() => global.__bloom.barShowing());
+    const until = async (want) => {
+      for (let i = 0; i < 60 && (await barUp()) !== want; i++)
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      return barUp();
+    };
+    assert.equal(
+      await until(false),
+      false,
+      `docked: no floating bar (${JSON.stringify(await app.evaluate(({ BrowserWindow }) => {
+        const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes('surface=workspace'));
+        return { phase: global.__bloom.getEngine().getState().phase, visible: w.isVisible(), min: w.isMinimized(), focused: w.isFocused(), ...global.__bloom.docked() };
+      }))})`,
+    );
+    const mainWindow = (call) =>
+      app.evaluate(({ BrowserWindow }, how) => {
+        const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes('surface=workspace'));
+        w[how]();
+      }, call);
+    await mainWindow('minimize');
+    assert.equal(await until(true), true, 'minimised: the bar floats again');
+    await mainWindow('restore');
+    assert.equal(await until(false), false, 'restored: docked again');
+    assert.equal(await main.locator('.bar .bar-search').count(), 1);
     await main.screenshot({ path: path.join(evidence, `${theme}-home.png`) });
     await main.locator('.sidebar .place', { hasText: 'Recordings' }).click();
     await main
@@ -784,6 +1247,45 @@ fs.mkdirSync(evidence, { recursive: true });
       await main.locator('.browse-menu summary').click();
       await main.getByRole('menuitemradio', { name, exact: true }).click();
     };
+    // A recording discarded from the recorder bar is not among them, nor in the sidebar's
+    // count; Discarded has it, with Restore, which puts it back.
+    const tilesShown = await main.locator('.tile').count();
+    const recordingsPlace = main.locator('.sidebar .place', { hasText: 'Recordings' });
+    const counted = await recordingsPlace.innerText();
+    await app.evaluate(async () => {
+      const engine = global.__bloom.getEngine();
+      engine.command('start');
+      await engine.whenIdle();
+      const session = engine.getState().sessionId;
+      engine.command('discardRecording');
+      await engine.whenIdle();
+      global.__bloom.getFixture().recorder.finish(session);
+    });
+    await phase('idle');
+    for (let i = 0; i < 40; i++) {
+      const done = await app.evaluate(() =>
+        global.__bloom.getEngine().getState().recordings.some((r) => r.discardedAt && r.status === 'ready'),
+      );
+      if (done) break;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    await main.getByRole('heading', { name: 'Recordings', exact: true }).waitFor();
+    assert.equal(await main.locator('.tile').count(), tilesShown, 'a discarded recording is not shown');
+    assert.equal(await recordingsPlace.innerText(), counted, 'nor counted');
+    await browse('Discarded');
+    const binned = main.locator('.tile.discarded');
+    await binned.waitFor();
+    assert.equal(await binned.count(), 1);
+    assert.match(await binned.locator('small').innerText(), /7 days left$/);
+    assert.equal(await main.locator('.browse-dot').count(), 1, 'a filter is on');
+    await main.screenshot({ path: path.join(evidence, `${theme}-recordings-discarded.png`) });
+    await binned.getByRole('button', { name: 'Restore', exact: true }).click();
+    await main.getByText('Nothing discarded', { exact: true }).waitFor();
+    await main.screenshot({ path: path.join(evidence, `${theme}-recordings-discarded-empty.png`) });
+    await browse('All');
+    for (let i = 0; i < 40 && (await main.locator('.tile').count()) === tilesShown; i++)
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(await main.locator('.tile').count(), tilesShown + 1, 'restored');
     await main.locator('.browse-menu summary').click();
     assert.deepEqual(
       await main
@@ -798,6 +1300,7 @@ fs.mkdirSync(evidence, { recursive: true });
         ['All', 'true'],
         ['Processing', 'false'],
         ['Needs attention', 'false'],
+        ['Discarded', 'false'],
         ['Newest', 'true'],
         ['Oldest', 'false'],
         ['A–Z', 'false'],
@@ -832,8 +1335,15 @@ fs.mkdirSync(evidence, { recursive: true });
         body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="#557080"/></svg>',
       }),
     );
+    // Collections opens a page of the account's collections, Record.md's own first.
+    await main.locator('.sidebar .place', { hasText: 'Collections' }).click();
+    await main.getByRole('heading', { name: 'Collections', exact: true }).waitFor();
+    const cards = await main.locator('.collection-card b').allInnerTexts();
+    assert.deepEqual(cards.slice(0, 2), ['Record.md Recordings', 'Product reviews']);
+    assert.equal(cards.length, 32);
+    await main.screenshot({ path: path.join(evidence, `${theme}-collections.png`) });
     // Another collection opens read-only: its videos can be played and read, not changed.
-    await main.locator('.collection', { hasText: 'Product reviews' }).click();
+    await main.locator('.collection-card', { hasText: 'Product reviews' }).click();
     await main
       .getByRole('heading', { name: 'Product reviews', exact: true })
       .waitFor();
@@ -847,10 +1357,11 @@ fs.mkdirSync(evidence, { recursive: true });
     );
     assert.equal(await main.locator('.tile .shot').count(), 2);
     assert.equal(
-      await main.locator('.sidebar .place.on').count(),
-      0,
-      'no place is lit while a collection is browsed',
+      await main.locator('.sidebar .place.on > span:first-of-type').innerText(),
+      'Collections',
+      'Collections stays lit while a collection is browsed',
     );
+    assert.equal(await main.locator('.collection-back .btn').count(), 1);
     await main.screenshot({
       path: path.join(evidence, `${theme}-collection.png`),
     });
@@ -885,6 +1396,9 @@ fs.mkdirSync(evidence, { recursive: true });
         global.__collectionMenu.find((item) => item.label === label).click();
       }, label);
     };
+    // Back to the list: a collection is renamed and removed from its card.
+    await main.locator('.sidebar .place', { hasText: 'Collections' }).click();
+    await main.locator('.collection-card').first().waitFor();
     await main
       .locator('[data-collection="collection-2"]')
       .click({ button: 'right' });
@@ -895,7 +1409,7 @@ fs.mkdirSync(evidence, { recursive: true });
       path: path.join(evidence, `${theme}-rename-collection.png`),
     });
     await main.getByRole('button', { name: 'Save', exact: true }).click();
-    await main.locator('.collection', { hasText: 'Reviewed demos' }).waitFor();
+    await main.locator('.collection-card', { hasText: 'Reviewed demos' }).waitFor();
     await main
       .locator('[data-collection="collection-2"]')
       .click({ button: 'right' });
@@ -987,8 +1501,80 @@ fs.mkdirSync(evidence, { recursive: true });
       await app.evaluate(() => global.__bloom.getPrefs().defaultMic),
       false,
     );
+    // Recording quality: 720p until changed, and the choice is kept.
+    const quality = main.getByRole('group', { name: 'Recording quality' });
+    assert.equal(
+      await quality.getByRole('button', { name: '720p' }).getAttribute('aria-pressed'),
+      'true',
+    );
+    await quality.getByRole('button', { name: '1080p' }).click();
+    await quality.locator('button[aria-pressed="true"]', { hasText: '1080p' }).waitFor();
+    assert.equal(
+      await app.evaluate(() => global.__bloom.getPrefs().recordingQuality),
+      '1080p',
+    );
+    // What happens after Stop: Show the card until changed, then the choice is kept.
+    const finish = main.getByRole('group', { name: 'When a recording finishes' });
+    assert.equal(
+      await finish.getByRole('button', { name: 'Show the card' }).getAttribute('aria-pressed'),
+      'true',
+    );
+    await finish.scrollIntoViewIfNeeded();
+    await main.screenshot({ path: path.join(evidence, `${theme}-add-settings-finish.png`) });
+    await finish.getByRole('button', { name: 'Copy the link when ready' }).click();
+    await finish
+      .locator('button[aria-pressed="true"]', { hasText: 'Copy the link when ready' })
+      .waitFor();
+    assert.equal(await app.evaluate(() => global.__bloom.getPrefs().whenFinished), 'copy');
+    await finish.getByRole('button', { name: 'Show the card' }).click();
+    await finish.locator('button[aria-pressed="true"]', { hasText: 'Show the card' }).waitFor();
+    // AI apps: Add opens VideoDB's page for the app in the browser; Copy command copies the
+    // command shown. The menu's AI Apps… opens Settings there.
+    await main.locator('.sidebar .place', { hasText: 'Home' }).click();
+    await app.evaluate(({ Menu }) =>
+      Menu.getApplicationMenu().getMenuItemById('ai-apps').click(),
+    );
+    await main.getByRole('heading', { name: 'AI apps', exact: true }).waitFor();
+    await main.waitForTimeout(300);
+    const aiTop = await main
+      .getByRole('heading', { name: 'AI apps', exact: true })
+      .evaluate((el) => el.getBoundingClientRect().top);
+    assert.ok(aiTop >= 0 && aiTop < 200, `AI apps is brought into view (${aiTop})`);
+    await main.screenshot({ path: path.join(evidence, `${theme}-add-settings-ai-apps.png`) });
+    await app.evaluate(({ shell, clipboard }) => {
+      global.__opened = [];
+      global.__realOpen = shell.openExternal;
+      shell.openExternal = async (url) => global.__opened.push(url);
+      clipboard.writeText('');
+    });
+    for (const app_ of ['Claude', 'ChatGPT', 'Cursor'])
+      await main.getByRole('button', { name: `Add to ${app_}`, exact: true }).click();
+    await main.waitForTimeout(200);
+    const opened = await app.evaluate(() => global.__opened);
+    assert.deepEqual(opened.slice(0, 2), [
+      'https://videodb.io/claude?ref=record-md',
+      'https://videodb.io/chatgpt?ref=record-md',
+    ]);
+    assert.match(opened[2], /^https:\/\/cursor\.com\/install-mcp\?name=videodb&config=/);
+    await main
+      .getByRole('button', { name: 'Copy the command for Claude Code', exact: true })
+      .click();
+    await main.getByText('Command copied', { exact: true }).waitFor();
+    assert.equal(
+      await app.evaluate(({ clipboard }) => clipboard.readText()),
+      'claude mcp add --transport http --scope user videodb https://mcp.videodb.io/mcp',
+    );
+    await main.getByRole('button', { name: 'Copy the command for Codex', exact: true }).click();
+    assert.equal(
+      await app.evaluate(({ clipboard }) => clipboard.readText()),
+      'codex mcp add videodb --url https://mcp.videodb.io/mcp',
+    );
+    await app.evaluate(({ shell }) => {
+      shell.openExternal = global.__realOpen;
+    });
     // Settings says nothing about where recordings are kept.
     assert.equal(await main.getByText('Where recordings go').count(), 0);
+    assert.equal(await main.getByText(/on this (Mac|computer)/).count(), 0);
     assert.equal(
       await main.getByRole('heading', { name: 'Permissions' }).count(),
       1,
@@ -996,13 +1582,60 @@ fs.mkdirSync(evidence, { recursive: true });
     await main.screenshot({
       path: path.join(evidence, `${theme}-settings.png`),
     });
+    // When a recording finishes › Open the recording: at Stop the main window opens on it,
+    // with no card. › Copy the link when ready: no card, the link copied once it exists.
+    const recordOnce = async () => {
+      // Run after evaluate returns: what Stop sets off (a window opening) must not hold it.
+      await read(() => {
+        setTimeout(() => global.__bloom.getEngine().command('start'), 0);
+      });
+      await phase('recording');
+      // Run after evaluate returns: what Stop sets off (a window opening) must not hold it.
+      await read(() => {
+        setTimeout(() => global.__bloom.getEngine().command('stop'), 0);
+      });
+      await phase('saving');
+    };
+    const newest = () =>
+      read(() => {
+        const s = global.__bloom.getEngine().getState();
+        return s.recordings.find((r) => r.sessionId === s.sessionId)?.title;
+      });
+    await finish.getByRole('button', { name: 'Open the recording' }).click();
+    await finish.locator('button[aria-pressed="true"]', { hasText: 'Open the recording' }).waitFor();
+    await recordOnce();
+    await main.getByRole('heading', { name: await newest(), exact: true }).waitFor();
+    assert.equal(await read(() => global.__bloom.cardFor()), null);
+    await read(() => global.__bloom.getFixture().recorder.finish());
+    await phase('finished');
+    await read(({ clipboard }) => clipboard.writeText(''));
+    await main.getByRole('button', { name: 'Settings', exact: true }).click();
+    await finish.getByRole('button', { name: 'Copy the link when ready' }).click();
+    await finish
+      .locator('button[aria-pressed="true"]', { hasText: 'Copy the link when ready' })
+      .waitFor();
+    await recordOnce();
+    assert.equal(await read(({ clipboard }) => clipboard.readText()), '');
+    await read(() => global.__bloom.getFixture().recorder.finish());
+    await phase('finished');
+    assert.equal(
+      await read(({ clipboard }) => clipboard.readText()),
+      'https://player.example/video',
+    );
+    assert.equal(await read(() => global.__bloom.cardFor()), null);
+    assert.equal(
+      app.windows().some((p) => !p.isClosed() && p.url().includes('surface=card')),
+      false,
+    );
     await Promise.all([
       main.waitForEvent('close'),
       main.getByRole('button', { name: 'Sign out', exact: true }).click(),
     ]);
     assert.equal(await app.evaluate(() => global.__bloom.hasTray()), false);
     const reconnect = await windowFor('onboarding');
-    await reconnect.getByLabel('VideoDB API key').waitFor();
+    await reconnect
+      .getByRole('button', { name: 'Sign in with VideoDB', exact: true })
+      .waitFor();
     await app.evaluate(() => global.__bloom.openMain('home'));
     assert.equal(
       app.windows().some((p) => p.url().includes('surface=workspace')),

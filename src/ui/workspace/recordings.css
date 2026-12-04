@@ -38,11 +38,22 @@
   text-overflow: ellipsis;
 }
 .tile b {
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 .tile small {
   font-size: var(--t-caption);
   color: var(--soft);
+}
+/* Discarded: the picture dimmed, and Restore under it. */
+.tile.discarded .shot {
+  opacity: 0.6;
+}
+.tile.discarded:hover .shot {
+  box-shadow: none;
+}
+.tile.discarded .btn {
+  align-self: flex-start;
+  margin-top: 2px;
 }
 
 /* Filter and sort, behind one icon in the header. */

@@ -154,6 +154,22 @@ test('Stop and relay acceptance do not imply playback; completion makes the same
   assert.equal(ready.summaryStatus, 'ready');
 });
 
+test('a slow automatic transcript request is not shown as a problem with the recording', async (t) => {
+  const f = await setup(t);
+  const { ServiceError } = require('../engine/videodb/errors');
+  f.service.requestTranscript = async () => {
+    throw new ServiceError('timeout', 'The response was delayed. Check the result before trying again.', { uncertain: true });
+  };
+  await f.command('start');
+  await f.command('stop');
+  f.recorder.finish();
+  await flush();
+  await f.engine.whenIdle();
+  await flush();
+  assert.equal(f.engine.getState().phase, 'finished');
+  assert.equal(f.engine.getState().problem, null);
+});
+
 test('with automatic transcription off, a new recording is left untranscribed', async (t) => {
   const f = await setup(t);
   await f.command('configure', { sources: {}, autoTranscribe: false });
@@ -271,7 +287,7 @@ test('restart discovers the retained job with no media path in renderer state', 
 });
 
 test('cache saves marks but excludes signed URLs and preserves corrupt bytes for recovery', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bloom-cache-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-cache-'));
   try {
     const file = path.join(dir, 'library.json');
     const cache = createRecordingCache(file);
@@ -333,7 +349,7 @@ test('shutdown waits for Stop confirmation before requesting suspended upload re
 });
 
 test('installed SDK composes a signed-out real engine without native capture or credentials', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bloom-sdk-engine-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-sdk-engine-'));
   let engine;
   try {
     engine = require('../engine').createEngine({
@@ -426,8 +442,8 @@ test('the account overview, a browsed collection and search are read-only views'
   assert.equal(s.credits, 316.28);
   assert.deepEqual(
     s.collections.slice(0, 2).map((c) => c.name),
-    ['Bloom Recordings', 'Product reviews'],
-    'Bloom’s own collection comes first, the rest by name',
+    ['Record.md Recordings', 'Product reviews'],
+    'Record.md’s own collection comes first, the rest by name',
   );
 
   await command('openCollection', { id: 'collection-2' });
@@ -440,7 +456,7 @@ test('the account overview, a browsed collection and search are read-only views'
       ['Sprint demo', true, 'collection-2'],
     ],
   );
-  assert.equal(s.recordings.length, 1, 'Bloom’s own recordings are untouched');
+  assert.equal(s.recordings.length, 1, 'Record.md’s own recordings are untouched');
 
   // A browsed video can be opened and read, never renamed or deleted.
   await command('openRecording', { id: 'shelf-1' });
@@ -456,7 +472,7 @@ test('the account overview, a browsed collection and search are read-only views'
   );
   assert.equal(engine.getState().browsing.recordings.length, 2);
 
-  // Bloom's own collection is the Recordings place, not a browsed one.
+  // Record.md's own collection is the Recordings place, not a browsed one.
   await command('openCollection', { id: 'collection-1' });
   assert.equal(engine.getState().browsing, null);
 
@@ -647,7 +663,7 @@ test('a delayed device list cannot restore devices after sign-out', async (t) =>
   assert.deepEqual(f.engine.getState().channels, before);
 });
 
-// ADR 0004: what happens to a recording after it is on this Mac never blocks the next one.
+// What happens to a recording after it is on this Mac never blocks the next one.
 test('a failed earlier recording, even after a failed recovery, never blocks Start', async (t) => {
   const f = await setup(t);
   await f.command('start');
@@ -659,7 +675,7 @@ test('a failed earlier recording, even after a failed recovery, never blocks Sta
   });
   await flush();
   assert.equal(f.engine.getState().phase, 'processing-error');
-  // The owner's case: Recover was tried, it failed again, and Start must still work.
+  // A reported case: Recover was tried, it failed again, and Start must still work.
   const failedId = f.engine.getState().recordings[0].id;
   await f.command('retryRecording', { id: failedId });
   f.recorder.emit('recording-relay-failed', {
@@ -728,7 +744,7 @@ test('after a restart a capture cut short is found by its id; one the recorder n
   const cache = createRecordingCache();
   const base = { title: 'Recording', marks: [], createdAt: 1 };
   cache.save('a'.repeat(64), [
-    // Bloom closed while this was being captured: the recorder has it, as needing recovery.
+    // Record.md closed while this was being captured: the recorder has it, as needing recovery.
     {
       ...base,
       id: 'local-cut',
@@ -737,7 +753,7 @@ test('after a restart a capture cut short is found by its id; one the recorder n
       status: 'processing',
       jobStage: 'recording',
     },
-    // Sent by Bloom itself before 2.3.13; the recorder never had it.
+    // Sent by Record.md itself before 2.3.13; the recorder never had it.
     {
       ...base,
       id: 'local-old',
@@ -768,7 +784,7 @@ test('after a restart a capture cut short is found by its id; one the recorder n
   );
 });
 
-test('a recording already in VideoDB that Bloom does not know is left to the library', async (t) => {
+test('a recording already in VideoDB that Record.md does not know is left to the library', async (t) => {
   const f = createFixture();
   t.after(() => f.engine.dispose());
   f.recorder.jobs = [
@@ -1017,7 +1033,7 @@ test('the progress and the wait for a better connection survive the background p
   );
 });
 
-test('a Bloom reopened while the recorder delivers shows the progress at once', async (t) => {
+test('a Record.md reopened while the recorder delivers shows the progress at once', async (t) => {
   const f = await setup(t);
   await f.command('start');
   await f.command('stop');
@@ -1056,7 +1072,7 @@ test('quitting during delivery is not a failure, and the recorder’s progress w
   assert.equal(f.engine.getState().recordings[0].progress, 0.3);
 });
 
-test('while the recorder retries a delivery itself, Bloom only shows it waiting', async (t) => {
+test('while the recorder retries a delivery itself, Record.md only shows it waiting', async (t) => {
   const f = await setup(t, { retryDelay: () => 5 });
   await f.command('start');
   await f.command('stop');
@@ -1071,4 +1087,151 @@ test('while the recorder retries a delivery itself, Bloom only shows it waiting'
     false,
     'the recorder is already trying again',
   );
+});
+
+test('a failed recorder job that captured nothing is not shown as a recording, and one shown before goes', async (t) => {
+  const cache = createRecordingCache();
+  cache.save('a'.repeat(64), [
+    {
+      id: 'local-earlier',
+      title: 'Untitled recording',
+      sessionId: 'recovered-job-refused-before',
+      recordingId: 'job-refused-before',
+      status: 'error',
+      jobStage: 'failed',
+      createdAt: 1,
+    },
+  ]);
+  const f = createFixture({ cache });
+  t.after(() => f.engine.dispose());
+  f.recorder.jobs = [
+    { recordingId: 'job-refused', stage: 'failed' },
+    { recordingId: 'job-refused-before', stage: 'failed', metadata: { duration_seconds: 0 } },
+    { recordingId: 'job-cut-short', stage: 'failed', metadata: { duration_seconds: 12 } },
+  ];
+  await f.command('signIn', { key: 'synthetic-key' });
+  await flush();
+  const recordings = f.engine.getState().recordings;
+  assert.deepEqual(
+    recordings.map((r) => r.recordingId),
+    ['job-cut-short'],
+    'only the job that captured something is recovered',
+  );
+  assert.equal(recordings[0].status, 'error');
+});
+
+test('the display chosen last time is chosen again when it is connected, else the first', async (t) => {
+  const f = createFixture();
+  t.after(() => f.engine.dispose());
+  const channels = await f.recorder.channels();
+  channels.displays.push({ id: 'display:2', name: 'Studio Display' });
+  f.recorder.channels = async () => structuredClone(channels);
+  await f.command('configure', {
+    sources: {},
+    lastDisplay: { id: 'display:2', name: 'Studio Display' },
+  });
+  await f.command('signIn', { key: 'synthetic-key' });
+  assert.equal(f.engine.getState().sources.screen, 'display:2');
+  // A choice made by hand stands until the next restart.
+  await f.command('setSource', { key: 'screen', value: 'display:1' });
+  await f.command('refreshSources');
+  assert.equal(f.engine.getState().sources.screen, 'display:1');
+  channels.displays.pop();
+  await f.command('configure', {
+    sources: {},
+    lastDisplay: { id: 'display:2', name: 'Studio Display' },
+  });
+  await f.command('refreshSources');
+  assert.equal(f.engine.getState().sources.screen, 'display:1');
+  assert.equal(f.engine.command('configure', { sources: {}, lastDisplay: { id: 2 } }), false);
+});
+
+test('a remembered display is found by name when its id moved', () => {
+  const { pickDisplay } = require('../engine/videodb/source-discovery');
+  const displays = [
+    { id: 'display:0', name: 'Studio Display' },
+    { id: 'display:1', name: 'Built-in display' },
+  ];
+  assert.equal(pickDisplay(displays, '', { id: 'display:1', name: 'Studio Display' }), 'display:0');
+  assert.equal(pickDisplay(displays, 'display:1', { id: '', name: '' }), 'display:1');
+  assert.equal(pickDisplay(displays, 'gone', null), 'display:0');
+  const twins = [
+    { id: 'display:0', name: 'Monitor' },
+    { id: 'display:1', name: 'Monitor' },
+  ];
+  assert.equal(pickDisplay(twins, '', { id: 'display:1', name: 'Monitor' }), 'display:1');
+  assert.equal(pickDisplay([], '', { id: 'display:1', name: 'Monitor' }), '');
+});
+
+test('a recorder held by another VideoDB app is named, and Record.md is ready by itself once it lets go', async (t) => {
+  const f = createFixture({ busyRetryMs: 20 });
+  t.after(() => f.engine.dispose());
+  const channels = await f.recorder.channels();
+  let held = true;
+  f.recorder.channels = async () => {
+    if (held)
+      throw Object.assign(new Error('Another VideoDB recorder is already running for this user'), { code: 'INSTANCE_ALREADY_RUNNING' });
+    return structuredClone(channels);
+  };
+  await f.command('signIn', { key: 'synthetic-key' });
+  const busy = f.engine.getState().recorder;
+  assert.equal(busy.status, 'failed');
+  assert.equal(busy.busy, true);
+  assert.equal(busy.message, "Another recording app is running. Quit it to record.");
+  assert.doesNotMatch(busy.message, /connection/);
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(f.engine.getState().recorder.status, 'failed', 'still held: still waiting');
+  held = false;
+  for (let i = 0; i < 20 && f.engine.getState().recorder.status !== 'ready'; i++)
+    await new Promise((r) => setTimeout(r, 20));
+  assert.equal(f.engine.getState().recorder.status, 'ready');
+  assert.equal(f.engine.getState().recorder.busy, undefined);
+});
+
+test('a warning about a held recorder goes once the recorder is free', async (t) => {
+  const f = createFixture({ busyRetryMs: 20 });
+  t.after(() => f.engine.dispose());
+  const channels = await f.recorder.channels();
+  let held = true;
+  const busyError = () => Object.assign(new Error('already running'), { code: 'INSTANCE_ALREADY_RUNNING' });
+  f.recorder.channels = async () => { if (held) throw busyError(); return structuredClone(channels); };
+  await f.command('signIn', { key: 'synthetic-key' });
+  f.recorder.recover = async () => { if (held) throw busyError(); return []; };
+  await f.command('refresh');
+  f.engine.notice?.('');
+  // Whatever asked the recorder last shows the held-recorder warning, not a connection problem.
+  const { safeError } = require('../engine/videodb/errors');
+  assert.equal(safeError(busyError()).code, 'recorder-busy');
+  held = false;
+  for (let i = 0; i < 20 && f.engine.getState().recorder.status !== 'ready'; i++)
+    await new Promise((r) => setTimeout(r, 20));
+  assert.equal(f.engine.getState().recorder.status, 'ready');
+  assert.notEqual(f.engine.getState().problem?.kind, 'recorder-busy');
+});
+
+test('a recovery that fails once a held recorder is free is shown, not left unhandled', async (t) => {
+  const f = createFixture({ busyRetryMs: 20 });
+  t.after(() => f.engine.dispose());
+  const unhandled = [];
+  const heard = (error) => unhandled.push(error);
+  process.on('unhandledRejection', heard);
+  t.after(() => process.off('unhandledRejection', heard));
+  const channels = await f.recorder.channels();
+  let held = true;
+  f.recorder.channels = async () => {
+    if (held) throw Object.assign(new Error('already running'), { code: 'INSTANCE_ALREADY_RUNNING' });
+    return structuredClone(channels);
+  };
+  await f.command('signIn', { key: 'synthetic-key' });
+  assert.equal(f.engine.getState().recorder.busy, true);
+  f.recorder.recover = async () => {
+    throw Object.assign(new Error('offline'), { code: 'network' });
+  };
+  held = false;
+  for (let i = 0; i < 20 && f.engine.getState().recorder.status !== 'ready'; i++)
+    await new Promise((r) => setTimeout(r, 20));
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(f.engine.getState().recorder.status, 'ready');
+  assert.deepEqual(unhandled, []);
+  assert.ok(f.engine.getState().problem, 'the failure is shown');
 });

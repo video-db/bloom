@@ -8,11 +8,13 @@ const {
   createBrowserSignIn,
   isWebUrl,
   callbackPage,
+  CONSOLE,
+  ISSUED_CLIENT_IDS,
 } = require('../engine/videodb/browser-sign-in');
 const { createCredentialStore } = require('../engine/videodb/credentials');
-const { createVideoDBService, DEV_API } = require('../engine/videodb/service');
+const { createVideoDBService, API_URL } = require('../engine/videodb/service');
 
-const ISSUER = 'https://console.dev.videodb.io';
+const ISSUER = 'https://console.example.test';
 const b64url = (bytes) =>
   Buffer.from(bytes)
     .toString('base64')
@@ -98,7 +100,8 @@ function consoleFake({
 
 const signIn = (fake, options = {}) =>
   createBrowserSignIn({
-    apiUrl: DEV_API,
+    apiUrl: 'https://api.example.test',
+    issuer: ISSUER,
     fetch: fake.fetch,
     openExternal: fake.openExternal,
     clientId: 'vdba_issuedforbloom',
@@ -123,12 +126,29 @@ test('Sign in with VideoDB returns the console token and its user, with PKCE and
   assert.equal(fake.seen.registered, 0);
   assert.equal(fake.seen.tokens[0].client_id, 'vdba_issuedforbloom');
   await fake.seen.done;
-  assert.match(fake.seen.page, /You’re signed in to Bloom/);
+  assert.match(fake.seen.page, /You’re signed in to Record.md/);
   assert.doesNotMatch(fake.seen.page, /<script/i);
 });
 
-test('without an issued client ID Bloom registers itself once per console', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bloom-signin-'));
+test('by default Sign in with VideoDB asks the production console, with Record.md’s issued client ID', async () => {
+  const asked = [];
+  const fake = consoleFake();
+  const production = createBrowserSignIn({
+    fetch: async (url, init) => {
+      asked.push(new URL(url).origin);
+      return fake.fetch(url, init);
+    },
+    openExternal: async () => {},
+  });
+  assert.equal(production.available(), true);
+  await assert.rejects(production.start(), { code: 'unsafe' }, 'the fake names another issuer');
+  assert.deepEqual(asked, ['https://console.videodb.io']);
+  assert.match(ISSUED_CLIENT_IDS[CONSOLE], /^vdba_/);
+  assert.deepEqual(Object.keys(ISSUED_CLIENT_IDS), ['https://console.videodb.io']);
+});
+
+test('without an issued client ID Record.md registers itself once per console', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-signin-'));
   try {
     const registrationFile = path.join(dir, 'sign-in-client.json');
     const fake = consoleFake();
@@ -196,7 +216,7 @@ test('only https pages, or plain http on this computer, are opened', () => {
 });
 
 test('the credentials file keeps a browser sign-in as version 2 and still reads a pasted key', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bloom-cred2-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-cred2-'));
   try {
     const file = path.join(dir, 'credentials.json');
     const store = createCredentialStore({ file });
@@ -220,7 +240,7 @@ test('the credentials file keeps a browser sign-in as version 2 and still reads 
 });
 
 function serviceWith(store) {
-  const conn = { getCollections: async () => [{ id: 'c1', name: 'Bloom Recordings' }] };
+  const conn = { getCollections: async () => [{ id: 'c1', name: 'Record.md Recordings' }] };
   const used = [];
   const service = createVideoDBService({
     connect: ({ apiKey }) => {
@@ -233,7 +253,7 @@ function serviceWith(store) {
 }
 
 test('a browser sign-in is known by its VideoDB user, so a new token keeps the same recordings', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bloom-scope-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-scope-'));
   try {
     const store = createCredentialStore({ file: path.join(dir, 'credentials.json') });
     const { service, used } = serviceWith(store);
@@ -252,7 +272,7 @@ test('a browser sign-in is known by its VideoDB user, so a new token keeps the s
     const keyed = await service.signIn('synthetic-test-key');
     assert.equal(
       keyed.scopeId,
-      crypto.createHash('sha256').update(`${DEV_API}\0synthetic-test-key`).digest('hex'),
+      crypto.createHash('sha256').update(`${API_URL}\0synthetic-test-key`).digest('hex'),
     );
     assert.equal(service.signInMethod(), 'key');
   } finally {
@@ -261,7 +281,7 @@ test('a browser sign-in is known by its VideoDB user, so a new token keeps the s
 });
 
 test('a saved browser sign-in that ran out asks to sign in again without calling VideoDB', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bloom-expired-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-expired-'));
   try {
     const store = createCredentialStore({ file: path.join(dir, 'credentials.json') });
     store.writeToken({ token: 'old-token', userId: 'u-1', expiresAt: Date.now() - 1 });

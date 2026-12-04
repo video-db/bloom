@@ -1,4 +1,4 @@
-// Reading the account beyond Bloom's own recordings: its balance, its collections, another
+// Reading the account beyond Record.md's own recordings: its balance, its collections, another
 // collection's videos, and a search across what was said. Nothing here changes anything in
 // VideoDB.
 const { ServiceError } = require('./errors');
@@ -18,7 +18,7 @@ function createExplore({ account, read }) {
         throw unreadable('an unreadable balance');
       return { credits };
     },
-    // Every collection in the account; `bloom` marks the one Bloom records into.
+    // Every collection in the account; `bloom` marks the one Record.md records into.
     async listCollections() {
       const scope = account();
       const collections = await read(scope, () => scope.conn.getCollections());
@@ -47,7 +47,7 @@ function createExplore({ account, read }) {
       if (!Array.isArray(videos)) throw unreadable('an unreadable collection');
       return videos.map(recording);
     },
-    // Moments where something like `query` was said, across Bloom's transcribed recordings.
+    // Moments where something like `query` was said, across Record.md's transcribed recordings.
     async search(query) {
       if (typeof query !== 'string' || !query.trim() || query.length > 300)
         throw new ServiceError('invalid-input', 'Type what to look for.');

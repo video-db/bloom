@@ -5,6 +5,7 @@ const object = (value) =>
 const text = (value) => typeof value === 'string';
 const id = (value) => text(value) && value.length > 0 && value.length <= 180;
 const booleanSources = ['mic', 'systemAudio', 'camera'];
+const goal = (value) => text(value) && value.length <= 500; // practice mode's goal
 const draft = (value) =>
   object(value) &&
   text(value.text) &&
@@ -55,7 +56,12 @@ const valid = {
     object(a.sources) &&
     Object.keys(a.sources).every(
       (k) => booleanSources.includes(k) && typeof a.sources[k] === 'boolean',
-    ),
+    ) &&
+    (a.practiceGoal === undefined || goal(a.practiceGoal)),
+  setPractice: (a) => typeof a.on === 'boolean',
+  setPracticeGoal: (a) => goal(a.text),
+  muteCoach: (a) => typeof a.value === 'boolean',
+  recordAnotherTake: (a) => id(a.id),
   trimEnding: (a) => typeof a.value === 'boolean',
   rename: (a) => text(a.text),
   renameRecording: (a) => id(a.id) && text(a.text),
@@ -94,6 +100,9 @@ const valid = {
       'permission',
       'offline',
       'pending-upload',
+      'coach-hidden',
+      'coach-unavailable',
+      'feedback-failed',
     ].includes(a.kind),
 };
 

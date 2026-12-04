@@ -7,12 +7,15 @@ const { createCollectionActions } = require('./collection-actions');
 const { createExplore } = require('./explore');
 const { createUnderstand } = require('./understand');
 const { createEditing } = require('./editing');
+const { createScreen } = require('./screen');
 const { createSessions } = require('./sessions');
+const { createLive } = require('./live');
 
-const DEV_API = 'https://api.dev.videodb.io';
-const PROD_API = 'https://api.videodb.io';
-const SDK_BRANCH = 'release-0.3.3';
-const COLLECTION_NAME = 'Bloom Recordings';
+// Every copy of Record.md, packaged or run from source, uses VideoDB's production servers.
+const API_URL = 'https://api.videodb.io';
+const COLLECTION_NAME = 'Record.md Recordings';
+// Before the rename (30 Nov 2026) the collection was Bloom's; it is renamed on first sign-in.
+const EARLIER_COLLECTION_NAME = 'Bloom Recordings';
 
 // Main-process boundary only. The SDK and credential store are injected for offline verification.
 function createVideoDBService({
@@ -21,14 +24,9 @@ function createVideoDBService({
   editor, // the SDK's editor classes, for making versions
   credentials,
   journal = createOperationJournal(),
-  apiUrl = DEV_API,
   timeoutMs = 30000,
 }) {
-  if (![DEV_API, PROD_API].includes(apiUrl))
-    throw new ServiceError(
-      'invalid-environment',
-      'Choose the VideoDB development or production environment.',
-    );
+  const apiUrl = API_URL;
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0)
     throw new ServiceError(
       'invalid-input',
@@ -55,7 +53,8 @@ function createVideoDBService({
         'Your account changed. Open the recording again.',
       );
   }
-  // A fingerprint isolates accounts as well as environments; it is never a credential. A key is
+  // A fingerprint isolates accounts; it is never a credential. It still includes the API's
+  // address, so the recordings cached for an account keep the scope they always had. A key is
   // known by itself, so a rotated key is a new scope. A browser sign-in is known by its VideoDB
   // user, so the next token (every 30 days) keeps the same recordings and recorder owner.
   const scopeFor = (saved) =>
@@ -87,13 +86,32 @@ function createVideoDBService({
           'invalid-response',
           'VideoDB returned an unreadable library. Try again.',
         );
-      const matches = collections.filter(
+      let matches = collections.filter(
         (item) => item?.name === COLLECTION_NAME,
       );
+      const earlier = collections.filter(
+        (item) => item?.name === EARLIER_COLLECTION_NAME,
+      );
+      // An account that recorded with Bloom keeps its recordings: the one Bloom collection is
+      // renamed. If renaming fails, it is used as it is and renamed at a later sign-in.
+      if (!matches.length && earlier.length === 1) {
+        try {
+          const renamed = await call(() =>
+            conn.updateCollection(
+              earlier[0].id,
+              COLLECTION_NAME,
+              'Recordings created with Record.md',
+            ),
+          );
+          matches = [renamed?.id ? renamed : { ...earlier[0], name: COLLECTION_NAME }];
+        } catch {
+          matches = earlier;
+        }
+      }
       if (matches.length > 1)
         throw new ServiceError(
           'collection-ambiguous',
-          'More than one Bloom collection exists. The intended collection must be identified before continuing.',
+          'More than one Record.md collection exists. The intended collection must be identified before continuing.',
         );
       if (attempt !== generation)
         throw new ServiceError(
@@ -131,7 +149,7 @@ function createVideoDBService({
   const operations = createOperations({ call, journal, assertCurrent });
   const { mutate } = operations;
 
-  return {
+  const api = {
     apiUrl,
     cachedIdentity() {
       const saved = credentials?.readCredential
@@ -144,7 +162,19 @@ function createVideoDBService({
     ...createExplore({ account, read }),
     ...createCollectionActions({ account, read, operations }),
     ...createUnderstand({ account, read }),
-    ...createEditing({ account, assertCurrent, editor }),
+    ...createScreen({ account, read }),
+    ...createEditing({
+      account,
+      assertCurrent,
+      editor,
+      ensureCollection: () => api.ensureCollection(),
+    }),
+    ...createLive({
+      account,
+      read,
+      assertCurrent,
+      ensureCollection: () => api.ensureCollection(),
+    }),
     async signIn(apiKey) {
       if (typeof apiKey !== 'string' || !apiKey.trim() || apiKey.length > 4096)
         throw new ServiceError('invalid-input', 'Enter a VideoDB API key.');
@@ -198,7 +228,7 @@ function createVideoDBService({
       return mutate(scope, 'collection', { kind: 'collection' }, async () => {
         const coll = await scope.conn.createCollection(
           COLLECTION_NAME,
-          'Recordings created with Bloom',
+          'Recordings created with Record.md',
           false,
         );
         assertCurrent(scope);
@@ -206,7 +236,7 @@ function createVideoDBService({
         return coll.id;
       });
     },
-    // A fresh recorder token, bound to the Bloom collection (or the one a recording was
+    // A fresh recorder token, bound to the Record.md collection (or the one a recording was
     // authorised for), for the recorder's own use: it sends the recording with it. Never cached.
     async recorderAuthorization({ owner, collectionId } = {}) {
       const scope = account();
@@ -279,6 +309,7 @@ function createVideoDBService({
       };
     },
   };
+  return api;
 }
 
-module.exports = { createVideoDBService, DEV_API, PROD_API, SDK_BRANCH };
+module.exports = { createVideoDBService, API_URL };

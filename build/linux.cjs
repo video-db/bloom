@@ -1,4 +1,4 @@
-// Builds Bloom for Ubuntu x64 as a Debian package, bloom-<version>-linux-x64.deb, on Ubuntu 22.04
+// Builds Record.md for Ubuntu x64 as a Debian package, record.md-<version>-linux-x64.deb, on Ubuntu 22.04
 // (so it also installs on newer Ubuntu), without modifying the checkout's SDK or lockfile:
 //   node build/linux.cjs /path/to/capture-linux-x64.tar.gz
 // The package holds the update helper in resources/install-update (root's once installed) and the
@@ -21,7 +21,7 @@ async function build() {
   if (sha256(native) !== recorderHash)
     throw Error('The capture archive does not match the checksum SDK 0.4.3 pins');
 
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bloom-linux-build-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-linux-build-'));
   const write = (file, value) => fs.writeFileSync(path.join(dir, file), value);
   const json = (file, value) => write(file, JSON.stringify(value, null, 2));
   const run = (cmd, args) => execFileSync(cmd, args, { cwd: dir, stdio: 'inherit' });
@@ -32,19 +32,22 @@ async function build() {
     const lock = require(path.join(root, 'package-lock.json'));
     json('package-lock.json', lock);
     // A test copy for trying an update gets its own version; it is never published.
-    if (process.env.BLOOM_TEST_VERSION) {
-      if (!/^\d+\.\d+\.\d+$/.test(process.env.BLOOM_TEST_VERSION)) throw Error('BLOOM_TEST_VERSION must be x.y.z');
-      pkg.version = process.env.BLOOM_TEST_VERSION;
+    if (process.env.RECORD_MD_TEST_VERSION) {
+      if (!/^\d+\.\d+\.\d+$/.test(process.env.RECORD_MD_TEST_VERSION)) throw Error('RECORD_MD_TEST_VERSION must be x.y.z');
+      pkg.version = process.env.RECORD_MD_TEST_VERSION;
     }
     pkg.homepage = 'https://github.com/video-db/bloom';
     pkg.build.extraResources = [{ from: 'build/linux/install-update', to: 'install-update' }];
     pkg.build.linux = {
       target: ['deb'], category: 'AudioVideo', maintainer: 'VideoDB',
-      icon: 'icon.png', artifactName: 'bloom-${version}-linux-x64.${ext}',
+      icon: 'icon.png', artifactName: 'record.md-${version}-linux-x64.${ext}',
     };
-    // The password prompt names Bloom when the updater runs its helper through pkexec.
+    // The password prompt names Record.md when the updater runs its helper through pkexec.
+    // dpkg installs files with the mode they have here; the prompt's policy must not be writable by others.
+    fs.chmodSync(path.join(dir, 'build/linux/com.videodb.record-md.update.policy'), 0o644);
+    fs.chmodSync(path.join(dir, 'build/linux/install-update'), 0o755);
     pkg.build.deb = {
-      fpm: [`${path.join(dir, 'build/linux/io.videodb.bloom.update.policy')}=/usr/share/polkit-1/actions/io.videodb.bloom.update.policy`],
+      fpm: [`${path.join(dir, 'build/linux/com.videodb.record-md.update.policy')}=/usr/share/polkit-1/actions/com.videodb.record-md.update.policy`],
     };
     // The checked-in Windows icon contains the approved mark as a single 256px PNG.
     const ico = fs.readFileSync(path.join(root, 'build/icon.ico'));
@@ -61,9 +64,13 @@ async function build() {
     installer.downloadFile = async (_url, destination) => fs.writeFileSync(destination, native);
     await installer.install({ force: true });
     run('npm', ['run', 'dist', '--', '--linux', 'deb', '--x64', '--publish', 'never']);
-    const artifact = 'bloom-' + pkg.version + '-linux-x64.deb';
+    const artifact = 'record.md-' + pkg.version + '-linux-x64.deb';
     fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
     fs.copyFileSync(path.join(dir, 'dist', artifact), path.join(root, 'dist', artifact));
+    require('./source-stamp.cjs').writeStamp(path.join(root, 'dist', artifact), {
+      root,
+      test: process.env.RECORD_MD_TEST_VERSION,
+    });
     console.log(path.join(root, 'dist', artifact));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

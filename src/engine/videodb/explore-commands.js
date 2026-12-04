@@ -1,7 +1,7 @@
 // What the app knows about the account beyond its own recordings: collections, the balance,
 // the collection being browsed and the last search. Read-only: a browsed collection's videos
 // can be played and read, never changed.
-const { newRecord } = require('./model');
+const { newRecord, discarded } = require('./model');
 
 const noSearch = () => ({ query: '', status: 'idle', results: [] }); // idle | searching | ready | error
 const cleared = () => ({
@@ -40,7 +40,7 @@ function createExploreCommands(ctx, service) {
     ctx.set({
       ...(collections.status === 'fulfilled'
         ? {
-            // Bloom's own collection first, then by name.
+            // Record.md's own collection first, then by name.
             collections: collections.value
               .map((c) => ({
                 ...c,
@@ -110,7 +110,7 @@ function createExploreCommands(ctx, service) {
       change('reconcileCollectionAction', id),
     async openCollection({ id }) {
       const target = ctx.get().collections.find((c) => c.id === id);
-      // Bloom's own collection is the Recordings place itself.
+      // Record.md's own collection is the Recordings place itself.
       if (!target || target.bloom) return ctx.set({ browsing: null });
       const base = { id, name: target.name, recordings: [] };
       ctx.set({ browsing: { ...base, status: 'loading' } });
@@ -158,7 +158,7 @@ function createExploreCommands(ctx, service) {
             // Only moments in recordings this window can open.
             results: found.flatMap((moment) => {
               const record = records.find((r) => r.videoId === moment.videoId);
-              return record
+              return record && !discarded(record)
                 ? [{ ...moment, id: record.id, title: record.title }]
                 : [];
             }),

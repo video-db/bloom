@@ -1,4 +1,6 @@
-/* The floating camera: a round picture, with its size choices under the pointer. */
+/* The floating camera: a picture that fills its window in one of four shapes, with its size
+   choices and its menu button under the pointer. The window is the size of the shape; the
+   corners are drawn here. */
 html:has(body.camera),
 body.camera,
 body.camera #root {
@@ -14,8 +16,19 @@ body.camera {
   border-radius: 50%;
   overflow: hidden;
   background: #17171c;
-  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.92);
   cursor: grab;
+}
+.cam:is([data-shape='rounded'], [data-shape='wide'], [data-shape='tall']) {
+  border-radius: 20vmin; /* of the shorter side, so the corners grow with the size */
+}
+/* The white rim, drawn over the video so the camera's picture does not cover it. */
+.cam::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.92);
+  pointer-events: none;
 }
 .cam:active {
   cursor: grabbing;
@@ -24,8 +37,10 @@ body.camera {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transform: scaleX(-1); /* as in a mirror */
   pointer-events: none;
+}
+.cam.mirror video {
+  transform: scaleX(-1);
 }
 .cam-note {
   position: absolute;
@@ -39,13 +54,13 @@ body.camera {
   text-align: center;
   pointer-events: none;
 }
-.cam-sizes {
+.cam-controls {
   position: absolute;
   left: 50%;
-  bottom: 12%;
+  bottom: 14%; /* a round picture is narrow at its foot */
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   padding: 5px 9px;
   border-radius: 999px;
   background: rgba(22, 22, 26, 0.72);
@@ -53,14 +68,25 @@ body.camera {
   opacity: 0;
   transition: opacity 0.15s;
 }
-.cam:hover .cam-sizes {
+.cam:is([data-shape='rounded'], [data-shape='wide'], [data-shape='tall'])
+  .cam-controls {
+  bottom: 10px;
+}
+.cam:hover .cam-controls {
   opacity: 1;
 }
-.cam-sizes button {
+.cam-sizes {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.cam-controls button {
   padding: 0;
+  background: none;
+}
+.cam-sizes button {
   border: 1.5px solid rgba(255, 255, 255, 0.85);
   border-radius: 50%;
-  background: none;
 }
 .cam-sizes button.on {
   background: #fff;
@@ -77,8 +103,20 @@ body.camera {
   width: 14px;
   height: 14px;
 }
+.cam-more {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 14px;
+  border: 0;
+}
+.cam-more svg {
+  width: 14px;
+  height: 4px;
+  fill: rgba(255, 255, 255, 0.85);
+}
 @media (prefers-reduced-motion: reduce) {
-  .cam-sizes {
+  .cam-controls {
     transition: none;
   }
 }

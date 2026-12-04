@@ -1,7 +1,7 @@
-import { esc, clock, logo, button, problems } from '../shared/dom.js';
+import { esc, clock, logo, button, problems, keys } from '../shared/dom.js';
 import { icon } from '../shared/icons.js';
 import { sources } from './sources.js';
-import { recordMdCard } from '../shared/record-md.js';
+import { practiceSetup } from './practice.js';
 import {
   stateHeader,
   stateBody,
@@ -52,17 +52,17 @@ export function permissions(s) {
   </div>`;
 }
 
-// Ready to record: what will be captured, then Start.
+// Ready to record: what will be captured, Practice mode, then Start.
 function ready(s) {
   const blocked =
     !s.permissions.screen || (s.sources.mic && !s.permissions.mic);
-  return /* HTML */ `${sources(s)}${blocked ? permissions(s) : ''}
+  return /* HTML */ `${sources(s)}${practiceSetup(s)}${blocked ? permissions(s) : ''}
     <button
       class="btn pri capture-start"
       data-command="start"
       ${s.account.status !== 'signed-in' || blocked ? 'disabled' : ''}
     >
-      ${logo}<span>Start recording</span><kbd>⇧⌘R</kbd>
+      <span class="brandname">${logo}<span>Record</span></span>
     </button>`;
 }
 
@@ -99,11 +99,11 @@ export function panel(s) {
         s.account.status === 'checking'
           ? 'Checking your connection…'
           : unreachable
-            ? 'Bloom can’t reach VideoDB. Check your connection.'
+            ? 'Record.md can’t reach VideoDB. Check your connection.'
             : 'Finish setup to start recording.'
       }
     </p>
-    <button class="btn capture-start" disabled>Start recording</button>
+    <button class="btn capture-start" disabled>Record</button>
     ${
       unreachable
         ? '<button class="btn" data-command="checkConnection">Try again</button>'
@@ -113,12 +113,12 @@ export function panel(s) {
   const between = canStart(s);
   return /* HTML */ `<section class="panel">
     <header class="ph ${attention(s) ? 'warn' : ''}">
-      ${stateHeader(s) || `<span class="brandname">${logo} Bloom</span>`}<button
+      ${stateHeader(s) || `<span class="brandname">${logo} Record.md</span>`}<button
         class="panel-open"
         data-ui="open-main"
         data-view="home"
-        aria-label="Open Bloom"
-        title="Open Bloom"
+        aria-label="Open Home"
+        title="Open Home"
         ${s.account.status !== 'signed-in' ? 'disabled' : ''}
       >
         ${icon('window')}
@@ -126,11 +126,8 @@ export function panel(s) {
     </header>
     <div class="pb">
       ${problems(s)}${
-        // The offer waits for a moment between recordings; what it is doing shows at once.
-        s.recordMd?.state !== 'offered' || between ? recordMdCard(s) : ''
-      }${
         s.hint === 'first-recording' && s.phase === 'idle' && !needsSetup
-          ? '<p class="panel-hint" role="status">Start your first recording here. ⇧⌘R works from anywhere.</p>'
+          ? `<p class="panel-hint" role="status">Start your first recording here. ${keys.record} works from anywhere.</p>`
           : ''
       }${resultCard(s)}${currentCard(s)}${
         needsSetup ? setup : between ? ready(s) : stateBody(s)

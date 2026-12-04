@@ -29,7 +29,21 @@ const fields = [
   'titleAttempted',
   'pendingOperation',
   'paused',
+  'practice', // a practice take's goal
+  'captureSessionId', // a practice take's live session, to know it after a restart
+  'feedback', // a practice take's feedback, once made
+  'takeOf', // a take: the recording it continues, and from when
+  'take', // a recording's joined take, once made
+  'screen', // what is on screen, read once for the agent
+  'discardedAt', // when the person discarded it; hidden, and deleted from VideoDB 7 days on
+  'turns', // Turn into: what has been written from the recording, by kind
 ];
+
+// Turn into's results that are written; one still being written would never finish after a restart.
+const keptTurns = (turns) =>
+  Object.fromEntries(
+    Object.entries(turns || {}).filter(([, t]) => t?.status === 'ready'),
+  );
 
 function createRecordingCache(file) {
   let scopes = {};
@@ -72,6 +86,12 @@ function createRecordingCache(file) {
       // Versions and silences are kept only here, so they are checked as they are read.
       return structuredClone(scopes[id] || []).map((record) => ({
         ...record,
+        // A practice take whose feedback was not finished before Record.md closed never gets it.
+        ...(record.practice && record.feedback?.status !== 'ready'
+          ? { feedback: { status: 'failed', goal: record.practice.goal || '' } }
+          : {}),
+        // A take still being joined when Record.md closed is never finished: it can be tried again.
+        ...(record.take?.status === 'joining' ? { take: { ...record.take, status: 'error' } } : {}),
         ...(record.quiet !== undefined ? { quiet: spans(record.quiet) } : {}),
         ...(record.versions !== undefined
           ? { versions: storedVersions(record.versions) }
@@ -85,7 +105,9 @@ function createRecordingCache(file) {
         Object.fromEntries(
           fields
             .filter((key) => r[key] !== undefined)
-            .map((key) => [key, r[key]]),
+            // Feedback still being made is not kept: after a restart it would never finish.
+            .filter((key) => key !== 'feedback' || r.feedback?.status !== 'pending')
+            .map((key) => [key, key === 'turns' ? keptTurns(r.turns) : r[key]]),
         ),
       );
       const next = { ...scopes, [id]: projected };

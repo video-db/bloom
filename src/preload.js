@@ -14,6 +14,13 @@ contextBridge.exposeInMainWorld('bloom', {
     ipcRenderer.on('bloom:view', handler);
     return () => ipcRenderer.removeListener('bloom:view', handler);
   },
+  // The recorder bar's window is told when it is shown or hidden, and where in the window
+  // its capsule sits.
+  onBar: (listener) => {
+    const handler = (_event, message) => listener(message);
+    ipcRenderer.on('bloom:bar', handler);
+    return () => ipcRenderer.removeListener('bloom:bar', handler);
+  },
   onCollectionAction: (listener) => {
     const handler = (_event, action) => listener(action);
     ipcRenderer.on('bloom:collection-action', handler);
@@ -23,6 +30,8 @@ contextBridge.exposeInMainWorld('bloom', {
   clipboardText: () => ipcRenderer.invoke('bloom:clipboard-text'),
   // A small still of the screen for onboarding's proof that recording is allowed.
   screenPreview: () => ipcRenderer.invoke('bloom:screen-preview'),
+  // Pictures of the screens and windows, for the recorder bar's chooser.
+  sourcePreviews: () => ipcRenderer.invoke('bloom:source-previews'),
   // Window-level actions that are not capture commands.
   ui: (name, args) => ipcRenderer.send('bloom:ui', name, args || {}),
 });

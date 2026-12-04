@@ -4,12 +4,14 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { _electron } = require(
-  process.env.BLOOM_PLAYWRIGHT_MODULE || 'playwright',
+  process.env.RECORD_MD_PLAYWRIGHT_MODULE || 'playwright',
 );
 const root = path.resolve(__dirname, '../..');
 const evidence =
-  process.env.BLOOM_UI_EVIDENCE || path.join(root, '.context/window-ui');
-fs.mkdirSync(evidence, { recursive: true });
+  process.env.RECORD_MD_UI_EVIDENCE || path.join(root, '.context/window-ui');
+const cameraEvidence = path.join(root, '.context/camera-ui');
+for (const folder of [evidence, cameraEvidence])
+  fs.mkdirSync(folder, { recursive: true });
 
 (async () => {
   const theme = process.argv[2] || 'light';
@@ -35,6 +37,7 @@ fs.mkdirSync(evidence, { recursive: true });
       const engine = global.__bloom.getEngine();
       engine.command('signIn', { key: 'k' });
       await engine.whenIdle();
+      global.__bloom.finishSetup();
       engine.command('refreshWindows');
       await engine.whenIdle();
       engine.command('chooseWindow', { id: 'window:a' });
@@ -54,14 +57,19 @@ fs.mkdirSync(evidence, { recursive: true });
             ['switchWindow', 'setWindowEnabled'].includes(name),
           ),
       );
-    // The camera: a round picture that floats on screen, in three sizes.
+    // The camera: a picture that floats on screen, in three sizes and four shapes.
     await panel.getByRole('button', { name: 'Camera: Off' }).click();
     await panel.getByRole('button', { name: 'Camera: On' }).waitFor();
-    let cam;
-    for (let i = 0; i < 100 && !cam; i++) {
-      cam = app.windows().find((p) => p.url().includes('surface=camera'));
-      if (!cam) await new Promise((resolve) => setTimeout(resolve, 50));
-    }
+    const cameraWindow = async () => {
+      for (let i = 0; i < 100; i++) {
+        const page = app
+          .windows()
+          .find((p) => !p.isClosed() && p.url().includes('surface=camera'));
+        if (page) return page;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    };
+    let cam = await cameraWindow();
     await cam.locator('.cam-note').waitFor();
     assert.equal(
       await app.evaluate(() => global.__bloom.floatingCameraShowing()),
@@ -87,38 +95,149 @@ fs.mkdirSync(evidence, { recursive: true });
       });
     assert.equal(await camera(cam), 'allowed');
     assert.equal(await camera(panel), 'NotAllowedError');
+    // Waits for something the main process does after a message, then checks it.
+    const settles = async (read, wanted, why) => {
+      let got;
+      for (let i = 0; i < 40; i++) {
+        got = await read();
+        if (JSON.stringify(got) === JSON.stringify(wanted)) break;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      assert.deepEqual(got, wanted, why);
+    };
     const camSize = () =>
       cam.evaluate(() => [window.innerWidth, window.innerHeight]);
-    assert.deepEqual(await camSize(), [200, 200]);
+    await settles(camSize, [200, 200]);
     await cam.getByRole('button', { name: 'Large' }).dispatchEvent('click');
-    for (let i = 0; i < 40 && (await camSize())[0] !== 280; i++)
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    assert.deepEqual(await camSize(), [280, 280]);
+    await settles(camSize, [280, 280]);
     await cam.locator('.cam-sizes button.on[data-size="l"]').waitFor({
       state: 'attached',
     });
+    // Where the picture is, and the part of its display it can sit on.
+    const camBounds = () =>
+      app.evaluate(({ BrowserWindow, screen }) => {
+        const at = BrowserWindow.getAllWindows()
+          .find((w) => w.webContents.getURL().includes('surface=camera'))
+          .getBounds();
+        return { ...at, area: screen.getDisplayMatching(at).workArea };
+      });
+    const camAt = async () => {
+      const { x, y } = await camBounds();
+      return [x, y];
+    };
+    const corner = async () => {
+      const { x, y, height } = await camBounds();
+      return [x, y + height]; // bottom left
+    };
+    const { area } = await camBounds();
+    const dragTo = async (x, y) => {
+      const [fromX, fromY] = await camAt();
+      await cam.evaluate((by) => window.bloom.ui('camera-drag', by), {
+        dx: x - fromX,
+        dy: y - fromY,
+      });
+    };
+    const drop = () => cam.evaluate(() => window.bloom.ui('camera-drop'));
     // Dragged to a fraction left of the screen's edge: Electron refuses that position as
     // it stands (it rounds to negative zero), which used to stop the app with an error.
-    const camAt = () =>
-      app.evaluate(({ BrowserWindow }) =>
-        BrowserWindow.getAllWindows()
-          .find((w) => w.webContents.getURL().includes('surface=camera'))
-          .getPosition(),
-      );
-    const [fromX] = await camAt();
-    await cam.evaluate(
-      (dx) => window.bloom.ui('camera-drag', { dx, dy: 0 }),
-      -fromX - 0.3,
+    const [, startY] = await camAt();
+    await dragTo(area.x - 0.3, startY);
+    await settles(camAt, [area.x, startY]);
+    // Let go by an edge it settles a margin in from it; by two, in the corner; in the open
+    // it stays where it was put.
+    await drop();
+    await settles(camAt, [area.x + 24, startY], 'left edge');
+    await dragTo(area.x + area.width - 280 - 10, area.y + 30);
+    await drop();
+    await settles(
+      camAt,
+      [area.x + area.width - 280 - 24, area.y + 24],
+      'top-right corner',
     );
-    await cam.evaluate(() => window.bloom.ui('camera-drop'));
-    for (let i = 0; i < 40 && (await camAt())[0] !== 0; i++)
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    assert.equal((await camAt())[0], 0);
-    await cam.screenshot({
-      path: path.join(evidence, `camera-${theme}.png`),
-      omitBackground: true,
+    const open = [area.x + 300, area.y + 200];
+    await dragTo(...open);
+    await drop();
+    await settles(camAt, open, 'in the open');
+    assert.deepEqual(
+      await app.evaluate(() => global.__bloom.getPrefs().camAt),
+      { x: open[0], y: open[1] },
+    );
+
+    // Its ⋯ and a right-click open the recorder bar's camera list: the picture's window is
+    // recorded, so it opens no menu of its own. The list holds the cameras, Camera off, and
+    // the picture's shape, size and mirroring.
+    await app.evaluate(({ Menu }) => {
+      global.__systemMenus = 0;
+      Menu.prototype.popup = () => (global.__systemMenus += 1);
     });
-    await panel.getByRole('button', { name: /Start recording/ }).click();
+    await cam.getByRole('button', { name: 'Camera options' }).dispatchEvent('click');
+    let bar;
+    for (let i = 0; i < 100 && !bar; i++) {
+      bar = app.windows().find((p) => p.url().includes('surface=recorder'));
+      if (!bar) await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    await bar.emulateMedia({ colorScheme: theme });
+    const list = bar.getByRole('dialog', { name: 'Camera' });
+    await list.waitFor();
+    assert.equal(await app.evaluate(() => global.__bloom.barShowing()), true, 'the bar comes up');
+    const chosen = (group) =>
+      list.getByRole('group', { name: group }).locator('button[aria-pressed="true"]').innerText();
+    assert.equal(await chosen('Shape'), 'Circle');
+    assert.equal(await chosen('Size'), 'Large');
+    // Each shape: the window takes its size with the bottom-left corner kept, and the
+    // controls show under the pointer.
+    const kept = await corner();
+    for (const [shape, label, box] of [
+      ['rounded', 'Rounded', [280, 280]],
+      ['wide', 'Wide', [280, 158]],
+      ['circle', 'Circle', [280, 280]],
+      ['tall', 'Tall', [210, 280]],
+    ]) {
+      await list.getByRole('group', { name: 'Shape' }).getByRole('button', { name: label }).click();
+      await settles(camSize, box, label);
+      await cam.locator(`.cam[data-shape="${shape}"]`).waitFor();
+      assert.deepEqual(await corner(), kept, `${label} keeps its corner`);
+      await cam.mouse.move(box[0] / 2, box[1] / 2);
+      await settles(
+        () =>
+          cam
+            .locator('.cam-controls')
+            .evaluate((controls) => getComputedStyle(controls).opacity),
+        '1',
+        `${label} shows its controls under the pointer`,
+      );
+      await cam.screenshot({
+        path: path.join(cameraEvidence, `${shape}-${theme}.png`),
+        omitBackground: true,
+      });
+    }
+    assert.equal(await chosen('Shape'), 'Tall', 'the list stays open and says what is chosen');
+    await bar.screenshot({ path: path.join(cameraEvidence, `bar-list-${theme}.png`), omitBackground: true });
+    // Mirrored until Mirror is unticked.
+    const flipped = () =>
+      cam
+        .locator('video')
+        .evaluate((video) => getComputedStyle(video).transform);
+    assert.equal(await flipped(), 'matrix(-1, 0, 0, 1, 0, 0)');
+    await list.getByRole('button', { name: 'Mirror' }).click();
+    await settles(flipped, 'none');
+    await list.locator('[data-cam-set="camMirror"][aria-pressed="false"]').waitFor();
+    // A right-click asks for the same list; nothing opens a menu of the system's.
+    await cam.locator('.cam').dispatchEvent('contextmenu');
+    await list.waitFor();
+    assert.equal(await app.evaluate(() => global.__systemMenus), 0, 'no system menu');
+    // Turned off from the list, and on again from the panel: it comes back as it was left.
+    const [left, foot] = await corner();
+    await list.getByRole('button', { name: 'Camera off' }).click();
+    await settles(() => app.evaluate(() => global.__bloom.floatingCameraShowing()), false);
+    await app.evaluate(() => global.__bloom.showPanel());
+    await panel.getByRole('button', { name: 'Camera: Off' }).click();
+    await panel.getByRole('button', { name: 'Camera: On' }).waitFor();
+    cam = await cameraWindow();
+    await cam.locator('.cam[data-shape="tall"]:not(.mirror)').waitFor();
+    await settles(camSize, [210, 280]);
+    await settles(camAt, [left, foot - 280]);
+    await panel.getByRole('button', { name: 'Record', exact: true }).click();
     await panel.locator('.ph .timer').waitFor();
     // The camera can be turned off in the middle of a recording.
     await panel.getByRole('button', { name: 'Camera: On' }).click();
@@ -162,29 +281,26 @@ fs.mkdirSync(evidence, { recursive: true });
       ['setWindowEnabled', false],
       ['setWindowEnabled', true],
     ]);
-    // The floating control is up while a window is recorded: it can never be in the picture.
-    assert.equal(
-      await app.evaluate(() => global.__bloom.floatingControlShowing()),
-      true,
-    );
+    // The recorder bar stays as the recording's controls (kept out of the picture).
+    assert.equal(await app.evaluate(() => global.__bloom.barShowing()), true);
     let float;
     for (let i = 0; i < 100 && !float; i++) {
-      float = app.windows().find((p) => p.url().includes('surface=control'));
+      float = app.windows().find((p) => p.url().includes('surface=recorder'));
       if (!float) await new Promise((resolve) => setTimeout(resolve, 50));
     }
     await float.emulateMedia({ colorScheme: theme });
     await float.getByRole('button', { name: 'Stop recording' }).waitFor();
     assert.deepEqual(
       await float
-        .locator('.fb')
+        .locator('.rb-well button:not(.gone)')
         .evaluateAll((els) => els.map((el) => el.getAttribute('aria-label'))),
-      [
-        'Stop recording',
-        'Pause',
-        'Mark this moment',
-        'Mute microphone',
-        'Hide window',
-      ],
+      ['Pause', 'Mute microphone', 'Camera: Off', 'Hide window', 'Start over', 'Discard'],
+    );
+    // Grown by Hide window as well, the bar and its shadow still fit its window.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    assert.ok(
+      await float.evaluate(() => document.querySelector('.rbar').getBoundingClientRect().right + 40 <= window.innerWidth),
+      'the whole bar is in its window',
     );
     await float.getByRole('button', { name: 'Mute microphone' }).click();
     await float.getByRole('button', { name: 'Unmute microphone' }).waitFor();
@@ -211,13 +327,13 @@ fs.mkdirSync(evidence, { recursive: true });
       .click();
     await panel.locator('.tray-card', { hasText: 'Processing' }).waitFor();
     assert.equal(
-      await app.evaluate(() => global.__bloom.floatingControlShowing()),
-      false,
-      'the control goes when the recording stops',
+      await app.evaluate(() => global.__bloom.barShowing()),
+      true,
+      'the bar stays when the recording stops',
     );
     assert.deepEqual(errors, []);
     console.log(
-      `Window ${theme} walkthrough passes: camera sized and dragged, named, switched, hidden, shown, floating control, paused, stopped.`,
+      `Window ${theme} walkthrough passes: camera sized, dragged, settled by an edge, shaped, mirrored and turned off from the bar's camera list, named, switched, hidden, shown, recording bar, paused, stopped.`,
     );
   } finally {
     await app

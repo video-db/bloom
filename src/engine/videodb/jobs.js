@@ -1,5 +1,5 @@
 const { randomUUID } = require('node:crypto');
-const { newRecord, unfinished } = require('./model');
+const { newRecord, unfinished, discarded } = require('./model');
 
 const CAPTURING = ['starting', 'recording', 'paused', 'stopping', 'stopped'];
 const { ServiceError } = require('./errors');
@@ -16,6 +16,7 @@ function createJobs(
     service,
     recorder,
     onReady = () => {},
+    onCaptureLost = () => {}, // the recording being made has ended without Stop
     retryDelay = (attempt) =>
       RETRY_MINUTES[Math.min(attempt, RETRY_MINUTES.length - 1)] * 60 * 1000,
   },
@@ -25,7 +26,7 @@ function createJobs(
   const later = new Map(); // record id -> { timer, attempt } for the next try
   let poll = null;
   let disposed = false;
-  let leaving = false; // Bloom is quitting or signing out: waits end, nothing has failed
+  let leaving = false; // Record.md is quitting or signing out: waits end, nothing has failed
 
   function tryLater(id) {
     // A failure is often heard twice (the event and the wait); one next try is enough.
@@ -49,7 +50,7 @@ function createJobs(
     later.delete(id);
   }
   // The connection let a recording down: it waits for a better one, and nothing blocks.
-  // `recorderRetrying`: the recorder is trying again by itself, so Bloom only shows it.
+  // `recorderRetrying`: the recorder is trying again by itself, so Record.md only shows it.
   function waitForConnection(identity, { recorderRetrying = false } = {}) {
     const record = forJob(identity);
     if (!record || record.paused) return;
@@ -70,7 +71,7 @@ function createJobs(
   function forSession(sessionId) {
     return ctx.get().recordings.find((r) => r.sessionId === sessionId);
   }
-  // The recorder names a recording by its id; Bloom's own session id is known only to the
+  // The recorder names a recording by its id; Record.md's own session id is known only to the
   // run that started it.
   const forJob = ({ recordingId, sessionId } = {}) =>
     (recordingId &&
@@ -103,7 +104,12 @@ function createJobs(
         title: record.requestedTitle || video.title,
         duration: video.duration || record.duration,
       });
-      if (ctx.get().sessionId === sessionId) {
+      // Discarded: nothing to show, and the bar is ready for the next one (while it is still
+      // being stopped, the discard does that once the stop is confirmed).
+      if (ctx.get().sessionId === sessionId && discarded(ctx.find(record.id))) {
+        if (!CAPTURING.includes(ctx.get().phase))
+          ctx.set({ phase: 'idle', sessionId: null, upload: null, problem: null, result: null });
+      } else if (ctx.get().sessionId === sessionId) {
         const ready = ctx.find(record.id);
         ctx.set({
           phase: 'finished',
@@ -165,6 +171,7 @@ function createJobs(
             'The local recording failed. Capture stop has not been confirmed; use Stop before starting again.',
         },
       });
+      onCaptureLost();
     } else if (ctx.get().sessionId === sessionId)
       ctx.set({
         phase: 'processing-error',
@@ -258,14 +265,32 @@ function createJobs(
     for (const job of jobs) {
       if (scope !== ctx.scope() || disposed) return;
       let record = forJob(job);
+      // A start the recorder refused, or one that never captured (the desktop's share question
+      // went unanswered), leaves a failed job with nothing in it: not a recording to show.
+      const capturedNothing =
+        job.stage === 'failed' &&
+        !(
+          Number(job.metadata?.duration_seconds ?? job.metadata?.durationSeconds) > 0
+        );
+      if (
+        capturedNothing &&
+        record &&
+        !record.videoId &&
+        String(record.sessionId).startsWith('recovered-')
+      ) {
+        // One an earlier Record.md recovered before this rule: it goes.
+        ctx.records(ctx.get().recordings.filter((r) => r.id !== record.id));
+        continue;
+      }
       if (!record) {
-        // Already in VideoDB, where the library finds it; Bloom may have deleted it since.
+        // Already in VideoDB, where the library finds it; Record.md may have deleted it since.
         if (job.stage === 'complete') continue;
+        if (capturedNothing) continue;
         // The recorder lists only this account's recordings; one with no record is recovered.
         record = newRecord({
           id: `local-${randomUUID()}`,
           sessionId: job.sessionId || `recovered-${job.recordingId}`,
-          title: 'Recovered recording',
+          title: 'Untitled recording',
         });
         record.recordingId = job.recordingId;
         ctx.records([record, ...ctx.get().recordings]);
@@ -311,6 +336,9 @@ function createJobs(
     // itself. It will not finish by itself, so it is shown as needing recovery.
     if (scope !== ctx.scope() || disposed) return;
     const listed = new Set(jobs.map((job) => job.recordingId));
+    // A practice take is a live session, which the recorder does not list by owner: while this
+    // run waits for it, it is being sent, not lost.
+    const sending = (record) => record.captureSessionId && waiting.has(record.sessionId);
     for (const record of ctx.get().recordings)
       if (
         record.recordingId &&
@@ -318,7 +346,8 @@ function createJobs(
         record.status !== 'error' &&
         !record.paused &&
         !listed.has(record.recordingId) &&
-        record.sessionId !== ctx.get().sessionId
+        record.sessionId !== ctx.get().sessionId &&
+        !sending(record)
       )
         ctx.update(record.id, { status: 'error', jobStage: 'failed' });
     if (startWaits) continueSetAside();
@@ -360,7 +389,8 @@ function createJobs(
     wait({ recordingId: record.recordingId });
   }
   // An earlier build set unfinished recordings aside while a new one was made. Nothing
-  // does that now (ADR 0004), but one set aside then is still picked up here.
+  // does that now, as processing never blocks the next recording, but one set aside then is
+  // still picked up here.
   function continueSetAside() {
     if (disposed || CAPTURING.includes(ctx.get().phase)) return;
     for (const record of ctx
@@ -376,7 +406,7 @@ function createJobs(
     recover,
     retry,
     continueSetAside,
-    // Bloom is about to stop the recorder: the waits that end are not failures.
+    // Record.md is about to stop the recorder: the waits that end are not failures.
     leave() {
       leaving = true;
       for (const id of [...later.keys()]) settled(id);

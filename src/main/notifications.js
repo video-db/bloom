@@ -1,4 +1,4 @@
-// Every notification and reminder: sent only when Bloom is out of sight, always with the next action.
+// Every notification and reminder: sent only when Record.md is out of sight, always with the next action.
 const { Notification } = require('electron');
 const { clock } = require('./clock');
 
@@ -8,7 +8,8 @@ const screenName = (state) =>
   (state.sample && state.sources.screen) ||
   'Your screen';
 
-function createNotifications({ engine, prefs, windows }) {
+// cardShows(id): the corner card is on screen for that recording, which says the same thing.
+function createNotifications({ engine, prefs, windows, cardShows = () => false }) {
   const sessionNotifications = new Map();
   let nudged = false,
     pausedAt = null,
@@ -19,7 +20,6 @@ function createNotifications({ engine, prefs, windows }) {
     lastAsk = null;
 
   let permissionNotice = null;
-  let recordMdNotice = null; // held, like permissionNotice, so it is not cleared away
   function notify({ title, body, actions = [], onAction, onClick, sticky }) {
     if (!Notification.isSupported()) return;
     const n = new Notification({
@@ -81,7 +81,11 @@ function createNotifications({ engine, prefs, windows }) {
       if (state.result.stage === 0 || ready) {
         resultNotification?.close();
         resultNotification = null;
-        if (windows.outOfSight() && prefs.all().notifyLinkReady)
+        if (
+          windows.outOfSight() &&
+          prefs.all().notifyLinkReady &&
+          !cardShows(state.result.id)
+        )
           resultNotification = notify({
             title: !state.sample
               ? 'Recording ready to play'
@@ -120,7 +124,7 @@ function createNotifications({ engine, prefs, windows }) {
             }
           : {
               title: 'Recording needs attention',
-              body: 'Bloom couldn’t confirm the recording stopped. It may still be capturing.',
+              body: 'Record.md couldn’t confirm the recording stopped. It may still be capturing.',
               actions: ['Review'],
               sticky: true,
               onAction: windows.showPanel,
@@ -175,7 +179,7 @@ function createNotifications({ engine, prefs, windows }) {
     });
   }
 
-  // Polled: a reminder can fall due with no engine change, as time passes or Bloom goes out of sight.
+  // Polled: a reminder can fall due with no engine change, as time passes or Record.md goes out of sight.
   const reminderTimer = setInterval(() => {
     nudge(engine.getState());
     if (
@@ -194,6 +198,7 @@ function createNotifications({ engine, prefs, windows }) {
       });
     }
   }, 1000);
+  reminderTimer.unref?.(); // a reminder poll never keeps the app (or a test) running
 
   return {
     // Called with every engine state change.
@@ -206,18 +211,10 @@ function createNotifications({ engine, prefs, windows }) {
     screenPermissionNeeded() {
       // Held on to: a notification nothing refers to can be cleared away with its buttons.
       permissionNotice = notify({
-        title: 'Bloom can’t see your screen',
-        body: 'Turn on Screen Recording for Bloom to record.',
+        title: 'Record.md can’t see your screen',
+        body: 'Turn on Screen Recording for Record.md to record.',
         actions: ['Review'],
         onAction: windows.showPanel,
-      });
-    },
-    // Once per launch, when Record.md is published. A click opens the tray panel and its card.
-    recordMdPublished() {
-      recordMdNotice = notify({
-        title: 'Bloom is now Record.md',
-        body: 'Same recordings, new name and new features. Install it once; you’ll allow screen recording and the microphone again and sign in.',
-        onClick: windows.showPanel,
       });
     },
     dispose() {

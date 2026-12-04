@@ -1,6 +1,6 @@
 // The application menu, and the About panel it opens.
 const { app, Menu } = require('electron');
-const { canSignOut } = require('../engine/videodb/model');
+const { canSignOut } = require('../engine');
 const { setupReady, controlsAvailable } = require('./access');
 
 const PREVIEW_SCENARIOS = [
@@ -15,7 +15,7 @@ const PREVIEW_SCENARIOS = [
 function installMenu({ engine, windows, prefs, exportDiagnostics = null }) {
   const sample = engine.getState().sample;
   app.setAboutPanelOptions({
-    applicationName: sample ? 'Bloom Preview' : 'Bloom',
+    applicationName: sample ? 'Record.md Preview' : 'Record.md',
     applicationVersion: sample ? 'UI preview' : app.getVersion?.(),
     copyright: sample
       ? 'Sample data only. No recording or upload.'
@@ -24,7 +24,7 @@ function installMenu({ engine, windows, prefs, exportDiagnostics = null }) {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       {
-        label: 'Bloom',
+        label: 'Record.md',
         submenu: [
           { role: 'about' },
           { type: 'separator' },
@@ -33,6 +33,11 @@ function installMenu({ engine, windows, prefs, exportDiagnostics = null }) {
             label: 'Settings…',
             accelerator: 'CmdOrCtrl+,',
             click: () => windows.openMain('settings'),
+          },
+          {
+            id: 'ai-apps',
+            label: 'AI Apps…',
+            click: () => windows.openMain('settings/ai-apps'),
           },
           // Always reachable, so nobody is left signed in with no way out.
           ...(sample
@@ -101,7 +106,7 @@ function installMenu({ engine, windows, prefs, exportDiagnostics = null }) {
               ]
             : []),
           {
-            label: sample ? 'About Bloom Preview' : 'About Bloom',
+            label: sample ? 'About Record.md Preview' : 'About Record.md',
             click: () => app.showAboutPanel(),
           },
           { label: 'Replay Onboarding', click: windows.openOnboarding },
@@ -114,7 +119,7 @@ function installMenu({ engine, windows, prefs, exportDiagnostics = null }) {
   );
   const updateAccess = (state) => {
     const menu = Menu.getApplicationMenu?.();
-    for (const id of ['settings', 'recordings', 'recording-controls']) {
+    for (const id of ['settings', 'ai-apps', 'recordings', 'recording-controls']) {
       const item = menu?.getMenuItemById(id);
       if (item)
         item.enabled =

@@ -1,6 +1,6 @@
 // The managed recorder adapter against a fake SDK client and a fake service: VideoDB
-// authorises a recording before capture, the recorder sends it after Stop, and Bloom only
-// ever deals in recording ids (ADR 0007).
+// authorises a recording before capture, the recorder sends it after Stop, and Record.md only
+// ever deals in recording ids.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
@@ -17,7 +17,7 @@ class CaptureCommandError extends Error {
   }
 }
 
-function fixture({ managed = true, jobs = [] } = {}) {
+function fixture({ managed = true, jobs = [], resolutions } = {}) {
   const calls = [];
   const waits = new Map(); // recordingId -> { resolve, reject }
   let serial = 0;
@@ -33,7 +33,7 @@ function fixture({ managed = true, jobs = [] } = {}) {
       client = this;
     }
     async getCapabilities() {
-      return { managedDeferredRecording: managed };
+      return { managedDeferredRecording: managed, ...(resolutions ? { resolutions } : {}) };
     }
     async listChannels() {
       return {
@@ -70,9 +70,9 @@ function fixture({ managed = true, jobs = [] } = {}) {
           },
           {
             channelId: 'window:3',
-            appName: 'Bloom',
-            title: 'Bloom',
-            bundleId: 'com.videodb.bloom',
+            appName: 'Record.md',
+            title: 'Record.md',
+            bundleId: 'com.videodb.record-md',
             width: 1180,
             height: 760,
             isOnScreen: true,
@@ -135,7 +135,7 @@ function fixture({ managed = true, jobs = [] } = {}) {
   }
   let minted = 0;
   const service = {
-    apiUrl: 'https://api.dev.videodb.io',
+    apiUrl: 'https://api.example.test',
     scopeId: 'a'.repeat(64),
     offline: false,
     cachedIdentity: () =>
@@ -201,7 +201,7 @@ test('Start is authorised by VideoDB first; only the default sound sources are o
   });
   assert.deepEqual(started, { recordingId: 'rec-1' });
   assert.deepEqual(f.named('construct'), [
-    ['construct', 'https://api.dev.videodb.io'],
+    ['construct', 'https://api.example.test'],
   ]);
   assert.deepEqual(f.named('authorise'), [['authorise', OWNER, undefined]]);
   assert.deepEqual(f.named('start')[0][1], {
@@ -215,6 +215,19 @@ test('Start is authorised by VideoDB first; only the default sound sources are o
       { channelId: 'mic:default', type: 'audio' },
     ],
   });
+});
+
+test('1080p is asked for only from a recorder that offers it; 720p is never named', async () => {
+  const start = async (options, resolution) => {
+    const f = fixture(options);
+    await f.recorder.channels();
+    await f.recorder.start({ sessionId: 'rec-a', channels, title: 'Demo', resolution });
+    return f.named('start')[0][1].resolution;
+  };
+  assert.equal(await start({ resolutions: ['720p', '1080p'] }, '1080p'), '1080p');
+  assert.equal(await start({ resolutions: ['720p', '1080p'] }, '720p'), undefined);
+  // An older recorder says nothing about sizes and refuses a start that names one.
+  assert.equal(await start({}, '1080p'), undefined);
 });
 
 test('a Start that cannot be authorised, or that the recorder refuses, is a plain no', async () => {
@@ -241,6 +254,17 @@ test('a Start that cannot be authorised, or that the recorder refuses, is a plai
     (error) =>
       error.refused === true && /no longer available/.test(error.message),
   );
+  // Another app holds the recorder: a refusal that says so, cleared once it is free.
+  const held = fixture();
+  await held.recorder.channels();
+  held.client().getCapabilities = async () => {
+    throw Object.assign(new Error('already running'), { code: 'INSTANCE_ALREADY_RUNNING' });
+  };
+  await assert.rejects(
+    held.recorder.start({ sessionId: 'rec-a', channels, title: 'Demo' }),
+    (error) => error.refused === true && error.code === 'recorder-busy',
+  );
+  assert.equal(held.named('start').length, 0);
   // No answer at all is not a refusal: capture may have begun.
   const silent = fixture();
   silent.failStart(new Error('socket closed'));
@@ -257,7 +281,7 @@ test('a Start that cannot be authorised, or that the recorder refuses, is a plai
   );
 });
 
-test('after Stop the recorder sends the recording; Bloom only waits for the video', async () => {
+test('after Stop the recorder sends the recording; Record.md only waits for the video', async () => {
   const f = fixture();
   await f.recorder.start({ sessionId: 'rec-a', channels, title: 'Demo' });
   await f.recorder.stop();
@@ -286,7 +310,7 @@ test('after Stop the recorder sends the recording; Bloom only waits for the vide
       result: { videoId: 'video-rec-1' },
     },
   ]);
-  assert.equal(f.named('relay').length, 0, 'Bloom sends nothing itself');
+  assert.equal(f.named('relay').length, 0, 'Record.md sends nothing itself');
   assert.equal(
     JSON.stringify(f.events).includes('/'),
     false,
@@ -358,7 +382,7 @@ test('Recover says plainly when the recorder never had a recording, and never se
   });
   await assert.rejects(f.recorder.relay('from-2.3'), {
     code: 'not-found',
-    message: /earlier version of Bloom/,
+    message: /earlier version of the app/,
   });
   await f.recorder.relay('rec-done');
   assert.equal(f.named('relay').length, 0);
@@ -445,7 +469,7 @@ test('a capture that could not be finished ends Stop; one that may still run kee
   await unsure.recorder.start({ sessionId: 'rec-a', channels, title: 'Demo' });
   unsure.failStop(new Error('socket closed'));
   await assert.rejects(unsure.recorder.stop());
-  // The recorder says nothing is being recorded, and Bloom knew of nothing either.
+  // The recorder says nothing is being recorded, and Record.md knew of nothing either.
   const idle = fixture();
   idle.failStop(new Error('No managed recording is active'));
   assert.deepEqual(await idle.recorder.stop(), { nothing: true });
@@ -464,7 +488,7 @@ test('quitting finishes a capture first and never waits for a recording to reach
   assert.deepEqual(f.named('shutdown')[0][1], { waitForProcessing: false });
 });
 
-test("only windows that can be recorded are offered: on screen, and not Bloom's own", async () => {
+test("only windows that can be recorded are offered: on screen, and not Record.md's own", async () => {
   const f = fixture();
   assert.deepEqual(await f.recorder.windows(), {
     supported: true,
@@ -474,7 +498,7 @@ test("only windows that can be recorded are offered: on screen, and not Bloom's 
   });
 });
 
-test('the microphone is asked for by Bloom itself, and its answer is the status', async () => {
+test('the microphone is asked for by Record.md itself, and its answer is the status', async () => {
   const { createLocalRecorder } = require('../engine/videodb/local-recorder');
   const asked = [];
   const make = (answer) =>
@@ -513,7 +537,7 @@ test('the microphone is asked for by Bloom itself, and its answer is the status'
   assert.deepEqual(asked.at(-1), ['recorder', 'screen-capture']);
 });
 
-test('the recorder’s progress reaches the engine, and a reopened Bloom sees it in the list', async () => {
+test('the recorder’s progress reaches the engine, and a reopened Record.md sees it in the list', async () => {
   const f = fixture();
   await f.recorder.start({ sessionId: 'rec-a', channels, title: 'Demo' });
   await f.recorder.stop();
@@ -565,7 +589,7 @@ test('only a delivery the recorder says it cannot retry is final', async () => {
   ]);
 });
 
-test('a delivery the recorder is still retrying waits for a connection without Bloom stepping in', async () => {
+test('a delivery the recorder is still retrying waits for a connection without Record.md stepping in', async () => {
   const f = fixture();
   await f.recorder.start({ sessionId: 'rec-a', channels, title: 'Demo' });
   await f.recorder.stop();

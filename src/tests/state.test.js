@@ -7,7 +7,7 @@ const { createPrefs } = require('../main/prefs');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 test('preferences persist, reject invalid values, and do not claim a failed save', () => {
   const dir = fs.mkdtempSync(
-    path.join(require('node:os').tmpdir(), 'bloom-prefs-test-'),
+    path.join(require('node:os').tmpdir(), 'record-md-prefs-test-'),
   );
   try {
     const file = path.join(dir, 'prefs.json');
@@ -17,6 +17,9 @@ test('preferences persist, reject invalid values, and do not claim a failed save
     assert.equal(p.set('nudgeMinutes', 12), false);
     assert.equal(createPrefs(file).all().onboardingComplete, true);
     assert.equal(createPrefs(file).all().appearance, 'dark');
+    assert(p.set('lastDisplay', { id: 'display:2', name: 'Studio Display', extra: 1 }));
+    assert.deepEqual(createPrefs(file).all().lastDisplay, { id: 'display:2', name: 'Studio Display' });
+    assert.equal(p.set('lastDisplay', { id: 2, name: 'x' }), false);
     const bad = createPrefs(path.join(file, 'impossible'));
     assert.equal(bad.set('appearance', 'dark'), false);
     assert.equal(bad.all().appearance, 'system');
@@ -170,6 +173,7 @@ async function mainHarness(prefOverrides = {}, savePreference = null) {
       Object.assign(this.webContents, {
         send: (name, value) => messages.push({ window: this, name, value }),
         isDevToolsOpened: () => false,
+        reload: () => {},
       });
       windows.push(this);
     }
@@ -208,6 +212,27 @@ async function mainHarness(prefOverrides = {}, savePreference = null) {
     setSize() {}
     setPosition() {}
     setVisibleOnAllWorkspaces() {}
+    setAlwaysOnTop() {}
+    setContentProtection() {}
+    setIgnoreMouseEvents() {}
+    setBounds() {}
+    getBounds() {
+      return { x: 0, y: 0, width: 340, height: 480 };
+    }
+    moveTop() {}
+    isMinimized() {
+      return false;
+    }
+    getContentBounds() {
+      return this.getBounds();
+    }
+    getPosition() {
+      return [0, 0];
+    }
+    destroy() {
+      this.destroyed = true;
+      this.visible = false;
+    }
     setBackgroundColor() {}
     close() {
       let prevented = false;
@@ -305,7 +330,7 @@ async function mainHarness(prefOverrides = {}, savePreference = null) {
       name === 'electron'
         ? electron
         : name === '../engine'
-          ? { createEngine: createSampleEngine }
+          ? { ...require('../engine'), createEngine: createSampleEngine }
           : name === './prefs'
             ? {
                 createPrefs: () => ({
@@ -329,6 +354,8 @@ async function mainHarness(prefOverrides = {}, savePreference = null) {
     },
     setInterval,
     clearInterval,
+    setTimeout,
+    clearTimeout,
     console,
   };
   context.global = context;
@@ -416,7 +443,7 @@ test('a window may ask only for what it needs; the floating control may only do 
     assert.equal(await asked(panel.webContents, 'media'), false);
     assert.equal(f.permissions.check(panel.webContents, 'media'), false);
     assert.equal(await asked(panel.webContents, 'geolocation'), false);
-    // A page that is not one of Bloom's windows gets nothing.
+    // A page that is not one of Record.md's windows gets nothing.
     assert.equal(await asked({}, 'media'), false);
     assert.equal(await asked(null, 'clipboard-sanitized-write'), false);
   } finally {
@@ -448,6 +475,35 @@ test('old notifications cannot affect a later capture session and Stop works aft
     engine.command('setPermission', { key: 'screen', value: false });
     h.api.toggleCapture();
     assert.equal(engine.getState().phase, 'saving');
+  } finally {
+    h.dispose();
+  }
+});
+
+test('the record shortcut during the bar\'s count stops the count instead of starting at once', async () => {
+  const h = await mainHarness();
+  try {
+    const engine = h.api.getEngine();
+    h.api.showBar();
+    const bar = h.windows.find((w) => w.surface === 'recorder');
+    assert(bar);
+    h.ui(bar, 'bar-count', { on: true });
+    h.api.toggleCapture();
+    assert.equal(engine.getState().phase, 'idle', 'nothing started');
+    assert(
+      h.messages.some((m) => m.window === bar && m.name === 'bloom:bar' && m.value.type === 'cancel-count'),
+      'the bar was told to stop its count',
+    );
+    // The count ended: the shortcut starts as before.
+    h.ui(bar, 'bar-count', { on: false });
+    h.api.toggleCapture();
+    assert.equal(engine.getState().phase, 'starting');
+    // A page that crashed while counting is not left counting.
+    engine.command('cancel');
+    h.ui(bar, 'bar-count', { on: true });
+    bar.webContents.emit('render-process-gone', {}, { reason: 'crashed' });
+    h.api.toggleCapture();
+    assert.equal(engine.getState().phase, 'starting');
   } finally {
     h.dispose();
   }

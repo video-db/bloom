@@ -18,7 +18,6 @@ function createAppState({
   let prefError = ''; // why the last preference save failed; windows show it until one succeeds
   let hint = ''; // 'first-recording' from the end of setup until a recording starts
   let update; // what the updater says for Settings; none in a build that does not update
-  let recordMd; // the Bloom is now Record.md card, once Record.md is published
 
   // Preferences that change the app itself rather than a window.
   function applyPrefs() {
@@ -31,6 +30,9 @@ function createAppState({
         camera: p.defaultCamera,
       },
       autoTranscribe: p.autoTranscribe,
+      quality: p.recordingQuality,
+      lastDisplay: p.lastDisplay,
+      ...(typeof p.practiceGoal === 'string' ? { practiceGoal: p.practiceGoal } : {}),
     });
   }
 
@@ -44,10 +46,27 @@ function createAppState({
     updated,
     hint,
     ...(update ? { update } : {}),
-    ...(recordMd ? { recordMd } : {}),
   });
 
+  // What a person would see go wrong, and where a recording is, go to the log: without it a
+  // start that failed left no trace (seen on Windows, 30 Nov).
+  let logged = { phase: null, problem: null };
+  function logChanges(state) {
+    if (state.phase !== logged.phase) {
+      if (logged.phase !== null) console.log(`[engine] phase ${logged.phase} -> ${state.phase}`);
+      logged.phase = state.phase;
+    }
+    const problem = state.problem
+      ? `${state.problem.kind || 'problem'}: ${state.problem.message || ''}`
+      : null;
+    if (problem !== logged.problem) {
+      if (problem) console.warn(`[engine] ${problem}`);
+      logged.problem = problem;
+    }
+  }
+
   function broadcast(state) {
+    logChanges(state);
     if (hint && !['idle', 'finished'].includes(state.phase)) hint = '';
     tray.setAvailable(controlsAvailable(state, prefs.all()));
     syncMenu(state);
@@ -71,9 +90,6 @@ function createAppState({
     },
     setUpdate(value) {
       update = value;
-    },
-    setRecordMd(value) {
-      recordMd = value;
     },
   };
 }

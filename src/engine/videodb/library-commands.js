@@ -1,4 +1,5 @@
-const { newRecord } = require('./model');
+const { newRecord, discarded, KEEP_DISCARDED_MS } = require('./model');
+const { safeError } = require('./errors');
 const { paragraphs } = require('./paragraphs');
 const { quiet } = require('./make');
 
@@ -14,7 +15,9 @@ function createLibraryCommands(
     const records = ctx.get().recordings;
     const operations = service.pendingOperations();
     const accepted = new Set(remote.map((r) => r.id));
-    const merged = remote.map((item) => {
+    // A joined take is kept in the collection, but it belongs to its recording, not the list.
+    const joined = new Set(records.map((r) => r.take?.videoId).filter(Boolean));
+    const merged = remote.filter((item) => !joined.has(item.id)).map((item) => {
       const local = records.find(
         (r) => r.videoId === item.id || r.id === item.id,
       );
@@ -74,8 +77,52 @@ function createLibraryCommands(
     if (playback.status === 'rejected') throw playback.reason;
   }
 
+  // Discarded recordings 7 days old or more go from VideoDB, then from the list. Run once a
+  // launch or sign-in, in the background; one whose delete fails stays hidden and is tried
+  // again next time. One that never reached VideoDB waits until it has.
+  async function clearDiscarded() {
+    const scope = ctx.scope();
+    const due = ctx
+      .get()
+      .recordings.filter(
+        (r) => discarded(r) && r.videoId && Date.now() - r.discardedAt >= KEEP_DISCARDED_MS,
+      );
+    for (const record of due) {
+      if (scope !== ctx.scope()) return;
+      // Restored while earlier ones were being deleted: kept. Once its delete is asked for,
+      // the video is gone and the record goes with it.
+      if (!discarded(ctx.find(record.id))) continue;
+      try {
+        await service.deleteRecording(record.videoId);
+      } catch (error) {
+        // An earlier delete that was not confirmed: gone already, or tried again next time.
+        const gone =
+          error?.code === 'reconciliation-needed' &&
+          (await service.reconcileRecording(record.videoId).catch(() => null))?.exists === false;
+        if (!gone) {
+          console.warn(`[discarded] not deleted yet, tried again next launch: ${safeError(error).code}`);
+          continue;
+        }
+      }
+      if (scope !== ctx.scope()) return;
+      ctx.records(ctx.get().recordings.filter((r) => r.id !== record.id));
+    }
+  }
+
   const commands = {
     refresh,
+    // A discarded recording back where it was.
+    restoreDiscarded({ id }) {
+      const record = ctx.get().recordings.find((r) => r.id === id);
+      if (!discarded(record)) return;
+      ctx.records(
+        ctx.get().recordings.map((r) => {
+          if (r.id !== id) return r;
+          const { discardedAt, ...kept } = r;
+          return kept;
+        }),
+      );
+    },
     openRecording: ({ id }) => open(id),
     async renameRecording({ id, text }) {
       const record = ctx.find(id);
@@ -144,7 +191,7 @@ function createLibraryCommands(
       }
     },
   };
-  return { commands, refresh, open };
+  return { commands, refresh, open, clearDiscarded };
 }
 
 module.exports = { createLibraryCommands };

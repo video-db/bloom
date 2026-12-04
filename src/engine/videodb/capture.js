@@ -4,7 +4,18 @@ const { ServiceError, safeError } = require('./errors');
 
 function createCapture(
   ctx,
-  { service, recorder, jobs, now = () => performance.now() },
+  {
+    service,
+    recorder,
+    jobs,
+    practice = null,
+    now = () => performance.now(),
+    quality = () => '720p', // the height to record at, read at each start
+    // Whether AI Assist's tip card would be in a recording of these sources, so tips are held
+    // back for the feedback afterwards. Main says (main/window-system.js): only where windows
+    // cannot be kept out of recordings (Linux).
+    tipsHidden = () => false,
+  },
 ) {
   let clock = null;
   let startedAt = 0;
@@ -104,13 +115,25 @@ function createCapture(
       });
       let sessionId = null;
       let record = null;
+      let live = null; // a practice take's live session
       let attempted = false,
         started = false;
       try {
-        // Bloom's own id for this recording; the recorder gives it one of its own at start.
+        // Record.md's own id for this recording; the recorder gives it one of its own at start.
         sessionId = `rec-${operationId}`;
-        const title = state.purpose || datedTitle(new Date());
+        const practising = !!practice?.active();
+        // A take continues another recording from a moment, under that recording's name.
+        const take = state.take;
+        const title = take
+          ? `${take.title} · take`
+          : state.purpose || (practising && practice.title()) || datedTitle(new Date());
         record = newRecord({ id: `local-${operationId}`, sessionId, title });
+        if (take)
+          record.takeOf = {
+            id: take.of,
+            from: take.from,
+            ...(take.base ? { base: take.base } : {}),
+          };
         record.requestedTitle = title; // VideoDB gets the same name
         ctx.records([record, ...ctx.get().recordings]);
         ctx.set({ sessionId });
@@ -134,11 +157,18 @@ function createCapture(
               ]
             : []),
         ];
+        // A practice take is a live session: VideoDB's refusal here means nothing started.
+        if (practising)
+          live = await practice.prepare({ title }).catch((error) => {
+            throw Object.assign(error, { refused: true });
+          });
         attempted = true;
         const { recordingId } = await recorder.start({
           sessionId,
           channels,
           title,
+          resolution: quality(),
+          ...(live ? { live } : {}),
         });
         started = true;
         accumulated = 0;
@@ -150,7 +180,10 @@ function createCapture(
         // The recorder's id is kept from the start, so a recording cut short by a crash is
         // still recognised when the recorder lists it after a restart.
         ctx.update(record.id, { jobStage: 'recording', recordingId });
+        // Tips are held back where their card would be in the video.
+        if (live) practice.begin({ recordId: record.id, live, hidden: !!tipsHidden(state) });
       } catch (error) {
+        if (live && !started) practice.abandon(live);
         const safe = safeError(error);
         // The recorder said no: nothing is being recorded, so there is nothing to stop and
         // nothing to keep. Start is simply available again.
@@ -226,6 +259,10 @@ function createCapture(
         confirmed = true;
         closePause(); // stopped while paused: the pause runs to the end
         freeze();
+        // Feedback is worked out in the background; the recording does not wait for it.
+        practice?.finish({ durationSeconds: sinceBegan() }).catch((error) =>
+          console.warn(`[practice] feedback did not finish: ${safeError(error).code}`),
+        );
         const record = ctx
           .get()
           .recordings.find((r) => r.sessionId === ctx.get().sessionId);
@@ -352,12 +389,15 @@ function createCapture(
         muting = false;
       }
     },
-    mark({ text = '' }) {
-      if (ctx.get().phase !== 'recording') return;
-      const marks = [
-        ...ctx.get().marks,
-        { at: ctx.get().elapsed, text: text.trim() || 'Marked moment' },
-      ];
+    // A note on a moment of the recording. at: the moment it is about, when the note was
+    // written a little after it (the recorder bar asks for the words after keeping the time).
+    mark({ text = '', at }) {
+      if (!['recording', 'paused'].includes(ctx.get().phase)) return;
+      const { elapsed } = ctx.get();
+      const when = Number.isFinite(at) ? Math.max(0, Math.min(at, elapsed)) : elapsed;
+      const marks = [...ctx.get().marks, { at: when, text: text.trim() || 'Note' }].sort(
+        (a, b) => a.at - b.at,
+      );
       const record = ctx
         .get()
         .recordings.find((r) => r.sessionId === ctx.get().sessionId);
@@ -386,6 +426,7 @@ function createCapture(
       )
         return;
       freeze();
+      practice?.finish({ durationSeconds: sinceBegan() }).catch(() => {});
       const record = ctx
         .get()
         .recordings.find((r) => r.sessionId === sessionId);

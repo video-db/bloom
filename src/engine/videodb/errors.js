@@ -26,6 +26,12 @@ function safeError(error) {
       'not-found',
       'This recording is no longer available.',
     );
+  // One recorder may run per person: another VideoDB app (Call.md) has it. Not a connection problem.
+  if (error?.code === 'INSTANCE_ALREADY_RUNNING')
+    return new ServiceError(
+      'recorder-busy',
+      'Another recording app is running. Quit it to record.',
+    );
   if (error?.name === 'RequestTimeoutError')
     return new ServiceError(
       'timeout',

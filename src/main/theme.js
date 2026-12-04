@@ -11,6 +11,10 @@ function createTheme({ forced }) {
 
   return {
     paper,
+    // Windows and Linux keep their own title bar (the hidden inset one is the Mac's); the menu
+    // bar stays out of the way until Alt is pressed, so Help ▸ Export Diagnostics… is still there.
+    titleBar: () =>
+      process.platform === 'darwin' ? {} : { autoHideMenuBar: true },
     // The appearance preference applies only while no theme is forced.
     follow(appearance) {
       if (!forcedTheme) nativeTheme.themeSource = appearance;

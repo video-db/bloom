@@ -1,57 +1,30 @@
-// Home: what you have recorded and what is still being prepared.
-import { thumbnail } from '../shared/thumbnail.js';
-import { esc } from '../shared/dom.js';
-import { recordMdCard } from '../shared/record-md.js';
-import { meta, status, total, newestFirst } from './format.js';
+// Home: no heading, no second recorder (the floating bar is the one way to start). The latest
+// recordings as tiles under Today, Yesterday and so on, the way Recordings shows them.
+import { esc, keys } from '../shared/dom.js';
+import { newestFirst, listed } from './format.js';
+import { tiles } from './recordings.js';
 
-const RECENT = 5;
-
-const stat = (value, label) =>
-  `<div class="stat"><b>${value}</b><span>${label}</span></div>`;
-
-const row = (r) =>
-  /* HTML */ `<button class="recent-row" data-record="${esc(r.id)}">
-    ${thumbnail(r)}<span class="recent-copy"
-      ><b>${esc(r.title)}</b><small>${esc(meta(r))}</small></span
-    >${
-      status(r)
-        ? `<span class="chip ${r.status === 'error' ? 'warn' : ''}">${status(r)}</span>`
-        : ''
-    }
-  </button>`;
+const RECENT = 9;
 
 export function home(s) {
-  const today = new Date().toLocaleDateString(undefined, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  });
-  const recent = [...s.recordings].sort(newestFirst).slice(0, RECENT);
-  const recorded = s.recordings.reduce((sum, r) => sum + (r.duration || 0), 0);
-  return /* HTML */ `<section class="page">
-    <header class="page-head">
-      <h1>Home</h1>
-      <span class="grow"></span><span class="caption">${today}</span>
-    </header>
-    ${recordMdCard(s)}
-    <div class="stats">
-      ${stat(s.recordings.length, 'Recordings')}${stat(total(recorded), 'Recorded')}
-    </div>
-    <section class="card" aria-label="Recent recordings">
-      <header class="card-head">
-        <span>Recent</span>${
-          s.recordings.length > RECENT
-            ? '<button class="page-link" data-view="recordings">All recordings →</button>'
-            : ''
-        }
-      </header>
-      ${
-        recent.map(row).join('') ||
-        /* HTML */ `<div class="page-empty">
-          <b>No recordings yet</b>
-          <p>Start one from the menu bar, or with ⇧⌘R from anywhere.</p>
-        </div>`
-      }
-    </section>
+  // A take is part of the recording it continues, not one of its own; a discarded one is
+  // only in Recordings' Discarded.
+  const own = s.recordings.filter(listed);
+  const recent = [...own].sort(newestFirst).slice(0, RECENT);
+  return /* HTML */ `<section class="page home">
+    ${
+      recent.length
+        ? /* HTML */ `<div class="home-recent" aria-label="Recent recordings">
+            ${
+              own.length > RECENT
+                ? `<button class="page-link home-all" data-view="recordings">All recordings (${esc(String(own.length))}) →</button>`
+                : ''
+            }${tiles(recent, true)}
+          </div>`
+        : /* HTML */ `<div class="page-empty">
+            <b>No recordings yet</b>
+            <p>Press Record above, or ${keys.record} from anywhere.</p>
+          </div>`
+    }
   </section>`;
 }

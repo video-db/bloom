@@ -41,7 +41,7 @@ function body(r, signedIn) {
         Try again
       </button>
     </p>`;
-  // Bloom does not write summaries for another collection's videos.
+  // Record.md does not write summaries for another collection's videos.
   if (r.transcript && r.readOnly)
     return '<p class="reading-empty">No summary for this video.</p>';
   return r.transcript

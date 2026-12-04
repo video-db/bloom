@@ -7,13 +7,13 @@
 }
 .set h1 {
   font-size: var(--t-page);
-  font-weight: 600;
+  font-weight: var(--w-strong);
   letter-spacing: -0.025em;
   margin: 0 0 4px;
 }
 .set h2 {
   font-size: var(--t-label);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   color: var(--soft);
   margin: 22px 0 8px;
 }
@@ -30,7 +30,7 @@
 }
 .srow b {
   display: block;
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 .srow small {
   display: block;
@@ -87,7 +87,65 @@
   gap: 8px;
 }
 .set .srow > .soft,
+.set .srow > .seg,
 .set .srow > .chip,
 .set .srow > .btn {
   flex: none;
+}
+/* A link in a row's place for a control: Practice mode's "Credit use". */
+.set .srow > .set-link {
+  flex: none;
+  white-space: nowrap;
+  color: var(--ev);
+  font-size: var(--t-label);
+}
+.set .srow > .set-link:hover {
+  color: var(--ink);
+}
+/* AI apps: a glyph, the app's name and hint (with the command to run, for the command-line
+   apps), and one button. */
+.ai-row .ai-ico {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--fill);
+  color: var(--ink);
+}
+.ai-row .ai-ico .ic {
+  width: 17px;
+  height: 17px;
+}
+.set .ai-row > div:nth-child(2) {
+  flex: 1;
+}
+.ai-cmd {
+  display: block;
+  margin-top: 5px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--fill);
+  color: var(--ink2);
+  font: var(--w-medium) var(--t-caption) / 1.3 var(--mono);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.set .ai-row > .btn {
+  flex: none;
+  gap: 6px;
+}
+.ai-row .btn .ic {
+  width: 13px;
+  height: 13px;
+}
+.ai-add .ic {
+  color: var(--soft);
+}
+.ai-foot {
+  display: block;
+  margin: 8px 2px 0;
+  font-size: var(--t-label);
 }

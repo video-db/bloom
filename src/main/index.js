@@ -325,6 +325,7 @@ function start() {
         updater?.stop();
         app.quit();
       },
+      announce: () => notifications.recordMdPublished(),
       log: (message) => console.log(`[record.md] ${message}`),
     });
     recordMd.onChange((shown) => {

@@ -91,3 +91,17 @@ test('missing screen permission is said plainly', () => {
   assert.doesNotMatch(shown[0].options.body, /preview|simulat/);
   notifications.dispose();
 });
+
+test('Bloom is now Record.md: one notification that opens the tray panel', () => {
+  const { notifications, calls } = setup(real({ phase: 'idle' }));
+  notifications.recordMdPublished();
+  assert.equal(shown.length, 1);
+  assert.equal(shown[0].options.title, 'Bloom is now Record.md');
+  assert.equal(
+    shown[0].options.body,
+    'Same recordings, new name and new features. Install it once; you’ll allow screen recording and the microphone again and sign in.',
+  );
+  shown[0].handlers.click();
+  assert.deepEqual(calls, ['showPanel']);
+  notifications.dispose();
+});

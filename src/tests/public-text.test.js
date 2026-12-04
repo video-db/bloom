@@ -1,5 +1,5 @@
 // This repository is public: no tracked file may name private decision numbers, the internal
-// architecture repository, people, colleagues' addresses, internal tools or machines, or call
+// architecture repository or its docs, VideoDB's development servers, people, colleagues' addresses, internal tools or machines, or call
 // a release an internal build. The team's own notes keep those.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -25,6 +25,9 @@ const RULES = [
   ['person named', /\bLalit\b/i],
   ['owner quoted with a date', /\(owner, \d|chosen by the owner/i],
   ['internal-build wording', /\binternal[ -]build\b|\binternal Node SDK\b/i],
+  // Record.md uses only VideoDB's production servers.
+  ['development servers', /\.dev\.videodb\.io/i],
+  ['internal architecture docs', /\binternal architecture docs\b|\bProducts\/Bloom\b/i],
 ];
 const EMAIL = /[A-Za-z0-9._%+-]+@videodb\.io\b/gi;
 const PUBLIC_ADDRESSES = new Set(['contact@videodb.io', 'support@videodb.io']);
@@ -60,9 +63,16 @@ test('the rules catch what they are for and let public addresses through', () =>
   assert.equal(findings('a.md', 'Write to someone@videodb.io.').length, 1);
   assert.equal(findings('a.md', 'Email contact@videodb.io or support@videodb.io.').length, 0);
   assert.equal(findings('a.md', "the recorder's owner name `bloom-…`").length, 0);
+  // Built from parts, so this file does not hold the address either.
+  const dev = (host) => ['https://' + host, 'dev', 'videodb', 'io'].join('.');
+  assert.equal(findings('a.js', `apiUrl: '${dev('api')}'`).length, 1);
+  assert.equal(findings('a.md', `${dev('console').toUpperCase()}/oauth`).length, 1);
+  assert.equal(findings('a.md', 'https://api.videodb.io and https://console.videodb.io').length, 0);
+  assert.equal(findings('a.md', 'kept in its internal architecture docs').length, 1);
+  assert.equal(findings('a.md', 'see Products/Bloom/docs').length, 1);
 });
 
-test('no tracked file names private decisions, internal docs, people or internal machines', (t) => {
+test('no tracked file names private decisions, internal docs, development servers, people or internal machines', (t) => {
   let files;
   try {
     files = trackedFiles();

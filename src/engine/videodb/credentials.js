@@ -47,7 +47,7 @@ function createCredentialStore({ file, legacyFile }) {
         if (error.code === 'ENOENT') return null;
         throw new ServiceError(
           'credential-storage',
-          'Your saved sign-in could not be read. Enter your API key again.',
+          'Your saved sign-in could not be read. Sign in with VideoDB again.',
         );
       }
     },

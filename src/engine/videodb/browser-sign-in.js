@@ -27,13 +27,13 @@ const REQUEST_TIMEOUT = 20 * 1000;
 const MESSAGES = {
   network: 'Can’t reach VideoDB. Check your connection and try again.',
   'sign-in-unavailable':
-    'Sign in with VideoDB isn’t available right now. Use an API key instead.',
+    'Sign in with VideoDB isn’t available right now. Try again in a moment.',
   unsafe: 'VideoDB’s sign-in page didn’t check out, so sign-in stopped.',
   timeout: 'Sign-in took too long. Try again.',
   cancelled: 'Sign-in was cancelled.',
   denied: 'Sign-in was cancelled in the browser.',
   unfinished: 'Sign-in didn’t finish. Try again.',
-  rejected: 'VideoDB didn’t accept this sign-in. Use an API key instead.',
+  rejected: 'VideoDB didn’t accept this sign-in. Sign in again.',
 };
 
 const b64url = (bytes) =>

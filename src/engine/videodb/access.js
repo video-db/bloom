@@ -145,7 +145,7 @@ function createAccess(
       if (!browserSignIn?.available())
         throw new ServiceError(
           'unavailable',
-          'Sign in with VideoDB isn’t available in this build. Use an API key instead.',
+          'Sign in with VideoDB isn’t available right now. Try again in a moment.',
         );
       // Clicked again while waiting: the same page opens again.
       if (browserSignIn.pending()) return browserSignIn.start();

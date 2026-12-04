@@ -295,7 +295,7 @@ function registerIpc({
       // The renderer selects an action, never an arbitrary external destination.
       shell.openExternal('https://console.videodb.io/').catch(() => {
         appState.setPrefError(
-          'Could not open your browser. Visit console.videodb.io to get an API key.',
+          'Could not open your browser. Visit console.videodb.io in your browser.',
         );
       });
     }

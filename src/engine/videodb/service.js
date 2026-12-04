@@ -14,7 +14,7 @@ const { createLive } = require('./live');
 const DEV_API = 'https://api.dev.videodb.io';
 const PROD_API = 'https://api.videodb.io';
 const COLLECTION_NAME = 'Record.md Recordings';
-// Before the rename (ADR 0012) the collection was Bloom's; it is renamed on first sign-in.
+// Before the rename (30 Nov 2026) the collection was Bloom's; it is renamed on first sign-in.
 const EARLIER_COLLECTION_NAME = 'Bloom Recordings';
 
 // Main-process boundary only. The SDK and credential store are injected for offline verification.

@@ -187,7 +187,7 @@ function createVideoDBEngine({
     ...(tipsHidden ? { tipsHidden } : {}),
   });
   // Sources and the purpose are for the next recording: they can change whenever one may
-  // start, which the last recording still being processed never prevents (ADR 0004).
+  // start, which the last recording still being processed never prevents.
   const between = () => canStart(state);
   // Takes start through the engine's own start (below), once commands exist.
   const takes = createTakes(ctx, service, {

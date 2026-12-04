@@ -1,7 +1,7 @@
-// The recorder, in the SDK's managed mode (ADR 0007): VideoDB authorises a recording before
+// The recorder, in the SDK's managed mode: VideoDB authorises a recording before
 // capture begins, and once it is stopped the recorder itself sends it to VideoDB and clears
 // what it kept. Record.md only ever deals in recording ids; it never sees a file or a path.
-// All SDK recorder calls and native event names are confined to this file (ADR 0005).
+// All SDK recorder calls and native event names are confined to this file, so an SDK change touches one place.
 const { EventEmitter } = require('node:events');
 const { ServiceError, request, safeError } = require('./errors');
 
@@ -71,7 +71,7 @@ function createLocalRecorder({
   // The recorder keeps each account's recordings apart by this key; it is not a credential.
   const owner = () => {
     const scopeId = service.cachedIdentity?.()?.scopeId;
-    // Named `bloom-` since before the rename (ADR 0012): the recorder keeps this owner on each
+    // Named `bloom-` since before the rename to Record.md: the recorder keeps this owner on each
     // recording, so Record.md finishes sending what Bloom left for the same account.
     return scopeId ? `bloom-${scopeId.slice(0, 24)}` : null;
   };
@@ -562,7 +562,7 @@ function createLocalRecorder({
       }
     },
     // Quitting or signing out never waits for a recording to reach VideoDB: the recorder
-    // picks it up again on the next launch (ADR 0004).
+    // picks it up again on the next launch.
     async shutdown() {
       try {
         if (active) await this.stop().catch(() => {});

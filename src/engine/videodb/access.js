@@ -73,7 +73,7 @@ function createAccess(
     });
     const ready = await prepareRecorder();
     await library.refresh();
-    // Recovery is background work; signing in and launching do not wait for it (ADR 0004).
+    // Recovery is background work; signing in and launching do not wait for it.
     if (ready) ctx.run(recover);
     // So is deleting what was discarded 7 days ago or more.
     if (library.clearDiscarded) ctx.run(library.clearDiscarded);

@@ -389,7 +389,8 @@ function createJobs(
     wait({ recordingId: record.recordingId });
   }
   // An earlier build set unfinished recordings aside while a new one was made. Nothing
-  // does that now (ADR 0004), but one set aside then is still picked up here.
+  // does that now, as processing never blocks the next recording, but one set aside then is
+  // still picked up here.
   function continueSetAside() {
     if (disposed || CAPTURING.includes(ctx.get().phase)) return;
     for (const record of ctx

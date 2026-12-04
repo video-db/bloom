@@ -663,7 +663,7 @@ test('a delayed device list cannot restore devices after sign-out', async (t) =>
   assert.deepEqual(f.engine.getState().channels, before);
 });
 
-// ADR 0004: what happens to a recording after it is on this Mac never blocks the next one.
+// What happens to a recording after it is on this Mac never blocks the next one.
 test('a failed earlier recording, even after a failed recovery, never blocks Start', async (t) => {
   const f = await setup(t);
   await f.command('start');
@@ -675,7 +675,7 @@ test('a failed earlier recording, even after a failed recovery, never blocks Sta
   });
   await flush();
   assert.equal(f.engine.getState().phase, 'processing-error');
-  // The owner's case: Recover was tried, it failed again, and Start must still work.
+  // A reported case: Recover was tried, it failed again, and Start must still work.
   const failedId = f.engine.getState().recordings[0].id;
   await f.command('retryRecording', { id: failedId });
   f.recorder.emit('recording-relay-failed', {

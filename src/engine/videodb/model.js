@@ -75,7 +75,7 @@ const discarded = (r) => Number.isFinite(r?.discardedAt);
 
 // True when a new recording may start: nothing is being captured, and the last recording's
 // file, if there is one, is safely on this Mac (it has a recorder id). What happens to that
-// file afterwards is background work and never stands in the way (ADR 0004).
+// file afterwards is background work and never stands in the way.
 function canStart(state) {
   if (['idle', 'finished', 'processing-error'].includes(state.phase))
     return true;
@@ -86,7 +86,7 @@ function canStart(state) {
 
 // True when signing out may happen: nothing is being recorded or finished, and no recording
 // is being processed at this moment. A recording that needs recovery will not finish by
-// itself, so it never stands in the way (ADR 0004).
+// itself, so it never stands in the way.
 function canSignOut(state) {
   return (
     ['idle', 'finished', 'processing-error'].includes(state.phase) &&

@@ -1,6 +1,6 @@
 // The managed recorder adapter against a fake SDK client and a fake service: VideoDB
 // authorises a recording before capture, the recorder sends it after Stop, and Record.md only
-// ever deals in recording ids (ADR 0007).
+// ever deals in recording ids.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');

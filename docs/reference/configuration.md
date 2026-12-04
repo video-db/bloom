@@ -2,7 +2,7 @@
 
 ## Sign-in and cloud access
 
-Setup leads with **Sign in with VideoDB**: the console's OAuth 2.1 sign-in with PKCE opens in the browser and returns to a one-time loopback address on `127.0.0.1`. The console's access token lasts 30 days and has no refresh token. Record.md keeps it with the VideoDB user it belongs to, so the account (and the recorder's owner name for its recordings) stays the same across sign-ins. Record.md uses its own public client IDs, one for each console, registered as "Record.md by VideoDB" (PKCE, no secret) and built into `src/engine/videodb/browser-sign-in.js`; only for a console without one would it register itself (RFC 7591) and keep that registration in `sign-in-client.json`. The other way is a VideoDB API key, under **Use an API key instead**. The main process validates either credential with VideoDB before saving it in local `credentials.json` (version 1 for a key, version 2 for a browser sign-in). Record.md stores the credential without Keychain encryption, using an owner-only file (0600) and directory (0700) on POSIX systems. Neither credential is ever included in renderer state or logs. Processes running as the same user can read the file. Recording requires a signed-in account; nothing is asked of VideoDB when a recording starts. Sign out from **Record.md → Sign Out** or Settings.
+Setup signs in with **Sign in with VideoDB**, the only way in: the console's OAuth 2.1 sign-in with PKCE opens in the browser and returns to a one-time loopback address on `127.0.0.1`. The console's access token lasts 30 days and has no refresh token. Record.md keeps it with the VideoDB user it belongs to, so the account (and the recorder's owner name for its recordings) stays the same across sign-ins. Record.md uses its own public client ID for the production console (`https://console.videodb.io`), registered as "Record.md by VideoDB" (PKCE, no secret) and built into `src/engine/videodb/browser-sign-in.js`; only for a console without one would it register itself (RFC 7591) and keep that registration in `sign-in-client.json`. The main process validates the sign-in with VideoDB before saving it in local `credentials.json` (version 2). A version 1 file, from a copy that was signed in with an API key, is still read. Record.md stores the credential without Keychain encryption, using an owner-only file (0600) and directory (0700) on POSIX systems. The credential is never included in renderer state or logs. Processes running as the same user can read the file. Recording requires a signed-in account; nothing is asked of VideoDB when a recording starts. Sign out from **Record.md → Sign Out** or Settings.
 
 Recordings are stored in a private **Record.md Recordings** collection in the signed-in VideoDB account. The contract with VideoDB is in the [VideoDB boundary reference](videodb-integration.md).
 
@@ -14,7 +14,7 @@ Record.md keeps its data in the `Record.md` folder under the system application-
 |---|---|
 | `prefs.json` | Saved preferences: appearance, recording defaults (quality, chime, controls in recordings, what happens when a recording finishes), AI Assist mode, notifications, open at login, setup completion, the version that ran last |
 | `updates/` | A downloaded update until it is in place, and how earlier installs went; see the [runbook](../runbook.md#publish-an-update) |
-| `videodb-dev/` or `videodb-prod/` | Per-environment local credential, operation receipts and cached library metadata; see [persistence](videodb-integration.md#persistence-and-errors) |
+| `videodb-prod/` | The local credential, operation receipts and cached library metadata; see [persistence](videodb-integration.md#persistence-and-errors) |
 
 A recording's media is the recorder's: it keeps it until VideoDB confirms the recording and then clears it, so no copy of a sent recording is left behind. Record.md keeps no file, path or list of files; a `local-recordings.json` left by 2.3.12 or earlier is no longer read. Automated runs use a separate `Record.md Test` folder so they never read a person's data.
 
@@ -24,7 +24,7 @@ The packaged macOS app reads its update feed from `https://artifacts.videodb.io/
 
 The Linux package reads `https://artifacts.videodb.io/record.md/latest-linux.json`, signed with the same release key. See the [Linux build and update instructions](../runbook.md#build-and-install-locally).
 
-Release packages use `https://api.videodb.io`.
+Every copy of Record.md, packaged or run from source, uses VideoDB's production servers: the API at `https://api.videodb.io` and the console at `https://console.videodb.io`. There is no setting or flag for other servers.
 
 | Flag | Effect |
 |---|---|
@@ -47,7 +47,7 @@ The build and release scripts read these environment variables; an installed Rec
 | `RECORD_MD_UPDATE_BASE` | The address `build/publish-update.js` writes into the feeds for each version's files, for a feed served from elsewhere while testing. Default: `https://artifacts.videodb.io/record.md` |
 | `RECORD_MD_DOCK_TEST_DIR` | Set by `src/tests/dock-ui.cjs` for the Electron app it launches: the isolated data folder and blank page the Dock check uses. Not set by hand |
 
-The Windows and Linux builds write `<file>.build.json` beside the file they make in `dist/` (`build/source-stamp.cjs`): `source`, a SHA-256 fingerprint of `package.json`, `package-lock.json`, `src/`, `build/` and `vendor/`; `test`, whether `RECORD_MD_TEST_VERSION` was set; and `servers`, `production` unless `RECORD_MD_TEST_SERVERS` named others. `build/publish-update.js` refuses for a release a file without its stamp, a test copy, one on other servers, or one whose fingerprint differs from the checkout it publishes from. See the [runbook](../runbook.md#build-and-install-locally).
+The Windows and Linux builds write `<file>.build.json` beside the file they make in `dist/` (`build/source-stamp.cjs`): `source`, a SHA-256 fingerprint of `package.json`, `package-lock.json`, `src/`, `build/` and `vendor/`; and `test`, whether `RECORD_MD_TEST_VERSION` was set. `build/publish-update.js` refuses for a release a file without its stamp, a test copy, or one whose fingerprint differs from the checkout it publishes from. See the [runbook](../runbook.md#build-and-install-locally).
 
 ## Platform permissions
 

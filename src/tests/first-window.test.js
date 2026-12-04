@@ -8,7 +8,7 @@ const { openFirstWindow } = require('../main/first-window');
 function world({ onboardingComplete, flags = [], sample = false, login = false, account }) {
   const opened = [];
   let finishCheck;
-  let state = { sample, account };
+  let state = { sample, account, phase: 'idle', sources: { mic: true }, permissions: { screen: false, mic: false } };
   const listeners = [];
   const engine = {
     ready: new Promise((resolve) => {
@@ -34,8 +34,8 @@ function world({ onboardingComplete, flags = [], sample = false, login = false, 
     flag: (name) => flags.includes(name),
     atLogin: () => login,
   });
-  const setAccount = (status) => {
-    state = { ...state, account: { status } };
+  const setAccount = (status, extra = {}) => {
+    state = { ...state, ...extra, account: { status } };
     for (const fn of [...listeners]) fn(state);
   };
   return { opened, finishCheck, run, setAccount };
@@ -85,7 +85,17 @@ test('the bar comes as soon as the saved key is answered, without waiting for th
   const w = world({ onboardingComplete: true, account: { status: 'checking' } });
   await settle();
   assert.deepEqual(w.opened, [], 'nothing while the key is checked');
-  w.setAccount('signed-in');
+  w.setAccount('signed-in', { permissions: { screen: true, mic: true } });
   await w.run;
   assert.deepEqual(w.opened, ['bar'], 'the engine is still starting');
+});
+
+test('signed in but not yet set up (permissions still unknown), it waits for the start before choosing', async () => {
+  const w = world({ onboardingComplete: true, account: { status: 'checking' } });
+  w.setAccount('signed-in'); // no permissions yet: setup would look incomplete
+  await settle();
+  assert.deepEqual(w.opened, [], 'not yet: the recorder has not reported permissions');
+  w.finishCheck();
+  await w.run;
+  assert.deepEqual(w.opened, ['bar']);
 });

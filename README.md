@@ -20,16 +20,16 @@
 
 | System | Download |
 |---|---|
-| Mac, Apple silicon | [Record.md for Apple silicon](https://artifacts.videodb.io/record.md/v2.5.0/record.md-2.5.0-mac-arm64.dmg) |
-| Mac, Intel | [Record.md for Intel](https://artifacts.videodb.io/record.md/v2.5.0/record.md-2.5.0-mac-x64.dmg) |
-| Windows 10 or later, x64 | [Record.md for Windows](https://artifacts.videodb.io/record.md/v2.5.0/record.md-2.5.0-win-x64.exe) |
-| Linux, Ubuntu x64 | [Record.md for Linux](https://artifacts.videodb.io/record.md/v2.5.0/record.md-2.5.0-linux-x64.deb) |
+| Mac, Apple silicon | [Record.md for Apple silicon](https://artifacts.videodb.io/record.md/v3.0.0/record.md-3.0.0-mac-arm64.dmg) |
+| Mac, Intel | [Record.md for Intel](https://artifacts.videodb.io/record.md/v3.0.0/record.md-3.0.0-mac-x64.dmg) |
+| Windows 10 or later, x64 | [Record.md for Windows](https://artifacts.videodb.io/record.md/v3.0.0/record.md-3.0.0-win-x64.exe) |
+| Linux, Ubuntu x64 | [Record.md for Linux](https://artifacts.videodb.io/record.md/v3.0.0/record.md-3.0.0-linux-x64.deb) |
 
 - **Mac:** open the disk image and drag Record.md to Applications. The first time, macOS may hold it back: open System Settings › Privacy & Security and click Open Anyway.
 - **Windows:** open the installer; Record.md installs for you alone and opens. The installer is not code-signed yet, so Windows may say "Windows protected your PC"; choose More info, then Run anyway.
-- **Linux:** `sudo apt install ./record.md-2.5.0-linux-x64.deb`. Ubuntu asks for your password when an update installs.
+- **Linux:** `sudo apt install ./record.md-3.0.0-linux-x64.deb`. Ubuntu asks for your password when an update installs.
 
-Record.md then updates itself. **Coming from Bloom?** Record.md is Bloom's new name. Bloom 2.4.0 does not update itself into Record.md: install it once from above, allow screen recording and the microphone again, and sign in. Your recordings are still there.
+Record.md then updates itself. **Coming from Bloom?** Record.md is Bloom's new name. On the Mac, Bloom updates to its last version, 2.4.1, which offers to install Record.md and then moves Bloom to the Trash; or install Record.md from above. Either way, allow screen recording and the microphone again and sign in. Your recordings are still there.
 
 ## What it does
 

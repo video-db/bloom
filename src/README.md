@@ -116,7 +116,7 @@ build/                packaging, beside src/: the macOS signing hook (afterPack.
 - Each surface has one stylesheet beside its views; shared controls live in `ui/shared/base.css`. Styles use the tokens in `ui/shared/tokens.css`. No colour or size literals that a token already covers.
 - Comments say why, briefly. The what belongs in names.
 - A release build has no sample data, no "preview" wording and no control that does nothing. Features that are not built are hidden through the engine's capabilities, not left as dead buttons.
-- The interface follows the approved designs. VideoDB staff record a change to what a person sees in the interface change log, kept in the team's internal architecture docs, before making it. Never redesign a surface while wiring it to real data.
+- The interface follows the approved designs. Never redesign a surface while wiring it to real data.
 - Behaviour changes come with a test. Run the unit tests and the walkthroughs in both themes, then look at the screens.
 - A refactor that must not change how anything looks is checked, not eyeballed: run the walkthroughs with `RECORD_MD_STYLE_SNAPSHOT=1` before and after and compare with `src/tests/helpers/compare-styles.cjs`.
 

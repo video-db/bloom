@@ -82,8 +82,6 @@ npm ci
 npm start
 ```
 
-Running from source uses VideoDB's development servers, so sign in with a development account; add `--production` to use the production servers. Release builds always use production.
-
 | Task | Where |
 |---|---|
 | Configuration and the VideoDB boundary | [Configuration reference](reference/configuration.md), [VideoDB integration](reference/videodb-integration.md) |

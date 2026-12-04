@@ -203,7 +203,6 @@ Not distributed: recordings did not finish processing.
 - Data from earlier releases is not migrated; sign in again after updating.
 
 ### Documentation
-- Centralised architecture, decisions and work tracking in the VideoDB team's internal architecture docs.
 - Added configuration, local-install and verification instructions.
 - Consolidated reset instructions, corrected source-backed feature/configuration descriptions and shortened the repository map.
 

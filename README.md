@@ -73,7 +73,7 @@ Recordings, transcripts and summaries go to your own VideoDB account, and links 
 
 ## More
 
-- [The guide](docs/guide.md): every feature, shortcuts, platforms and their limits, where data lives, troubleshooting, and building from source. A launch from source uses VideoDB's development servers unless `--production` is passed.
+- [The guide](docs/guide.md): every feature, shortcuts, platforms and their limits, where data lives, troubleshooting, and building from source.
 - [Changelog](CHANGELOG.md)
 - Support: [docs.videodb.io](https://docs.videodb.io), [GitHub Issues](https://github.com/video-db/bloom/issues), [Discord](https://discord.gg/py9P639jGz)
 

@@ -24,18 +24,17 @@ The packaged macOS app reads its update feed from `https://artifacts.videodb.io/
 
 The Linux package reads `https://artifacts.videodb.io/record.md/latest-linux.json`, signed with the same release key. See the [Linux build and update instructions](../runbook.md#build-and-install-locally).
 
-Release packages (macOS and Linux) use `https://api.videodb.io`. A launch from source uses `https://api.dev.videodb.io` unless `--production` is passed.
+Release packages use `https://api.videodb.io`.
 
 | Flag | Effect |
 |---|---|
 | `--toggle-recording`, `--mark-recording` | Linux desktop shortcut commands for starting or stopping capture and marking the current recording |
-| `--production` | Use the production API from source |
 | `--light`, `--dark` | Force a theme for review |
 | `--skip-onboarding`, `--open-main`, `--open-preferences`, `--keep-open` | Start at a given surface, or stop the tray panel closing on blur, for review |
 | `--fresh` | Automated run: in-memory preferences, separate data folder, no activation |
 | `--fixture` | Automated run: the real engine on a fake service and recorder |
 
-Pass flags after `--`, for example `npm start -- --production`. Each flag can also be set as an environment variable, `RECORD_MD_<FLAG>=1` with dashes as underscores. A packaged app ignores `--fresh`, `--fixture`, `--skip-onboarding` and `--keep-open`.
+Pass flags after `--`, for example `npm start -- --dark`. Each flag can also be set as an environment variable, `RECORD_MD_<FLAG>=1` with dashes as underscores. A packaged app ignores `--fresh`, `--fixture`, `--skip-onboarding` and `--keep-open`.
 
 ### Build-time settings
 
@@ -44,7 +43,6 @@ The build and release scripts read these environment variables; an installed Rec
 | Variable | Effect |
 |---|---|
 | `RECORD_MD_TEST_VERSION=x.y.z` | `build/windows.cjs` and `build/linux.cjs` give the build this version instead of `package.json`'s, making a test copy for trying an update. With `--only linux` or `--only win32`, `build/publish-update.js` names this version in a test feed. A test copy is never published |
-| `RECORD_MD_TEST_SERVERS=dev` | With `RECORD_MD_TEST_VERSION` only: the test copy uses VideoDB's development servers instead of production. The Windows and Linux builds refuse it without a test version |
 | `RECORD_MD_UPDATE_KEY` | The private key file that signs the update feeds, for `build/update-key.js` (which creates it) and `build/publish-update.js`. Default: `update-signing-key.pem` in the release signing folder under `~/Library/Application Support/` |
 | `RECORD_MD_UPDATE_BASE` | The address `build/publish-update.js` writes into the feeds for each version's files, for a feed served from elsewhere while testing. Default: `https://artifacts.videodb.io/record.md` |
 | `RECORD_MD_DOCK_TEST_DIR` | Set by `src/tests/dock-ui.cjs` for the Electron app it launches: the isolated data folder and blank page the Dock check uses. Not set by hand |

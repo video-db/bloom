@@ -1,10 +1,11 @@
 @import url('tokens.css');
-/* Shared by every window: fonts, page defaults, buttons, fields, the Bloom mark, thumbnails
+/* Shared by every window: fonts, page defaults, buttons, fields, the Record.md mark, thumbnails
    and the Start button. Surface styles live beside their views. */
 @font-face {
-  font-family: 'Geist';
-  src: url('../../assets/fonts/Geist-latin-variable.woff2') format('woff2');
-  font-weight: 100 900;
+  font-family: 'Figtree';
+  src: url('../../assets/fonts/Figtree-variable.woff2') format('woff2');
+  font-weight: 300 900;
+  font-display: block; /* no flash of another font while it loads */
 }
 @font-face {
   font-family: 'Geist Mono';
@@ -21,6 +22,7 @@ body {
 }
 body {
   font: var(--t-body)/1.5 var(--font);
+  font-weight: var(--w-text);
   letter-spacing: -0.006em;
   color: var(--ink);
   background: var(--page);
@@ -37,7 +39,7 @@ input {
 }
 b,
 strong {
-  font-weight: 600;
+  font-weight: var(--w-strong);
 }
 .soft {
   color: var(--soft);
@@ -58,7 +60,7 @@ strong {
   border-radius: 8px;
   height: var(--control-height);
   padding: 0 12px;
-  font-weight: 500;
+  font-weight: var(--w-medium);
   font-size: var(--t-body);
   white-space: nowrap;
   display: inline-flex;
@@ -111,16 +113,16 @@ strong {
   border-color: var(--okline);
   background: var(--okbg);
   color: var(--ok);
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 .chip.warn {
   border-color: var(--warnline);
   background: var(--warnbg);
   color: var(--warn);
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 .ts {
-  font: 500 var(--t-caption)/1 var(--mono);
+  font: var(--w-medium) var(--t-caption)/1 var(--mono);
   color: var(--ev);
   background: var(--evbg);
   border-radius: 5px;
@@ -164,7 +166,7 @@ strong {
   border-radius: 6px;
   padding: 4px 11px;
   font-size: var(--t-label);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   color: var(--mid);
 }
 .seg button.on {
@@ -181,11 +183,11 @@ strong {
 }
 .label {
   font-size: var(--t-label);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   color: var(--soft);
 }
 kbd {
-  font: 500 var(--t-caption)/1 var(--mono);
+  font: var(--w-medium) var(--t-caption)/1 var(--mono);
   border: 1px solid var(--line);
   border-radius: 5px;
   padding: 2px 5px;
@@ -207,35 +209,39 @@ kbd {
 input[type='checkbox'] {
   accent-color: var(--ev);
 }
-/* the Bloom mark doubles as the status indicator */
+/* the Record.md mark doubles as the status indicator; it is as tall as a capital and sits on
+   the baseline, so mark and word read as one */
 .bl {
-  width: 1.2em;
-  height: 1.2em;
+  height: 0.72em;
+  width: 1.04em;
   flex: none;
-  vertical-align: -0.22em;
+  vertical-align: 0;
   overflow: visible;
 }
 .bl path {
   fill: currentColor;
-  transform-box: view-box;
+}
+.bl .bl-dot {
+  fill: var(--rec);
+  transform-box: fill-box;
   transform-origin: 50% 50%;
 }
 .bl.rec {
   color: var(--rec);
 }
-.bl.rec path {
-  animation: petal 1.6s ease-in-out infinite;
-  animation-delay: calc(var(--i) * -0.4s);
+.bl.rec .bl-dot {
+  animation: recdot 1.6s ease-in-out infinite;
 }
 .bl.busy {
   color: var(--mid);
 }
-.bl.busy path {
+.bl.busy .bl-dot {
+  fill: currentColor;
   animation: pfade 1.1s linear infinite;
-  animation-delay: calc(var(--i) * -0.275s);
 }
 @media (prefers-reduced-motion: reduce) {
-  .bl path {
+  .bl path,
+  .bl .bl-dot {
     animation: none !important;
   }
 }
@@ -307,7 +313,7 @@ select {
   gap: 8px;
   border: 0;
   color: #fff;
-  font-weight: 600;
+  font-weight: var(--w-strong);
   letter-spacing: -0.01em;
   opacity: 1;
   background: linear-gradient(180deg, #d84006, #c93700);
@@ -331,44 +337,30 @@ select {
   transform: translateY(0.5px) scale(0.995);
   filter: brightness(0.97);
 }
-/* The mark opens and closes under the pointer: a preview of what recording looks like. */
-.capture-start kbd {
-  position: absolute;
-  right: 8px;
-  margin: 0;
-  color: #fff;
-  opacity: 1;
-  background: rgba(255, 255, 255, 0.16);
-  border-color: rgba(255, 255, 255, 0.3);
-}
 .btn.danger {
   background: var(--badbg);
   border-color: var(--bad);
   color: var(--bad);
 }
-.bloom-logo {
-  height: 24px;
-  width: 24px;
-  vertical-align: middle;
-}
 .brandname {
   display: inline-flex;
-  align-items: center;
-  gap: 8px;
+  align-items: baseline;
+  gap: 0.3em;
 }
 .capture-start .bloom-logo {
-  filter: brightness(0) invert(1);
-  height: 15px;
-  width: 15px;
+  color: #fff;
+}
+.capture-start .bloom-logo .bl-dot {
+  fill: #fff;
 }
 /* ---- tray panel: the approved icon row, wired to real sources ---- */
-@keyframes petal {
+@keyframes recdot {
   0%,
   100% {
     transform: scale(0.55);
   }
   50% {
-    transform: scale(1);
+    transform: scale(1.15);
   }
 }
 @keyframes pfade {
@@ -403,4 +395,74 @@ select {
   border-radius: inherit;
   background: var(--brand);
   transition: width 0.4s ease;
+}
+
+/* A goal check's status in Practice mode: met, missed or still to come. */
+.check-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--fill);
+  color: var(--soft);
+  font: var(--w-strong) var(--t-caption) / 1 var(--font);
+}
+.check-mark .ic {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.4;
+}
+.check-mark.met {
+  background: var(--okbg);
+  color: var(--ok);
+}
+.check-mark.missed {
+  background: var(--warnbg);
+  color: var(--warn);
+}
+/* A short note that says what just happened (shared/toast.js). */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px 9px 11px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--on);
+  font-size: var(--t-body);
+  font-weight: var(--w-medium);
+  box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+  animation: toast-in 0.18s ease-out;
+  transition: opacity 0.2s;
+}
+.toast .ic {
+  width: 16px;
+  height: 16px;
+  color: var(--okline);
+}
+.toast span {
+  opacity: 0.72;
+  font-weight: var(--w-text);
+}
+.toast.going {
+  opacity: 0;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
 }

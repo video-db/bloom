@@ -1,27 +1,110 @@
 // Every click, form, field and key in the tray panel and the main window, as one delegated
 // handler per event: markup names what it does (data-command, data-ui, data-view, …) and
 // this file turns that into a command for the engine or a change to what the window shows.
-import { bindCollectionActions } from './workspace/collection-actions.js';
+import {
+  bindCollectionActions,
+  openCollection,
+} from './workspace/collection-actions.js';
+import { toast } from './shared/toast.js';
 import { chooser } from './panel/sources.js';
-import { seek, startAt } from './workspace/player.js';
+import { loadPreviews } from './shared/source-previews.js';
+import {
+  seek,
+  startAt,
+  playFrom,
+  playhead,
+  pausePlayer,
+} from './workspace/player.js';
 import {
   confirmRecordingAction,
   confirmRemoveVersion,
 } from './workspace/dialogs.js';
-import { chosen } from './workspace/make.js';
+import { chosen, RECIPES } from './workspace/make.js';
+import { PRESETS } from './panel/practice.js';
+import { bindCropDrag } from './workspace/crop-drag.js';
+import { bindLaneDrag } from './workspace/lane-drag.js';
+import { bindMakeSplit } from './workspace/make-split.js';
+import { configOf, applyPlan, undoPlan, followUp } from './workspace/make-agent.js';
+import { working } from './workspace/versions.js';
+import {
+  addZoom,
+  addHide,
+  zoomMarks,
+  selected,
+  setAmount,
+  focusArgs,
+} from './workspace/make-focus.js';
 
 // state: () => latest app state. browse: how Recordings is looked at. go: change view.
-// render(force): redraw this window.
+// render(force): redraw this window. onRecording(): the recording's page is the one shown.
 export function bindActions(
   root,
-  { state, browse, go, setTab, page, activeId, render },
+  { state, browse, go, setTab, page, activeId, onRecording, render },
 ) {
   const openRecord = () =>
     state()?.recordings.find((r) => r.id === activeId()) || null;
   bindCollectionActions(root, { state, go });
+  // The length of what Make shows: the recording, or its joined take.
+  const duration = () => {
+    const r = openRecord();
+    return (r?.take?.status === 'ready' ? r.take.duration : r?.duration) || 0;
+  };
+  bindCropDrag(root, { page, render, now: playhead, duration });
+  bindMakeSplit(root, { render });
+  // Zooms, hidden parts and the person's own cuts are blocks on the lanes.
+  const findSpan = (id) =>
+    [...page.zooms, ...page.hides, ...page.manual].find((item) => item.id === id);
+  const openSpan = (id, at) => {
+    // The person's own cut opens its card under the lanes; Focus opens in its card.
+    if (id.startsWith('cut')) page.selected = id;
+    else {
+      page.focus = id;
+      page.open = 'focus';
+    }
+    page.tool = null;
+    pausePlayer();
+    seek(at);
+  };
+  let cuts = 0;
+  const addCut = (from, to) => {
+    const end = duration();
+    const start = Math.max(0, Math.min(from, end - 0.5));
+    const cut = {
+      id: `cut-${++cuts}`,
+      from: start,
+      to: Math.min(to ?? start + 3, end),
+    };
+    page.manual = [...page.manual, cut].sort((a, b) => a.from - b.from);
+    page.selected = cut.id;
+  };
+  bindLaneDrag(root, {
+    find: findSpan,
+    pick: openSpan,
+    add(kind, at, to) {
+      if (kind === 'zoom') addZoom(page, at, duration());
+      if (kind === 'hide') addHide(page, at, duration());
+      if (kind === 'cut') addCut(at, to);
+      pausePlayer();
+      seek(at);
+    },
+    trim: () => page.trim,
+    setTrim: (next) => {
+      page.trim = next;
+    },
+    render,
+  });
   root.addEventListener('click', async (event) => {
     const target = event.target.closest('button');
     if (!target || target.disabled) return;
+    // A switch shows its new state at once; the state that comes back confirms it.
+    if (target.hasAttribute('data-optimistic')) {
+      const on = target.getAttribute('aria-pressed') !== 'true';
+      target.classList.toggle('on', on);
+      target.classList.toggle('off', !on);
+      target.setAttribute('aria-pressed', String(on));
+      // If the engine refuses, no state comes back: a redraw puts the truth back.
+      setTimeout(() => render(true), 600);
+    }
     if (target.dataset.command) {
       const args = {};
       // data-flag carries a plain true/false for commands that take only that.
@@ -41,6 +124,16 @@ export function bindActions(
         ...(target.dataset.view ? { view: target.dataset.view } : {}),
         ...(target.dataset.version ? { version: target.dataset.version } : {}),
       });
+    // Copy command says it has copied, in its own place, for a moment.
+    if (target.dataset.ui === 'copy-command') {
+      const label = target.querySelector('span');
+      if (label) {
+        label.textContent = 'Command copied';
+        setTimeout(() => {
+          if (label.isConnected) label.textContent = 'Copy command';
+        }, 2000);
+      }
+    }
     if (target.dataset.pref) {
       const { pref, value } = target.dataset;
       window.bloom.ui('set-pref', {
@@ -53,10 +146,24 @@ export function bindActions(
               : value,
       });
     }
+    // Practice mode: the switch, and a preset that fills the goal.
+    if (target.dataset.practice)
+      window.bloom.command('setPractice', {
+        on: target.dataset.practice === 'true',
+      });
+    if (target.dataset.preset && PRESETS[target.dataset.preset])
+      window.bloom.command('setPracticeGoal', {
+        text: PRESETS[target.dataset.preset][1],
+      });
+    // (The recorder bar opens, folds and picks from its own chooser: bar/controller.js.)
     if (target.dataset.chooser) {
       chooser.toggle(target.dataset.chooser);
       // The list of open windows is read fresh each time the chooser opens.
-      if (chooser.isOpen()) window.bloom.command('refreshWindows');
+      // The list of open windows is read fresh, with pictures of each screen and window.
+      if (chooser.isOpen()) {
+        window.bloom.command('refreshWindows');
+        loadPreviews(() => render(true));
+      }
       render(true);
     }
     if (target.dataset.switchWindow) {
@@ -100,6 +207,189 @@ export function bindActions(
         !page.choices[target.dataset.choice];
       render(true);
     }
+    if (target.dataset.recipe && RECIPES[target.dataset.recipe]) {
+      page.recipe = target.dataset.recipe;
+      Object.assign(page.choices, RECIPES[page.recipe].choices);
+      render(true);
+    }
+    // A cut on the Cuts lane: its card, then keep it or cut it again.
+    if (target.dataset.cut !== undefined) {
+      const at = Number(target.dataset.cut);
+      page.selected = page.selected === at ? null : at;
+      render(true);
+    }
+    if (target.dataset.keepCut !== undefined) {
+      page.kept = [...page.kept, Number(target.dataset.keepCut)];
+      render(true);
+    }
+    if (target.dataset.uncut !== undefined) {
+      page.kept = page.kept.filter((at) => at !== Number(target.dataset.uncut));
+      render(true);
+    }
+    if (target.dataset.playFrom !== undefined)
+      playFrom(Number(target.dataset.playFrom));
+    // How subtitles look.
+    for (const [attr, key] of [
+      ['captionStyle', 'style'],
+      ['captionSize', 'size'],
+      ['captionPosition', 'position'],
+      ['highlight', 'colour'],
+    ])
+      if (target.dataset[attr]) {
+        page.caption[key] = target.dataset[attr];
+        render(true);
+      }
+    // How the recording looks: frame and crop.
+    if (target.dataset.lookFrame !== undefined) {
+      page.look.frame = !page.look.frame;
+      render(true);
+    }
+    for (const [attr, key] of [
+      ['padding', 'padding'],
+      ['backdrop', 'background'],
+    ])
+      if (target.dataset[attr]) {
+        page.look[key] = target.dataset[attr];
+        render(true);
+      }
+    if (target.dataset.crop) {
+      const step = target.dataset.crop;
+      const none = { top: 0, right: 0, bottom: 0, left: 0 };
+      if (step === 'start')
+        page.cropping = page.look.crop || {
+          top: 0.1,
+          right: 0.1,
+          bottom: 0.1,
+          left: 0.1,
+        };
+      if (step === 'reset') page.cropping = none;
+      if (step === 'done') {
+        const c = page.cropping;
+        page.look.crop = Object.values(c).some((part) => part > 0) ? c : null;
+        page.cropping = null;
+      }
+      if (step === 'remove') page.look.crop = null;
+      render(true);
+    }
+    // Focus: the tools, the list, and each zoom or hidden part's settings.
+    if (target.dataset.focusTool) {
+      const tool = target.dataset.focusTool;
+      page.tool = page.tool === tool ? null : tool;
+      // Drawing needs a still picture.
+      if (page.tool) pausePlayer();
+      render(true);
+    }
+    if (target.dataset.focusAdd === 'marks') {
+      const record = openRecord();
+      if (record) zoomMarks(page, record);
+      render(true);
+    }
+    if (target.dataset.focusPick) {
+      const item = findSpan(target.dataset.focusPick);
+      if (page.focus === item?.id) page.focus = null;
+      else if (item) openSpan(item.id, item.from);
+      render(true);
+    }
+    const item = selected(page);
+    if (item && target.dataset.zoomAmount) {
+      setAmount(item, Number(target.dataset.zoomAmount));
+      render(true);
+    }
+    if (item && target.dataset.zoomSpeed) {
+      item.speed = target.dataset.zoomSpeed;
+      render(true);
+    }
+    if (target.dataset.focusRemove) {
+      page.zooms = page.zooms.filter((z) => z.id !== target.dataset.focusRemove);
+      page.hides = page.hides.filter((h) => h.id !== target.dataset.focusRemove);
+      page.focus = null;
+      render(true);
+    }
+    // The Make column: the cards, or the Agent.
+    if (target.dataset.makePanel) {
+      page.panel = target.dataset.makePanel;
+      // The screen is read once, in the background, the first time the Agent opens.
+      const record = openRecord();
+      if (page.panel === 'agent' && record && !record.screen)
+        window.bloom.command('prepareScreen', { id: record.id });
+      render(true);
+    }
+    // The Agent: ask, put a plan away, leave a row out, apply, undo.
+    if (target.dataset.agentAsk !== undefined || target.dataset.agentSend !== undefined) {
+      const record = openRecord();
+      const box = root.querySelector('[data-agent-input]');
+      const request = (target.dataset.agentAsk ?? box?.value ?? '').trim();
+      if (record && request) {
+        const at = playhead();
+        page.agentDraft = '';
+        page.agentSkip = [];
+        const earlier = record.agent?.status === 'ready' ? record.agent.request : '';
+        window.bloom.command('askAgent', {
+          id: record.id,
+          request: followUp(earlier, request),
+          playhead: Math.round(at * 10) / 10,
+          current: configOf(working(record), page),
+          onTake: record.take?.status === 'ready',
+        });
+        render(true);
+      }
+    }
+    if (target.dataset.agentClose !== undefined) {
+      const record = openRecord();
+      if (record) window.bloom.command('closeAgent', { id: record.id });
+      page.agentSkip = [];
+    }
+    if (target.dataset.agentSkip) {
+      const key = target.dataset.agentSkip;
+      page.agentSkip = page.agentSkip.includes(key)
+        ? page.agentSkip.filter((k) => k !== key)
+        : [...page.agentSkip, key];
+      render(true);
+    }
+    if (target.dataset.agentApply !== undefined) {
+      const record = openRecord();
+      if (record?.agent?.status === 'ready') {
+        page.agentUndo = applyPlan(working(record), page, record.agent.plan);
+        window.bloom.command('closeAgent', { id: record.id });
+        render(true);
+      }
+    }
+    if (target.dataset.agentUndo !== undefined) {
+      undoPlan(page);
+      render(true);
+    }
+    // Re-record from the playhead: a take of the recording, or of the joined take Make shows.
+    if (target.dataset.takeRecord !== undefined) {
+      const record = openRecord();
+      if (record) {
+        pausePlayer();
+        window.bloom.command('recordTake', {
+          id: record.id,
+          from: Math.round(playhead() * 100) / 100,
+          onTake: record.take?.status === 'ready',
+        });
+      }
+    }
+    // The person's own cuts and the trim.
+    if (target.dataset.cutAdd !== undefined) {
+      addCut(playhead());
+      render(true);
+    }
+    if (target.dataset.manualRemove) {
+      page.manual = page.manual.filter((c) => c.id !== target.dataset.manualRemove);
+      page.selected = null;
+      render(true);
+    }
+    if (target.dataset.trimReset !== undefined) {
+      page.trim = null;
+      render(true);
+    }
+    // One section is open at a time; its heading closes it again.
+    if (target.dataset.section) {
+      page.open =
+        page.open === target.dataset.section ? null : target.dataset.section;
+      render(true);
+    }
     if (target.dataset.titleStyle) {
       page.titleStyle = target.dataset.titleStyle;
       render(true);
@@ -110,7 +400,21 @@ export function bindActions(
         const on = chosen(record, page);
         window.bloom.command('makeVersion', {
           id: record.id,
+          onTake: record.take?.status === 'ready',
+          recipe: page.recipe,
           silences: on.silences,
+          keep: page.kept,
+          captionStyle: page.caption.style,
+          captionSize: page.caption.size,
+          captionPosition: page.caption.position,
+          highlight: page.caption.colour,
+          frame: page.look.frame,
+          padding: page.look.padding,
+          background: page.look.background,
+          ...(page.look.crop ? { crop: page.look.crop } : {}),
+          ...focusArgs(page),
+          manual: page.manual.map(({ from, to }) => ({ from, to })),
+          ...(page.trim ? { trim: page.trim } : {}),
           subtitles: on.subtitles,
           title: on.title,
           chapters: on.chapters,
@@ -130,44 +434,80 @@ export function bindActions(
         });
     }
     if (target.dataset.place) {
-      // Every place in the sidebar is Bloom's own; a collection being browsed is left.
+      // Every place in the sidebar is Record.md's own; a collection being browsed is left.
       if (state()?.browsing) window.bloom.command('closeCollection');
       go(target.dataset.place);
     }
-    if (target.dataset.collection) {
-      window.bloom.command('openCollection', { id: target.dataset.collection });
-      go('recordings');
-    }
+    if (target.dataset.collection)
+      openCollection(target.dataset.collection, { state, go });
     if (target.dataset.browse) {
       browse[target.dataset.browse] = target.dataset.value;
       render(true);
     }
     if (target.dataset.view && !target.dataset.ui) go(target.dataset.view);
+    if (target.dataset.find !== undefined)
+      root.querySelector('[data-focus="search"]')?.focus();
     if (target.dataset.seek !== undefined) seek(Number(target.dataset.seek));
     if (target.dataset.dialog) {
       const record = state().recordings.find((r) => r.id === target.dataset.id);
       if (record) confirmRecordingAction(target.dataset.dialog, record);
     }
-    if (target.dataset.copyTranscript) {
-      try {
-        await navigator.clipboard.writeText(
-          state().recordings.find((r) => r.id === target.dataset.copyTranscript)
-            ?.transcript || '',
-        );
-      } catch {
-        window.bloom.ui('copy-transcript', {
-          id: target.dataset.copyTranscript,
-        });
+    // Turn into: open a kind (written once, then kept), go back, write it again, copy it.
+    if (target.dataset.turn) {
+      const record = openRecord();
+      const kind = target.dataset.turn;
+      if (record) {
+        page.turn = kind;
+        const kept = record.turns?.[kind];
+        if (!kept || kept.status === 'error')
+          window.bloom.command('turnInto', { id: record.id, kind });
+        render(true);
       }
     }
+    if (target.dataset.turnBack !== undefined) {
+      page.turn = null;
+      render(true);
+    }
+    if (target.dataset.turnAgain) {
+      const record = openRecord();
+      if (record) window.bloom.command('turnInto', { id: record.id, kind: target.dataset.turnAgain });
+    }
+    if (target.dataset.turnCopy) {
+      window.bloom.ui('copy-turn', { id: target.dataset.id, kind: target.dataset.turnCopy });
+      const label = target.querySelector('span');
+      if (label) {
+        label.textContent = 'Copied';
+        setTimeout(() => {
+          if (label.isConnected) label.textContent = 'Copy';
+        }, 2000);
+      }
+    }
+    // The corner card's buttons: main does what they say.
+    if (target.dataset.card) {
+      window.bloom.ui('card', { action: target.dataset.card });
+      const more = root.querySelector('details.cc-more[open]');
+      if (more) more.open = false;
+    }
+    // Ask AI and Copy for AI: main copies and opens; this window says what happened.
+    if (target.dataset.ask) {
+      window.bloom.ui('ask-ai', { id: target.dataset.id, app: target.dataset.ask });
+      for (const menu of root.querySelectorAll('details.ask-ai[open], details.record-menu[open]'))
+        menu.open = false;
+      const [said, then] = {
+        copy: ['Copied for AI', 'paste into any assistant'],
+        claude: ['Request copied', 'paste it in Claude'],
+        chatgpt: ['Request copied', 'paste it in ChatGPT'],
+      }[target.dataset.ask] || [];
+      if (said) toast(said, then);
+    }
+  });
+  // The Ask AI menu closes when something else is clicked.
+  document.addEventListener('click', (event) => {
+    for (const menu of root.querySelectorAll('details.ask-ai[open]'))
+      if (!menu.contains(event.target)) menu.open = false;
   });
   root.addEventListener('submit', (event) => {
     event.preventDefault();
-    if (event.target.dataset.form === 'sign-in') {
-      const input = event.target.elements.key;
-      window.bloom.command('signIn', { key: input.value });
-      input.value = '';
-    }
     if (event.target.dataset.form === 'search')
       window.bloom.command('search', { text: event.target.elements.q.value });
     if (event.target.dataset.form === 'mark') {
@@ -182,6 +522,13 @@ export function bindActions(
       page.titleText = event.target.value;
     if (event.target.dataset.endText !== undefined)
       page.endText = event.target.value;
+    if (event.target.dataset.agentInput !== undefined)
+      page.agentDraft = event.target.value;
+    // The goal is the engine's, so the next take and the coach use what was typed.
+    if (event.target.dataset.practiceGoal !== undefined)
+      window.bloom.command('setPracticeGoal', {
+        text: event.target.value.slice(0, 500),
+      });
   });
   root.addEventListener('change', (event) => {
     const el = event.target;
@@ -191,8 +538,38 @@ export function bindActions(
     }
   });
   document.addEventListener('keydown', (event) => {
+    // ⌘K opens the Agent in Make, with the cursor in its box. Make keeps its mode while
+    // another page is shown (Settings and back), so the recording's page must be the one shown.
+    if (
+      (event.metaKey || event.ctrlKey) &&
+      event.key === 'k' &&
+      page.mode === 'make' &&
+      onRecording()
+    ) {
+      event.preventDefault();
+      page.panel = 'agent';
+      const record = openRecord();
+      if (record && !record.screen)
+        window.bloom.command('prepareScreen', { id: record.id });
+      render(true);
+      root.querySelector('[data-agent-input]')?.focus();
+    }
+    // Enter sends what is typed to the Agent; Shift+Enter starts a new line. Enter that ends
+    // an input method's composition (Japanese, Chinese, …) only ends it.
+    if (
+      event.key === 'Enter' &&
+      !event.shiftKey &&
+      !event.isComposing &&
+      event.keyCode !== 229 &&
+      event.target?.dataset?.agentInput !== undefined
+    ) {
+      event.preventDefault();
+      root.querySelector('[data-agent-send]')?.click();
+    }
     if (event.key === 'Escape') {
       chooser.close();
+      // Esc puts a Zoom or Hide tool down.
+      page.tool = null;
       render(true);
     }
     if ((event.metaKey || event.ctrlKey) && event.key === ',') {

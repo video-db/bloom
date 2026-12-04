@@ -1,5 +1,18 @@
 import { esc } from '../shared/dom.js';
 
+// Opening a collection, by a click or the menu's Open: Record.md's own is Recordings; any
+// other opens in Collections.
+export function openCollection(id, { state, go }) {
+  const own = state()?.collections?.find((c) => c.id === id)?.bloom;
+  if (own) {
+    if (state()?.browsing) window.bloom.command('closeCollection');
+    go('recordings');
+  } else {
+    window.bloom.command('openCollection', { id });
+    go('collections');
+  }
+}
+
 export function bindCollectionActions(root, { state, go }) {
   function menu(target) {
     window.bloom.ui('collection-menu', { id: target.dataset.collection });
@@ -24,8 +37,7 @@ export function bindCollectionActions(root, { state, go }) {
     const collection = state()?.collections.find((c) => c.id === id);
     if (!collection) return;
     if (action === 'open') {
-      window.bloom.command('openCollection', { id });
-      go('recordings');
+      openCollection(id, { state, go });
     } else if (action === 'reconcile') {
       window.bloom.command('reconcileCollectionAction', { id });
     } else if (
@@ -58,9 +70,9 @@ function confirmCollectionAction(action, collection, go) {
   modal.querySelector('form').addEventListener('submit', (event) => {
     if (event.submitter?.value !== 'confirm' || !rename) return;
     const input = modal.querySelector('input');
-    if (!input.value.trim() || input.value.trim() === 'Bloom Recordings') {
+    if (!input.value.trim() || input.value.trim() === 'Record.md Recordings') {
       event.preventDefault();
-      input.setCustomValidity('Choose a name other than Bloom Recordings.');
+      input.setCustomValidity('Choose a name other than Record.md Recordings.');
       input.reportValidity();
     }
   });

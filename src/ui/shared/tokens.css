@@ -1,4 +1,4 @@
-/* Bloom design tokens. Source: architectures Products/Bloom/design/assets/tokens/tokens.css */
+/* Record.md design tokens: colours, type, sizes and weights every surface draws with. */
 :root {
   --control-height: 32px;
   /* Type scale: six sizes. */
@@ -8,8 +8,13 @@
   --t-read: 15px; /* transcript and summary text */
   --t-page: 20px; /* page titles */
   --t-hero: 26px; /* setup only */
+  /* One bundled font on every system, as Call.md: Figtree, at the same weights everywhere. */
   --font:
-    'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    'Figtree', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Weights: text, medium, strong (Call.md's 480 / 600 / 720, so nothing draws thin). */
+  --w-text: 480;
+  --w-medium: 600;
+  --w-strong: 720;
   --mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --page: #f6f6f8; /* app background */
   --paper: #fff; /* surface */
@@ -25,7 +30,7 @@
   --on-line: rgba(255, 255, 255, 0.18);
   --ev: #c43400; /* selection, links, timestamps */
   --evbg: #fff0e9; /* selection tint */
-  --brand: #ff4000; /* Bloom orange: the mark */
+  --brand: #ff4000; /* Record.md orange: the mark */
   --rec: #ff4000; /* capturing right now (graphics) */
   --rect: #d43a00; /* capturing right now (text) */
   --recbg: #fff0e9; /* capturing tint */
@@ -59,7 +64,7 @@
     --on-line: rgba(0, 0, 0, 0.16);
     --ev: #ff986b; /* selection, links, timestamps */
     --evbg: #3a2117; /* selection tint */
-    --brand: #ff4000; /* Bloom orange: the mark */
+    --brand: #ff4000; /* Record.md orange: the mark */
     --rec: #ff4000; /* capturing right now (graphics) */
     --rect: #ff7a45; /* capturing right now (text) */
     --recbg: #3a190b; /* capturing tint */

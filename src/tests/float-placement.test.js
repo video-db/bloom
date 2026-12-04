@@ -1,11 +1,12 @@
-// Where the floating control may sit so that it is not in the recording, and where the
-// camera picture goes so that it is.
+// Where the camera picture goes so that it is in the recording.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  safeDisplay,
+  cameraBox,
   cameraDisplay,
   placeOn,
+  reboxed,
+  snapTo,
   whole,
 } = require('../main/float-placement');
 
@@ -17,52 +18,6 @@ const one = [display(1)];
 const two = [display(1), display(2, 1440)];
 const recording = (sources) => ({
   sources: { screen: '', window: '', ...sources },
-});
-
-test('a window recording can have the control anywhere', () => {
-  assert.equal(
-    safeDisplay(recording({ window: 'window:a' }), one, one[0]),
-    one[0],
-  );
-});
-
-test('a display recording has it only on another display', () => {
-  assert.equal(
-    safeDisplay(recording({ screen: 'display:1' }), two, two[0]),
-    two[1],
-  );
-  assert.equal(
-    safeDisplay(recording({ screen: 'display:2' }), two, two[0]),
-    two[0],
-  );
-  assert.equal(
-    safeDisplay(recording({ screen: 'display:1' }), one, one[0]),
-    null,
-    'one display, and it is being recorded: nowhere is safe',
-  );
-});
-
-test('when the recorded display cannot be identified, the control is not shown', () => {
-  assert.equal(
-    safeDisplay(recording({ screen: 'display:77' }), two, two[0]),
-    null,
-  );
-  assert.equal(safeDisplay(recording({ screen: '' }), two, two[0]), null);
-  assert.equal(safeDisplay(recording({ window: 'window:a' }), [], null), null);
-});
-
-test('it opens on the left edge at mid-height, or where it was last put on that display', () => {
-  const size = { width: 56, height: 220 };
-  assert.deepEqual(placeOn(two[0], size, { x: -1, y: -1 }), { x: 16, y: 353 });
-  assert.deepEqual(placeOn(two[0], size, { x: 700, y: 300 }), {
-    x: 700,
-    y: 300,
-  });
-  assert.deepEqual(
-    placeOn(two[1], size, { x: 700, y: 300 }),
-    { x: 1456, y: 353 },
-    'a saved spot on the other display is not used',
-  );
 });
 
 test('the camera picture goes on the display being recorded, bottom left', () => {
@@ -86,12 +41,12 @@ test('the camera picture goes on the display being recorded, bottom left', () =>
   );
   assert.equal(cameraDisplay(recording({}), [], null), null);
   const size = { width: 200, height: 200 };
-  assert.deepEqual(placeOn(two[1], size, { x: -1, y: -1 }, true), {
+  assert.deepEqual(placeOn(two[1], size, { x: -1, y: -1 }), {
     x: 1464,
     y: 676,
   });
   assert.deepEqual(
-    placeOn(two[0], size, { x: 300.4, y: 200.6 }, true),
+    placeOn(two[0], size, { x: 300.4, y: 200.6 }),
     { x: 300, y: 201 },
     'where it was dragged to, in whole pixels',
   );
@@ -117,7 +72,131 @@ test('a window position is always a plain whole number', () => {
     { id: 1, workArea: { x: 0, y: 0, width: 1440, height: 900 } },
     { width: 200, height: 200 },
     { x: -0, y: -0 },
-    true,
   );
   assert.ok(Object.is(at.x, 0) && Object.is(at.y, 0));
+});
+
+test('the camera window is as large as its size and shape say', () => {
+  // The size is the picture's longer side.
+  for (const [size, shape, width, height] of [
+    ['s', 'circle', 140, 140],
+    ['m', 'circle', 200, 200],
+    ['l', 'rounded', 280, 280],
+    ['s', 'wide', 140, 79],
+    ['m', 'wide', 200, 113],
+    ['l', 'wide', 280, 158],
+    ['s', 'tall', 105, 140],
+    ['m', 'tall', 150, 200],
+    ['l', 'tall', 210, 280],
+  ])
+    assert.deepEqual(
+      cameraBox(size, shape),
+      { width, height },
+      `${size} ${shape}`,
+    );
+  assert.deepEqual(
+    cameraBox('huge', 'star'),
+    { width: 200, height: 200 },
+    'anything unknown is the medium circle',
+  );
+});
+
+test('a picture dropped near an edge settles a margin away from it', () => {
+  const area = { x: 1440, y: 25, width: 1440, height: 875 };
+  const box = (x, y) => ({ x, y, width: 200, height: 113 });
+  const right = 1440 + 1440 - 200; // touching the right edge
+  const bottom = 25 + 875 - 113;
+  for (const [x, y, wanted, why] of [
+    [1900, 400, { x: 1900, y: 400 }, 'in the open it stays'],
+    [1440 + 32, 400, { x: 1464, y: 400 }, 'left'],
+    [1440 + 33, 400, { x: 1473, y: 400 }, 'just out of reach'],
+    [right - 10, 400, { x: right - 24, y: 400 }, 'right'],
+    [1900, 30, { x: 1900, y: 49 }, 'top'],
+    [1900, bottom, { x: 1900, y: bottom - 24 }, 'bottom'],
+    [1450, bottom - 5, { x: 1464, y: bottom - 24 }, 'two edges make a corner'],
+    [1430, 400, { x: 1464, y: 400 }, 'a little over the edge comes back'],
+    [1300, 400, { x: 1300, y: 400 }, 'half way to the next display is left'],
+    [1450.4, 400.6, { x: 1464, y: 401 }, 'whole pixels'],
+  ])
+    assert.deepEqual(snapTo(area, box(x, y)), wanted, why);
+});
+
+test('a new size or shape keeps the bottom-left corner, on the display', () => {
+  const area = { x: 0, y: 25, width: 1440, height: 875 };
+  const was = { x: 300, y: 400, width: 200, height: 200 };
+  assert.deepEqual(reboxed(area, was, { width: 280, height: 158 }), {
+    x: 300,
+    y: 442,
+    width: 280,
+    height: 158,
+  });
+  assert.deepEqual(
+    reboxed(
+      area,
+      { x: 1240, y: 25, width: 200, height: 113 },
+      { width: 280, height: 280 },
+    ),
+    { x: 1160, y: 25, width: 280, height: 280 },
+    'growing at the right or top edge moves it in rather than off the display',
+  );
+});
+
+test('where nothing keeps a window out of a recording, only a display not recorded is safe', () => {
+  const { safeDisplay } = require('../main/float-placement');
+  assert.equal(safeDisplay(recording({ screen: 'display:1' }), two, two[0]), two[1]);
+  assert.equal(safeDisplay(recording({ screen: 'display:2' }), two, two[0]), two[0]);
+  assert.equal(safeDisplay(recording({ screen: 'display:1' }), one, one[0]), null, 'one display, recorded');
+  assert.equal(safeDisplay(recording({ screen: 'display:77' }), two, two[0]), null, 'cannot be told');
+  assert.equal(safeDisplay(recording({ window: 'w1' }), one, one[0]), one[0], 'a window: anywhere');
+  assert.equal(safeDisplay(recording({}), [], null), null);
+});
+
+test("AI Assist's tip card: beside the bar where it is kept out of recordings; on Linux off the recorded display", () => {
+  const { coachSpot } = require('../main/float-placement');
+  const { windowSystem } = require('../main/window-system');
+  const size = { width: 316, height: 230 };
+  const bar = { x: 537, y: 800, width: 366, height: 54 }; // at the foot of display 1
+  const mac = windowSystem({ platform: 'darwin' });
+  const x11 = windowSystem({ platform: 'linux', env: { XDG_SESSION_TYPE: 'x11' } });
+  const wayland = windowSystem({ platform: 'linux', env: { XDG_SESSION_TYPE: 'wayland' } });
+  const spot = (system, sources, displays = two, at = bar, on = displays[0]) =>
+    coachSpot({ state: recording(sources), displays, primary: displays[0], bar: at, barDisplay: on, system, size });
+  const above = { x: 720 - 158, y: 800 - 230 };
+  assert.deepEqual(spot(mac, { screen: 'display:1' }, one), above, 'one display: the system keeps it out');
+  assert.equal(spot(mac, { screen: 'display:1' }, one, null), null, 'no bar, no card');
+  // Linux, recording display 1 with the bar on it: at the foot of display 2.
+  assert.deepEqual(spot(x11, { screen: 'display:1' }), { x: 1440 + (1440 - 316) / 2, y: 25 + 875 - 230 - 24 });
+  // The bar on display 2, which is not recorded: beside it.
+  const there = { ...bar, x: bar.x + 1440 };
+  assert.deepEqual(spot(x11, { screen: 'display:1' }, two, there, two[1]), { x: above.x + 1440, y: above.y });
+  assert.equal(spot(x11, { screen: 'display:1' }, one), null, 'one display recorded whole: nowhere');
+  assert.deepEqual(spot(x11, { window: 'w1' }, one), above, 'a window is recorded: anywhere');
+  assert.equal(spot(wayland, { screen: 'display:1' }), null, 'Wayland: it cannot be put elsewhere');
+  assert.deepEqual(spot(wayland, { window: 'w1' }), above);
+});
+
+test("AI Assist's tip card keeps clear of what the bar has open", () => {
+  const { coachSpot } = require('../main/float-placement');
+  const { windowSystem } = require('../main/window-system');
+  const size = { width: 316, height: 230 };
+  const mac = windowSystem({ platform: 'darwin' });
+  const spot = (bar) =>
+    coachSpot({ state: recording({ screen: 'display:1' }), displays: one, primary: one[0], bar, barDisplay: one[0], system: mac, size });
+  const bar = { x: 537, y: 800, width: 366, height: 54 };
+  // A tall list open above the bar at the foot of the screen: no room above it or below
+  // the bar, so the card goes to the bar's right.
+  const list = { x: 524, y: 200, width: 392, height: 654 };
+  const right = spot({ ...bar, reach: list });
+  assert.deepEqual(right, { x: 524 + 392, y: 900 - 230 });
+  const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  assert.equal(overlaps({ ...right, ...size }, list), false);
+  // A short menu: above it.
+  const menu = { x: 700, y: 640, width: 224, height: 214 };
+  assert.deepEqual(spot({ ...bar, reach: menu }), { x: 720 - 158, y: 640 - 230 });
+  // The bar at the top with its list below: under the list, if it fits.
+  const top = { x: 537, y: 30, width: 366, height: 54 };
+  assert.deepEqual(spot({ ...top, reach: { x: 524, y: 30, width: 392, height: 300 } }), { x: 720 - 158, y: 330 });
+  // Nothing open: above the bar, as before.
+  assert.deepEqual(spot({ ...bar, reach: null }), { x: 720 - 158, y: 800 - 230 });
+  assert.deepEqual(spot(bar), { x: 720 - 158, y: 570 });
 });

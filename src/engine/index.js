@@ -7,35 +7,22 @@
 //                                       malformed; the command did not run
 //   dispose()                          stops every timer the engine started
 //
-// The commands, grouped as the sample engine's files are:
-//   capture    start | cancel | stop | pause | resume | mark | setPurpose | retry | keep |
-//              answerAsk | trimEnding | newRecording | discard | retryProcessing | simulate
-//   sources    setSource | configure | setPermission | checkPermission
-//   access     signIn | signInWithBrowser | cancelSignIn | signOut | checkConnection
-//   uploads    resumeUpload | discardUpload
-//   library    rename | renameRecording | deleteRecording | restoreRecording | saveDraft |
-//              retryRecording
-//   versions   saveVersion | renameVersion | deleteVersion
+// The commands are listed, with their arguments, in videodb/validate.js; a name not there is
+// refused. The sample engine (sample/, tests and design only, not packaged) implements a subset.
 //
-// The real VideoDB engine and the sample design engine implement the same surface.
 // The main process always selects the real engine; the sample engine backs the main-process tests.
 //
 // State also carries `capabilities` (see capabilities.js): windows hide what a build cannot do.
-const { createSampleEngine } = require('./sample');
-
 function createEngine(options = {}) {
   if (options.mode === 'videodb') {
     const path = require('node:path');
-    const { createVideoDBBoundary } = require('./videodb');
+    const { createVideoDBBoundary, dataFolder } = require('./videodb');
     const { createVideoDBEngine } = require('./videodb/engine');
     const { createLocalRecorder } = require('./videodb/local-recorder');
     const { createRecordingCache } = require('./videodb/cache');
     const { CaptureClient } = require('videodb-capture/capture');
     const service = createVideoDBBoundary(options);
-    const directory = path.join(
-      options.dataDir,
-      service.apiUrl.includes('.dev.') ? 'videodb-dev' : 'videodb-prod',
-    );
+    const directory = dataFolder(options.dataDir);
     const recorder = createLocalRecorder({
       CaptureClient,
       service,
@@ -56,9 +43,15 @@ function createEngine(options = {}) {
       recorder,
       browserSignIn,
       cache: createRecordingCache(path.join(directory, 'library.json')),
+      tipsHidden: options.tipsHidden,
     });
   }
-  return createSampleEngine(options);
+  // Not packaged with the app: tests and design only.
+  return require('./sample').createSampleEngine(options);
 }
 
-module.exports = { createEngine };
+// Rules main also needs, from the engine's own code, so the two never disagree.
+const { canStart, canSignOut } = require('./videodb/model');
+const { mediaUrl } = require('./videodb/library');
+
+module.exports = { createEngine, canStart, canSignOut, mediaUrl };

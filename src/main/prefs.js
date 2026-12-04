@@ -3,12 +3,19 @@ const fs = require('node:fs');
 
 const DEFAULTS = {
   onboardingComplete: false,
-  lastVersion: '', // the version that ran last, to tell when Bloom has been updated
+  lastVersion: '', // the version that ran last, to tell when Record.md has been updated
   appearance: 'system', // system | light | dark
   floatingControl: true, // show the recording control on screen while recording
+  recordingQuality: '720p', // the height recordings are made at: 720p | 1080p
+  startChime: true, // a short chime as a recording starts, after the count-in
+  whenFinished: 'card', // after Stop: show the corner card | copy the link when ready | open the recording
+  controlsInRecording: false, // the recording controls are kept out of the video unless this is on
   camSize: 'm', // the floating camera's size: s | m | l
+  camShape: 'circle', // its shape: circle | rounded | wide | tall
+  camMirror: true, // shown as in a mirror
+  camDevice: '', // which camera it shows, by the device's ID; '' is the system's default
   camAt: { x: -1, y: -1 }, // where the camera picture was last dragged to
-  floatAt: { x: -1, y: -1 }, // where the control was last dragged to; -1 means not yet
+  barAt: null, // the centre of the recorder bar where it was last left; null until it is moved
   openAtLogin: true, // a menu-bar app that is gone after a restart is confusing; setup shows the switch
   defaultMic: true,
   autoTranscribe: true, // transcribe a new recording once it has been processed
@@ -22,12 +29,20 @@ const DEFAULTS = {
   notifyLinkReady: true,
   notifyMeetingEnded: true,
   nudgeMinutes: 45, // 0 turns the long-recording reminder off
+  lastDisplay: { id: '', name: '' }, // the display chosen last, used again when it is connected
+  practiceTips: 'control', // where Practice mode's live tips show: beside the control | in the panel
+  practiceGoal: '', // the last practice goal, for the next take (at most 500 characters)
+  speakerNotes: '', // the recorder bar's speaker notes (at most 5000 characters)
 };
 
 const CHOICES = {
   appearance: ['system', 'light', 'dark'],
+  recordingQuality: ['720p', '1080p'],
+  whenFinished: ['card', 'copy', 'open'],
   camSize: ['s', 'm', 'l'],
+  camShape: ['circle', 'rounded', 'wide', 'tall'],
   nudgeMinutes: [0, 30, 45, 60],
+  practiceTips: ['control', 'panel'],
 };
 
 // file: where to persist, or null to keep preferences in memory only (used by automation).
@@ -46,8 +61,23 @@ function createPrefs(file) {
   function valid(key, value) {
     if (!Object.hasOwn(DEFAULTS, key)) return false;
     if (CHOICES[key]) return CHOICES[key].includes(value);
-    if (key === 'floatAt' || key === 'camAt')
+    if (key === 'barAt' && value === null) return true;
+    if (key === 'camAt' || key === 'barAt')
       return !!value && Number.isFinite(value.x) && Number.isFinite(value.y);
+    if (key === 'lastDisplay')
+      return (
+        !!value &&
+        typeof value.id === 'string' &&
+        typeof value.name === 'string' &&
+        value.id.length <= 180 &&
+        value.name.length <= 200
+      );
+    if (key === 'practiceGoal')
+      return typeof value === 'string' && value.length <= 500;
+    if (key === 'speakerNotes')
+      return typeof value === 'string' && value.length <= 5000;
+    if (key === 'camDevice')
+      return typeof value === 'string' && value.length <= 200;
     return typeof value === typeof DEFAULTS[key];
   }
 
@@ -55,8 +85,9 @@ function createPrefs(file) {
     all: () => ({ ...values }),
     set(key, value) {
       if (!valid(key, value)) return false;
-      if (key === 'floatAt' || key === 'camAt')
+      if ((key === 'camAt' || key === 'barAt') && value)
         value = { x: value.x, y: value.y };
+      if (key === 'lastDisplay') value = { id: value.id, name: value.name };
       const next = { ...values, [key]: value };
       if (file) {
         try {

@@ -1,7 +1,7 @@
 {
-  "name": "bloom",
-  "version": "2.4.0",
-  "description": "Bloom — Screen recorder powered by VideoDB",
+  "name": "record-md",
+  "version": "2.5.0",
+  "description": "Record.md — Screen recorder powered by VideoDB",
   "main": "src/main/index.js",
   "scripts": {
     "start": "electron .",
@@ -15,15 +15,16 @@
   "type": "commonjs",
   "devDependencies": {
     "@electron/osx-sign": "1.0.5",
-    "electron": "^39.7.0",
+    "electron": "^39.8.10",
     "electron-builder": "^24.6.4"
   },
   "build": {
-    "appId": "com.videodb.bloom",
-    "productName": "Bloom",
+    "appId": "com.videodb.record-md",
+    "productName": "Record.md",
     "files": [
       "src/**/*",
       "!src/tests/**",
+      "!src/engine/sample/**",
       "!src/README.md",
       "package.json"
     ],
@@ -38,9 +39,9 @@
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
       "extendInfo": {
-        "NSScreenCaptureUsageDescription": "Bloom needs screen recording permission to capture your display and system audio.",
-        "NSMicrophoneUsageDescription": "Bloom needs microphone access to record your voice.",
-        "NSCameraUsageDescription": "Bloom shows your camera on screen while you record."
+        "NSScreenCaptureUsageDescription": "Record.md needs screen recording permission to capture your display and system audio.",
+        "NSMicrophoneUsageDescription": "Record.md needs microphone access to record your voice.",
+        "NSCameraUsageDescription": "Record.md shows your camera on screen while you record."
       },
       "target": [
         {
@@ -51,10 +52,10 @@
           ]
         }
       ],
-      "artifactName": "bloom-${version}-mac-${arch}.${ext}"
+      "artifactName": "record.md-${version}-mac-${arch}.${ext}"
     },
     "dmg": {
-      "title": "Bloom ${version}",
+      "title": "Record.md ${version}",
       "icon": "build/icon.icns",
       "window": {
         "width": 540,
@@ -79,7 +80,7 @@
         "nsis"
       ],
       "icon": "build/icon.ico",
-      "artifactName": "bloom-${version}-${arch}.${ext}"
+      "artifactName": "record.md-${version}-win-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": true,

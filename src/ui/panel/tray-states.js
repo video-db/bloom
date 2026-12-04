@@ -1,11 +1,12 @@
 // The tray panel while a session exists: starting, recording, paused, stopping and the short
 // moment a file is being finished; then the cards for recordings that are being processed or
 // need recovery. The header carries the state; the body holds only what can be done about it.
-import { esc, clock, button } from '../shared/dom.js';
+import { esc, clock, button, keys } from '../shared/dom.js';
 import { icon } from '../shared/icons.js';
 import { mark } from '../shared/mark.js';
 import { sources, windowControls } from './sources.js';
 import { stage, stageLine, progressBar } from '../shared/stage.js';
+import { coachInPanel, liveCoach } from './practice.js';
 
 const current = (s) => s.recordings.find((r) => r.sessionId === s.sessionId);
 
@@ -28,7 +29,7 @@ const headers = {
   saving: (s) =>
     `<span class="brandname">${mark('busy')} Processing ${clock(s.elapsed)}</span>`,
 };
-// Once a new recording can start, the header is Bloom's own again.
+// Once a new recording can start, the header is Record.md's own again.
 export const stateHeader = (s) =>
   canStart(s) ? '' : headers[s.phase]?.(s) || '';
 export const attention = (s) => ['paused', 'stopped'].includes(s.phase);
@@ -45,11 +46,44 @@ const marks = (s) =>
             </div>`,
         )
         .join('')
-    : '<span class="soft tray-small">None yet. Press ⇧⌘M or type a note.</span>';
+    : `<span class="soft tray-small">None yet. Type a note, or press ${keys.mark}.</span>`;
+
+// Pause, Note and Stop, under the notes or under the coach.
+const buttons = /* HTML */ `<div class="row3">
+  <button class="btn quiet" data-command="pause">${icon('pause')} Pause</button
+  ><button class="btn quiet" data-command="mark">${icon('mark')} Note</button
+  ><button class="btn pri" data-command="stop" aria-label="Stop recording">
+    ${icon('stop')} Stop
+  </button>
+</div>`;
+
+// Recording a take: where it starts, and the last words said before, to pick up from.
+// Paragraphs carry only their start, so the words are those of the paragraphs begun before.
+function takeCue(s) {
+  const take = current(s)?.takeOf;
+  if (!take) return '';
+  const original = s.recordings.find((r) => r.id === take.id);
+  const words = (original?.paragraphs || [])
+    .filter((p) => p.at < take.from)
+    .map((p) => p.text)
+    .join(' ')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(-14);
+  return /* HTML */ `<div class="take-cue">
+    <span class="label">Take · from ${clock(take.from)}</span>
+    ${words.length ? `<p>You last said “…${esc(words.join(' '))}”</p>` : ''}
+  </div>`;
+}
 
 const recording = (s) =>
-  /* HTML */ `${sources(s, { locked: true })}${windowControls(s)}
-    <span class="label">Your marks</span>
+  takeCue(s) +
+  (coachInPanel(s)
+    ? // A practice recording with its coach in the panel: the coach takes the place of the
+      // sources and marks.
+      `${liveCoach(s)}${windowControls(s)}${buttons}`
+    : /* HTML */ `${sources(s, { locked: true })}${windowControls(s)}
+    <span class="label">Your notes</span>
     <div class="tray-marks">${marks(s)}</div>
     <form data-form="mark">
       <input
@@ -57,22 +91,14 @@ const recording = (s) =>
         name="note"
         data-focus="note"
         maxlength="500"
-        placeholder="Type a note. ↵ marks this moment"
-        aria-label="Mark a moment"
+        placeholder="Type a note. ↵ keeps it at this moment"
+        aria-label="Note this moment"
       />
     </form>
-    <div class="row3">
-      <button class="btn quiet" data-command="pause">
-        ${icon('pause')} Pause</button
-      ><button class="btn quiet" data-command="mark">
-        ${icon('mark')} Mark</button
-      ><button class="btn pri" data-command="stop" aria-label="Stop recording">
-        ${icon('stop')} Stop
-      </button>
-    </div>`;
+    ${buttons}`);
 
 const paused = (s) =>
-  /* HTML */ `${sources(s, { locked: true })}${windowControls(s)}
+  /* HTML */ `${takeCue(s)}${coachInPanel(s) ? liveCoach(s) : sources(s, { locked: true })}${windowControls(s)}
     <p>
       <b>Nothing is being captured.</b><br /><span class="soft"
         >What you recorded so far is kept. Resume when you’re ready.</span
@@ -90,7 +116,7 @@ const paused = (s) =>
     </div>`;
 
 // A recording that is not ready yet: what it is doing and how far along. Nothing to press:
-// Bloom carries on by itself, and tries again when the connection allows.
+// Record.md carries on by itself, and tries again when the connection allows.
 const card = (r) =>
   /* HTML */ `<div class="tray-card">
     <span class="shot"></span>
@@ -108,7 +134,7 @@ const finishing = (s) =>
       duration: s.elapsed,
     })}
     <p class="soft tray-small" role="status">
-      Finishing your recording. Keep Bloom open for a moment.
+      Finishing your recording. Keep Record.md open for a moment.
     </p>`;
 
 const finished = (s) =>
@@ -136,14 +162,14 @@ const finished = (s) =>
 
 const bodies = {
   starting: () =>
-    '<p><b>Not recording yet.</b><br /><span class="soft">Bloom is opening your screen and sound.</span></p>',
+    '<p><b>Not recording yet.</b><br /><span class="soft">Record.md is opening your screen and sound.</span></p>',
   recording,
   paused,
   stopping: () =>
-    '<p><b>Stopping.</b><br /><span class="soft">Waiting for the recorder to confirm. Keep Bloom open.</span></p>',
+    '<p><b>Stopping.</b><br /><span class="soft">Waiting for the recorder to confirm. Keep Record.md open.</span></p>',
   stopped: () =>
     /* HTML */ `<p>
-        <b>Bloom couldn’t confirm the recording stopped.</b><br /><span
+        <b>Record.md couldn’t confirm the recording stopped.</b><br /><span
           class="soft"
           >It may still be capturing. Stop it before starting another.</span
         >
@@ -169,7 +195,8 @@ export function pending(s) {
     ? current(s)?.id
     : null;
   const others = s.pending
-    .filter((p) => p.id !== shown)
+    // A discarded recording is still processed, out of sight.
+    .filter((p) => p.id !== shown && !p.discarded)
     .map((p) => ({
       ...p,
       jobStage: p.stage,

@@ -15,14 +15,37 @@ function createAccess(
     leave = () => {},
     stay = () => {},
     browserSignIn = null,
+    busyRetryMs = 15000,
   },
 ) {
   let checking = false;
   const discovery = createSourceDiscovery(ctx, recorder);
 
-  // Starts the recorder and finds what it can capture. Runs only after sign-in.
+  // Starts the recorder and finds what it can capture. Runs only after sign-in. When another
+  // VideoDB app holds the recorder, it is tried again every so often, so Record.md is ready by
+  // itself once that app closes.
+  let busyTimer = null;
   async function prepareRecorder() {
-    return discovery.refresh({ preparing: true });
+    const ready = await discovery.refresh({ preparing: true });
+    if (!ready && ctx.get().recorder.busy) whenFree();
+    return ready;
+  }
+  function whenFree() {
+    if (busyTimer) return;
+    busyTimer = setTimeout(() => {
+      busyTimer = null;
+      const state = ctx.get();
+      if (state.account.status !== 'signed-in' || !state.recorder.busy) return;
+      // A timer has no caller to hear a failure: it is shown as any command's would be.
+      ctx.run(async () => {
+        if (await prepareRecorder()) await recover();
+      });
+    }, busyRetryMs);
+    busyTimer.unref?.();
+  }
+  function stopWaiting() {
+    clearTimeout(busyTimer);
+    busyTimer = null;
   }
 
   async function checkPermission() {
@@ -50,8 +73,10 @@ function createAccess(
     });
     const ready = await prepareRecorder();
     await library.refresh();
-    // Recovery is background work; signing in and launching do not wait for it (ADR 0004).
+    // Recovery is background work; signing in and launching do not wait for it.
     if (ready) ctx.run(recover);
+    // So is deleting what was discarded 7 days ago or more.
+    if (library.clearDiscarded) ctx.run(library.clearDiscarded);
   }
 
   // `method` tells setup how the saved sign-in was made, so it can ask for the same again.
@@ -115,12 +140,12 @@ function createAccess(
     async signIn({ key }) {
       return signInWith(() => service.signIn(key));
     },
-    // Sign in with VideoDB: the console's page opens in the browser and Bloom waits for it.
+    // Sign in with VideoDB: the console's page opens in the browser and Record.md waits for it.
     async signInWithBrowser() {
       if (!browserSignIn?.available())
         throw new ServiceError(
           'unavailable',
-          'Sign in with VideoDB isn’t available in this build. Use an API key instead.',
+          'Sign in with VideoDB isn’t available right now. Try again in a moment.',
         );
       // Clicked again while waiting: the same page opens again.
       if (browserSignIn.pending()) return browserSignIn.start();
@@ -183,7 +208,7 @@ function createAccess(
       await checkPermission();
     },
   };
-  return { commands, bootstrap };
+  return { commands, bootstrap, dispose: stopWaiting };
 }
 
 module.exports = { createAccess };

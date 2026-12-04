@@ -19,8 +19,32 @@ export const playingVersion = (r, page) =>
   (page.mode === 'watch' && r?.versions?.find((v) => v.id === page.playing)) ||
   null;
 
+// What Make works on: the recording, or its joined take once there is one. The joined take
+// is a video of its own: its length, transcript and silences; marks and chapters before the
+// take still apply.
+export function working(r) {
+  const take = r?.take;
+  if (take?.status !== 'ready' || !take.videoId) return r;
+  const before = (list = []) => list.filter((x) => x.at < take.from);
+  return {
+    ...r,
+    videoId: take.videoId,
+    duration: take.duration,
+    streamUrl: take.streamUrl,
+    playerUrl: take.playerUrl,
+    transcript: take.transcript || '',
+    paragraphs: take.paragraphs || [],
+    quiet: take.quiet || [],
+    marks: before(r.marks),
+    summary: r.summary
+      ? { ...r.summary, chapters: before(r.summary.chapters) }
+      : r.summary,
+  };
+}
+
 // What the player is given: the recording itself, or one of its versions.
 export function playable(r, page) {
+  if (page.mode === 'make') return { ...working(r), id: `${r.id}:make` };
   const version = playingVersion(r, page);
   return version
     ? {

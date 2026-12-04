@@ -1,0 +1,42 @@
+/* Windows and Linux. Loaded last so it can adjust any surface; the Mac is untouched.
+   Text is the bundled Figtree at the same weights on every system (tokens.css).
+   Shortcut names there are words (Ctrl+Shift+R), so keys use the text font and sit after the
+   label rather than over it. Scrollbars are slim with no arrows, close to the Mac's. */
+:root:not([data-os='mac']) kbd {
+  font-family: var(--font);
+  font-weight: var(--w-medium);
+  letter-spacing: 0;
+}
+:root:not([data-os='mac']) * {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+:root:not([data-os='mac']) ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+  background: transparent;
+}
+:root:not([data-os='mac']) ::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+:root:not([data-os='mac']) ::-webkit-scrollbar-track,
+:root:not([data-os='mac']) ::-webkit-scrollbar-corner {
+  background: transparent;
+}
+:root:not([data-os='mac']) ::-webkit-scrollbar-thumb {
+  background: var(--line2);
+  background-clip: padding-box;
+  border: 3px solid transparent;
+  border-radius: 10px;
+}
+:root:not([data-os='mac']) ::-webkit-scrollbar-thumb:hover {
+  background-color: var(--soft);
+}
+
+/* The system draws the window's title bar here, so the app's bar needs no room for the
+   window buttons. */
+:root:not([data-os='mac']) .bar {
+  padding-left: 16px;
+}

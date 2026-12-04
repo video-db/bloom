@@ -30,3 +30,26 @@ test('collection menus protect the destination and offer recovery instead of rep
     ),
   );
 });
+
+test("a collection's Open goes where a click on it goes", async () => {
+  const { openCollection } = await import('../ui/workspace/collection-actions.js');
+  const sent = [];
+  const went = [];
+  globalThis.window = { bloom: { command: (name, args) => sent.push([name, args]) } };
+  try {
+    const s = {
+      collections: [{ id: 'c-own', bloom: true }, { id: 'c-other', bloom: false }],
+      browsing: { id: 'c-other' },
+    };
+    const via = { state: () => s, go: (place) => went.push(place) };
+    openCollection('c-other', via);
+    openCollection('c-own', via);
+    assert.deepEqual(went, ['collections', 'recordings']);
+    assert.deepEqual(sent, [
+      ['openCollection', { id: 'c-other' }],
+      ['closeCollection', undefined],
+    ]);
+  } finally {
+    delete globalThis.window;
+  }
+});

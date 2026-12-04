@@ -1,5 +1,5 @@
 // Everything the main process prints, including what the SDK passes on from the capture program
-// ("[Capture Binary]: …"), also goes to Bloom's log file. Nobody reads the console of an installed
+// ("[Capture Binary]: …"), also goes to Record.md's log file. Nobody reads the console of an installed
 // app, so before this a capture that failed left no trace. At most 120 lines a minute, each cut to
 // 500 characters, and keys and tokens are removed before a line is written.
 const { redact } = require('./diagnostics');
@@ -29,16 +29,16 @@ function text(args) {
     .trim();
 }
 
-// Where a line came from, from the prefixes the SDK and Bloom use.
+// Where a line came from, from the prefixes the SDK and Record.md use.
 function sourceOf(line) {
   if (line.startsWith('[Capture Binary')) return 'capture';
   if (line.startsWith('VideoDB Capture:')) return 'capture sdk';
   const tag = /^\[([a-z-]+)\]/.exec(line);
-  return tag ? tag[1] : 'bloom';
+  return tag ? tag[1] : 'app';
 }
 
 // The SDK prints all of the capture program's output to stderr, so its lines are judged by
-// their words; Bloom's own console.error still counts as an error.
+// their words; Record.md's own console.error still counts as an error.
 function levelOf(method, line) {
   const capture = /^(\[Capture Binary|VideoDB Capture:)/.test(line);
   if ((method === 'error' && !capture) || /\b(ERROR|FATAL)\b|panicked/.test(line))
@@ -73,7 +73,7 @@ function hookConsole(log, { perMin = LINES_PER_MIN, now = Date.now, target = con
       try {
         write(method, args);
       } catch {
-        // logging must never break Bloom
+        // logging must never break Record.md
       }
       return original.apply(target, args);
     };

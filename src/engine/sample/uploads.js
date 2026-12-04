@@ -25,7 +25,7 @@ function createUploads(ctx) {
       status: 'processing',
       createdAt: Date.now(),
       meta: `Today · ${Math.floor(upload.duration / 60)}:${String(upload.duration % 60).padStart(2, '0')}`,
-      transcript: 'This recording was uploaded after Bloom was reopened.',
+      transcript: 'This recording was uploaded after Record.md was reopened.',
       marks: [],
       silence: 0,
       filler: 0,

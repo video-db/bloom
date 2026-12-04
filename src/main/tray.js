@@ -1,14 +1,13 @@
 // The tray icon is the status light: its image, animation and title follow the capture phase.
 const path = require('node:path');
 const { Tray, nativeImage } = require('electron');
-const { clock } = require('./clock');
 
 function createTray({ assets }) {
   const img = (file) =>
     nativeImage.createFromPath(path.join(assets, 'tray', file));
   const frames = (dir, count, suffix) =>
     Array.from({ length: count }, (_, i) =>
-      img(`${dir}/bloom-${dir}-${String(i).padStart(2, '0')}${suffix}.png`),
+      img(`${dir}/record-${dir}-${String(i).padStart(2, '0')}${suffix}.png`),
     );
 
   let tray = null;
@@ -33,7 +32,7 @@ function createTray({ assets }) {
 
   function paint(state) {
     if (!tray) return;
-    // The image only changes with the phase; the title below changes every second.
+    // The image only changes with the phase.
     const next = `${state.phase}:${!!state.problem}:${reducedMotion}`;
     if (next !== key) {
       key = next;
@@ -43,32 +42,32 @@ function createTray({ assets }) {
       else if (state.phase === 'starting' || state.phase === 'saving')
         animate(busyFrames, 140);
       else if (state.phase === 'paused')
-        tray.setImage(img('bloom-pausedTemplate.png'));
+        tray.setImage(img('record-pausedTemplate.png'));
       else if (
         state.phase === 'stopped' ||
         state.phase === 'processing-error' ||
         state.problem
       )
-        tray.setImage(img('bloom-warning.png'));
-      else tray.setImage(img('bloomTemplate.png'));
+        tray.setImage(img('record-warning.png'));
+      else tray.setImage(img('recordTemplate.png'));
     }
     const title =
       {
         starting: ' Starting',
-        recording: ` ${clock(state.elapsed)}${state.ask ? '  Stop?' : ''}`,
-        paused: ` ${clock(state.elapsed)}`,
+        // The icon alone while recording: the time is on the recording control.
+        recording: state.ask ? ' Stop?' : '',
         saving: ' Processing',
       }[state.phase] || '';
-    tray.setTitle(title, { fontType: 'monospacedDigit' });
+    tray.setTitle(title);
     tray.setToolTip(
-      state.phase === 'recording' ? 'Bloom is recording' : 'Bloom',
+      state.phase === 'recording' ? 'Record.md is recording' : 'Record.md',
     );
   }
 
   return {
     setAvailable(available) {
       if (available && !tray) {
-        tray = new Tray(img('bloomTemplate.png'));
+        tray = new Tray(img('recordTemplate.png'));
         key = '';
         for (const listener of listeners) {
           tray.on('click', listener);

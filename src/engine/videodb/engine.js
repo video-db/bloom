@@ -1,5 +1,5 @@
 const { EventEmitter } = require('node:events');
-const { initialState, pending } = require('./model');
+const { initialState, pending, canStart, discarded } = require('./model');
 const { safeError, ServiceError } = require('./errors');
 const { createCapture } = require('./capture');
 const { createJobs } = require('./jobs');
@@ -8,7 +8,12 @@ const { createLibraryCommands } = require('./library-commands');
 const { createExploreCommands } = require('./explore-commands');
 const { createUnderstandCommands } = require('./understand-commands');
 const { createMakeCommands } = require('./make-commands');
+const { createTakes } = require('./takes');
+const { createAgent } = require('./agent');
+const { createTurnInto } = require('./turn-into');
+const { mediaUrl } = require('./library');
 const { createWindowSource } = require('./window-source');
+const { createPractice } = require('./practice');
 const { validCommand } = require('./validate');
 
 // One owner for app state. SDK, disk and UI code never share mutable state objects.
@@ -20,22 +25,27 @@ function createVideoDBEngine({
   autoRestore = true,
   now,
   retryDelay, // how long before a recording the connection let down is tried again
+  practiceOptions = {}, // { clock, timers } for tests of Practice mode
+  busyRetryMs, // how soon a recorder held by another app is tried again
+  tipsHidden, // (state) => whether AI Assist's tips would be in the recording (capture.js)
 }) {
   const bus = new EventEmitter();
   const commandsInFlight = new Set();
   let state = initialState();
   // Whether the Connect step can offer Sign in with VideoDB.
   state.browserSignIn = !!browserSignIn?.available?.();
-  state.environment = service.apiUrl.includes('.dev.')
-    ? 'VideoDB development'
-    : 'VideoDB production';
+  state.environment = 'VideoDB production';
   let scopeId = null;
   let disposed = false;
   let defaults = { mic: true, systemAudio: false };
   let autoTranscribe = true; // transcribe a new recording once it has been processed
+  let quality = '720p'; // the height the next recording is made at, from Settings
   const sourceOverrides = new Set();
+  let lastDisplay = null; // { id, name } of the display chosen last time, from preferences
   const ctx = {
     get: () => state,
+    // A display chosen by hand this session outranks the remembered one.
+    lastDisplay: () => (sourceOverrides.has('screen') ? null : lastDisplay),
     scope: () => scopeId,
     set(patch) {
       if (disposed) return;
@@ -68,7 +78,7 @@ function createVideoDBEngine({
         pending: pending(records),
       });
     },
-    // A record is one of Bloom's own, or one in the collection being browsed.
+    // A record is one of Record.md's own, or one in the collection being browsed.
     find: (id) =>
       state.recordings.find((r) => r.id === id) ||
       state.browsing?.recordings.find((r) => r.id === id),
@@ -111,13 +121,33 @@ function createVideoDBEngine({
       }
     },
   };
+  // A practice take whose recording ended without Stop is finished with what was heard, so its
+  // tips and live transcript end and a later Stop does not finish it again.
+  const practiceLost = () =>
+    practice
+      .finish()
+      .catch((error) => console.warn(`[practice] feedback did not finish: ${safeError(error).code}`));
   const jobs = createJobs(ctx, {
     service,
     recorder,
+    onCaptureLost: practiceLost,
     ...(retryDelay ? { retryDelay } : {}),
     // A new recording is ready to play: transcribe and summarise it if the person wants that.
     onReady: (id) => {
-      if (autoTranscribe) ctx.run(() => commands.requestTranscript({ id }));
+      // A discarded recording waits: a take is joined, and a transcript asked for, only if it
+      // is restored.
+      if (discarded(ctx.find(id))) return;
+      // A take joins the recording it continues.
+      takes.onReady(id);
+      // Background work: a request that is slow or refused goes to the log, never to the person as
+      // a problem with a recording that is fine. The transcript shows when VideoDB has it.
+      if (autoTranscribe)
+        ctx.run(() =>
+          commands.requestTranscript({ id }).catch((error) => {
+            const safe = safeError(error);
+            console.warn(`[transcript] the automatic request did not finish: ${safe.code}`);
+          }),
+        );
     },
   });
   const explore = createExploreCommands(ctx, service);
@@ -142,10 +172,32 @@ function createVideoDBEngine({
     leave: jobs.leave,
     stay: jobs.stay,
     browserSignIn,
+    ...(busyRetryMs ? { busyRetryMs } : {}),
   });
-  const capture = createCapture(ctx, { service, recorder, jobs, now });
-  const between = () => ['idle', 'finished'].includes(state.phase);
+  const practice = createPractice(ctx, { service, recorder, ...practiceOptions });
+  const capture = createCapture(ctx, {
+    service,
+    recorder,
+    jobs,
+    practice,
+    now,
+    quality: () => quality,
+    ...(tipsHidden ? { tipsHidden } : {}),
+  });
+  // Sources and the purpose are for the next recording: they can change whenever one may
+  // start, which the last recording still being processed never prevents.
+  const between = () => canStart(state);
+  // Takes start through the engine's own start (below), once commands exist.
+  const takes = createTakes(ctx, service, {
+    start: () => commands.start(),
+    newRecording: () => commands.newRecording(),
+  });
   const commands = {
+    ...takes.commands,
+    ...createAgent(ctx, service).commands,
+    ...createTurnInto(ctx, service, {
+      linkFor: (r) => (r.status === 'ready' ? mediaUrl(r.playerUrl) : null),
+    }).commands,
     ...access.commands,
     ...library.commands,
     refresh: library.refresh,
@@ -153,8 +205,19 @@ function createVideoDBEngine({
     ...understand.commands,
     ...createMakeCommands(ctx, service).commands,
     ...windowSource.commands,
+    ...practice.commands,
+    // A new take of a practice recording, with the same goal.
+    async recordAnotherTake({ id }) {
+      const goal = practice.goalOf(id);
+      if (goal === null) return;
+      if (!canStart(state)) return;
+      if (state.phase === 'finished') await commands.newRecording();
+      ctx.set({ practice: { on: true, goal } });
+      await commands.start();
+    },
     // Opening a recording, or getting its transcript, also makes its summary when it can.
     async openRecording({ id }) {
+      takes.onOpen(id);
       await ownLibrary.open(id);
       await understand.ensure(id);
     },
@@ -194,8 +257,12 @@ function createVideoDBEngine({
         },
       });
     },
-    configure({ sources, autoTranscribe: auto }) {
+    configure({ sources, autoTranscribe: auto, quality: height, lastDisplay: last, practiceGoal }) {
+      practice.configure({ practiceGoal });
       if (auto !== undefined) autoTranscribe = auto;
+      if (height) quality = height; // read when a recording starts, never during one
+      // Used when displays are next found; a choice made this session is left alone.
+      if (last) lastDisplay = { id: last.id, name: last.name };
       defaults = { ...defaults, ...sources };
       if (between())
         ctx.set({
@@ -234,10 +301,53 @@ function createVideoDBEngine({
         });
       }
     },
-    // The camera is Bloom's own picture on screen, not a recorder source, so it can be
+    // The camera is Record.md's own picture on screen, not a recorder source, so it can be
     // turned on or off at any time, recording or not.
     setCamera({ value }) {
       ctx.set({ sources: { ...state.sources, camera: value } });
+    },
+    // Discard, or Start over, on the recorder bar: the recording is stopped as usual and goes
+    // on to VideoDB in the background (the recorder is told nothing new); Record.md marks it
+    // discarded, hides it, and deletes it from VideoDB 7 days on (clearDiscarded). The next
+    // recording can start at once, with the same sources.
+    async discardRecording() {
+      if (!['recording', 'paused'].includes(state.phase)) return;
+      const session = state.sessionId;
+      const record = state.recordings.find((r) => r.sessionId === session);
+      if (record) ctx.update(record.id, { discardedAt: Date.now() });
+      await capture.commands.stop();
+      if (
+        state.sessionId === session &&
+        ['saving', 'finished'].includes(state.phase) &&
+        canStart(state)
+      )
+        ctx.set({
+          phase: 'idle',
+          sessionId: null,
+          result: null,
+          upload: null,
+          elapsed: 0,
+          marks: [],
+          problem: null,
+        });
+    },
+    // Back from the Discarded filter: it shows again, and gets the transcript it waited for.
+    restoreDiscarded({ id }) {
+      if (!discarded(ctx.find(id))) return;
+      ownLibrary.commands.restoreDiscarded({ id });
+      const record = ctx.find(id);
+      // A take that was discarded before it joined joins now, unless its recording has
+      // another take since.
+      const original = record?.takeOf && ctx.find(record.takeOf.id);
+      if (record?.status === 'ready' && (!original?.take || original.take.status === 'error'))
+        takes.onReady(id);
+      if (
+        autoTranscribe &&
+        record?.status === 'ready' &&
+        record.transcriptStatus === 'not-requested' &&
+        !record.transcriptRequested
+      )
+        return commands.requestTranscript({ id });
     },
     retryRecording: ({ id }) => jobs.retry(id),
     resumeUpload: ({ id }) => jobs.retry(id),
@@ -256,9 +366,10 @@ function createVideoDBEngine({
           problem: {
             kind: 'recorder-exited',
             message:
-              'The recorder stopped unexpectedly. Recovery must be checked before starting again.',
+              'The recorder stopped unexpectedly. Checking what it kept before the next recording.',
           },
         });
+        practiceLost();
       }
       await jobs.event(name, payload);
     });
@@ -304,24 +415,26 @@ function createVideoDBEngine({
       if (state.phase === 'stopped')
         throw new ServiceError(
           'capture-unknown',
-          'Capture stop could not be confirmed. Keep Bloom open and try Stop again.',
+          'Capture stop could not be confirmed. Keep Record.md open and try Stop again.',
         );
       jobs.leave();
       try {
         await recorder.shutdown({ suspend });
       } finally {
-        // Signing out or a recorder restart keeps Bloom running.
+        // Signing out or a recorder restart keeps Record.md running.
         if (suspend) jobs.stay();
       }
     },
-    // Last resort when quitting: the recorder did not stop in time and must not outlive Bloom.
+    // Last resort when quitting: the recorder did not stop in time and must not outlive Record.md.
     abandon() {
       recorder.abandon?.();
     },
     dispose() {
       disposed = true;
+      access.dispose?.();
       unsubscribe();
       capture.dispose();
+      practice.dispose();
       jobs.dispose();
       bus.removeAllListeners();
     },

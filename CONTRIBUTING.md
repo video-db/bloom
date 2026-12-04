@@ -21,10 +21,10 @@ npm start
 
 ## Submitting Changes
 
-1. Fork the repo and create a feature branch
+1. Fork the repo and create a feature branch from `stage`
 2. Make your changes with clear commit messages
 3. Run the [verification checks](docs/runbook.md#verify) and update code-coupled docs in the same PR.
-4. Open a Pull Request against `main`; link the paired architectures PR when architecture, decisions or plans change.
+4. Open a Pull Request against `stage` (it is squash-merged; `stage` goes into `main` for a release).
 
 Read [AGENTS.md](AGENTS.md) for documentation placement and contributor checks.
 

@@ -1,4 +1,4 @@
-// Whether Bloom can reach VideoDB and who is signed in. A key is checked and then
+// Whether Record.md can reach VideoDB and who is signed in. A key is checked and then
 // dropped: it never enters the state that windows read. Timers stand in for VideoDB.
 function createAccess(ctx, { signedIn }) {
   const { get, set, inBackground } = ctx;

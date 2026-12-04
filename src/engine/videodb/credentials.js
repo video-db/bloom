@@ -2,7 +2,8 @@ const fs = require('node:fs');
 const { atomicWrite } = require('./files');
 const { ServiceError } = require('./errors');
 
-// Local persistence is intentional for this internal build; see architecture ADR 0003.
+// The credential is kept in a file only this user can read, not in the system keychain; see
+// docs/reference/configuration.md.
 // Version 1 holds a pasted API key. Version 2 adds a browser sign-in: the console's token, the
 // VideoDB user it belongs to, and when it runs out.
 const validSecret = (value) =>
@@ -46,7 +47,7 @@ function createCredentialStore({ file, legacyFile }) {
         if (error.code === 'ENOENT') return null;
         throw new ServiceError(
           'credential-storage',
-          'Your saved sign-in could not be read. Enter your API key again.',
+          'Your saved sign-in could not be read. Sign in with VideoDB again.',
         );
       }
     },

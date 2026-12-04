@@ -27,7 +27,7 @@
 }
 .setup-header .brandname {
   font-size: var(--t-read);
-  font-weight: 600;
+  font-weight: var(--w-strong);
 }
 .setup-progress {
   display: flex;
@@ -62,7 +62,7 @@
 .setup h1 {
   margin: 0 0 8px;
   font-size: var(--t-hero);
-  font-weight: 600;
+  font-weight: var(--w-strong);
   line-height: 1.2;
   letter-spacing: -0.035em;
 }
@@ -86,7 +86,7 @@
   background: var(--setup-action);
   border-color: transparent;
   color: #fff;
-  font-weight: 600;
+  font-weight: var(--w-strong);
 }
 .setup .btn.pri:hover {
   background: color-mix(in srgb, var(--brand) 70%, #000);
@@ -119,7 +119,7 @@
   padding: 0;
   background: none;
   font-size: var(--t-label);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   color: var(--ev);
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -148,46 +148,6 @@
   flex-direction: column;
   gap: 10px;
 }
-.setup-form label {
-  font-size: var(--t-label);
-  font-weight: 500;
-}
-.setup-field {
-  position: relative;
-}
-.setup-field .field {
-  height: 40px;
-  padding-right: 70px;
-}
-.setup-field .field:focus {
-  outline: none; /* the glow is the focus indicator */
-  border-color: color-mix(in srgb, var(--brand) 30%, var(--line2));
-  background: color-mix(in srgb, var(--setup-glow) 45%, var(--paper));
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--setup-glow) 85%, transparent);
-}
-.setup-field .field.invalid {
-  border-color: var(--bad);
-}
-.setup-field .field.invalid:focus {
-  background: var(--paper);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--bad) 14%, transparent);
-}
-.setup-paste {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: var(--sub);
-  font-size: var(--t-label);
-  font-weight: 500;
-  color: var(--mid);
-}
-.setup-paste:hover {
-  color: var(--ink);
-}
 .setup-message {
   display: flex;
   align-items: flex-start;
@@ -214,7 +174,7 @@
   color: var(--warn);
   font-size: var(--t-label);
 }
-/* Quiet choices under the main button: another way to sign in, or leave the browser. */
+/* Quiet choices under the main button while the browser is open: open the page again, or cancel. */
 .setup-links {
   display: flex;
   justify-content: center;
@@ -261,7 +221,7 @@
 .setup-row b {
   display: block;
   font-size: var(--t-body);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   white-space: nowrap;
 }
 .setup-row small {
@@ -320,7 +280,7 @@
   color: #fff;
   font-size: 8.5px; /* drawn on the thumbnail; outside the type scale */
   font-style: normal;
-  font-weight: 600;
+  font-weight: var(--w-strong);
 }
 .setup-preview[data-preview='mic'].live {
   display: inline-flex;
@@ -352,7 +312,7 @@
   border-radius: 9px;
   background: var(--fill);
   font-size: var(--t-label);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   color: var(--mid);
 }
 .setup-menubar-mark {
@@ -376,7 +336,7 @@
   margin: 0 0 18px;
   padding-right: 50px;
   font-size: var(--t-label);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   color: var(--ev);
 }
 .setup-line {
@@ -428,30 +388,6 @@
 }
 .setup-foot .btn.pri {
   flex: 2;
-}
-.setup-credit {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 5px;
-  margin-top: 18px;
-  flex: none;
-  font-size: var(--t-caption);
-  color: var(--mid);
-}
-.setup-content:last-of-type + .setup-credit {
-  margin-top: auto;
-  padding-top: 18px;
-}
-.setup-credit img {
-  width: 77px;
-  height: auto;
-}
-@media (prefers-color-scheme: dark) {
-  .setup-credit img {
-    filter: brightness(0) invert(1);
-    opacity: 0.8;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .setup-spinner {

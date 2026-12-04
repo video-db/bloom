@@ -1,15 +1,15 @@
 // Sign in with VideoDB on the Connect step, with a stand-in browser: every state, in one theme.
-// node src/tests/sign-in-ui.cjs light|dark   (BLOOM_PLAYWRIGHT_MODULE as for the other walkthroughs)
+// node src/tests/sign-in-ui.cjs light|dark   (RECORD_MD_PLAYWRIGHT_MODULE as for the other walkthroughs)
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { _electron } = require(
-  process.env.BLOOM_PLAYWRIGHT_MODULE || 'playwright',
+  process.env.RECORD_MD_PLAYWRIGHT_MODULE || 'playwright',
 );
 
 const root = path.join(__dirname, '../..');
 const evidence =
-  process.env.BLOOM_UI_EVIDENCE || path.join(root, '.context/sign-in-ui');
+  process.env.RECORD_MD_UI_EVIDENCE || path.join(root, '.context/sign-in-ui');
 fs.mkdirSync(evidence, { recursive: true });
 
 (async () => {
@@ -50,6 +50,9 @@ fs.mkdirSync(evidence, { recursive: true });
       main(() => global.__bloom.getFixture().browser.opened);
 
     await button('Sign in with VideoDB').waitFor();
+    // The one way in: no key field and no word of one.
+    assert.equal(await page.locator('input').count(), 0);
+    assert.equal(await page.getByText(/API key/).count(), 0);
     await shot('1-ready');
 
     await button('Sign in with VideoDB').click();
@@ -74,11 +77,6 @@ fs.mkdirSync(evidence, { recursive: true });
     await page.getByText('Sign-in was cancelled in the browser.').waitFor();
     await shot('3-cancelled-in-browser');
 
-    await button('Use an API key instead').click();
-    await page.getByLabel('VideoDB API key').waitFor();
-    await shot('4-api-key');
-    await button('Sign in with VideoDB instead').click();
-
     await button('Sign in with VideoDB').click();
     await page.getByText('Waiting for your browser…').waitFor();
     await main(() =>
@@ -89,7 +87,7 @@ fs.mkdirSync(evidence, { recursive: true });
       }),
     );
     await page.getByText('Connected').waitFor();
-    await shot('5-connected');
+    await shot('4-connected');
     await page.getByRole('heading', { name: /permission|Allow/i }).first().waitFor({ timeout: 5000 }).catch(() => {});
     assert.deepEqual(errors, []);
     console.log(`Sign-in walkthrough passed (${theme}). Evidence: ${evidence}`);

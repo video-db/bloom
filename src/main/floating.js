@@ -1,35 +1,35 @@
-// The windows that float over the person's work (ADR 0005): the recording control and the
-// camera picture. Neither takes focus from the app being recorded and both stay above other
-// windows. The control is shown only where it cannot end up in the recording; the camera
-// picture is meant to be seen, so on a display recording it is part of it.
-const {
-  safeDisplay,
-  cameraDisplay,
-  placeOn,
-  whole,
-} = require('./float-placement');
+// The windows that float over the person's work, besides the recorder bar: Practice
+// mode's tip card above the bar, the camera picture (camera-window.js) and the corner card
+// after Stop (card-window.js). Neither takes focus
+// from the app being recorded and both stay above other windows. The recording controls are the
+// recorder bar's (windows.js). The tip card is always kept out of the recording and of
+// screenshots; the camera picture is meant to be seen, so on a display recording it is part of it.
+const { createCameraWindow } = require('./camera-window');
+const { coachSpot } = require('./float-placement');
+const { windowSystem } = require('./window-system');
+const { createCardWindow } = require('./card-window');
+const { whole } = require('./float-placement');
 
-const CONTROL = { width: 56, height: 220 };
-const CAMERA = { s: 140, m: 200, l: 280 }; // the round picture's width and height
+const COACH = { width: 316, height: 230 }; // the tip card's window; its content is centred in it
 
 function createFloating({
   screen,
   surface,
   prefs,
   isQuitting,
-  still = false, // automated runs: draw the camera picture without opening the camera
-  allowCamera = async () => true, // asks macOS for the camera; false when refused
-  cameraRefused = () => {},
+  anchor = () => null, // where the recorder bar is, while it shows
+  // What the system allows (window-system.js): on Linux the card cannot be kept out of a
+  // recording, so it keeps to a display that is not recorded.
+  system = windowSystem({ platform: process.platform, env: process.env }),
+  card: forCard = null, // what the corner card after Stop needs: see card-window.js
+  ...forCamera // what only the camera picture needs: see camera-window.js
 }) {
-  let control = null;
-  let camera = null;
-  let asking = false; // macOS is being asked for the camera
-  let latest = null; // the newest state, for when that answer comes back
+  let coach = null; // Practice mode's tip card
   const alive = (window) => !!window && !window.isDestroyed();
-
-  function createControl() {
-    control = surface('control', {
-      ...CONTROL,
+  // The tip card goes with the bar: same window rules, above it on the same display.
+  function createCoach() {
+    coach = surface('coach', {
+      ...COACH,
       show: false,
       frame: false,
       transparent: true,
@@ -37,208 +37,113 @@ function createFloating({
       fullscreenable: false,
       skipTaskbar: true,
       hasShadow: false,
-      focusable: false, // a click acts without taking the keyboard from the recorded app
+      focusable: false,
       alwaysOnTop: true,
-      ...(process.platform === 'darwin' ? { type: 'panel' } : {}),
+      hiddenInMissionControl: true,
+      ...(system.platform === 'darwin' ? { type: 'panel' } : {}),
     });
-    control.setAlwaysOnTop(true, 'floating');
-    // As the tray panel does: over fullscreen apps without hiding Bloom's Dock icon.
-    control.setVisibleOnAllWorkspaces(true, {
+    coach.setAlwaysOnTop(true, 'floating');
+    coach.setVisibleOnAllWorkspaces(true, {
       visibleOnFullScreen: true,
       skipTransformProcessType: true,
     });
-    // Honoured by older capture paths; not by ScreenCaptureKit, hence the placement rule.
-    control.setContentProtection(true);
-    control.on('moved', () => {
-      const [x, y] = control.getPosition();
-      prefs.set('floatAt', { x, y });
-    });
-    control.on('close', (event) => {
-      if (!isQuitting()) {
-        event.preventDefault();
-        control.hide();
-      }
-    });
+    // Always kept out of recordings: it says "only you see this".
+    coach.setContentProtection(true);
+    // Something to read, not to press: clicks go to the app beneath it.
+    coach.setIgnoreMouseEvents(true);
   }
-
-  const cameraSize = () => CAMERA[prefs.all().camSize] || CAMERA.m;
-  function createCamera() {
-    const side = cameraSize();
-    camera = surface(
-      'camera',
-      {
-        width: side,
-        height: side,
-        show: false,
-        frame: false,
-        transparent: true,
-        resizable: false,
-        fullscreenable: false,
-        skipTaskbar: true,
-        hasShadow: false,
-        focusable: false,
-        alwaysOnTop: true,
-        ...(process.platform === 'darwin' ? { type: 'panel' } : {}),
-      },
-      still ? { hash: 'still' } : {},
-    );
-    camera.setAlwaysOnTop(true, 'floating');
-    camera.setVisibleOnAllWorkspaces(true, {
-      visibleOnFullScreen: true,
-      skipTransformProcessType: true,
-    });
-    // Not hidden from capture: on a display recording the picture is meant to be seen.
-  }
-  const cameraWanted = (state) =>
-    !!state?.sources.camera && state.account?.status === 'signed-in';
-  function showCamera(state) {
-    createCamera();
-    const display = cameraDisplay(
+  // Where the card goes now (float-placement.js coachSpot), or null.
+  function spotFor(state) {
+    const bar = anchor();
+    return coachSpot({
       state,
-      screen.getAllDisplays(),
-      screen.getPrimaryDisplay(),
-    );
-    const side = cameraSize();
-    if (display) {
-      const at = placeOn(
-        display,
-        { width: side, height: side },
-        prefs.all().camAt,
-        true,
-      );
-      camera.setPosition(at.x, at.y);
-    }
-    camera.showInactive();
+      displays: screen.getAllDisplays(),
+      primary: screen.getPrimaryDisplay(),
+      bar,
+      barDisplay: bar && screen.getDisplayMatching(bar),
+      system,
+      size: COACH,
+    });
   }
-  // Show or remove the camera picture. Closing the window is what releases the camera.
-  function syncCamera(state) {
+  // A tip while one shows, or the one line before the coach listens or when it cannot;
+  // nothing when tips are in the panel or muted. (The card is never in the video: it is
+  // always kept out of capture.)
+  const coachWanted = (state) => {
+    const c = state.coach;
+    if (!c || prefs.all().practiceTips !== 'control' || c.muted) return false;
+    if (c.status === 'live') return !!c.tip;
+    return ['connecting', 'unavailable'].includes(c.status) && !!c.message;
+  };
+  let latest = null; // the state the card was last placed for
+  function syncCoach(state) {
     latest = state;
-    if (!cameraWanted(state)) {
-      if (alive(camera)) camera.destroy();
-      camera = null;
+    const spot = coachWanted(state) && spotFor(state);
+    if (!spot) {
+      if (alive(coach) && coach.isVisible()) coach.hide();
       return;
     }
-    if (alive(camera) || asking) return;
-    asking = true;
-    Promise.resolve()
-      .then(allowCamera)
-      .catch(() => false)
-      .then((allowed) => {
-        asking = false;
-        if (isQuitting()) return;
-        if (!allowed) {
-          if (cameraWanted(latest)) cameraRefused();
-          return;
-        }
-        // It may have been turned off again while macOS was asking.
-        if (cameraWanted(latest) && !alive(camera)) showCamera(latest);
-      });
+    if (!alive(coach)) createCoach();
+    coach.setPosition(spot.x, spot.y);
+    if (!coach.isVisible()) coach.showInactive();
   }
 
+  const camera = createCameraWindow({
+    screen,
+    surface,
+    prefs,
+    isQuitting,
+    ...forCamera,
+  });
+
+  const card = forCard
+    ? createCardWindow({
+        screen,
+        surface,
+        isQuitting,
+        camera: () => camera.bounds(),
+        ...forCard,
+      })
+    : null;
+
   return {
-    // Called with every state change: show, place or hide the control and the camera.
+    camera,
+    card,
+    // Called with every state change: show or hide the camera, and place the tip card by the bar.
     sync(state) {
-      syncCamera(state);
-      const wanted =
-        prefs.all().floatingControl &&
-        ['recording', 'paused'].includes(state.phase) &&
-        safeDisplay(state, screen.getAllDisplays(), screen.getPrimaryDisplay());
-      if (!wanted) {
-        if (alive(control) && control.isVisible()) control.hide();
-        return;
-      }
-      if (!alive(control)) createControl();
-      if (!control.isVisible()) {
-        const [width, height] = control.getSize();
-        const at = placeOn(wanted, { width, height }, prefs.all().floatAt);
-        control.setPosition(at.x, at.y);
-        control.showInactive();
-      }
+      camera.sync(state);
+      syncCoach(state);
+      card?.sync(state);
     },
-    // A display was added, removed or changed. The control is placed afresh, since where
-    // it stood may now be the display being recorded; the camera is brought back if the
-    // display it was on has gone.
+    // The bar moved, or what it has open changed: the card follows, also while the recording
+    // is paused, when no new state comes to move it.
+    follow() {
+      if (latest && alive(coach) && coach.isVisible()) syncCoach(latest);
+    },
+    // A display was added, removed or changed. The camera is brought back if the display it
+    // was on has gone.
     displaysChanged(state) {
-      if (alive(control) && control.isVisible()) control.hide();
-      if (alive(camera)) {
-        const at = camera.getBounds();
-        const visible = screen.getAllDisplays().some(({ workArea: area }) => {
-          const x = Math.max(at.x, area.x);
-          const y = Math.max(at.y, area.y);
-          return (
-            Math.min(at.x + at.width, area.x + area.width) - x > 40 &&
-            Math.min(at.y + at.height, area.y + area.height) - y > 40
-          );
-        });
-        if (!visible) {
-          camera.destroy();
-          camera = null;
-        }
-      }
+      if (alive(coach) && coach.isVisible()) coach.hide();
+      camera.displaysChanged();
       this.sync(state);
     },
-    // The control says how tall its buttons are; the window follows.
-    resize(height) {
-      if (alive(control) && Number.isFinite(height))
-        control.setSize(
-          CONTROL.width,
-          Math.max(120, Math.min(420, Math.round(height))),
-        );
-    },
-    // The camera picture follows the pointer while it is dragged, then remembers its place.
-    dragCamera(dx, dy) {
-      if (!alive(camera) || !Number.isFinite(dx) || !Number.isFinite(dy))
-        return;
-      const [x, y] = camera.getPosition();
-      camera.setPosition(whole(x + dx), whole(y + dy));
-    },
-    dropCamera() {
-      if (!alive(camera)) return;
-      const [x, y] = camera.getPosition();
-      prefs.set('camAt', { x, y });
-    },
-    // A new size keeps the picture's bottom-left corner where it is, as far as its display
-    // allows. True when the size changed.
-    resizeCamera(size) {
-      if (!CAMERA[size] || !prefs.set('camSize', size)) return false;
-      if (!alive(camera)) return true;
-      const side = CAMERA[size];
-      const was = camera.getBounds();
-      const area = screen.getDisplayMatching(was).workArea;
-      const within = (value, from, length) =>
-        Math.max(from, Math.min(value, from + length - side));
-      camera.setBounds({
-        x: whole(within(was.x, area.x, area.width)),
-        y: whole(within(was.y + was.height - side, area.y, area.height)),
-        width: side,
-        height: side,
-      });
-      this.dropCamera();
-      return true;
-    },
     roleOf: (window) =>
-      alive(control) && window === control
-        ? 'control'
-        : alive(camera) && window === camera
+      alive(coach) && window === coach
+        ? 'coach'
+        : camera.is(window)
           ? 'camera'
-          : null,
-    // The camera window is told its size and nothing about the account or recordings.
-    cameraState: () => ({ prefs: { camSize: prefs.all().camSize } }),
+          : card?.is(window)
+            ? 'card'
+            : null,
     send(channel, payload) {
-      if (alive(control)) control.webContents.send(channel, payload);
-      if (alive(camera))
-        camera.webContents.send(
-          channel,
-          channel === 'bloom:state' ? this.cameraState() : payload,
-        );
+      if (alive(coach)) coach.webContents.send(channel, payload);
+      camera.send(channel, payload);
+      if (channel === 'bloom:state') card?.send();
     },
-    isShowing: () => alive(control) && control.isVisible(),
-    cameraShowing: () => alive(camera) && camera.isVisible(),
     dispose() {
-      for (const window of [control, camera])
-        if (alive(window)) window.destroy();
-      control = null;
-      camera = null;
+      if (alive(coach)) coach.destroy();
+      coach = null;
+      camera.dispose();
+      card?.dispose();
     },
   };
 }

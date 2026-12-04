@@ -16,7 +16,7 @@ export function withoutTranscript(r, signedIn) {
   const unavailable = !r.videoId || !signedIn ? 'disabled' : '';
   if (r.transcriptStatus === 'processing')
     return `<p class="reading-empty" role="status">${WAITING.processing}</p>`;
-  // A video from another collection is read as it is; Bloom does not transcribe it.
+  // A video from another collection is read as it is; Record.md does not transcribe it.
   if (r.readOnly) return '<p class="reading-empty">Not transcribed.</p>';
   if (r.transcriptStatus === 'error' || r.transcriptRequested)
     return /* HTML */ `<p class="reading-empty" role="alert">

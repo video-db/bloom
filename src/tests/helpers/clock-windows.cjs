@@ -10,7 +10,7 @@ const { app, BrowserWindow, screen } = require('electron');
 const BITS = 24;
 const page = (label, guard) =>
   'data:text/html,' +
-  encodeURIComponent(`<title>Bloom Check ${label}</title>
+  encodeURIComponent(`<title>Record.md Check ${label}</title>
 <body style="margin:0;display:flex;height:100vh;background:#000">
 <script>
 const cells = [];
@@ -30,7 +30,7 @@ cells[0].style.background = cells[${BITS + 1}].style.background = '${guard}';
 })();
 </script>`);
 
-app.setName('Bloom Check');
+app.setName('Record.md Check');
 app.whenReady().then(async () => {
   const windows = [
     ['A', '#ff0000', 80],
@@ -41,7 +41,7 @@ app.whenReady().then(async () => {
       height: 360,
       x: 80,
       y,
-      title: `Bloom Check ${label}`,
+      title: `Record.md Check ${label}`,
       webPreferences: { backgroundThrottling: false },
     });
     window.loadURL(page(label, guard));
@@ -56,13 +56,13 @@ app.whenReady().then(async () => {
     frame: false,
     focusable: false,
     alwaysOnTop: true,
-    title: 'Bloom Check Cover',
+    title: 'Record.md Check Cover',
   });
   cover.setAlwaysOnTop(true, 'floating');
   cover.loadURL(
     'data:text/html,' +
       encodeURIComponent(
-        '<title>Bloom Check Cover</title><body style="margin:0;background:#00ff00">',
+        '<title>Record.md Check Cover</title><body style="margin:0;background:#00ff00">',
       ),
   );
   await Promise.all(

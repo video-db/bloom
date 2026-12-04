@@ -2,6 +2,9 @@
 // word timings: where nothing is said, what is kept once those stretches are cut, and where
 // a moment of the original falls in the version. Nothing here talks to VideoDB.
 const MIN_SILENCE = 0.8; // seconds without a word before a stretch counts as a silence
+// VideoDB's editor takes about 800 clips (1,000 failed on 2 Dec): a long recording cuts its
+// longest silences up to this many, which keeps most of the saving.
+const MAX_SILENCES = 600;
 const KEEP = 0.15; // seconds kept either side of a cut, so words are not clipped
 const round = (seconds) => Math.round(seconds * 100) / 100;
 // Down to the hundredth: VideoDB refuses a clip that runs past the end of its source, so a
@@ -12,6 +15,7 @@ const CARD_SECONDS = 3; // an opening or end card: the words alone, before or af
 // words: [{ word, start, end }] in order, duration: seconds -> the stretches to cut,
 // [{ from, to }], already narrowed by KEEP on each side that touches speech.
 function quiet(words, duration) {
+  const min = MIN_SILENCE;
   if (!Array.isArray(words) || !words.length) return [];
   // In order of when they start; a word can overlap the ones after it, so what counts is
   // the latest end heard so far, not the previous word's.
@@ -20,28 +24,65 @@ function quiet(words, duration) {
   const add = (from, to) => {
     if (to - from > 0.05) out.push({ from: round(from), to: round(to) });
   };
-  if (said[0].start >= MIN_SILENCE) add(0, said[0].start - KEEP);
+  if (said[0].start >= min) add(0, said[0].start - KEEP);
   let heard = said[0].end;
   for (const next of said.slice(1)) {
-    if (next.start - heard >= MIN_SILENCE) add(heard + KEEP, next.start - KEEP);
+    if (next.start - heard >= min) add(heard + KEEP, next.start - KEEP);
     heard = Math.max(heard, next.end);
   }
   const length = Math.max(duration || 0, heard);
-  if (length - heard >= MIN_SILENCE) add(heard + KEEP, length);
+  if (length - heard >= min) add(heard + KEEP, length);
   return out;
 }
 
-// What a version keeps. record: { duration, quiet }, silences: cut them or not ->
+// The silences a version cuts: all of them, or the longest MAX_SILENCES, in order.
+function longest(list) {
+  if (list.length <= MAX_SILENCES) return list;
+  return [...list]
+    .sort((a, b) => b.to - b.from - (a.to - a.from))
+    .slice(0, MAX_SILENCES)
+    .sort((a, b) => a.from - b.from);
+}
+
+// What a version keeps. record: { duration, quiet }; silences: cut them or not; keep: where
+// the silences the person chose to keep start; manual: stretches the person cut; trim:
+// { from, to }, what the version keeps of the recording's start and end ->
 // { ranges: [{ start, end }] kept in order, cuts: [{ from, to }], length }.
-function plan(record, { silences = true } = {}) {
+function plan(
+  record,
+  {
+    silences = true,
+    keep = [],
+    manual = [],
+    trim = null,
+  } = {},
+) {
+  const kept = new Set(keep.map(round));
   const duration = floor(Math.max(record.duration || 0, 0));
-  const cuts = (silences ? record.quiet || [] : [])
+  const cuts = [...(silences ? longest(record.quiet || []) : [])]
+    .filter((cut) => !kept.has(round(cut.from)))
+    .concat(manual)
+    .concat(
+      trim
+        ? [
+            { from: 0, to: trim.from },
+            { from: trim.to, to: duration },
+          ]
+        : [],
+    )
     .map((cut) => ({
       from: Math.max(0, cut.from),
       to: Math.min(duration, cut.to),
     }))
     .filter((cut) => cut.to > cut.from)
-    .sort((a, b) => a.from - b.from);
+    .sort((a, b) => a.from - b.from)
+    // A filler inside or beside a silence is one cut, so a moment is never cut twice.
+    .reduce((out, cut) => {
+      const last = out[out.length - 1];
+      if (last && cut.from <= last.to) last.to = Math.max(last.to, cut.to);
+      else out.push({ ...cut });
+      return out;
+    }, []);
   const ranges = [];
   let at = 0;
   for (const cut of cuts) {
@@ -127,7 +168,9 @@ function storedVersions(list) {
     )
     .map((v) => ({
       id: v.id,
-      recipe: 'walkthrough',
+      recipe: ['walkthrough', 'tidy'].includes(v.recipe)
+        ? v.recipe
+        : 'walkthrough',
       name: v.name.slice(0, 60),
       streamUrl: link(v.streamUrl),
       playerUrl: link(v.playerUrl),
@@ -155,5 +198,6 @@ module.exports = {
   storedVersions,
   CARD_SECONDS,
   MIN_SILENCE,
+  MAX_SILENCES,
   KEEP,
 };

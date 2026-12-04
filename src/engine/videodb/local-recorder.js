@@ -1,14 +1,20 @@
-// The recorder, in the SDK's managed mode (ADR 0007): VideoDB authorises a recording before
+// The recorder, in the SDK's managed mode: VideoDB authorises a recording before
 // capture begins, and once it is stopped the recorder itself sends it to VideoDB and clears
-// what it kept. Bloom only ever deals in recording ids; it never sees a file or a path.
-// All SDK recorder calls and native event names are confined to this file (ADR 0005).
+// what it kept. Record.md only ever deals in recording ids; it never sees a file or a path.
+// All SDK recorder calls and native event names are confined to this file, so an SDK change touches one place.
 const { EventEmitter } = require('node:events');
 const { ServiceError, request, safeError } = require('./errors');
 
 // What managed capture accepts for sound: the system's default devices only.
 const MIC = { id: 'mic:default', name: 'Microphone' };
 const SYSTEM_AUDIO = { id: 'system_audio:default', name: 'System audio' };
-const NATIVE_EVENTS = ['shutdown', 'error', 'window-closed', 'window-switched'];
+const NATIVE_EVENTS = [
+  'shutdown',
+  'error',
+  'window-closed',
+  'window-switched',
+  'recording-live', // a practice take's live streams are open (Practice mode)
+];
 // A long recording can take a long time to reach VideoDB, and the recorder retries a
 // delivery for up to 24 hours; this wait only ends one the recorder has stopped reporting on.
 const PROCESSING_WAIT_MS = 25 * 60 * 60 * 1000;
@@ -31,10 +37,15 @@ function createLocalRecorder({
   service,
   permissionStatus,
   permissionDecided = () => true,
-  askMicrophone = null, // Bloom's own process asks for the microphone, when it can
+  askMicrophone = null, // Record.md's own process asks for the microphone, when it can
 }) {
   const events = new EventEmitter();
-  const sessions = new Map(); // recordingId -> Bloom's session id, for this run
+  const sessions = new Map(); // recordingId -> Record.md's session id, for this run
+  // Practice takes record as live sessions (no owner): VideoDB's session id -> Record.md's.
+  const practice = new Map();
+  // An event is this account's: a managed recording by its owner, a practice take by its session.
+  const mine = (payload) =>
+    payload?.owner ? payload.owner === owner() : practice.has(payload?.sessionId);
   const delivering = new Set(); // recordings the recorder is sending in this run
   const retrying = new Set(); // deliveries the recorder is waiting to try again
   let startedAt = 0; // when the current capture began, for Stop's budget
@@ -55,17 +66,19 @@ function createLocalRecorder({
       camera: false,
     };
   }
-  let micAllowed = false; // the person said yes to Bloom's own microphone question
+  let micAllowed = false; // the person said yes to Record.md's own microphone question
 
   // The recorder keeps each account's recordings apart by this key; it is not a credential.
   const owner = () => {
     const scopeId = service.cachedIdentity?.()?.scopeId;
+    // Named `bloom-` since before the rename to Record.md: the recorder keeps this owner on each
+    // recording, so Record.md finishes sending what Bloom left for the same account.
     return scopeId ? `bloom-${scopeId.slice(0, 24)}` : null;
   };
-  const tell = (name, recordingId, extra = {}) =>
+  const tell = (name, recordingId, extra = {}, liveSession = null) =>
     events.emit('event', name, {
       recordingId,
-      sessionId: sessions.get(recordingId),
+      sessionId: sessions.get(recordingId) || practice.get(liveSession) || undefined,
       ...extra,
     });
   const authorise = (collectionId) =>
@@ -79,10 +92,11 @@ function createLocalRecorder({
     const instance = new CaptureClient({
       apiUrl: service.apiUrl,
       // A fresh token every time it is asked for: the recorder asks when the last one failed.
-      getRecorderToken: async (job) =>
-        job.owner === owner()
-          ? (await authorise(job.collectionId)).token
-          : null,
+      getRecorderToken: async (job) => {
+        if (job.owner) return job.owner === owner() ? (await authorise(job.collectionId)).token : null;
+        // A practice take of this run: a token for the same end user as its session.
+        return practice.has(job.sessionId) && owner() ? service.clientToken(owner()) : null;
+      },
     });
     for (const name of NATIVE_EVENTS)
       instance.on(name, (payload) => {
@@ -90,7 +104,7 @@ function createLocalRecorder({
       });
     // How far delivery has got: sending and VideoDB's work as one share, below 1 until done.
     instance.on('processing-progress', (payload) => {
-      if (client !== instance || payload?.owner !== owner()) return;
+      if (client !== instance || !mine(payload)) return;
       if (!Number.isFinite(payload.percent)) return;
       // While the recorder waits to try again it reports no estimate; the recording keeps
       // waiting for a better connection until a measured one says delivery is moving.
@@ -100,15 +114,20 @@ function createLocalRecorder({
       }
       tell('recording-progress', payload.recordingId, {
         progress: Math.min(0.99, Math.max(0, payload.percent / 100)),
-      });
+      }, payload.sessionId);
+    });
+    instance.on('local-recording-ready', (payload) => {
+      if (client !== instance || !practice.has(payload?.sessionId) || !payload.recordingId) return;
+      sessions.set(payload.recordingId, practice.get(payload.sessionId));
+      if (active?.live === payload.sessionId) active.recordingId = payload.recordingId;
     });
     instance.on('processing-complete', (payload) => {
-      if (client !== instance || payload?.owner !== owner()) return;
+      if (client !== instance || !mine(payload)) return;
       delivering.delete(payload.recordingId);
       retrying.delete(payload.recordingId);
       tell('processing-complete', payload.recordingId, {
         result: { videoId: payload.result?.videoId },
-      });
+      }, payload.sessionId);
     });
     for (const name of [
       'recording-failed',
@@ -117,7 +136,10 @@ function createLocalRecorder({
     ])
       instance.on(name, (payload) => {
         const id = payload?.recordingId;
-        if (client !== instance || !(sessions.has(id) || delivering.has(id)))
+        if (
+          client !== instance ||
+          !(sessions.has(id) || delivering.has(id) || practice.has(payload?.sessionId))
+        )
           return;
         // Still retrying: the recorder carries on by itself, and its wait stays open.
         if (payload?.retrying === true) {
@@ -135,16 +157,21 @@ function createLocalRecorder({
     client = instance;
     return client;
   }
+  // What the installed recorder can do; refuses one too old to record at all.
   async function managed() {
-    const { managedDeferredRecording } = await request(() =>
-      ensure().getCapabilities(),
-    );
-    if (!managedDeferredRecording)
+    const capabilities = await request(() => ensure().getCapabilities());
+    if (!capabilities.managedDeferredRecording)
       throw new ServiceError(
         'recorder-outdated',
-        'Recording needs a newer recorder. Update Bloom and try again.',
+        'Recording needs a newer recorder. Update Record.md and try again.',
       );
+    return capabilities;
   }
+  // The height to record at, as the recorder's start option. 720p is the recorder's own and
+  // is not sent. 1080p is sent only to a recorder that says it offers it: an older one
+  // refuses a start that names a size, and the recording is then made at 720p instead.
+  const sized = (resolution, capabilities) =>
+    resolution === '1080p' && capabilities?.resolutions?.includes('1080p') ? { resolution } : {};
   async function list() {
     if (!owner()) return [];
     await managed();
@@ -176,7 +203,77 @@ function createLocalRecorder({
     }
   }
 
+  // A practice take: the recorder runs a live session so VideoDB can transcribe while it
+  // records, and keeps the file and sends it after Stop, as with any recording.
+  async function startLive({ sessionId, channels, live, resolution }) {
+    const refused = (message) =>
+      Object.assign(new ServiceError('recorder-refused', message), { refused: true });
+    const capture = ensure();
+    // The SDK reads a live session's token from its constructor; the one client this run has
+    // (only one recorder may run) is given it here. A managed recording never reads it.
+    capture.sessionToken = live.token;
+    practice.set(live.captureSessionId, sessionId);
+    const size = sized(resolution, await request(() => capture.getCapabilities()).catch(() => null));
+    let refusal = null;
+    let started;
+    try {
+      started = await request(
+        async () => {
+          try {
+            return await capture.startSession({
+              ...size,
+              sessionId: live.captureSessionId,
+              channels: channels.map(({ channelId, type }) => ({
+                channelId,
+                type,
+                store: true,
+                ...(type === 'video' ? { isPrimary: true } : {}),
+              })),
+            });
+          } catch (error) {
+            if (error?.name === 'CaptureCommandError' || /already active/i.test(String(error?.message)))
+              refusal = error;
+            throw error;
+          }
+        },
+        { timeoutMs: 315000, mutation: true },
+      );
+    } catch (error) {
+      if (!refusal) throw error;
+      practice.delete(live.captureSessionId);
+      console.warn(
+        `[record] the recorder refused a practice take: ${refusal.code || 'no code'} ${String(refusal.message || '').slice(0, 300)}`,
+      );
+      throw refused('Recording could not start. Try again.');
+    }
+    const recordingId = started?.recordingId || null;
+    if (recordingId) sessions.set(recordingId, sessionId);
+    active = {
+      recordingId,
+      sessionId,
+      live: live.captureSessionId,
+      trackIds: {
+        screen: channels.find((channel) => channel.type === 'video')?.channelId,
+        mic: MIC.id,
+        system_audio: SYSTEM_AUDIO.id,
+      },
+    };
+    startedAt = Date.now();
+    return { recordingId, captureSessionId: live.captureSessionId };
+  }
+  async function stopLive() {
+    const { recordingId, live } = active;
+    await request(() => ensure().stopSession(), {
+      timeoutMs: stopBudget((Date.now() - startedAt) / 1000),
+      mutation: true,
+    });
+    active = null;
+    if (recordingId) delivering.add(recordingId);
+    tell('local-recording-ready', recordingId, { stage: 'processing' }, live);
+  }
+
   return {
+    ownerName: owner,
     onEvent(listener) {
       events.on('event', listener);
       return () => events.off('event', listener);
@@ -219,7 +316,7 @@ function createLocalRecorder({
           : [],
       };
     },
-    // The windows that can be recorded right now. Bloom's own are left out, and so are
+    // The windows that can be recorded right now. Record.md's own are left out, and so are
     // windows that are not on screen, which cannot be captured.
     async windows() {
       const found = await request(() => ensure().getWindows());
@@ -229,8 +326,8 @@ function createLocalRecorder({
           .filter(
             (w) =>
               w.isOnScreen &&
-              w.bundleId !== 'com.videodb.bloom' &&
-              w.appName !== 'Bloom',
+              w.bundleId !== 'com.videodb.record-md' &&
+              w.appName !== 'Record.md',
           )
           .map((w) => ({
             id: w.channelId,
@@ -276,22 +373,28 @@ function createLocalRecorder({
     },
     // Starts capture once VideoDB has authorised it. Throws `refused` when nothing is being
     // recorded, so Start can simply be pressed again.
-    async start({ sessionId, channels, title }) {
+    // live: { captureSessionId, token } for a practice take, recorded as a live session.
+    // resolution: '720p' or '1080p', the height to record at.
+    async start({ sessionId, channels, title, live = null, resolution }) {
+      if (live) return startLive({ sessionId, channels, live, resolution });
       if (!owner())
         throw new ServiceError(
           'signed-out',
           'Connect your VideoDB account first.',
         );
-      const refused = (message) =>
-        Object.assign(new ServiceError('recorder-refused', message), {
+      const refused = (message, code = 'recorder-refused') =>
+        Object.assign(new ServiceError(code, message), {
           refused: true,
         });
       let authorization;
+      let size;
       try {
-        await managed();
+        size = sized(resolution, await managed());
         authorization = await authorise();
       } catch (error) {
-        throw refused(safeError(error).message);
+        const safe = safeError(error);
+        // Another app holds the recorder: kept as such, so its warning goes once it is free.
+        throw refused(safe.message, safe.code === 'recorder-busy' ? safe.code : undefined);
       }
       let refusal = null; // the recorder answered, and the answer was no
       let started;
@@ -304,6 +407,7 @@ function createLocalRecorder({
                 owner: owner(),
                 collectionId: authorization.collectionId,
                 uploadToken: authorization.token,
+                ...size,
                 ...(title ? { name: title } : {}),
                 channels: channels.map(({ channelId, type }) => ({
                   channelId,
@@ -319,10 +423,19 @@ function createLocalRecorder({
         );
       } catch (error) {
         if (!refusal) throw error; // no answer: capture may or may not have begun
+        // The recorder's own reason, for the log; the person sees the plain sentence below.
+        console.warn(
+          `[record] the recorder refused to start: ${refusal.code || 'no code'} ${String(refusal.message || '').slice(0, 300)}`,
+        );
         throw refused(
           refusal.code === 'TARGET_NOT_FOUND'
             ? 'That window or display is no longer available. Choose what to record again.'
-            : 'Recording could not start. Check that Bloom may record the screen in System Settings, then try again.',
+            : // Linux on Wayland: the desktop asks what to share, and nobody answered in time.
+              process.platform === 'linux' && refusal.code === 'NATIVE_START_FAILED'
+              ? 'Recording could not start. When your desktop asks what to share, choose the screen, then try again.'
+              : process.platform === 'darwin'
+              ? 'Recording could not start. Check that Record.md may record the screen in System Settings, then try again.'
+              : 'Recording could not start. Try again.',
         );
       }
       sessions.set(started.recordingId, sessionId);
@@ -342,6 +455,7 @@ function createLocalRecorder({
     // Resolves once capture has ended; throws only while capture may still be running, so
     // Stop can be tried again.
     async stop() {
+      if (active?.live) return stopLive();
       const recordingId = active?.recordingId;
       let result;
       let ended = false; // read from the SDK's own error, before it is made safe to show
@@ -360,7 +474,7 @@ function createLocalRecorder({
           { timeoutMs: stopBudget((Date.now() - startedAt) / 1000), mutation: true },
         );
       } catch (error) {
-        // The recorder says nothing is being recorded, and Bloom knew of nothing either.
+        // The recorder says nothing is being recorded, and Record.md knew of nothing either.
         if (ended && !recordingId) return { nothing: true };
         if (!ended) throw error;
         // It could not be finished: the engine learns so when it waits for it.
@@ -385,7 +499,7 @@ function createLocalRecorder({
       if (!job || FORGOTTEN.includes(job.stage))
         throw new ServiceError(
           'not-found',
-          'This recording was made by an earlier version of Bloom and cannot be recovered here.',
+          'This recording is from an earlier version of the app and cannot be finished here.',
         );
       if (job.stage === 'complete' && job.result?.videoId) {
         tell('processing-complete', recordingId, {
@@ -402,6 +516,18 @@ function createLocalRecorder({
       const recordingId =
         target.recordingId ||
         [...sessions].find(([, s]) => s === target.sessionId)?.[0];
+      const liveSession = [...practice].find(([, s]) => s === target.sessionId)?.[0];
+      if (!recordingId && liveSession) {
+        try {
+          const done = await ensure().waitForProcessing({
+            sessionId: liveSession,
+            timeoutMs: PROCESSING_WAIT_MS,
+          });
+          return { recordingId: done.recordingId, sessionId: target.sessionId, result: { videoId: done.result?.videoId } };
+        } catch {
+          throw new ServiceError('unavailable', 'Processing did not finish.');
+        }
+      }
       if (!recordingId)
         throw new ServiceError(
           'not-found',
@@ -429,13 +555,14 @@ function createLocalRecorder({
             timeoutMs: PROCESSING_WAIT_MS,
           }),
         );
-      } catch {
+      } catch (error) {
         delivering.delete(recordingId);
+        console.warn(`[record] waiting for a recording ended: ${String(error?.message || error).slice(0, 200)}`);
         throw new ServiceError('unavailable', 'Processing did not finish.');
       }
     },
     // Quitting or signing out never waits for a recording to reach VideoDB: the recorder
-    // picks it up again on the next launch (ADR 0004).
+    // picks it up again on the next launch.
     async shutdown() {
       try {
         if (active) await this.stop().catch(() => {});
@@ -447,7 +574,7 @@ function createLocalRecorder({
       }
     },
     // Quitting with a recorder that has not answered its shutdown: end its process so it
-    // cannot keep running without Bloom. The SDK has no public call for this, so this is the
+    // cannot keep running without Record.md. The SDK has no public call for this, so this is the
     // one place that reaches past it. What the recorder keeps is untouched.
     abandon() {
       try {

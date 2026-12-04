@@ -1,26 +1,20 @@
 const path = require('node:path');
-const { createVideoDBService, DEV_API, PROD_API } = require('./service');
-const { ServiceError } = require('./errors');
+const { createVideoDBService } = require('./service');
 const { createCredentialStore } = require('./credentials');
 const { createOperationJournal } = require('./journal');
+
+// The folder for the account's sign-in, operations and recording cache. It keeps the name it had
+// when Record.md could also use VideoDB's development servers, so installed copies keep their data.
+const dataFolder = (dataDir) => path.join(dataDir, 'videodb-prod');
 
 // Compose only in Electron main, after app readiness. Construction makes no network calls.
 function createVideoDBBoundary({
   dataDir,
   sdk,
   captureSdk,
-  apiUrl = DEV_API,
   timeoutMs,
 }) {
-  if (![DEV_API, PROD_API].includes(apiUrl))
-    throw new ServiceError(
-      'invalid-environment',
-      'Choose the VideoDB development or production environment.',
-    );
-  const directory = path.join(
-    dataDir,
-    apiUrl === DEV_API ? 'videodb-dev' : 'videodb-prod',
-  );
+  const directory = dataFolder(dataDir);
   const main = sdk || require('videodb-capture');
   const { connect } = main;
   const { CaptureClient } = captureSdk || require('videodb-capture/capture');
@@ -33,9 +27,8 @@ function createVideoDBBoundary({
       legacyFile: path.join(directory, 'key.enc'),
     }),
     journal: createOperationJournal(path.join(directory, 'operations.json')),
-    apiUrl,
     timeoutMs,
   });
 }
 
-module.exports = { createVideoDBBoundary };
+module.exports = { createVideoDBBoundary, dataFolder };

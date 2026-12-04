@@ -17,7 +17,12 @@ function createFixture({
   records = [],
   autoRestore = false,
   retryDelay,
-  browserSignIn = null, // true: a stand-in browser the test answers through `browser`
+  // Sign in with VideoDB. true: a stand-in browser the test answers through `browser`; an object:
+  // the test's own; otherwise the browser approves at once, as a person signing in would.
+  browserSignIn = null,
+  practiceOptions,
+  busyRetryMs,
+  tipsHidden, // (state) => whether AI Assist's tips would be in the recording
 } = {}) {
   let answer = null;
   const browser = {
@@ -46,6 +51,16 @@ function createFixture({
       },
       cancel: () => browser.reject('cancelled', 'Sign-in was cancelled.'),
     };
+  else if (!browserSignIn || typeof browserSignIn !== 'object')
+    browserSignIn = {
+      available: () => true,
+      pending: () => false,
+      async start() {
+        browser.opened += 1;
+        return { token: 'synthetic-console-token', userId: 'u-fixture', expiresAt: null };
+      },
+      cancel: () => false,
+    };
   const events = new EventEmitter();
   const outcomes = new Map();
   const waits = new Map();
@@ -64,7 +79,7 @@ function createFixture({
   }));
   let collections = [
     { id: 'collection-2', name: 'Product reviews', bloom: false },
-    { id: 'collection-1', name: 'Bloom Recordings', bloom: true },
+    { id: 'collection-1', name: 'Record.md Recordings', bloom: true },
     ...Array.from({ length: 30 }, (_, index) => ({
       id: `collection-x${index}`,
       name: `Team archive ${String(index + 1).padStart(2, '0')}`,
@@ -72,7 +87,7 @@ function createFixture({
     })),
   ];
   const service = {
-    apiUrl: 'https://api.dev.videodb.io',
+    apiUrl: 'https://api.videodb.io',
     cachedIdentity: () => null,
     restore: async () => null,
     signIn: async () => ({ scopeId }),
@@ -113,6 +128,65 @@ function createFixture({
         playerUrl: `https://player.example/version-${serial}`,
       };
     },
+    // A take joined to its recording becomes a new video of the two lengths.
+    joinTake: async (args) => {
+      calls.push(['joinTake', args]);
+      if (service.failNextTake) {
+        service.failNextTake = false;
+        throw new Error('join failed');
+      }
+      const joined = {
+        id: `joined-${++serial}`,
+        title: args.title,
+        duration: args.from + args.takeDuration,
+        streamUrl: `https://stream.example/joined-${serial}.m3u8`,
+        playerUrl: `https://player.example/joined-${serial}`,
+      };
+      remote.set(joined.id, joined);
+      return {
+        videoId: joined.id,
+        duration: joined.duration,
+        streamUrl: joined.streamUrl,
+        playerUrl: joined.playerUrl,
+      };
+    },
+    // The agent's model: a plan that cuts the pause, sets karaoke captions and zooms at 4 s.
+    // A test can set service.agentReply to answer something else.
+    generateText: async (prompt, options) => {
+      calls.push(['generateText', { model: options?.model, length: prompt.length }]);
+      // Turn into: a short bug report (or a test's own service.turnReply).
+      if (prompt.includes('{"markdown":')) {
+        if (service.turnReply instanceof Error) throw service.turnReply;
+        return (
+          service.turnReply || {
+            markdown:
+              'The second thought is lost after a pause.\n\n## Steps to reproduce\n\n1. [0:00] Record the first thought.\n2. [0:04] Pause, then say **the second thought**.\n\n## Expected\n\nBoth thoughts are kept.\n\n## Actual\n\nOnly the first is.',
+          }
+        );
+      }
+      if (service.agentReply instanceof Error) throw service.agentReply;
+      return (
+        service.agentReply || {
+          summary: 'Cuts the pause, adds karaoke captions and zooms in on the second thought.',
+          cut: { silences: true, trim: null, stretches: [{ from: 1, to: 3.5, why: 'the pause' }] },
+          captions: { on: true, style: 'karaoke', size: 'M', position: 'bottom', highlight: 'yellow' },
+          text: { title: 'Two thoughts', titleStyle: 'over', endCard: null },
+          look: { frame: false, background: 'graphite' },
+          zooms: [{ from: 4, to: 6, box: [0.5, 0.2, 0.9, 0.6], why: 'the second thought' }],
+          hides: [],
+          notes: ['Music isn’t something this editor can add.'],
+        }
+      );
+    },
+    // The screen, read for the agent.
+    startScreenMap: async (videoId) => {
+      calls.push(['startScreenMap', videoId]);
+      return 'und-1';
+    },
+    readScreenMap: async () => ({
+      status: 'ready',
+      text: '0-10 s: a page with two thoughts\n  places: the second thought [0.50,0.20,0.90,0.60]',
+    }),
     usage: async () => ({ credits: 316.28 }),
     listCollections: async () => structuredClone(collections),
     renameCollection: async (id, title) => {
@@ -307,6 +381,9 @@ function createFixture({
     now: () => clock,
     retryDelay,
     browserSignIn,
+    practiceOptions,
+    busyRetryMs,
+    tipsHidden,
   });
   async function command(name, args = {}) {
     engine.command(name, args);

@@ -9,7 +9,7 @@ const { hookConsole } = require('../main/console-log');
 const { writeDiagnostics, reportFacts } = require('../main/export-diagnostics');
 
 const temp = (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bloom-diag-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-diag-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
 };
@@ -17,17 +17,17 @@ const temp = (t) => {
 test('the log keeps one private file a day and starts a new one the next day', (t) => {
   const dir = temp(t);
   let now = new Date('2026-11-26T10:00:00');
-  const log = createLogger(path.join(dir, 'bloom.log'), { fields: { v: '2.4.0', run: 'r1' }, now: () => now });
+  const log = createLogger(path.join(dir, 'record.md.log'), { fields: { v: '2.4.0', run: 'r1' }, now: () => now });
   log('info', 'first');
   now = new Date('2026-11-27T09:00:00');
   log('warn', 'second', { count: 2 });
   const names = listLogFiles(dir).map((f) => f.name);
-  assert.deepEqual(names, ['bloom.log', 'bloom-2026-11-26.log']);
-  const line = JSON.parse(fs.readFileSync(path.join(dir, 'bloom.log'), 'utf8'));
+  assert.deepEqual(names, ['record.md.log', 'record.md-2026-11-26.log']);
+  const line = JSON.parse(fs.readFileSync(path.join(dir, 'record.md.log'), 'utf8'));
   assert.equal(line.msg, 'second');
   assert.equal(line.v, '2.4.0');
   assert.equal(line.count, 2);
-  assert.equal(fs.statSync(path.join(dir, 'bloom.log')).mode & 0o777, 0o600);
+  assert.equal(fs.statSync(path.join(dir, 'record.md.log')).mode & 0o777, 0o600);
 });
 
 test('keys, tokens, signed links and email addresses never reach a report', () => {
@@ -59,7 +59,7 @@ test('what main prints goes to the log, redacted, labelled and rate limited', ()
   target.log('after');
   assert.deepEqual(
     lines.map((l) => [l.level, l.msg]),
-    [['info', 'capture'], ['error', 'capture'], ['info', 'update'], ['warn', 'bloom'], ['warn', 'log lines skipped'], ['info', 'bloom']],
+    [['info', 'capture'], ['error', 'capture'], ['info', 'update'], ['warn', 'app'], ['warn', 'log lines skipped'], ['info', 'app']],
   );
   assert(!lines[2].line.includes('sk-abcdefghijklmnop'));
 });
@@ -67,7 +67,7 @@ test('what main prints goes to the log, redacted, labelled and rate limited', ()
 test('the diagnostics zip holds a README, the facts and recent logs, and nothing secret', (t) => {
   const dir = temp(t);
   const logDir = path.join(dir, 'logs');
-  const log = createLogger(path.join(logDir, 'bloom.log'));
+  const log = createLogger(path.join(logDir, 'record.md.log'));
   log('info', 'signed in', { line: 'token=synthetic-console-token' });
   const file = path.join(dir, 'report.zip');
   const id = writeDiagnostics(file, {
@@ -81,9 +81,9 @@ test('the diagnostics zip holds a README, the facts and recent logs, and nothing
       recordings: [{ id: 'rec-1', title: 'Board meeting secrets', status: 'ready', duration: 12, videoId: 'm-1', createdAt: 0 }],
     },
   });
-  assert.match(id, /^BL-\d{6}-[A-Z0-9]{4}$/);
+  assert.match(id, /^RM-\d{6}-[A-Z0-9]{4}$/);
   const files = unzip(fs.readFileSync(file));
-  assert.deepEqual(Object.keys(files).sort(), ['README.txt', 'logs/bloom.log', 'report.json']);
+  assert.deepEqual(Object.keys(files).sort(), ['README.txt', 'logs/record.md.log', 'report.json']);
   const report = JSON.parse(files['report.json']);
   assert.equal(report.app.version, '2.4.0');
   assert.deepEqual(report.account, { status: 'signed-in', method: 'token' });
@@ -100,4 +100,20 @@ test('report facts never carry a title, a key or a window name', () => {
   });
   assert(!JSON.stringify(facts).includes('Secret'));
   assert(!JSON.stringify(facts).includes('Mail'));
+});
+
+test('a JWT, an mcp- key, an x-access-token header and the console sign-in answer never reach a report', () => {
+  const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1LTEyMzQ1Njc4In0.c2lnbmF0dXJlLXZhbHVlLWhlcmU';
+  const out = redact(
+    [
+      `id ${jwt}`,
+      'key mcp-abcdefghijklmnop',
+      'x-access-token: consoletokenvalue123',
+      '{"access_token":"console-access-1234","refresh_token":"console-refresh-5678","videodb_api_key":"vdb-key-abcdef"}',
+      'videodb_api_key=vdb-key-ghijkl&state=x',
+    ].join('\n'),
+    '/Users/someone',
+  );
+  for (const leak of [jwt, 'mcp-abcdefghijklmnop', 'consoletokenvalue123', 'console-access-1234', 'console-refresh-5678', 'vdb-key-abcdef', 'vdb-key-ghijkl'])
+    assert(!out.includes(leak), leak);
 });

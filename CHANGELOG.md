@@ -2,13 +2,97 @@
 
 ## Unreleased
 
-- Sign in with VideoDB: setup opens VideoDB's sign-in page in the browser and comes back signed in. An API key stays available under "Use an API key instead". A browser sign-in lasts 30 days; Bloom then asks to sign in again. Recordings stay with the same VideoDB account across sign-ins.
+- Signing in is Sign in with VideoDB only: setup no longer offers an API key. Every copy of Record.md, including one run from source, uses VideoDB's production servers.
 
-- Help ▸ Export Diagnostics… saves a zip with Bloom's logs from the last 7 days and a short report (versions, permissions and recording states). Keys, tokens, signed links, email addresses and recording titles are left out, and nothing is sent anywhere. Bloom now keeps a log file a day, including what the capture program reports.
+- Start over and Discard on the recorder bar while recording, after a thin rule at the end of its controls. Each asks first in a small card the bar draws itself, so nothing of it is recorded. Discard stops the recording and the bar is ready for the next one; Start over discards it and counts in a new one with the same screen or window, microphone and camera. A discarded recording is hidden from Home, Recordings and Search, can be brought back from Recordings ▸ Discarded with Restore for 7 days, and is deleted from VideoDB at the first launch after that (a delete that fails is tried again at the next launch).
 
-- Bloom includes the internal Node SDK 0.4.3 with the four recorder 0.3.6 platform pins and instant-start live-session interface. Bloom requests authorized deferred recording with `live: false` and uses the selected channel IDs for pause and resume.
+- The recorder bar on Linux: its window is the size of the bar and whatever it has open, so it can be clicked (Linux cannot let clicks through a window's empty part). On X11 it is dragged as on a Mac; on Wayland the desktop places it, it is dragged by the bar itself, and what it opens shows below it. As Linux cannot keep a window out of a recording, when a whole display is recorded and there is another, the bar and AI Assist's tips keep to the other display; with one display there are no live tips on Linux, and feedback comes after.
 
-- Bloom for Ubuntu x64 (`bloom-<version>-linux-x64.deb`), built on Ubuntu 22.04 with the Linux recorder 0.3.6: production servers and Sign in with VideoDB, as on the Mac. It updates itself from a signed `latest-linux.json`: the package is downloaded and checked in the background and installed when Bloom quits, after Ubuntu asks for the administrator password. GNOME desktops can bind start/stop and mark commands as custom keyboard shortcuts. The earlier internal Linux preview, on the development servers, is replaced.
+- AI Assist's live tips show when the one display there is is recorded whole on a Mac and on Windows, where the tip card is kept out of the recording. The card keeps clear of the bar's camera list, ⋮ menu and notes, and follows the bar while a recording is paused.
+
+- The recorder bar: the record shortcut during the 3, 2, 1 stops the count instead of starting at once; a double-click on Record no longer stops its own count; Esc folds what the bar has open while it has the keyboard; a problem already showing no longer stops the count at the chime; the bar comes back on screen when its display is unplugged, and is drawn in its place after its page reloads.
+
+- AI Assist: a take started within seconds of the last one's Stop keeps its live tips.
+
+- Turn into, a tab on the recording page: a step-by-step guide, a bug report, a PR description, a message or a prompt for an AI agent, written as Markdown by VideoDB from what was said (the transcript and the summary) and kept with the recording, with Copy and Make another. It needs a transcript and uses VideoDB credits.
+
+- A card after Stop, in the bottom-left of the screen you recorded: the recording's picture, its title, "Processing 43%" and then "Ready to play", with Copy link ("Copy when ready" while it is processed, which copies the link the moment it exists), Open, Make and ⋯ › Delete…. It stays above your windows without taking the keyboard, is kept out of recordings and screenshots, and goes when you close it, open the recording, start another recording, or two minutes after the recording is ready. On Linux, which cannot keep a window out of a recording, it goes as soon as a recording starts. While it shows, the "Recording ready to play" notification is not sent.
+
+- Ask AI on a recording, beside Copy link: Ask Claude and Ask ChatGPT copy a short request naming the recording and open a new chat for you to paste it into (nothing about the recording goes in the address); Copy for AI copies the summary, the timed transcript, the link and the recording's VideoDB IDs as Markdown for any assistant. Ready once the recording is. Copy for AI takes Copy transcript's place in the ••• menu.
+
+- AI apps: Settings has a section for using your recordings in Claude, ChatGPT and Cursor (Add opens VideoDB's page for the app in your browser) and in Claude Code and Codex (Copy command copies the one command to run). Record.md ▸ AI Apps… opens it. Record.md opens or copies only; it changes no other app's files.
+
+- Settings ▸ Recording ▸ When a recording finishes: Show the card (the default), Copy the link when ready (copied the moment the link exists, with nothing to press) or Open the recording (the main window opens on it at Stop). The line under Settings' heading no longer says where preferences are kept.
+
+- The recorder bar. Opening Record.md (Spotlight, the Dock, or opening it again) puts one bar on the screen: choose a screen or a window by its picture, switch the microphone (its level shows in the button) and the camera, and press Record. It counts 3, 2, 1 on the button, chimes and starts; another press cancels. The same bar stays through the recording, with nothing changing place: the screen chooser becomes Pause, the microphone and the camera stay where they are, Mark joins them, and Record becomes Stop with the time. It replaces the separate floating control, and Close hides it while the recording goes on. After Stop it stays where it is, ready for the next recording. It never takes focus, so using it does not switch desktops or take the keyboard from the app you are in. It can be dragged, remembers its place, and is left out of recordings and screenshots unless Settings ▸ Show the controls in recordings is on. Opened at login, Record.md stays in the menu bar. Settings ▸ Chime when recording starts.
+
+- The recorder bar docks in the main window: while the window is open its controls sit in the title bar, and the floating bar glides up into them; closing or minimising the window sends it back down (the bar travels on a Mac; on Windows and Linux the controls change place at once). During a recording, switching to another app brings the floating bar back so Stop stays in reach. New recording is gone from the title bar.
+
+- The tray panel's button reads Record, as the bar's does, and its window button is Open Home.
+
+- The ⋮ menu is drawn by the bar, just above it at its ⋮ end (below it at the top of the screen and in the title bar): it no longer covers its own button and Record, and it is kept out of recordings as the bar is. The system's menu it replaces was recorded with the screen.
+
+- Recording quality: Settings ▸ Recording offers 720p (the default) and 1080p, which keeps small text sharper. The screen's shape is kept, and the choice is used from the next recording.
+
+- AI Assist on the recorder bar: ⋮ › AI Assist mode… and the bar's lit AI Assist button open a card with the switch, your goal and the presets, so setting it up needs only the bar.
+
+- Speaker notes: ⋮ › Speaker notes opens a glass notepad above the bar for what you want to say. It keeps its words, takes the keyboard only while open, and is never in the video.
+
+- The recorder bar has a ⋮ menu: Add a note while recording, AI Assist mode, Speaker notes, Open Home, Settings and Quit, so nothing needs the menu-bar icon (a MacBook's notch can hide it). The bookmark button leaves the bar; ⇧⌘M still marks a moment.
+
+- Nothing waits for the last recording to finish processing: the shortcut, AI Assist mode and Re-record work straight away, as Record does.
+
+- The camera button on the recorder bar opens a list of the cameras by name, with Camera off; choosing one turns the picture on with that camera.
+
+- The screen, window and microphone for the next recording can be changed while the last one is still being processed.
+
+- The camera's options are on the recorder bar's camera list, opened from the camera button or from the picture's ⋯ (or a right-click): the cameras, Camera off, and while the camera is on Shape (Circle, Rounded, Wide, Tall), Size and Mirror. Nothing of it is in the recording. Dropped near an edge or corner of the screen it settles against it. Its white rim now shows over the live picture too.
+
+- The menu bar shows the icon alone while recording; the time is on the recorder bar.
+
+- Home has no heading or counts: it opens on the latest recordings as large tiles by day. Search sits in the title bar. Collections is a place in the sidebar and opens a page of cards.
+
+- Practice mode is now called AI Assist mode.
+
+- The line icons are Hugeicons (the free stroke-rounded set), drawn a quarter heavier than the set's own line so they do not read thin beside the text.
+
+- Every window uses Figtree on every system, bundled with the app, at the same weights everywhere; times and numbers stay in Geist Mono. The VideoDB wordmark no longer appears in the sidebar or in setup.
+
+- Motion: pages rise in when you move between them, the highlight glides to the chosen place, tab or option, and Search pulses while it looks and brings its results in one after another. All of it is short, and none of it plays when the system is set to reduce motion.
+
+- When another recording app, such as Call.md, is using VideoDB's recorder, Record.md says so ("Another recording app is running. Quit it to record.") instead of asking you to check your connection, checks again every 15 seconds, and is ready by itself once that app closes.
+
+- Sign in with VideoDB uses client IDs registered for Record.md on VideoDB's consoles, so VideoDB's sign-in page names Record.md and an installed copy no longer registers a client of its own.
+
+- Open at login: on Linux, where it did nothing, Settings and setup no longer offer it; the Windows uninstaller removes Record.md's login entry (but not during an update). Ubuntu's password prompt for an update shows Record.md's icon.
+
+- Windows and Linux updates are zips, as VideoDB's artifacts publisher requires: `latest-win.json` and `latest-linux.json` name `record.md-<version>-win-x64.zip` and `record.md-<version>-linux-x64.zip`, each holding the installer or the package alone. The bare installer and package still ship for people to download.
+
+- Practice feedback: length and filler-word checks always come from Record.md's own counts.
+
+- Make, the recording page's editor, is rebuilt as a column of cards with more room for the video: the recording's header joins the title bar and the sidebar folds to icons while editing. **Cut** removes silences (the 600 longest on long recordings, which VideoDB can join), trims the start and end on the timeline, cuts any stretch dragged across the Cuts lane, and keeps any silence you click. **Captions** come in six styles (Clean, Boxed, Karaoke, Highlight, Bold pop, Supersize) with size, position and highlight colour. **Look** puts the recording on a coloured background and crops it to part of the screen. **Focus** adds zooms and blurs: choose Zoom or Hide on the video and drag a box, or zoom at your marks; each is a block on its own lane, moved and stretched there, and the player zooms and blurs while it plays as the version will. **Re-record from here** records a new take from a paused moment; VideoDB joins it to the recording, and Make works on the joined video while the original stays as it was.
+
+- Make's **Agent** tab, marked Beta (⌘K, Ctrl+K on Windows and Linux): ask in plain words ("start at the demo, add karaoke captions and zoom in on the pricing table") and VideoDB works out a plan, one row per change, from what was said and, for recordings up to 30 minutes, what is on screen. Leave out any row, then apply the rest in one step and undo them in one step without touching your own edits. Nothing is made until you press Make video; asking uses VideoDB credit.
+
+- Windows and Linux draw Record.md in its own bundled font, as the Mac does (Windows used Segoe UI). Settings, Home and setup no longer speak of the Mac, macOS or the menu bar on Windows and Linux, and Settings there has no macOS Permissions section.
+
+- A Make version that keeps the recording's last seconds is always made: VideoDB could refuse it when the last kept stretch ended exactly at the end of the recording, which a Walkthrough usually does.
+
+- Practice mode: switch it on in the panel, write a goal (or pick a preset), and record. Tips appear beside the floating control, or in the panel (Settings ▸ Practice mode), only where the recording cannot see them; on a single display recorded whole they are held back and feedback comes afterwards. After Stop, a Feedback tab checks the take against the goal, with pace, filler words, length and each moment, and Record another take keeps the goal. Practice takes are transcribed while you speak, which uses more VideoDB credit.
+
+- The panel starts on the display chosen last time, after a restart too, whenever that display is connected; otherwise it starts on the first display as before.
+
+- Bloom is now **Record.md**. Everything is renamed: the app, its installers and update feed (`artifacts.videodb.io/record.md/`), its app ID (`com.videodb.record-md`) and its data folder. Bloom 2.4.0 does not update itself into Record.md: install Record.md once, allow Screen Recording, Microphone and Camera again, and sign in. Recordings carry over: the account's "Bloom Recordings" collection is renamed "Record.md Recordings" on first sign-in.
+
+- Record.md for Windows (x64): a per-user installer, `record.md-<version>-win-x64.exe`, with the Windows recorder 0.3.6. It updates itself from a signed `latest-win.json`: the installer is downloaded and checked in the background and runs silently when Record.md quits. Not code-signed yet, so Windows warns the first time.
+
+- Sign in with VideoDB: setup opens VideoDB's sign-in page in the browser and comes back signed in. An API key stays available under "Use an API key instead". A browser sign-in lasts 30 days; Record.md then asks to sign in again. Recordings stay with the same VideoDB account across sign-ins.
+
+- Help ▸ Export Diagnostics… saves a zip with Record.md's logs from the last 7 days and a short report (versions, permissions and recording states). Keys, tokens, signed links, email addresses and recording titles are left out, and nothing is sent anywhere. Record.md now keeps a log file a day, including what the capture program reports.
+
+- Record.md includes the Node SDK 0.4.3 (bundled) with the four recorder 0.3.6 platform pins and instant-start live-session interface. Record.md requests authorized deferred recording with `live: false` and uses the selected channel IDs for pause and resume.
+
+- Record.md for Ubuntu x64 (`record.md-<version>-linux-x64.deb`), built on Ubuntu 22.04 with the Linux recorder 0.3.6: production servers and Sign in with VideoDB, as on the Mac. It updates itself from a signed `latest-linux.json`: the package is downloaded and checked in the background and installed when Record.md quits, after Ubuntu asks for the administrator password. GNOME desktops can bind start/stop and mark commands as custom keyboard shortcuts. The earlier Linux preview, on the development servers, is replaced.
 
 ## [2.4.0] - 2026-11-19
 
@@ -121,7 +205,6 @@ Not distributed: recordings did not finish processing.
 - Data from earlier releases is not migrated; sign in again after updating.
 
 ### Documentation
-- Centralised architecture, decisions and work tracking in architectures under Products/Bloom.
 - Added configuration, local-install and verification instructions.
 - Consolidated reset instructions, corrected source-backed feature/configuration descriptions and shortened the repository map.
 

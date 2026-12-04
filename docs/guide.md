@@ -1,0 +1,101 @@
+# Record.md guide
+
+Everything the [README](../README.md) leaves out: what each part of Record.md does, shortcuts, platforms and their limits, where data lives, updates and uninstalling, troubleshooting, and building from source.
+
+## Install
+
+Download the build for your computer from the [README](../README.md#download).
+
+| System | Installs to | Updates |
+|---|---|---|
+| Mac (Apple silicon or Intel) | `/Applications/Record.md.app`, dragged from the disk image | In the background; a new version goes in when Record.md is not in use, or when you quit it |
+| Windows 10 or later, x64 | `%LOCALAPPDATA%\Programs\record-md`, for you alone, no administrator needed | Downloaded in the background; the installer runs silently when you quit Record.md |
+| Ubuntu x64 | `/opt/Record.md`, with the command `record-md` | Downloaded in the background; when you quit Record.md, Ubuntu asks for your password and installs it |
+
+Every update is checked before it goes in: the update feed is signed, and each download must match the feed's checksum. Settings › General has **Check for updates**.
+
+**Coming from Bloom?** Record.md is Bloom's new name and a new app. Bloom 2.4.0 does not update itself into it: install Record.md once, allow screen recording and the microphone again, and sign in with the same account. Your recordings carry over; the "Bloom Recordings" collection in your VideoDB account becomes "Record.md Recordings". You can then delete Bloom.
+
+## Recording
+
+- **Start and stop** from the recorder bar, the menu-bar panel, or the shortcut. Opening Record.md puts the recorder bar on your screen: choose the screen or a window, the microphone and the camera, and press Record; it counts 3, 2, 1, chimes and starts, and the same bar stays as Stop with the time, Pause and Mark, and stays after Stop for the next recording; Close puts it away. While recording, Start over and Discard each ask first: Discard puts the recording aside, and Recordings ▸ Discarded brings it back with Restore for 7 days; Start over does the same and counts in a new recording with the same sources. While the main window is open the controls sit in its title bar instead, and come back out as the window closes. ⋮ › Speaker notes opens a notepad only you see. It is left out of the recording unless Settings ▸ Show the controls in recordings is on. The panel shows each state plainly: starting, recording, paused, saving, finished.
+- **What to record:** a display, or one window (switch or hide it without stopping), with your microphone and your computer's sound, each of which you can turn on or off.
+- **Marks:** press the mark shortcut or type a note while recording; each mark sits on the recording's timeline.
+- **Camera:** an optional camera picture you can move, shown on screen while you record. It settles against the screen's edges and corners when dropped near them. The ⋯ under the pointer, or a right-click, opens the recorder bar's camera list: the cameras, Camera off, Shape (Circle, Rounded, Wide, Tall), Size and Mirror. The list is not recorded.
+- **AI Assist mode:** turn it on from the recorder bar (⋮ › AI Assist mode…) or the menu-bar panel, write a goal or pick a preset, and record. Tips appear just above the bar while you speak (or in the menu-bar panel, a choice in Settings), where the recording cannot see them; after Stop a Feedback tab checks the take against the goal, and Record another take keeps it. AI Assist takes are transcribed while you speak, which uses more VideoDB credit.
+- **Recording quality:** Settings › Recording offers 720p (the default) or 1080p, which keeps small text sharper. It applies from the next recording.
+- **Nothing waits for processing:** the next recording, its sources and AI Assist are ready as soon as the last one has stopped, while it is still being processed.
+- **After Stop:** the recording is processed in your VideoDB account and shows "Processing" with progress, then "Ready to play". If the connection drops, it waits and carries on by itself; quitting never loses it. A card in the bottom-left of the screen you recorded shows the same, with Copy link (it copies the moment the link exists), Open, Make and Delete; it is never in a recording. Settings › Recording › When a recording finishes can instead copy the link when ready with no card, or open the recording.
+
+## Watching, sharing and making a version
+
+- **Recordings** are grouped by date, with search across titles and transcripts. **Collections** in the sidebar opens your VideoDB account's collections as cards; collections other than Record.md's own open read-only.
+- **Watch:** a large player with a timeline of chapters and your marks, beside the summary, transcript and marks; every time jumps the video.
+- **Share:** Copy link gives a link that follows your VideoDB collection's sharing settings.
+- **Turn into:** a tab beside Summary, Transcript and Notes that writes the recording up as a step-by-step guide, a bug report, a PR description, a message or a prompt for an AI agent, as Markdown from what was said. Copy takes it whole; Make another writes it again. It is kept with the recording and uses VideoDB credits.
+- **Ask AI:** on a ready recording, Ask Claude or Ask ChatGPT copies a request that names the recording and opens a new chat to paste it into; Copy for AI copies the summary, timed transcript, link and IDs as Markdown for any assistant.
+- **AI apps:** Settings › AI apps (or Record.md › AI Apps…) adds VideoDB to Claude, ChatGPT or Cursor through each app's own page, and gives the one command Claude Code and Codex run. Each app then signs in to VideoDB itself and can find your recordings in the Record.md Recordings collection.
+- **Transcript and summary:** prepared after each recording (a setting), with key points, action items and chapters.
+- **Make:** a tighter version, built from cards: **Cut** (silences, the start and end, any stretch), **Captions** in six styles, **Look** (a background and a crop), **Focus** (zooms and blurs drawn on the video), a title and an end card. **Re-record from here** records a new take from a paused moment, which VideoDB joins to the recording. The **Agent** tab (Beta) takes a request in plain words and shows a plan of changes to apply or leave out, undone in one step. The original is never changed, and each version has its own link.
+
+## Shortcuts
+
+| Action | Mac | Windows and Linux |
+|---|---|---|
+| Start or stop recording, from anywhere | ⇧⌘R | Ctrl+Shift+R |
+| Add a note | ⇧⌘M | Ctrl+Shift+M |
+| Settings | ⌘, | Ctrl+, |
+| Make's Agent | ⌘K | Ctrl+K |
+
+GNOME on Wayland gives no app global shortcuts. Add your own in Settings › Keyboard › Custom Shortcuts with the command `record-md --toggle-recording` (start or stop) or `record-md --mark-recording` (mark).
+
+## Platforms and limits
+
+- **Mac:** not yet notarized by Apple, so the first open needs Open Anyway in System Settings › Privacy & Security. Screen Recording (which also covers your computer's sound), Microphone and Camera are asked for once.
+- **Windows:** the installer is not code-signed yet, so Windows may say "Windows protected your PC" the first time; choose More info, then Run anyway. Uninstalling leaves an empty folder in `%LOCALAPPDATA%\Programs`.
+- **Linux (Ubuntu x64):** the first recording opens GNOME's "Share Screen" question; tick **Remember this selection** and it is not asked again. GNOME names the app "org.chromium.Chromium" in that question. On a computer without a graphics card (some virtual machines) Record.md draws in software. Linux cannot keep a window out of a recording, so when a whole display is recorded and there is another, the recorder bar and AI Assist's tips keep to the other display; with one display there are no live tips, and feedback comes after. On Wayland the desktop places the bar, and you drag it by the bar itself. There is no Open at login switch on Linux.
+
+## Privacy and data
+
+- **In your VideoDB account:** recordings, transcripts, summaries and versions. Links follow the collection's sharing settings.
+- **On your computer:** your sign-in, settings, a list of your recordings and logs from the last 7 days, in the data folder: `~/Library/Application Support/Record.md` (Mac), `%APPDATA%\Record.md` (Windows), `~/.config/Record.md` (Linux). The sign-in is kept in a file only you can read; it is not yet in the system keychain.
+- **Diagnostics:** Help › Export Diagnostics… saves a zip with a README, versions and states, and the logs. Keys, tokens, signed links, email addresses and recording titles are removed, and nothing is sent anywhere; you choose whether to share it.
+
+## Uninstall
+
+- **Mac:** quit Record.md and move it to the Trash. To remove its data too, delete `~/Library/Application Support/Record.md`.
+- **Windows:** Settings › Apps › Record.md › Uninstall. Its data stays in `%APPDATA%\Record.md` until you delete it.
+- **Linux:** `sudo apt remove record-md`. Its data stays in `~/.config/Record.md`.
+
+## Troubleshooting
+
+- **Recording could not start:** check that screen recording and the microphone are allowed (Mac: System Settings › Privacy & Security; Linux: choose the screen when GNOME asks). If your VideoDB account is out of credit, recording cannot start; add credit in the [VideoDB console](https://console.videodb.io).
+- **Another recording app is running:** only one app on your computer can record through VideoDB's recorder at a time. Quit the other one (for example Call.md); Record.md checks again every 15 seconds and is ready by itself once it has closed.
+- **Something else:** export diagnostics and attach the zip to a [GitHub issue](https://github.com/video-db/bloom/issues).
+
+## Build from source
+
+You need Node.js 22 and npm.
+
+```bash
+npm ci
+npm start
+```
+
+| Task | Where |
+|---|---|
+| Configuration and the VideoDB boundary | [Configuration reference](reference/configuration.md), [VideoDB integration](reference/videodb-integration.md) |
+| Build, package, install, verify, publish or reset | [Runbook](runbook.md) |
+| Tests | `npm test`; the Electron walkthroughs are in the [runbook](runbook.md#automated-checks) |
+| Contribute | [Contributor guide](../CONTRIBUTING.md) |
+| Report a vulnerability | [Security policy](../SECURITY.md) |
+
+| Path | What it holds |
+|---|---|
+| `src/main/` | Electron lifecycle, tray, windows, notifications, preferences, updates and the renderer bridge |
+| `src/engine/` | Capture and VideoDB; the only code that talks to either |
+| `src/preload.js` | The context-isolated renderer bridge |
+| `src/ui/` | Setup, the menu-bar panel, the main window, Settings, the recorder bar and the camera picture |
+| `src/tests/` | Unit tests and Electron walkthroughs |
+| `build/` | Packaging for Mac, Windows and Linux, signing, update publishing, and the icons (`make-icons.cjs` draws them from `mark.cjs`) |
+| `docs/` | This guide, the reference and the runbook |

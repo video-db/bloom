@@ -3,20 +3,39 @@ import { clock } from './shared/dom.js';
 import { panel } from './panel/panel.js';
 import { createOnboarding } from './onboarding/index.js';
 import { workspace } from './workspace/workspace.js';
-import { control } from './control/control.js';
+import { coachCard } from './control/coach.js';
+import { cornerCard } from './card/card.js';
 import { mountCamera } from './camera/bubble.js';
-import { releasePlayer, mountPlayer } from './workspace/player.js';
+import { releasePlayer, mountPlayer, setPreview } from './workspace/player.js';
+import { focusPreview, RAMP } from './workspace/make-focus.js';
 import { playable } from './workspace/versions.js';
+import { freshCaption, freshLook } from './workspace/make-look.js';
 import { bindActions } from './actions.js';
+import { motion as animate } from './shared/motion.js';
+import { recorderBar } from './bar/bar.js';
+import { createBarController } from './bar/controller.js';
+import { canStart } from './panel/tray-states.js';
+import { morph } from './shared/morph.js';
+import { redrawHeld } from './shared/drag-hold.js';
 
+// Which system draws the windows: Windows and Linux get small adjustments (shared/platform.css).
+const platform = globalThis.navigator?.platform || '';
+document.documentElement.dataset.os = /Mac/i.test(platform)
+  ? 'mac'
+  : /Win/i.test(platform)
+    ? 'win'
+    : 'linux';
 const root = document.querySelector('#root');
 bindThumbnails(root);
 const surface =
   new URLSearchParams(location.search).get('surface') || 'workspace';
 document.body.className = surface;
+// Settings can be opened at one of its sections: 'settings/<section>' (the menu's AI Apps…).
+const [startView, startSection] = (location.hash.slice(1) || 'home').split('/');
 let state = null,
   shape = '',
-  view = location.hash.slice(1) || 'home', // 'home' | 'recordings' | 'recording/<id>' | 'settings'
+  anchor = startView === 'settings' ? startSection || null : null, // the section to bring into view
+  view = startView === 'settings' ? 'settings' : location.hash.slice(1) || 'home', // 'home' | 'recordings' | 'recording/<id>' | 'settings'
   previous = 'home', // where Settings goes back to
   drawn = '', // the view the page was last drawn for
   activeId = null,
@@ -26,6 +45,23 @@ let state = null,
 const freshPage = () => ({
   mode: 'watch', // 'watch' | 'make'
   playing: 'original', // or a version's id
+  recipe: 'walkthrough', // where the choices started; see RECIPES in make.js
+  open: 'cut', // the Make section that is open, or null
+  kept: [], // where the cuts the person chose to keep start
+  selected: null, // the cut whose card is open
+  caption: freshCaption(), // how subtitles look
+  look: freshLook(), // the frame and crop
+  cropping: null, // the crop being drawn, until Done
+  zooms: [], // Focus: zooms, each a stretch and a place
+  hides: [], // Focus: parts of the screen to blur
+  focus: null, // the zoom or hidden part that is open
+  tool: null, // the Zoom or Hide tool, while one is chosen
+  manual: [], // stretches the person cut: { id, from, to }
+  trim: null, // { from, to }: what the version keeps of the start and the end
+  panel: 'edit', // the Make column: 'edit' (the cards) or 'agent'
+  agentDraft: '', // what is typed in the Agent box
+  agentSkip: [], // rows of the plan left out
+  agentUndo: null, // what the last applied plan changed, for Undo
   choices: {
     silences: true,
     subtitles: true,
@@ -36,6 +72,7 @@ const freshPage = () => ({
   titleText: null, // the title's words; null means the recording's title
   titleStyle: 'over', // 'over' | 'card' | 'third'
   endText: '', // the end card's words
+  turn: null, // Turn into: the kind open, or null for the list
 });
 const page = freshPage();
 // Onboarding runs its own flow; the panel and workspace share the renderer below.
@@ -44,6 +81,19 @@ const firstRun = surface === 'onboarding' ? createOnboarding(root) : null;
 const cameraView = surface === 'camera' ? mountCamera(root) : null;
 
 let redrawAfterFullScreen = false;
+// The docked controls' place on screen, said to main whenever it changes (main/windows.js).
+let dockAt = '';
+function reportDock() {
+  const box = root.querySelector('.rb-dock .rbar')?.getBoundingClientRect();
+  if (!box) return;
+  const at = { x: box.left, y: box.top, width: box.width, height: box.height };
+  const key = JSON.stringify(at);
+  if (key === dockAt) return;
+  dockAt = key;
+  window.bloom.ui('dock-slot', at);
+}
+if (surface === 'workspace') window.addEventListener('resize', () => reportDock());
+
 function render(force = false) {
   if (!state) return;
   // A redraw would take the video out of full screen; it waits until full screen ends.
@@ -60,7 +110,8 @@ function render(force = false) {
     tab,
     page,
   });
-  if (force || next !== shape) {
+  // A drag in Make draws the page itself when it is let go (shared/drag-hold.js).
+  if ((force || next !== shape) && !redrawHeld()) {
     const focused = root.contains(document.activeElement)
       ? document.activeElement
       : null;
@@ -92,12 +143,23 @@ function render(force = false) {
       (el) => el.dataset.keep,
     );
     releasePlayer();
-    root.innerHTML =
+    // The floating bars are updated in place, so a change does not replay their entrance.
+    if (surface === 'recorder') morph(root, recorderBar(state, bar.options()));
+    else root.innerHTML =
       surface === 'panel'
         ? panel(state)
-        : surface === 'control'
-          ? control(state)
-          : workspace(state, route(), browse, tab, page);
+        : surface === 'coach'
+            ? coachCard(state)
+            : surface === 'card'
+              ? cornerCard(state)
+            : workspace(
+                state,
+                route(),
+                browse,
+                tab,
+                page,
+                dock ? recorderBar(state, dock.options()) : '',
+              );
     for (const el of root.querySelectorAll('details[data-keep]'))
       if (opened.includes(el.dataset.keep)) el.open = true;
     if (note !== undefined && root.querySelector('input[name="note"]'))
@@ -120,9 +182,14 @@ function render(force = false) {
     if (drawn === view)
       for (const el of root.querySelectorAll('[data-scroll]'))
         el.scrollTop = scrolls.get(el.dataset.scroll) || 0;
+    animate(root);
     shape = next;
     drawn = view;
     if (scrolled) root.querySelector('.view')?.scrollTo(0, scrolled);
+    if (anchor && view === 'settings') {
+      root.querySelector(`[data-section="${anchor}"]`)?.scrollIntoView({ block: 'start' });
+      anchor = null;
+    }
     // The video is put back on a recording's page, and let go anywhere else. What plays
     // is the recording or the version of it being watched.
     const open =
@@ -130,12 +197,20 @@ function render(force = false) {
         ? state.recordings.find((r) => r.id === activeId) ||
           state.browsing?.recordings.find((r) => r.id === activeId)
         : null;
+    // In Make the original plays, zooming and blurring as the version will.
+    setPreview(
+      open && page.mode === 'make' ? { ...focusPreview(page), ramp: RAMP } : null,
+    );
     mountPlayer(open ? playable(open, page) : null);
-    // The floating control's window is exactly as tall as its buttons.
-    if (surface === 'control')
-      window.bloom.ui('float-size', {
-        height: (root.firstElementChild?.offsetHeight || 0) + 8,
-      });
+    // Where the docked controls are, so the floating bar can glide to and from them.
+    if (dock) reportDock();
+    // The recorder bar's controls come in one after another.
+    if (surface === 'recorder') {
+      root
+        .querySelectorAll('.rbar > *')
+        .forEach((el, index) => el.style.setProperty('--i', index));
+      bar.drawn();
+    }
     if (surface === 'panel') {
       const header = root.querySelector('.ph'),
         body = root.querySelector('.pb'),
@@ -162,15 +237,22 @@ const route = () => {
 
 function go(name) {
   if (name === 'back') name = previous;
+  if (name.startsWith('settings/')) {
+    anchor = name.split('/')[1] || null;
+    name = 'settings';
+  }
+  // 'recording/<id>/make' opens a recording straight in Make (the corner card's Make).
+  const [, id, mode] = name.split('/');
+  if (id) name = `recording/${id}`;
   if (name !== 'settings') previous = name;
   view = name;
-  const [, id] = name.split('/');
   if (id) {
     // A recording that is opened, as against one already on screen, starts in Watch on
     // its original with the usual choices.
     // Coming back from Settings is not opening it again.
     if (id !== activeId || (drawn !== name && drawn !== 'settings'))
       Object.assign(page, freshPage());
+    if (mode === 'make') page.mode = 'make';
     activeId = id;
     window.bloom.command('openRecording', { id });
   }
@@ -186,13 +268,31 @@ bindActions(root, {
   },
   page,
   activeId: () => activeId,
+  onRecording: () => surface === 'workspace' && route().place === 'recording',
   render,
 });
-window.bloom.onView(go);
+// The recorder bar's window has its own controller, and so do its controls docked in the main
+// window's title bar; every window but the bar's takes a view to go to.
+const bar =
+  surface === 'recorder'
+    ? createBarController(root, { state: () => state, render })
+    : null;
+const dock =
+  surface === 'workspace'
+    ? createBarController(root, { state: () => state, render, docked: true })
+    : null;
+if (bar) window.bloom.onBar(bar.message);
+else window.bloom.onView(go);
+if (dock) window.bloom.onBar(dock.message);
 const receive = (next) => {
   if (!next) return;
   if (firstRun) return firstRun.receive(next);
   if (cameraView) return cameraView.receive(next);
+  // The corner card is told about its one recording and nothing else.
+  if (surface === 'card') {
+    state = next;
+    return render();
+  }
   // A version that has just been made: back to Watch, with it playing.
   const made = (s) =>
     s?.recordings.find((r) => r.id === activeId)?.making || null;
@@ -204,7 +304,26 @@ const receive = (next) => {
     page.mode = 'watch';
     page.playing = made(next).version;
   }
+  // A take joined or let go changes the video Make works on: what was placed after the
+  // take's start belonged to the other video, so it goes.
+  const takeOf = (s) => s?.recordings.find((r) => r.id === activeId)?.take;
+  const was = takeOf(state);
+  const now = takeOf(next);
+  const shown = (t) => (t?.status === 'ready' ? t.videoId : null);
+  if (state && shown(was) !== shown(now)) {
+    const from = (now || was)?.from ?? 0;
+    const before = (list) => list.filter((item) => item.to <= from);
+    page.manual = before(page.manual);
+    page.zooms = before(page.zooms);
+    page.hides = before(page.hides);
+    page.kept = page.kept.filter((at) => at < from);
+    page.trim = null;
+    page.focus = null;
+    page.selected = null;
+  }
   state = next;
+  bar?.stateChanged();
+  dock?.stateChanged();
   render();
 };
 window.bloom.onState(receive);
@@ -214,11 +333,11 @@ window.bloom.getState().then((s) => {
 });
 // Devices and recordings change outside this window. The tray panel re-reads its sources
 // and the main window its library each time they come forward, at most every 15 s and only
-// between recordings. That is why neither has a Refresh button.
+// whenever a recording may start. That is why neither has a Refresh button.
 let refreshedAt = 0;
 if (['panel', 'workspace'].includes(surface))
   window.addEventListener('focus', () => {
-    const between = state && ['idle', 'finished'].includes(state.phase);
+    const between = state && canStart(state);
     if (
       !between ||
       state.account.status !== 'signed-in' ||

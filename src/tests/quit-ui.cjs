@@ -1,10 +1,11 @@
-// Quitting never asks about a recording that is being processed (ADR 0004): with the real
-// engine on a fake recorder, quit during processing must exit with no dialog.
+// Quitting never asks about a recording that is being processed, which goes on after the next
+// launch: with the real engine on a fake recorder, quit during processing must exit with no
+// dialog.
 // Usage: node src/tests/quit-ui.cjs
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { _electron } = require(
-  process.env.BLOOM_PLAYWRIGHT_MODULE || 'playwright',
+  process.env.RECORD_MD_PLAYWRIGHT_MODULE || 'playwright',
 );
 const root = path.resolve(__dirname, '../..');
 
@@ -24,7 +25,7 @@ const root = path.resolve(__dirname, '../..');
       global.__asked = 0;
       dialog.showMessageBoxSync = () => {
         global.__asked += 1;
-        return 0; // "Keep Bloom Open": a question would block the quit
+        return 0; // "Keep Record.md Open": a question would block the quit
       };
       const engine = global.__bloom.getEngine();
       engine.command('signIn', { key: 'k' });
@@ -42,7 +43,7 @@ const root = path.resolve(__dirname, '../..');
       closed.then(() => 'closed'),
       new Promise((resolve) => setTimeout(() => resolve('open'), 10000)),
     ]);
-    assert.equal(outcome, 'closed', 'Bloom quits while a recording is processed');
+    assert.equal(outcome, 'closed', 'Record.md quits while a recording is processed');
     console.log('Quit walkthrough passes: no question while processing.');
   } finally {
     try {

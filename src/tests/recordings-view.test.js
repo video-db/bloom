@@ -71,3 +71,51 @@ test('a recording being made says Recording, with no 0:00 length', async () => {
   assert.equal(status(stopped), 'Processing 40%');
   assert.match(meta(stopped), /1:04/);
 });
+
+test('discarded recordings are only under Discarded, each with Restore and the days left', async () => {
+  const { recordings } = await import('../ui/workspace/recordings.js');
+  const { home } = await import('../ui/workspace/home.js');
+  const { PLACES } = await import('../ui/workspace/places.js');
+  const { daysLeft } = await import('../ui/workspace/format.js');
+  const day = 24 * 60 * 60 * 1000;
+  const record = (id, title, extra = {}) => ({
+    id,
+    title,
+    duration: 60,
+    status: 'ready',
+    createdAt: Date.now(),
+    marks: [],
+    ...extra,
+  });
+  const s = {
+    browsing: null,
+    recordings: [
+      record('kept', 'Kept'),
+      record('binned', 'Binned', { discardedAt: Date.now() - 1 * day }),
+    ],
+  };
+  const all = recordings(s, { filter: 'all', order: 'newest' });
+  assert.match(all, /data-record="kept"/);
+  assert.doesNotMatch(all, /binned/);
+  assert.match(all, /Discarded/, 'offered in the filter menu');
+  assert.doesNotMatch(home(s), /binned/);
+  assert.equal(PLACES.find((p) => p.id === 'recordings').count(s), 1);
+
+  const binned = recordings(s, { filter: 'discarded', order: 'newest' });
+  assert.doesNotMatch(binned, /data-record=/, 'a discarded tile does not open the recording');
+  assert.match(binned, /data-command="restoreDiscarded"\s+data-id="binned"/);
+  assert.match(binned, /6 days left/);
+  assert.doesNotMatch(binned, /Kept/);
+  const none = recordings({ ...s, recordings: [s.recordings[0]] }, { filter: 'discarded', order: 'newest' });
+  assert.match(none, /Nothing discarded/);
+
+  // Another collection's videos are never discarded.
+  const browsing = recordings(
+    { ...s, browsing: { name: 'Other', recordings: [record('v', 'Video')] } },
+    { filter: 'all', order: 'newest' },
+  );
+  assert.doesNotMatch(browsing, /Discarded/);
+  // The last day, and past it until the next launch deletes it.
+  assert.equal(daysLeft({ discardedAt: Date.now() - 6.5 * day }), 'Last day');
+  assert.equal(daysLeft({ discardedAt: Date.now() - 9 * day }), 'Last day');
+});

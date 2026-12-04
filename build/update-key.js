@@ -1,4 +1,4 @@
-// The key that signs Bloom's update feed. Run once on the Mac that builds releases:
+// The key that signs Record.md's update feed. Run once on the Mac that builds releases:
 //   node build/update-key.js
 // It creates the private key outside the repository (never commit it, and keep a copy
 // somewhere safe: a lost key means the next update must be installed by hand), and prints
@@ -9,7 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const KEY_FILE =
-  process.env.BLOOM_UPDATE_KEY ||
+  process.env.RECORD_MD_UPDATE_KEY ||
   path.join(
     os.homedir(),
     'Library',

@@ -30,6 +30,9 @@ function createAppState({
         camera: p.defaultCamera,
       },
       autoTranscribe: p.autoTranscribe,
+      quality: p.recordingQuality,
+      lastDisplay: p.lastDisplay,
+      ...(typeof p.practiceGoal === 'string' ? { practiceGoal: p.practiceGoal } : {}),
     });
   }
 
@@ -45,7 +48,25 @@ function createAppState({
     ...(update ? { update } : {}),
   });
 
+  // What a person would see go wrong, and where a recording is, go to the log: without it a
+  // start that failed left no trace (seen on Windows, 30 Nov).
+  let logged = { phase: null, problem: null };
+  function logChanges(state) {
+    if (state.phase !== logged.phase) {
+      if (logged.phase !== null) console.log(`[engine] phase ${logged.phase} -> ${state.phase}`);
+      logged.phase = state.phase;
+    }
+    const problem = state.problem
+      ? `${state.problem.kind || 'problem'}: ${state.problem.message || ''}`
+      : null;
+    if (problem !== logged.problem) {
+      if (problem) console.warn(`[engine] ${problem}`);
+      logged.problem = problem;
+    }
+  }
+
   function broadcast(state) {
+    logChanges(state);
     if (hint && !['idle', 'finished'].includes(state.phase)) hint = '';
     tray.setAvailable(controlsAvailable(state, prefs.all()));
     syncMenu(state);

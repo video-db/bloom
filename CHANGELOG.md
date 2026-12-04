@@ -4,6 +4,8 @@
 
 The first Record.md, Bloom's successor, for the Mac, Windows and Linux.
 
+- On the Mac, the first time Record.md opens it clears Bloom's Screen Recording, Microphone and Camera entries in System Settings, if Bloom is on the Mac or in the Trash, so only Record.md's own are left to allow. Bloom's app and data stay.
+
 - Signing in is Sign in with VideoDB only: setup no longer offers an API key. Every copy of Record.md, including one run from source, uses VideoDB's production servers.
 
 - Start over and Discard on the recorder bar while recording, after a thin rule at the end of its controls. Each asks first in a small card the bar draws itself, so nothing of it is recorded. Discard stops the recording and the bar is ready for the next one; Start over discards it and counts in a new one with the same screen or window, microphone and camera. A discarded recording is hidden from Home, Recordings and Search, can be brought back from Recordings ▸ Discarded with Restore for 7 days, and is deleted from VideoDB at the first launch after that (a delete that fails is tried again at the next launch).

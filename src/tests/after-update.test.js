@@ -98,3 +98,27 @@ test('setup says why the permission is needed again, until it is on', async () =
     'gone once Screen Recording is on',
   );
 });
+
+test("Bloom's permission entries are cleared once, on the Mac, in a packaged Record.md, when Bloom is there", async () => {
+  const { clearBloom } = require('../main/after-update');
+  const run = async (opts) => {
+    let marked = 0;
+    let resets = 0;
+    const cleared = await clearBloom({
+      checked: false,
+      packaged: true,
+      platform: 'darwin',
+      found: async () => true,
+      reset: async () => resets++,
+      markChecked: () => marked++,
+      ...opts,
+    });
+    return { cleared, marked, resets };
+  };
+  assert.deepEqual(await run({}), { cleared: true, marked: 1, resets: 1 });
+  assert.deepEqual(await run({ found: async () => false }), { cleared: false, marked: 1, resets: 0 }, 'looked for once even when absent');
+  assert.deepEqual(await run({ checked: true }), { cleared: false, marked: 0, resets: 0 }, 'only once');
+  assert.deepEqual(await run({ packaged: false }), { cleared: false, marked: 0, resets: 0 }, 'not from source');
+  assert.deepEqual(await run({ platform: 'win32' }), { cleared: false, marked: 0, resets: 0 }, 'Mac only');
+  assert.deepEqual(await run({ ownId: 'com.videodb.bloom' }), { cleared: false, marked: 0, resets: 0 }, 'never its own entries');
+});

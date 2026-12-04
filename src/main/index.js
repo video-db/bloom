@@ -16,7 +16,7 @@ const {
 const { createEngine } = require('../engine');
 const flags = require('./flags');
 const { createPrefs } = require('./prefs');
-const { afterUpdate } = require('./after-update');
+const { afterUpdate, clearBloom } = require('./after-update');
 const { createUpdater } = require('./updater');
 const { createKeepAwake } = require('./keep-awake');
 const path = require('node:path');
@@ -137,6 +137,14 @@ function start() {
     packaged: !!app.isPackaged,
     screenStatus: () => systemPreferences?.getMediaAccessStatus?.('screen'),
   });
+  // Bloom's entries, switched on under its own name, are cleared once (Record.md replaces it).
+  clearBloom({
+    checked: prefs.all().bloomChecked === true,
+    packaged: !!app.isPackaged,
+    markChecked: () => prefs.set('bloomChecked', true),
+  })
+    .then((cleared) => cleared && console.log("[record] cleared Bloom's permission entries"))
+    .catch((error) => console.warn(`[record] could not clear Bloom's permission entries: ${error.message}`));
   // Walkthroughs drive the real engine against a fake service and recorder; never when packaged.
   if (flags.flag('fixture') && !app.isPackaged)
     fixture = require('../tests/helpers/fixture').createFixture({

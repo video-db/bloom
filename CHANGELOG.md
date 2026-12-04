@@ -88,9 +88,9 @@
 
 - Help ▸ Export Diagnostics… saves a zip with Record.md's logs from the last 7 days and a short report (versions, permissions and recording states). Keys, tokens, signed links, email addresses and recording titles are left out, and nothing is sent anywhere. Record.md now keeps a log file a day, including what the capture program reports.
 
-- Record.md includes the internal Node SDK 0.4.3 with the four recorder 0.3.6 platform pins and instant-start live-session interface. Record.md requests authorized deferred recording with `live: false` and uses the selected channel IDs for pause and resume.
+- Record.md includes the Node SDK 0.4.3 (bundled) with the four recorder 0.3.6 platform pins and instant-start live-session interface. Record.md requests authorized deferred recording with `live: false` and uses the selected channel IDs for pause and resume.
 
-- Record.md for Ubuntu x64 (`record.md-<version>-linux-x64.deb`), built on Ubuntu 22.04 with the Linux recorder 0.3.6: production servers and Sign in with VideoDB, as on the Mac. It updates itself from a signed `latest-linux.json`: the package is downloaded and checked in the background and installed when Record.md quits, after Ubuntu asks for the administrator password. GNOME desktops can bind start/stop and mark commands as custom keyboard shortcuts. The earlier internal Linux preview, on the development servers, is replaced.
+- Record.md for Ubuntu x64 (`record.md-<version>-linux-x64.deb`), built on Ubuntu 22.04 with the Linux recorder 0.3.6: production servers and Sign in with VideoDB, as on the Mac. It updates itself from a signed `latest-linux.json`: the package is downloaded and checked in the background and installed when Record.md quits, after Ubuntu asks for the administrator password. GNOME desktops can bind start/stop and mark commands as custom keyboard shortcuts. The earlier Linux preview, on the development servers, is replaced.
 
 ## [2.4.0] - 2026-11-19
 
@@ -203,7 +203,7 @@ Not distributed: recordings did not finish processing.
 - Data from earlier releases is not migrated; sign in again after updating.
 
 ### Documentation
-- Centralised architecture, decisions and work tracking in architectures under Products/Bloom.
+- Centralised architecture, decisions and work tracking in the VideoDB team's internal architecture docs.
 - Added configuration, local-install and verification instructions.
 - Consolidated reset instructions, corrected source-backed feature/configuration descriptions and shortened the repository map.
 

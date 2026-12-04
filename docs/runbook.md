@@ -51,7 +51,7 @@ For a change that must not alter any screen, set `RECORD_MD_STYLE_SNAPSHOT=1` an
 
 ## Build and install locally
 
-1. Confirm the branch and `package.json` version. The current internal build is 2.5.0; main can have a different version.
+1. Confirm the branch and `package.json` version. The current version is 2.5.0; main can have a different version.
 2. Install dependencies with `npm ci`.
 3. Build an unpacked app with `npm run pack`, or DMGs with `npm run dist`. On the release Mac the build is signed with Record.md's own certificate (see Publish an update); elsewhere it is signed ad hoc, which is fine for trying a change but must not be published. The macOS installer configuration builds arm64 and x64. Output is under `dist/`, with DMGs named `record.md-<version>-mac-<arch>.dmg`.
 4. Select the artifact matching the Mac architecture (`uname -m`: arm64 for Apple Silicon, x86_64 for Intel; x64 and AMD64 mean x86_64).
@@ -71,11 +71,11 @@ Record.md for Windows (x64, Windows 10 and later) is built on the release Mac: `
 
 On Wayland, single-window capture opens the desktop window picker. Test choosing a second window during capture, muting and restoring a microphone, and opening the camera bubble with a webcam attached. The global start/stop and mark shortcuts use the desktop’s GlobalShortcuts portal on native Wayland. On GNOME versions without that portal, bind custom keyboard shortcuts to `record-md --toggle-recording` and `record-md --mark-recording` in Keyboard settings. Verify them with another application focused.
 
-For an Apple Silicon internal-test installer only, run `npm run dist -- --mac dmg --arm64 --publish never`. Packaged builds select the production API and require a production account key; a development key will not work. This command creates a local installer and publishes nothing. The complete app bundle and its nested code are ad-hoc signed; it is not Developer ID signed or notarised. The build fails if the signature does not bind `com.videodb.record-md`, its Info.plist and resources. Verify an unpacked build with `node build/verify-mac-signature.js dist/mac-arm64/Record.md.app`. Ad-hoc signing does not guarantee permission continuity across rebuilt versions. Record the source commit and `shasum -a 256 dist/record.md-<version>-mac-arm64.dmg` with each test handoff, because local checkpoints can share a package version.
+For an Apple Silicon test installer only, run `npm run dist -- --mac dmg --arm64 --publish never`. Packaged builds select the production API and require a production account key; a development key will not work. This command creates a local installer and publishes nothing. The complete app bundle and its nested code are ad-hoc signed; it is not Developer ID signed or notarised. The build fails if the signature does not bind `com.videodb.record-md`, its Info.plist and resources. Verify an unpacked build with `node build/verify-mac-signature.js dist/mac-arm64/Record.md.app`. Ad-hoc signing does not guarantee permission continuity across rebuilt versions. Record the source commit and `shasum -a 256 dist/record.md-<version>-mac-arm64.dmg` with each test handoff, because local checkpoints can share a package version.
 
 To retest macOS permissions, quit Record.md and run `tccutil reset ScreenCapture com.videodb.record-md` and `tccutil reset Microphone com.videodb.record-md`. This leaves credentials and recordings intact. Older helper-only-signed builds may also have generic executable entries in System Settings; remove those entries there before testing the corrected installer. Do not reset permissions for every app. Screen/system audio uses one Record.md entry; microphone has its own macOS permission.
 
-For internal-test feedback, report issues in [the Record.md repository](https://github.com/video-db/bloom/issues) with the source commit, macOS version, Mac architecture, steps, expected result and actual result. Include redacted screenshots when useful; omit account keys, signed playback URLs and recordings. Record the result of each acceptance step below before treating the build as verified on a real account.
+For test feedback, report issues in [the Record.md repository](https://github.com/video-db/bloom/issues) with the source commit, macOS version, Mac architecture, steps, expected result and actual result. Include redacted screenshots when useful; omit account keys, signed playback URLs and recordings. Record the result of each acceptance step below before treating the build as verified on a real account.
 
 ## Verify
 

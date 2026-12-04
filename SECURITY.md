@@ -7,7 +7,7 @@
 | Record.md 3.0 and later | Yes       |
 | Bloom 2.4 and earlier   | No        |
 
-Bloom does not update itself into Record.md; install Record.md to stay supported.
+Bloom 2.4.1, Bloom's last version, offers to install Record.md; install Record.md to stay supported.
 
 ## Reporting a Vulnerability
 

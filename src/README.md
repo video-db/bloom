@@ -41,6 +41,7 @@ src/
     quit-guard.js     when quitting asks first, and how long it waits for the recorder
     updater.js        self-update: the signed feed, background download and checks, install when idle
     update-key.js     the public key the update feed must be signed with
+    record-md.js      Bloom is now Record.md: its signed feed, then install, open, and Bloom to the Trash
     after-update.js   after an update, clears a stale Screen Recording entry so setup can ask again
     floating.js       windows that float over the screen: the recording control and the camera picture
     float-placement.js  where the control may sit so it is not in the recording, and where the camera goes

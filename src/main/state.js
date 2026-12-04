@@ -18,6 +18,7 @@ function createAppState({
   let prefError = ''; // why the last preference save failed; windows show it until one succeeds
   let hint = ''; // 'first-recording' from the end of setup until a recording starts
   let update; // what the updater says for Settings; none in a build that does not update
+  let recordMd; // the Bloom is now Record.md card, once Record.md is published
 
   // Preferences that change the app itself rather than a window.
   function applyPrefs() {
@@ -43,6 +44,7 @@ function createAppState({
     updated,
     hint,
     ...(update ? { update } : {}),
+    ...(recordMd ? { recordMd } : {}),
   });
 
   function broadcast(state) {
@@ -69,6 +71,9 @@ function createAppState({
     },
     setUpdate(value) {
       update = value;
+    },
+    setRecordMd(value) {
+      recordMd = value;
     },
   };
 }

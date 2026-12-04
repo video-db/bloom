@@ -12,6 +12,7 @@ const {
 const { collectionMenu } = require('./collection-menu');
 const { createDownloads } = require('./downloads');
 const { mediaUrl } = require('../engine/videodb/library');
+const { DOWNLOAD_PAGE: RECORD_MD_PAGE } = require('./record-md');
 
 const copyLink = () =>
   clipboard.writeText('https://example.invalid/sample-recording'); // sample data: there is no real link yet
@@ -41,6 +42,7 @@ function registerIpc({
   screenPreview,
   restart,
   updates = { check() {}, install() {} },
+  recordMd = { install() {}, later() {} },
 }) {
   // Which of Bloom's windows a message came from, floating ones included.
   const roleOf = (window) =>
@@ -127,6 +129,17 @@ function registerIpc({
     }
     if (name === 'install-update' && role === 'main') {
       updates.install();
+      return;
+    }
+    // The Bloom is now Record.md card, in the tray panel and on Home.
+    if (
+      ['install-record-md', 'later-record-md', 'download-record-md'].includes(name)
+    ) {
+      if (!['panel', 'main'].includes(role)) return;
+      if (name === 'install-record-md') recordMd.install();
+      if (name === 'later-record-md') recordMd.later();
+      if (name === 'download-record-md')
+        shell.openExternal(RECORD_MD_PAGE).catch(() => {});
       return;
     }
     if (name === 'float-size' && role === 'control')

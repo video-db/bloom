@@ -508,11 +508,6 @@ export function bindActions(
   });
   root.addEventListener('submit', (event) => {
     event.preventDefault();
-    if (event.target.dataset.form === 'sign-in') {
-      const input = event.target.elements.key;
-      window.bloom.command('signIn', { key: input.value });
-      input.value = '';
-    }
     if (event.target.dataset.form === 'search')
       window.bloom.command('search', { text: event.target.elements.q.value });
     if (event.target.dataset.form === 'mark') {

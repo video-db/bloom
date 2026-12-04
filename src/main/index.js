@@ -569,30 +569,32 @@ app.on('will-quit', (event) => {
   engine?.dispose();
 });
 
-// Test hook: lets automation reach the tray panel, which has no window chrome to click.
-global.__bloom = {
-  showPanel: () => windows.showPanel(),
-  showBar: () => windows.showBar(),
-  noteOnBar: () => windows.noteOnBar(),
-  barBounds: () => windows.barBounds(),
-  docked: () => ({ docked: windows.isDocked(), slot: windows.dockSlot() }),
-  // Walkthroughs that skip setup mark it finished, as a returning person's is.
-  finishSetup: () => prefs.set('onboardingComplete', true),
-  barShowing: () => windows.barShowing(),
-  openMain: (view) => windows.openMain(view),
-  toggleCapture: () => shortcuts.toggleCapture(),
-  getEngine: () => engine,
-  getPrefs: () => prefs.all(),
-  hasTray: () => tray.isAvailable(),
-  getFixture: () => (!app.isPackaged ? fixture : undefined),
-  // For a walkthrough that stands in for quitting: was a reopen asked for, and carry on.
-  reopenAsked: () => reopen,
-  stayOpen() {
-    quitting = false;
-    shutdownPending = false;
-    reopen = false;
-  },
-  floatingCameraShowing: () => floating.camera.showing(),
-  // The recording the corner card shows, or null.
-  cardFor: () => floating.card?.view().card?.id || null,
-};
+// Test hook: lets automation reach the tray panel, which has no window chrome to click. Only in a
+// run from source: the app people install does not expose the engine this way.
+if (!app.isPackaged)
+  global.__bloom = {
+    showPanel: () => windows.showPanel(),
+    showBar: () => windows.showBar(),
+    noteOnBar: () => windows.noteOnBar(),
+    barBounds: () => windows.barBounds(),
+    docked: () => ({ docked: windows.isDocked(), slot: windows.dockSlot() }),
+    // Walkthroughs that skip setup mark it finished, as a returning person's is.
+    finishSetup: () => prefs.set('onboardingComplete', true),
+    barShowing: () => windows.barShowing(),
+    openMain: (view) => windows.openMain(view),
+    toggleCapture: () => shortcuts.toggleCapture(),
+    getEngine: () => engine,
+    getPrefs: () => prefs.all(),
+    hasTray: () => tray.isAvailable(),
+    getFixture: () => (!app.isPackaged ? fixture : undefined),
+    // For a walkthrough that stands in for quitting: was a reopen asked for, and carry on.
+    reopenAsked: () => reopen,
+    stayOpen() {
+      quitting = false;
+      shutdownPending = false;
+      reopen = false;
+    },
+    floatingCameraShowing: () => floating.camera.showing(),
+    // The recording the corner card shows, or null.
+    cardFor: () => floating.card?.view().card?.id || null,
+  };

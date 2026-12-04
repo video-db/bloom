@@ -24,9 +24,9 @@ const SECRET_KEYS = 'api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|sessi
 const RULES = [
   // Bearer and basic credentials, before the key rules below take the word in front of them
   [/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/g, '$1 [redacted]'],
-  // "apiKey": "sk-…", apiKey=…, token: …
-  [new RegExp(`("(?:${SECRET_KEYS})"\\s*:\\s*)"[^"]*"`, 'gi'), '$1"[redacted]"'],
-  [new RegExp(`\\b((?:${SECRET_KEYS})\\s*[=:]\\s*)([^\\s,;"'&]+)`, 'gi'), '$1[redacted]'],
+  // "apiKey": "sk-…", apiKey=…, token: …, and names that end in one (videodb_api_key, x-access-token)
+  [new RegExp(`("[A-Za-z0-9_-]*(?:${SECRET_KEYS})"\\s*:\\s*)"[^"]*"`, 'gi'), '$1"[redacted]"'],
+  [new RegExp(`\\b([A-Za-z0-9_-]*?(?:${SECRET_KEYS})\\s*[=:]\\s*)([^\\s,;"'&]+)`, 'gi'), '$1[redacted]'],
   // VideoDB keys and tokens (sk-…, mcp-…), JWTs
   [/\bsk-[A-Za-z0-9_-]{8,}/g, 'sk-[redacted]'],
   [/\bmcp-[A-Za-z0-9_-]{8,}/g, 'mcp-[redacted]'],

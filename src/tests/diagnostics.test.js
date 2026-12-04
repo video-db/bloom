@@ -101,3 +101,19 @@ test('report facts never carry a title, a key or a window name', () => {
   assert(!JSON.stringify(facts).includes('Secret'));
   assert(!JSON.stringify(facts).includes('Mail'));
 });
+
+test('a JWT, an mcp- key, an x-access-token header and the console sign-in answer never reach a report', () => {
+  const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1LTEyMzQ1Njc4In0.c2lnbmF0dXJlLXZhbHVlLWhlcmU';
+  const out = redact(
+    [
+      `id ${jwt}`,
+      'key mcp-abcdefghijklmnop',
+      'x-access-token: consoletokenvalue123',
+      '{"access_token":"console-access-1234","refresh_token":"console-refresh-5678","videodb_api_key":"vdb-key-abcdef"}',
+      'videodb_api_key=vdb-key-ghijkl&state=x',
+    ].join('\n'),
+    '/Users/someone',
+  );
+  for (const leak of [jwt, 'mcp-abcdefghijklmnop', 'consoletokenvalue123', 'console-access-1234', 'console-refresh-5678', 'vdb-key-abcdef', 'vdb-key-ghijkl'])
+    assert(!out.includes(leak), leak);
+});

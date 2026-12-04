@@ -1,7 +1,7 @@
 // The recorder bar's own behaviour, apart from drawing it (bar.js): its buttons, the chooser,
 // arriving and leaving, the count-in, notes, speaker notes, the microphone level's life and
 // the chooser's pictures. app.js creates one for the bar's window, and one for the bar docked
-// in the main window's title bar (ADR 0016), and passes each what main says and each new
+// in the main window's title bar, and passes each what main says and each new
 // state. Its click listener runs before the shared one in actions.js and stops there for the
 // chooser, so that is handled once, here. The floating bar's window takes the keyboard only
 // while something is being typed (main/bar-window.js); everything else is done with the
@@ -34,7 +34,7 @@ export function createBarController(root, { state, render, docked = false }) {
   let barY = 440;
   let barX = 400;
   // On Linux main says how much room there is above the bar on its display (its window is
-  // fitted round the bar, so the window's top says nothing about it; ADR 0026); 0 on Wayland,
+  // fitted round the bar, so the window's top says nothing about it); 0 on Wayland,
   // where everything opens below. Elsewhere it is not said and the window's top is used.
   let room = null;
   const roomAbove = () => room ?? barY;
@@ -347,7 +347,7 @@ export function createBarController(root, { state, render, docked = false }) {
     // What main says about the window: 'shown' each time it appears, 'hidden' when it goes,
     // and 'pose' with where the capsule sits in it, how big and how solid.
     message({ type, x, y, scale, opacity, text, at, entrance, room: above, mid, dragRegion }) {
-      // On Wayland the compositor moves the bar's window by the capsule (ADR 0026).
+      // On Wayland the compositor moves the bar's window by the capsule.
       if (type === 'system') document.body.classList.toggle('bar-region', !!dragRegion);
       // The main window's title bar is about to receive the floating bar: its controls fade
       // in as it arrives.

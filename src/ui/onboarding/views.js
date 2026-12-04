@@ -73,7 +73,7 @@ const connectMessage = {
 };
 
 // Sign in with VideoDB is the default whenever the build can open a browser; the key field
-// shows only when the person chooses it (owner, 27 Nov: "keep the API key secondary").
+// shows only when the person chooses it: the API key is the secondary way in.
 export function usesKey(s, flow) {
   return !s.browserSignIn || flow.useKey === true;
 }

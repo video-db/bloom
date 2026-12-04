@@ -410,8 +410,8 @@ const pad = (text) => /* HTML */ `<section class="rb-pad" aria-label="Speaker no
 
 // below: what shows beside the bar goes under it, when there is no room above. said: a short
 // line saying what just happened. note: the moment a note is being written for, if one is.
-// notes: whether the speaker notes are open. docked: drawn in the main window's title bar
-// (ADR 0016): no Close, and what shows beside it opens below.
+// notes: whether the speaker notes are open. docked: drawn in the main window's title bar:
+// no Close, and what shows beside it opens below.
 export function recorderBar(s, { below = false, said = '', note = null, notes: notesOpen = false, docked = false } = {}) {
   const live = ['recording', 'paused'].includes(s.phase);
   const starting = s.phase === 'starting' || counting() === STARTING;

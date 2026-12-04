@@ -391,7 +391,7 @@ body.recorder #root {
   z-index: 1;
 }
 
-/* ---- docked in the main window's title bar (ADR 0016) ---- */
+/* ---- docked in the main window's title bar ---- */
 .rb-dock {
   position: relative;
   display: flex;
@@ -501,7 +501,7 @@ body.recorder #root {
   font-size: var(--t-label);
 }
 
-/* Wayland (ADR 0026): the compositor places windows and does not say where the pointer is,
+/* Wayland: the compositor places windows and does not say where the pointer is,
    so the bar cannot be dragged from the page. The capsule is a drag region there instead (its
    window does not let clicks through on Linux, so nothing is lost); its controls stay
    pressable. */

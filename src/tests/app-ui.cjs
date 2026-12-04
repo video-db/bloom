@@ -1200,7 +1200,7 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.equal(await main.locator('.view h1').count(), 0);
     assert.equal(await main.locator('.view .stat, .view .rbar').count(), 0);
     assert.equal(await main.locator('.home .tile').count(), 1);
-    // Docked (ADR 0016): while the window is open the floating bar gives way; minimised, the
+    // Docked: while the window is open the floating bar gives way; minimised, the
     // window sends it back out, and restored it docks again.
     const barUp = () => app.evaluate(() => global.__bloom.barShowing());
     const until = async (want) => {

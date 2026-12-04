@@ -1,4 +1,4 @@
-// The title bar: search, the recorder bar's controls docked at the right (ADR 0016), and what
+// The title bar: search, the recorder bar's controls docked at the right, and what
 // the recorder is doing when the controls do not already say it. Working in the app never
 // hides that the screen is being captured: while recording, the docked controls show Stop and
 // the time.

@@ -1,4 +1,4 @@
-// Record.md's mark as inline artwork (option B, chosen by the owner on 1 Dec 2026): a pixel R in
+// Record.md's mark as inline artwork (option B, chosen on 1 Dec 2026): a pixel R in
 // the text colour with an orange record dot, so it can show state. 'rec' turns the R orange and
 // pulses the dot while recording, 'busy' fades the dot while Record.md is working, '' is still.
 // The geometry matches build/mark.cjs, which draws the app and menu-bar icons. The box is the

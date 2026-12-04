@@ -1,6 +1,10 @@
 // What opens at launch. Setup is for the first run, or for when something is really
 // pending. A returning person who opened Record.md gets the recorder bar; at login it stays in
 // the tray, so nothing pops up as the computer starts.
+const { controlsAvailable } = require('./access');
+
+const settled = (promise) => Promise.resolve(promise).then(() => {}, () => {});
+
 // Resolves once the saved key has an answer (signed in, refused or offline), or the engine has
 // finished starting, whichever comes first.
 function keyChecked(engine) {
@@ -32,6 +36,10 @@ async function openFirstWindow({
     // that answer only, not for the recorder to start and the library to load after it, which
     // take several seconds.
     await keyChecked(engine);
+    // Signed in is not yet set up: on Linux and Windows the permissions are known only once the
+    // recorder has started. Unless everything is in place already, wait for the start to finish,
+    // or setup would open on every launch.
+    if (!controlsAvailable(engine.getState(), prefs.all())) await settled(engine.ready);
     // Setup at the pending step if the key or a permission needs attention, at login too.
     if (atLogin()) windows.settleAtLogin();
     else windows.showBar();

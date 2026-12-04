@@ -4,7 +4,7 @@
 
 | Version                 | Supported |
 | ----------------------- | --------- |
-| Record.md 2.5 and later | Yes       |
+| Record.md 3.0 and later | Yes       |
 | Bloom 2.4 and earlier   | No        |
 
 Bloom does not update itself into Record.md; install Record.md to stay supported.

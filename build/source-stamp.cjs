@@ -21,10 +21,10 @@ function fingerprint(root) {
   return hash.digest('hex');
 }
 
-function writeStamp(file, { root, test, servers }) {
+function writeStamp(file, { root, test }) {
   fs.writeFileSync(
     `${file}.build.json`,
-    `${JSON.stringify({ source: fingerprint(root), test: !!test, servers: servers || 'production' }, null, 2)}\n`,
+    `${JSON.stringify({ source: fingerprint(root), test: !!test }, null, 2)}\n`,
   );
 }
 
@@ -37,7 +37,6 @@ function unfit(file, root) {
     return `${path.basename(file)} has no ${path.basename(file)}.build.json beside it: build it again with this checkout.`;
   }
   if (stamp.test) return `${path.basename(file)} is a test copy.`;
-  if (stamp.servers !== 'production') return `${path.basename(file)} uses ${stamp.servers} servers.`;
   if (stamp.source !== fingerprint(root))
     return `${path.basename(file)} was built from other code than this checkout.`;
   return null;

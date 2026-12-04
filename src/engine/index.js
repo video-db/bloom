@@ -16,16 +16,13 @@
 function createEngine(options = {}) {
   if (options.mode === 'videodb') {
     const path = require('node:path');
-    const { createVideoDBBoundary } = require('./videodb');
+    const { createVideoDBBoundary, dataFolder } = require('./videodb');
     const { createVideoDBEngine } = require('./videodb/engine');
     const { createLocalRecorder } = require('./videodb/local-recorder');
     const { createRecordingCache } = require('./videodb/cache');
     const { CaptureClient } = require('videodb-capture/capture');
     const service = createVideoDBBoundary(options);
-    const directory = path.join(
-      options.dataDir,
-      service.apiUrl.includes('.dev.') ? 'videodb-dev' : 'videodb-prod',
-    );
+    const directory = dataFolder(options.dataDir);
     const recorder = createLocalRecorder({
       CaptureClient,
       service,

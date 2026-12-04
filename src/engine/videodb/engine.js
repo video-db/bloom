@@ -34,9 +34,7 @@ function createVideoDBEngine({
   let state = initialState();
   // Whether the Connect step can offer Sign in with VideoDB.
   state.browserSignIn = !!browserSignIn?.available?.();
-  state.environment = service.apiUrl.includes('.dev.')
-    ? 'VideoDB development'
-    : 'VideoDB production';
+  state.environment = 'VideoDB production';
   let scopeId = null;
   let disposed = false;
   let defaults = { mic: true, systemAudio: false };

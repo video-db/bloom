@@ -75,7 +75,7 @@ function createFixture({
     })),
   ];
   const service = {
-    apiUrl: 'https://api.dev.videodb.io',
+    apiUrl: 'https://api.videodb.io',
     cachedIdentity: () => null,
     restore: async () => null,
     signIn: async () => ({ scopeId }),

@@ -3,11 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const {
-  createVideoDBService,
-  DEV_API,
-  PROD_API,
-} = require('../engine/videodb/service');
+const { createVideoDBService, API_URL } = require('../engine/videodb/service');
 const { createCredentialStore } = require('../engine/videodb/credentials');
 const { createOperationJournal } = require('../engine/videodb/journal');
 const { createVideoDBBoundary } = require('../engine/videodb');
@@ -92,10 +88,11 @@ function fixture(options = {}) {
 }
 const login = (service, key = 'synthetic-test-key') => service.signIn(key);
 
-test('default dev origin and all video operations stay in the Record.md collection', async () => {
+test('the production API and all video operations stay in the Record.md collection', async () => {
   const { service, calls } = fixture();
   const identity = await login(service);
-  assert.equal(identity.apiUrl, DEV_API);
+  assert.equal(identity.apiUrl, 'https://api.videodb.io');
+  assert.deepEqual(calls[0], ['connect', API_URL]);
   assert.equal(identity.collectionId, 'bloom-collection');
   assert.equal((await service.listRecordings())[0].title, 'Original');
   assert.equal(
@@ -112,13 +109,10 @@ test('default dev origin and all video operations stay in the Record.md collecti
   );
 });
 
-test('production is explicit and arbitrary origins are rejected before connection', async () => {
-  const { service, calls } = fixture({ apiUrl: PROD_API });
+test('no other API address can be chosen', async () => {
+  const { service, calls } = fixture({ apiUrl: 'http://localhost:8888' });
   await login(service);
-  assert.deepEqual(calls[0], ['connect', PROD_API]);
-  assert.throws(() => fixture({ apiUrl: 'http://localhost:8888' }), {
-    code: 'invalid-environment',
-  });
+  assert.deepEqual(calls[0], ['connect', API_URL]);
 });
 
 test('sign-in and empty library do not create a remote collection', async () => {
@@ -255,7 +249,7 @@ test('an in-flight rename rejects overlapping mutations and account switching', 
   await rename;
 });
 
-test('pending mutation survives restart and never crosses account or environment scope', async () => {
+test('pending mutation survives restart and never crosses account scope', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-journal-'));
   try {
     const file = path.join(dir, 'operations.json');
@@ -278,11 +272,8 @@ test('pending mutation survives restart and never crosses account or environment
       (await second.service.reconcileRecording('video-1')).reconciliationNeeded,
       false,
     );
-    const other = fixture({
-      journal: createOperationJournal(file),
-      apiUrl: PROD_API,
-    });
-    await login(other.service);
+    const other = fixture({ journal: createOperationJournal(file) });
+    await login(other.service, 'another-key');
     await other.service.rename('video-1', 'Production name');
     assert(!fs.readFileSync(file, 'utf8').includes('synthetic-test-key'));
   } finally {
@@ -496,7 +487,7 @@ test('duplicate collection names are not silently resolved to an arbitrary colle
   await assert.rejects(login(service), { code: 'collection-ambiguous' });
 });
 
-test('the composed boundary never restores a dev credential into production', async () => {
+test('the composed boundary keeps the sign-in in the videodb-prod folder installed copies already use', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-environments-'));
   try {
     const { conn } = fixture();
@@ -511,19 +502,16 @@ test('the composed boundary never restores a dev credential into production', as
       },
       captureSdk: { CaptureClient: class {} },
     };
-    const dev = createVideoDBBoundary(dependencies);
-    await login(dev);
-    const prod = createVideoDBBoundary({ ...dependencies, apiUrl: PROD_API });
-    assert.equal(await prod.restore(), null);
-    assert.equal(connections, 1);
-    assert.equal(
-      fs.existsSync(path.join(dir, 'videodb-dev', 'credentials.json')),
-      true,
-    );
+    const first = createVideoDBBoundary(dependencies);
+    await login(first);
     assert.equal(
       fs.existsSync(path.join(dir, 'videodb-prod', 'credentials.json')),
-      false,
+      true,
     );
+    assert.equal(fs.existsSync(path.join(dir, 'videodb-dev')), false);
+    const again = createVideoDBBoundary(dependencies);
+    assert.ok(await again.restore());
+    assert.equal(connections, 2);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

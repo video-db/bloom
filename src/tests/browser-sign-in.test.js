@@ -8,11 +8,13 @@ const {
   createBrowserSignIn,
   isWebUrl,
   callbackPage,
+  CONSOLE,
+  ISSUED_CLIENT_IDS,
 } = require('../engine/videodb/browser-sign-in');
 const { createCredentialStore } = require('../engine/videodb/credentials');
-const { createVideoDBService, DEV_API } = require('../engine/videodb/service');
+const { createVideoDBService, API_URL } = require('../engine/videodb/service');
 
-const ISSUER = 'https://console.dev.videodb.io';
+const ISSUER = 'https://console.example.test';
 const b64url = (bytes) =>
   Buffer.from(bytes)
     .toString('base64')
@@ -98,7 +100,8 @@ function consoleFake({
 
 const signIn = (fake, options = {}) =>
   createBrowserSignIn({
-    apiUrl: DEV_API,
+    apiUrl: 'https://api.example.test',
+    issuer: ISSUER,
     fetch: fake.fetch,
     openExternal: fake.openExternal,
     clientId: 'vdba_issuedforbloom',
@@ -125,6 +128,23 @@ test('Sign in with VideoDB returns the console token and its user, with PKCE and
   await fake.seen.done;
   assert.match(fake.seen.page, /You’re signed in to Record.md/);
   assert.doesNotMatch(fake.seen.page, /<script/i);
+});
+
+test('by default Sign in with VideoDB asks the production console, with Record.md’s issued client ID', async () => {
+  const asked = [];
+  const fake = consoleFake();
+  const production = createBrowserSignIn({
+    fetch: async (url, init) => {
+      asked.push(new URL(url).origin);
+      return fake.fetch(url, init);
+    },
+    openExternal: async () => {},
+  });
+  assert.equal(production.available(), true);
+  await assert.rejects(production.start(), { code: 'unsafe' }, 'the fake names another issuer');
+  assert.deepEqual(asked, ['https://console.videodb.io']);
+  assert.match(ISSUED_CLIENT_IDS[CONSOLE], /^vdba_/);
+  assert.deepEqual(Object.keys(ISSUED_CLIENT_IDS), ['https://console.videodb.io']);
 });
 
 test('without an issued client ID Record.md registers itself once per console', async () => {
@@ -252,7 +272,7 @@ test('a browser sign-in is known by its VideoDB user, so a new token keeps the s
     const keyed = await service.signIn('synthetic-test-key');
     assert.equal(
       keyed.scopeId,
-      crypto.createHash('sha256').update(`${DEV_API}\0synthetic-test-key`).digest('hex'),
+      crypto.createHash('sha256').update(`${API_URL}\0synthetic-test-key`).digest('hex'),
     );
     assert.equal(service.signInMethod(), 'key');
   } finally {

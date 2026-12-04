@@ -135,7 +135,7 @@ function fixture({ managed = true, jobs = [], resolutions } = {}) {
   }
   let minted = 0;
   const service = {
-    apiUrl: 'https://api.dev.videodb.io',
+    apiUrl: 'https://api.example.test',
     scopeId: 'a'.repeat(64),
     offline: false,
     cachedIdentity: () =>
@@ -201,7 +201,7 @@ test('Start is authorised by VideoDB first; only the default sound sources are o
   });
   assert.deepEqual(started, { recordingId: 'rec-1' });
   assert.deepEqual(f.named('construct'), [
-    ['construct', 'https://api.dev.videodb.io'],
+    ['construct', 'https://api.example.test'],
   ]);
   assert.deepEqual(f.named('authorise'), [['authorise', OWNER, undefined]]);
   assert.deepEqual(f.named('start')[0][1], {

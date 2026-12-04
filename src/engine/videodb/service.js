@@ -11,8 +11,8 @@ const { createScreen } = require('./screen');
 const { createSessions } = require('./sessions');
 const { createLive } = require('./live');
 
-const DEV_API = 'https://api.dev.videodb.io';
-const PROD_API = 'https://api.videodb.io';
+// Every copy of Record.md, packaged or run from source, uses VideoDB's production servers.
+const API_URL = 'https://api.videodb.io';
 const COLLECTION_NAME = 'Record.md Recordings';
 // Before the rename (30 Nov 2026) the collection was Bloom's; it is renamed on first sign-in.
 const EARLIER_COLLECTION_NAME = 'Bloom Recordings';
@@ -24,14 +24,9 @@ function createVideoDBService({
   editor, // the SDK's editor classes, for making versions
   credentials,
   journal = createOperationJournal(),
-  apiUrl = DEV_API,
   timeoutMs = 30000,
 }) {
-  if (![DEV_API, PROD_API].includes(apiUrl))
-    throw new ServiceError(
-      'invalid-environment',
-      'Choose the VideoDB development or production environment.',
-    );
+  const apiUrl = API_URL;
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0)
     throw new ServiceError(
       'invalid-input',
@@ -58,7 +53,8 @@ function createVideoDBService({
         'Your account changed. Open the recording again.',
       );
   }
-  // A fingerprint isolates accounts as well as environments; it is never a credential. A key is
+  // A fingerprint isolates accounts; it is never a credential. It still includes the API's
+  // address, so the recordings cached for an account keep the scope they always had. A key is
   // known by itself, so a rotated key is a new scope. A browser sign-in is known by its VideoDB
   // user, so the next token (every 30 days) keeps the same recordings and recorder owner.
   const scopeFor = (saved) =>
@@ -316,4 +312,4 @@ function createVideoDBService({
   return api;
 }
 
-module.exports = { createVideoDBService, DEV_API, PROD_API };
+module.exports = { createVideoDBService, API_URL };

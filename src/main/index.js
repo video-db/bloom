@@ -148,11 +148,6 @@ function start() {
     createEngine({
       mode: 'videodb',
       dataDir: app.getPath('userData'),
-      apiUrl:
-        flags.flag('production') ||
-        (app.isPackaged && require('../../package.json').recordMdServers !== 'dev')
-          ? 'https://api.videodb.io'
-          : 'https://api.dev.videodb.io',
       permissionStatus: (kind) =>
         systemPreferences.getMediaAccessStatus?.(kind) === 'granted',
       // False while macOS is still asking the person, so setup does not call that "off".

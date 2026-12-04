@@ -35,11 +35,7 @@ async function build() {
     if (process.env.RECORD_MD_TEST_VERSION) {
       if (!/^\d+\.\d+\.\d+$/.test(process.env.RECORD_MD_TEST_VERSION)) throw Error('RECORD_MD_TEST_VERSION must be x.y.z');
       pkg.version = process.env.RECORD_MD_TEST_VERSION;
-      // A test copy may use VideoDB's development servers; a release never can.
-      if (process.env.RECORD_MD_TEST_SERVERS === 'dev') pkg.recordMdServers = 'dev';
     }
-    if (process.env.RECORD_MD_TEST_SERVERS && !process.env.RECORD_MD_TEST_VERSION)
-      throw Error('RECORD_MD_TEST_SERVERS is for test copies only: set RECORD_MD_TEST_VERSION too');
     pkg.homepage = 'https://github.com/video-db/bloom';
     pkg.build.extraResources = [{ from: 'build/linux/install-update', to: 'install-update' }];
     pkg.build.linux = {
@@ -74,7 +70,6 @@ async function build() {
     require('./source-stamp.cjs').writeStamp(path.join(root, 'dist', artifact), {
       root,
       test: process.env.RECORD_MD_TEST_VERSION,
-      servers: process.env.RECORD_MD_TEST_SERVERS,
     });
     console.log(path.join(root, 'dist', artifact));
   } finally {

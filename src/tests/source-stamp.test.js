@@ -5,7 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { writeStamp, unfit } = require('../../build/source-stamp.cjs');
 
-test('a release refuses a test copy, a dev copy, an unstamped one and one built from other code', (t) => {
+test('a release refuses a test copy, an unstamped one and one built from other code', (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-stamp-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   for (const dir of ['src', 'build', 'vendor']) fs.mkdirSync(path.join(root, dir));
@@ -19,9 +19,8 @@ test('a release refuses a test copy, a dev copy, an unstamped one and one built 
   assert.equal(unfit(file, root), null);
   writeStamp(file, { root, test: '2.5.0' });
   assert.match(unfit(file, root), /test copy/);
-  writeStamp(file, { root, servers: 'dev' });
-  assert.match(unfit(file, root), /dev servers/);
   writeStamp(file, { root });
+  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(`${file}.build.json`, 'utf8'))), ['source', 'test']);
   fs.writeFileSync(path.join(root, 'src', 'a.js'), 'two');
   assert.match(unfit(file, root), /other code/);
 });

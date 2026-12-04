@@ -10,17 +10,13 @@ const { ServiceError } = require('./errors');
 // token means signing in again. The token is returned to the caller, which keeps it as it keeps
 // a key; nothing here writes it to disk.
 
-const CONSOLES = {
-  'https://api.dev.videodb.io': 'https://console.dev.videodb.io',
-  'https://api.videodb.io': 'https://console.videodb.io',
-};
-// Record.md's own client IDs, one per console (public: PKCE, no secret), registered as
-// "Record.md by VideoDB" and allowed by VideoDB. Without one, Record.md would register itself
-// (RFC 7591) and keep that registration per console.
+const API_URL = 'https://api.videodb.io';
+const CONSOLE = 'https://console.videodb.io';
+// Record.md's own client ID (public: PKCE, no secret), registered as "Record.md by VideoDB" and
+// allowed by VideoDB. For a console without one, Record.md would register itself (RFC 7591) and
+// keep that registration.
 const ISSUED_CLIENT_IDS = {
-  'https://console.dev.videodb.io':
-    'vdba_muhf8Ok7MnubKyF89fmOSDUIok5uzRiu6vAiX7-s4nIT6XTXbhs7AE1Cl5BgQZN9a2EfQDTzjQWeZoUGUiEzQTPgTR0X2p8MShmqZhQLt2ICJSEco5dj_TnovTPhNcbErQlywsWEL83UIMCJ5yku7Fmc_udbKF4zfqAsHEHg',
-  'https://console.videodb.io':
+  [CONSOLE]:
     'vdba_GCSYLmyhCeUDNal8j7efV6RJV4E0qx1s_zSdt0qqnlcHH6BAEevRvrqziVoBS_oWOpns6GsNLk5e0ajlLSHO-xxbTfa4ez9hjjN687PtrS58qJvv0IEh_cTgbR2kvf2Ts5soT-sMBlsCx-QUVyh6Kn_OJ_3Dlo5uZ7vpj5qe',
 };
 const CLIENT_ID = /^vdba_[A-Za-z0-9_-]{4,400}$/;
@@ -102,11 +98,11 @@ function deadline(signal, ms) {
 }
 
 function createBrowserSignIn({
-  apiUrl,
+  apiUrl = API_URL,
   openExternal,
   fetch = globalThis.fetch,
   registrationFile, // where a self-registered client ID is kept, per console
-  issuer = CONSOLES[apiUrl],
+  issuer = CONSOLE,
   clientId = ISSUED_CLIENT_IDS[issuer] || null,
   timeoutMs = SIGN_IN_TIMEOUT,
   requestTimeoutMs = REQUEST_TIMEOUT,
@@ -398,6 +394,6 @@ module.exports = {
   pkcePair,
   isWebUrl,
   callbackPage,
-  CONSOLES,
+  CONSOLE,
   ISSUED_CLIENT_IDS,
 };

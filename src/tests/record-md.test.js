@@ -384,3 +384,25 @@ macTest('while recording, Record.md waits and installs once the recording is don
   await finished(move, s);
   assert.deepEqual(s.calls.at(-1), ['quit']);
 });
+
+test('the card says what is happening, with Install Record.md and Later only where they apply', async () => {
+  const { recordMdCard } = await import('../ui/shared/record-md.js');
+  const text = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  assert.equal(recordMdCard({}), '', 'no card until Record.md is published');
+  const offered = recordMdCard({ recordMd: { state: 'offered' } });
+  assert.equal(
+    text(offered),
+    'Bloom is now Record.md Same recordings, new name and new features. Install it once; you’ll allow screen recording and the microphone again and sign in. Install Record.md Later',
+  );
+  assert.match(offered, /data-ui="install-record-md"/);
+  assert.match(offered, /data-ui="later-record-md"/);
+  const waiting = recordMdCard({ recordMd: { state: 'waiting' } });
+  assert.match(text(waiting), /Record.md will install when this recording is done\.$/);
+  assert.doesNotMatch(waiting, /<button/);
+  const failed = recordMdCard({ recordMd: { state: 'failed' } });
+  assert.match(
+    text(failed),
+    /Record.md could not be installed. Download it from artifacts.videodb.io\/record.md. Download Record.md Later$/,
+  );
+  assert.match(failed, /data-ui="download-record-md"/);
+});

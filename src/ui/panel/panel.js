@@ -1,6 +1,7 @@
 import { esc, clock, logo, button, problems } from '../shared/dom.js';
 import { icon } from '../shared/icons.js';
 import { sources } from './sources.js';
+import { recordMdCard } from '../shared/record-md.js';
 import {
   stateHeader,
   stateBody,
@@ -125,6 +126,9 @@ export function panel(s) {
     </header>
     <div class="pb">
       ${problems(s)}${
+        // The offer waits for a moment between recordings; what it is doing shows at once.
+        s.recordMd?.state !== 'offered' || between ? recordMdCard(s) : ''
+      }${
         s.hint === 'first-recording' && s.phase === 'idle' && !needsSetup
           ? '<p class="panel-hint" role="status">Start your first recording here. ⇧⌘R works from anywhere.</p>'
           : ''

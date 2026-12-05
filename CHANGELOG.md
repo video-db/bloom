@@ -1,10 +1,12 @@
 # Changelog
 
+## [3.0.1] - Unreleased
+
+- On the Mac, once Bloom is no longer installed, Record.md removes what it left: Bloom's Screen Recording, Microphone and Camera entries in System Settings, Bloom in the Trash (so it leaves the app launcher), and Bloom's own data, caches, preferences and logs. Nothing is removed while Bloom is still installed.
+
 ## [3.0.0] - 2026-12-04
 
 The first Record.md, Bloom's successor, for the Mac, Windows and Linux.
-
-- On the Mac, the first time Record.md opens it clears Bloom's Screen Recording, Microphone and Camera entries in System Settings, if Bloom is on the Mac or in the Trash, so only Record.md's own are left to allow. Bloom's app and data stay.
 
 - Signing in is Sign in with VideoDB only: setup no longer offers an API key. Every copy of Record.md, including one run from source, uses VideoDB's production servers.
 

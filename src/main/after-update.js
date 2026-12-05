@@ -32,61 +32,98 @@ function resetScreen() {
   execFile('/usr/bin/tccutil', ['reset', 'ScreenCapture', BUNDLE_ID], () => {});
 }
 
-// Bloom, which Record.md replaces. Its permission entries stay switched on in System Settings
-// under its own name after Record.md takes over, beside Record.md's own; they are cleared once.
+// Bloom, which Record.md replaces. Once Bloom is no longer installed (Bloom 2.4.1 moves itself
+// to the Trash after installing Record.md), what it left is removed: its permission entries,
+// which System Settings goes on showing switched on, its app in the Trash, which the launcher
+// goes on listing, and its own folders. Nothing while Bloom is still installed.
 const BLOOM_ID = 'com.videodb.bloom';
 const BLOOM_SERVICES = ['ScreenCapture', 'Microphone', 'Camera']; // what Bloom asked for
+const LSREGISTER =
+  '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister';
 
 const run = (file, args) =>
   new Promise((resolve) =>
-    execFile(file, args, { timeout: 5000 }, (error, stdout) => resolve(error ? null : String(stdout))),
+    execFile(file, args, { timeout: 10000 }, (error, stdout) => resolve(error ? null : String(stdout))),
   );
 
-// Whether Bloom is on this Mac or in its Trash (Bloom 2.4.1 moves itself there after
-// installing Record.md): Spotlight first, then the Applications folders and the Trash.
-async function findBloom({ home = os.homedir() } = {}) {
-  const hits = await run('/usr/bin/mdfind', [`kMDItemCFBundleIdentifier == "${BLOOM_ID}"`]);
-  if (hits && hits.trim()) return true;
-  for (const dir of ['/Applications', path.join(home, 'Applications'), path.join(home, '.Trash')]) {
+const bundleIdOf = async (app, exec = run) =>
+  (await exec('/usr/bin/plutil', ['-extract', 'CFBundleIdentifier', 'raw', '-o', '-', path.join(app, 'Contents', 'Info.plist')]))?.trim() || null;
+
+// Bloom's apps on this Mac, as { installed, trashed }: Spotlight, then the Applications folders
+// and the Trash, each checked by its bundle ID.
+async function findBloom({ home = os.homedir(), exec = run } = {}) {
+  const trash = path.join(home, '.Trash');
+  const candidates = new Set();
+  const hits = await exec('/usr/bin/mdfind', [`kMDItemCFBundleIdentifier == "${BLOOM_ID}"`]);
+  for (const line of (hits || '').split('\n')) if (line.trim().endsWith('.app')) candidates.add(line.trim());
+  for (const dir of ['/Applications', path.join(home, 'Applications'), trash]) {
     let names = [];
     try {
       names = fs.readdirSync(dir).filter((n) => n.endsWith('.app') && /bloom/i.test(n));
     } catch {
       continue;
     }
-    for (const name of names) {
-      const id = await run('/usr/bin/plutil', [
-        '-extract', 'CFBundleIdentifier', 'raw', '-o', '-',
-        path.join(dir, name, 'Contents', 'Info.plist'),
-      ]);
-      if (id && id.trim() === BLOOM_ID) return true;
-    }
+    for (const name of names) candidates.add(path.join(dir, name));
   }
-  return false;
+  const found = { installed: [], trashed: [] };
+  for (const app of candidates) {
+    if (!fs.existsSync(app) || (await bundleIdOf(app, exec)) !== BLOOM_ID) continue;
+    (app.startsWith(trash + path.sep) ? found.trashed : found.installed).push(app);
+  }
+  return found;
 }
 
-async function resetBloomEntries() {
-  for (const service of BLOOM_SERVICES) await run('/usr/bin/tccutil', ['reset', service, BLOOM_ID]);
+// Bloom's own folders, by its name and bundle ID. Its application-support folder is taken only
+// when it holds what Bloom wrote there (its VideoDB folders), so another app called Bloom keeps
+// its data.
+function bloomFolders(home) {
+  const lib = path.join(home, 'Library');
+  const support = path.join(lib, 'Application Support', 'Bloom');
+  const isBloomsSupport = ['videodb-prod', 'videodb-dev'].some((d) => fs.existsSync(path.join(support, d)));
+  return [
+    ...(isBloomsSupport ? [support] : []),
+    path.join(lib, 'Caches', BLOOM_ID),
+    path.join(lib, 'Caches', `${BLOOM_ID}.ShipIt`),
+    path.join(lib, 'Preferences', `${BLOOM_ID}.plist`),
+    path.join(lib, 'Saved Application State', `${BLOOM_ID}.savedState`),
+    path.join(lib, 'HTTPStorages', BLOOM_ID),
+    path.join(lib, 'HTTPStorages', `${BLOOM_ID}.binarycookies`),
+    path.join(lib, 'WebKit', BLOOM_ID),
+    path.join(lib, 'Logs', 'Bloom'),
+  ].filter((p) => fs.existsSync(p));
 }
 
-// Once, on the Mac, in a packaged Record.md: if Bloom is there, its Screen Recording,
-// Microphone and Camera entries are cleared, without asking. Bloom's app and data stay.
-// Resolves to true when it cleared them.
-async function clearBloom({
+// On the Mac, in a packaged Record.md, until it has run once with Bloom gone. Resolves to
+// 'kept' (Bloom is still installed or running: nothing removed, asked again next launch),
+// 'skipped', or the list of what was removed.
+async function cleanUpBloom({
   checked,
   packaged,
   markChecked,
   platform = process.platform,
   ownId = BUNDLE_ID,
-  found = findBloom,
-  reset = resetBloomEntries,
+  home = os.homedir(),
+  find = findBloom,
+  exec = run,
+  running = async () => !!(await exec('/usr/bin/pgrep', ['-f', 'Bloom.app/Contents/MacOS/Bloom']))?.trim(),
+  remove = (p) => fs.rmSync(p, { recursive: true, force: true }),
 }) {
-  if (checked || !packaged || platform !== 'darwin' || ownId === BLOOM_ID) return false;
-  const present = await found();
+  if (checked || !packaged || platform !== 'darwin' || ownId === BLOOM_ID) return 'skipped';
+  const { installed, trashed } = await find({ home, exec });
+  if (installed.length || (await running())) return 'kept';
+  const removed = [];
+  for (const service of BLOOM_SERVICES) await exec('/usr/bin/tccutil', ['reset', service, BLOOM_ID]);
+  for (const app of trashed) {
+    await exec(LSREGISTER, ['-u', app]);
+    remove(app);
+    removed.push(app);
+  }
+  for (const folder of bloomFolders(home)) {
+    remove(folder);
+    removed.push(folder);
+  }
   markChecked();
-  if (!present) return false;
-  await reset();
-  return true;
+  return removed;
 }
 
-module.exports = { afterUpdate, clearBloom, findBloom, BUNDLE_ID, BLOOM_ID };
+module.exports = { afterUpdate, cleanUpBloom, findBloom, bloomFolders, BUNDLE_ID, BLOOM_ID };

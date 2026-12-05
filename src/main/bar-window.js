@@ -59,6 +59,7 @@ function createBarWindow({
   // The facts.
   let wanted = false; // the person opened the bar and has not closed it
   let dismissed = false; // they closed it during this recording: it stays away
+  let out = false; // it came out of the main window for a recording; back once that is in front
   let host = { open: false, focused: false, slot: null }; // the main window (windows.js)
   // Where the controls are now, or are on their way to.
   let place = 'hidden';
@@ -275,6 +276,7 @@ function createBarWindow({
     else if (prefs.all().floatingControl && !dismissed) wanted = true;
     // Without setup there is no bar to want: it is asked for again once setup is done.
     if (!available) wanted = false;
+    if (!host.open || host.focused) out = false;
     const next = barPlace({
       available,
       wanted,
@@ -282,7 +284,11 @@ function createBarWindow({
       phase: state.phase,
       floatingControl: prefs.all().floatingControl,
       host,
+      out,
     });
+    // Recording another app with the main window open behind it, the controls float; after
+    // Stop they stay where the person is rather than go back into that window.
+    if (recording(state) && host.open && next === 'floating') out = true;
     if (next === place) {
       if (began) moveOffRecorded();
       return;

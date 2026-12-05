@@ -322,3 +322,23 @@ test('what floats beside the bar is told when the bar moves or opens something',
   const at = bar.barBounds();
   assert.deepEqual(at.reach, { x: at.x + 183 - 196, y: at.y + 27 - 300, width: 392, height: 327 });
 });
+
+test('stopped while another app is in front, the bar stays out of the main window behind it', () => {
+  const { bar, win, engine } = makeBar();
+  bar.setReducedMotion(true);
+  const slot = { x: 900, y: 40, width: 260, height: 32 };
+  bar.setHost({ open: true, focused: true, slot });
+  assert.equal(bar.place(), 'docked');
+  engine.set({ phase: 'recording' });
+  assert.equal(bar.place(), 'docked', 'started from the main window');
+  bar.setHost({ open: true, focused: false, slot }); // the app being recorded comes in front
+  assert.equal(bar.place(), 'floating');
+  for (const phase of ['stopping', 'saving', 'finished']) engine.set({ phase });
+  assert.equal(bar.place(), 'floating', 'after Stop it is still where the person is');
+  assert.equal(win.visible, true);
+  // Back in the main window, it docks there, and stays while that window is open.
+  bar.setHost({ open: true, focused: true, slot });
+  assert.equal(bar.place(), 'docked');
+  bar.setHost({ open: true, focused: false, slot });
+  assert.equal(bar.place(), 'docked', 'between recordings, behind another app too');
+});

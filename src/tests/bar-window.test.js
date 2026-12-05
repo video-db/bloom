@@ -342,3 +342,32 @@ test('stopped while another app is in front, the bar stays out of the main windo
   bar.setHost({ open: true, focused: false, slot });
   assert.equal(bar.place(), 'docked', 'between recordings, behind another app too');
 });
+
+test('out of the main window, the bar goes back where it was floating, not to the recorded display', () => {
+  const displays = [display(1, 0), display(2, 1440)];
+  // The second display is the one to record; the bar was moved to the first.
+  const engine = fakeEngine({ sources: { screen: 'display:2', window: '', mic: true } });
+  const { bar, win } = makeBar({ displays, engine });
+  bar.setReducedMotion(true);
+  const centre = () => {
+    const pose = win.told('pose').at(-1);
+    return { x: win.bounds.x + pose.x, y: win.bounds.y + pose.y };
+  };
+  assert.ok(centre().x > 1440, 'it opens on the display to be recorded');
+  bar.dragBar({ start: true });
+  bar.dragBar({ move: true, dx: -1700, dy: -300 });
+  bar.dragBar({ end: true });
+  const was = centre();
+  assert.ok(was.x < 1440, 'dragged onto the first display');
+  const slot = { x: 1700, y: 40, width: 260, height: 32 };
+  bar.setHost({ open: true, focused: true, slot });
+  assert.equal(bar.place(), 'docked');
+  assert.equal(win.visible, false);
+  bar.setHost({ open: false, focused: false, slot });
+  assert.equal(bar.place(), 'floating');
+  assert.deepEqual(centre(), was, 'exactly where it was');
+  // Shown again after Close, it goes to its place on the display to be recorded, as before.
+  bar.closeBar();
+  bar.showBar();
+  assert.ok(centre().x > 1440);
+});

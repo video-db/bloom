@@ -25,7 +25,7 @@ function fakeWindow() {
   return w;
 }
 
-function setup({ recordings, phase = 'saving', camera = null, still = async () => null, confirmDelete = async () => true } = {}) {
+function setup({ recordings, phase = 'saving', camera = null, still = async () => null, confirmDelete = async () => true, sayCopied = false } = {}) {
   let state = {
     phase,
     account: { status: 'signed-in' },
@@ -60,6 +60,8 @@ function setup({ recordings, phase = 'saving', camera = null, still = async () =
       const r = state.recordings.find((x) => x.id === id);
       if (r?.status !== 'ready') return false;
       did.push(['copy', id]);
+      // The app says the link was copied, and that state reaches the card at once.
+      if (sayCopied) card.sync(state);
       return true;
     },
     openRecording: (id, mode) => did.push(['open', id, mode]),
@@ -223,4 +225,29 @@ test('Delete pressed twice asks once; answered after another card shows, it leav
   await first;
   assert.deepEqual(s.did, [['delete', 'r1']]);
   assert.equal(s.card.showingFor('r2'), true);
+});
+
+test('the card goes two minutes after processing ends, whether or not there is a link to copy yet', () => {
+  // VideoDB has a stream but no player link yet: the card has nothing to wait for.
+  const noLink = { ...ready, playerUrl: null };
+  let s = setup({ recordings: [processing], sayCopied: true });
+  s.card.show('r1');
+  s.card.act('copy'); // Copy when ready
+  s.set({ phase: 'finished', recordings: [noLink] });
+  const gone = s.timers.find((t) => t.ms === 120000);
+  assert.ok(gone, 'the card goes by itself');
+  assert.deepEqual(s.did, [], 'nothing to copy yet');
+  // The link arrives: it is copied then, and the card keeps its time.
+  s.set({ recordings: [ready] });
+  assert.deepEqual(s.did, [['copy', 'r1']], 'once');
+  assert.equal(s.timers.filter((t) => t.ms === 120000).length, 1);
+  gone.fn();
+  assert.equal(s.windows[0].destroyed, true);
+  // A recording that could not be processed: the card goes too; the library keeps it.
+  s = setup({ recordings: [processing] });
+  s.card.show('r1');
+  s.set({ phase: 'idle', recordings: [{ ...processing, status: 'error', jobStage: 'failed' }] });
+  s.timers.find((t) => t.ms === 120000).fn();
+  assert.equal(s.windows[0].destroyed, true);
+  assert.equal(s.card.showingFor('r1'), false);
 });

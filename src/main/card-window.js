@@ -3,7 +3,7 @@
 // title, how far processing is, and Copy link, Open, Make and Delete. It floats above other
 // windows, never takes focus, and is kept out of recordings and screenshots. It goes when
 // closed, when Open or Make is used, when a new recording starts, when its recording is gone,
-// or two minutes after the recording is ready.
+// or two minutes after the recording is ready (or could not be processed).
 //
 // Linux cannot keep a window out of a recording, and macOS and Windows still show it while
 // the next recording runs only as a distraction, so the card goes as soon as a recording starts.
@@ -145,12 +145,19 @@ function createCardWindow({
     )
       return hide();
     const ready = r.status === 'ready' && !!r.playerUrl;
-    if (ready && !card.readyAt) {
+    // The card's time runs once processing has ended, however it ended: ready without a link
+    // to copy yet, or not processed, the card would otherwise stay up for good. The recording
+    // is in the library either way.
+    if (['ready', 'error'].includes(r.status) && !card.readyAt) {
       card.readyAt = Date.now();
       readyTimer = timers.setTimeout(hide, readyFor);
       readyTimer?.unref?.();
-      // Copy when ready was pressed while it was processed.
-      if (card.armed && copyLink(r.id)) copied();
+    }
+    // Copy when ready was pressed while it was processed: copied the moment the link exists.
+    // Disarmed first: copying says so, and that new state comes back here.
+    if (ready && card.armed) {
+      card.armed = false;
+      if (copyLink(r.id)) copied();
     }
     send();
   }

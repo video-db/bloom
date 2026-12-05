@@ -275,6 +275,21 @@ fs.mkdirSync(evidence, { recursive: true });
       await main(() => global.__bloom.getPrefs().onboardingComplete),
       true,
     );
+    // Setup hands over to the recorder bar; the panel stays in the menu bar.
+    for (let i = 0; i < 40 && !(await main(() => global.__bloom.barShowing())); i++)
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(await main(() => global.__bloom.barShowing()), true, 'the bar is on screen after setup');
+    assert.equal(
+      await main(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows().some(
+          (w) => w.isVisible() && w.webContents.getURL().includes('surface=panel'),
+        ),
+      ),
+      false,
+      'the panel does not open by itself',
+    );
+    // Opened from the menu bar, the panel has the one hint until the first recording.
+    await main(() => global.__bloom.showPanel());
     const panel = app.windows().find((p) => p.url().includes('surface=panel'));
     await panel.emulateMedia({ colorScheme: theme });
     await panel.getByText('Start your first recording here').waitFor();
@@ -299,7 +314,7 @@ fs.mkdirSync(evidence, { recursive: true });
 
     assert.deepEqual(errors, []);
     console.log(
-      `Onboarding ${theme} walkthrough passes: Sign in with VideoDB in place, automatic advance, recorder failure kept separate, reopen, optional microphone, hand-off with one hint.`,
+      `Onboarding ${theme} walkthrough passes: Sign in with VideoDB in place, automatic advance, recorder failure kept separate, reopen, optional microphone, hand-off to the recorder bar, the panel's one hint.`,
     );
   } finally {
     await main(({ app: electron }) => {

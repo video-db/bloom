@@ -98,3 +98,74 @@ test('setup says why the permission is needed again, until it is on', async () =
     'gone once Screen Recording is on',
   );
 });
+
+test("Bloom's residue goes once Bloom is no longer installed; nothing while it is, nothing outside its own names", async (t) => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const { cleanUpBloom, findBloom } = require('../main/after-update');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-bloom-home-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const make = (rel, file = 'x') => {
+    const full = path.join(home, rel);
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    fs.writeFileSync(full, file);
+    return full;
+  };
+  const app = (dir, name, id) => {
+    make(path.join(dir, name, 'Contents', 'Info.plist'), id);
+    return path.join(home, dir, name);
+  };
+  // A stand-in plutil reads the "plist" as the bundle id; nothing else is run for real.
+  const calls = [];
+  const exec = async (file, args) => {
+    calls.push([path.basename(file), ...args]);
+    if (file.endsWith('plutil')) return fs.readFileSync(args[args.length - 1], 'utf8');
+    return '';
+  };
+  const trashed = app('.Trash', 'Bloom.app', 'com.videodb.bloom');
+  const otherBloom = app('Applications', 'Bloom Painter.app', 'com.other.bloom');
+  make('Library/Application Support/Bloom/videodb-prod/library.json');
+  make('Library/Caches/com.videodb.bloom/data');
+  make('Library/Preferences/com.videodb.bloom.plist');
+  make('Library/Saved Application State/com.videodb.bloom.savedState/x');
+  make('Library/Logs/Bloom/bloom.log');
+  const unrelated = make('Library/Application Support/Bloom Painter/settings.json');
+  const run = (opts = {}) => {
+    let marked = 0;
+    return cleanUpBloom({ checked: false, packaged: true, platform: 'darwin', home, exec, running: async () => false, markChecked: () => marked++, ...opts })
+      .then((result) => ({ result, marked }));
+  };
+  // Bloom still installed: nothing removed, asked again next launch.
+  const installed = app('Applications', 'Bloom.app', 'com.videodb.bloom');
+  assert.deepEqual(await run(), { result: 'kept', marked: 0 });
+  assert.ok(fs.existsSync(trashed) && fs.existsSync(path.join(home, 'Library/Caches/com.videodb.bloom')));
+  fs.rmSync(installed, { recursive: true });
+  // Running from the Trash (opened at login): kept too.
+  assert.deepEqual(await run({ running: async () => true }), { result: 'kept', marked: 0 });
+  assert.deepEqual(await findBloom({ home, exec }), { installed: [], trashed: [trashed] });
+  calls.length = 0;
+  const { result, marked } = await run();
+  assert.equal(marked, 1);
+  assert.equal(result.length, 6, 'the trashed app and five folders');
+  assert.equal(fs.existsSync(trashed), false);
+  for (const rel of ['Library/Application Support/Bloom', 'Library/Caches/com.videodb.bloom', 'Library/Preferences/com.videodb.bloom.plist', 'Library/Saved Application State/com.videodb.bloom.savedState', 'Library/Logs/Bloom'])
+    assert.equal(fs.existsSync(path.join(home, rel)), false, rel);
+  assert.ok(fs.existsSync(otherBloom) && fs.existsSync(unrelated), 'another app called Bloom keeps its app and data');
+  assert.deepEqual(calls.filter(([f]) => f === 'tccutil').map((c) => c[2]), ['ScreenCapture', 'Microphone', 'Camera']);
+  assert.ok(calls.some(([f, flag, p]) => f === 'lsregister' && flag === '-u' && p === trashed), 'out of the launcher');
+  // Once; never from source, off the Mac, or as Bloom itself.
+  for (const opts of [{ checked: true }, { packaged: false }, { platform: 'linux' }, { ownId: 'com.videodb.bloom' }])
+    assert.deepEqual(await run(opts), { result: 'skipped', marked: 0 });
+});
+
+test("Bloom's application-support folder is taken only when Bloom's own VideoDB folders are in it", (t) => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const { bloomFolders } = require('../main/after-update');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-bloom-home-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(home, 'Library/Application Support/Bloom'), { recursive: true });
+  assert.deepEqual(bloomFolders(home), [], 'a Bloom folder without VideoDB data is not ours');
+});

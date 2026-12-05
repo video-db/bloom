@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const DEFAULTS = {
   onboardingComplete: false,
   lastVersion: '', // the version that ran last, to tell when Record.md has been updated
+  bloomChecked: false, // Bloom looked for once, and its permission entries cleared if it was there
   appearance: 'system', // system | light | dark
   floatingControl: true, // show the recording control on screen while recording
   recordingQuality: '720p', // the height recordings are made at: 720p | 1080p

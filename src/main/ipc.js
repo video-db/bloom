@@ -349,7 +349,8 @@ function registerIpc({
       appState.setHint('first-recording');
       appState.broadcast(engine.getState());
       windows.closeOnboarding();
-      windows.showPanel();
+      // Setup hands over to the recorder bar, as opening Record.md does from then on.
+      windows.showBar();
     }
     // macOS can hold a new screen-recording permission until the app reopens. Setup resumes
     // on the same step, because the account is saved and the step follows from state.

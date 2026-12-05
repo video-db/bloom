@@ -20,13 +20,16 @@ const LIVE = ['starting', 'recording', 'paused'];
 // phase: the recorder's phase. floatingControl: Settings ▸ Show controls on screen.
 // host: the main window: { open, focused, slot } (slot: where its title bar draws the
 // controls; without one it cannot hold them).
+// out: the controls came out of the main window for a recording (another app was in front),
+// and the person has not gone back to that window since.
 // Returns 'docked' (in the main window's title bar), 'floating' or 'hidden'.
-function barPlace({ available, wanted, dismissed, phase, floatingControl, host }) {
+function barPlace({ available, wanted, dismissed, phase, floatingControl, host, out = false }) {
   if (!available) return 'hidden';
   const live = LIVE.includes(phase);
   // In the main window while it is open. During a recording only while it is the window in
-  // front: recording another app, the controls stay within reach, floating.
-  if (host?.open && host.slot && (!live || host.focused)) return 'docked';
+  // front: recording another app, the controls stay within reach, floating, and stay out after
+  // Stop, ready for the next one, until the person is back in the main window.
+  if (host?.open && host.slot && (host.focused || (!live && !out))) return 'docked';
   if (live) return floatingControl && !dismissed ? 'floating' : 'hidden';
   return wanted ? 'floating' : 'hidden';
 }

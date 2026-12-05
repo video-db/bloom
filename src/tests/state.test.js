@@ -509,6 +509,26 @@ test('the record shortcut during the bar\'s count stops the count instead of sta
   }
 });
 
+test('finishing setup puts the recorder bar on screen, not the tray panel', async () => {
+  const h = await mainHarness();
+  try {
+    const panel = h.windows[0];
+    h.ui(panel, 'open-onboarding');
+    const onboarding = h.windows.find((w) => w.surface === 'onboarding');
+    assert(onboarding);
+    h.ui(onboarding, 'onboarding-done');
+    assert.equal(onboarding.isDestroyed(), true, 'setup closes');
+    assert.equal(h.api.getPrefs().onboardingComplete, true);
+    const bar = h.windows.find((w) => w.surface === 'recorder');
+    assert(bar, 'the bar opens');
+    bar.emit('ready-to-show');
+    assert.equal(h.api.barShowing(), true, 'and shows');
+    assert.equal(panel.isVisible(), false, 'the panel does not open');
+  } finally {
+    h.dispose();
+  }
+});
+
 test('onboarding stays open when completion cannot be persisted and malformed UI messages are ignored', async () => {
   const h = await mainHarness({}, (key) => key !== 'onboardingComplete');
   try {

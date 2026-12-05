@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.0.1] - 2026-12-05
+
+- On the Mac, once Bloom is no longer installed, Record.md removes what it left: Bloom's Screen Recording, Microphone and Camera entries in System Settings, Bloom in the Trash (so it leaves the app launcher), and Bloom's own data, caches, preferences and logs. Nothing is removed while Bloom is still installed.
+- After setup, the recorder bar comes on screen instead of the tray panel.
+- A recording stopped while another app is in front leaves the recorder bar where it is, instead of putting it into the main window behind.
+- A note added from the recorder bar's ⋮ menu stays open until it is written.
+- The corner card after a recording goes two minutes after processing ends, also when there is no link to copy yet or the recording could not be processed.
+- Closing the main window brings the recorder bar back where it was, on the same display.
+
 ## [3.0.0] - 2026-12-04
 
 The first Record.md, Bloom's successor, for the Mac, Windows and Linux.

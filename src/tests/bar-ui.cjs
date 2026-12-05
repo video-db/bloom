@@ -428,6 +428,21 @@ fs.mkdirSync(evidence, { recursive: true });
     await field.press('Escape');
     await bar.locator('.rb-note').waitFor({ state: 'detached' });
     assert.equal((await app.evaluate(() => global.__bloom.getEngine().getState().marks)).length, 1);
+    // From the ⋮ menu: the field opens as the menu folds away, and stays until it is written.
+    await bar.getByRole('button', { name: 'More', exact: true }).click();
+    await bar.getByRole('menuitem', { name: /^Add a note/ }).click();
+    await field.waitFor();
+    await bar.locator('.rb-pop.menu').waitFor({ state: 'detached' });
+    await wait(400);
+    assert.equal(await field.count(), 1, 'the note stays open once the menu has gone');
+    assert.equal(await field.evaluate((el) => document.activeElement === el), true, 'and keeps the keyboard');
+    await field.pressSequentially('Demo starts');
+    await field.press('Enter');
+    await bar.locator('.rb-note').waitFor({ state: 'detached' });
+    assert.deepEqual(
+      (await app.evaluate(() => global.__bloom.getEngine().getState().marks)).map((m) => m.text),
+      ['Pricing slide', 'Demo starts'],
+    );
     // Pause and resume from the bar; opening the app again keeps the bar, not the panel.
     await bar.getByRole('button', { name: 'Pause', exact: true }).click();
     await bar.getByRole('button', { name: 'Resume', exact: true }).waitFor();

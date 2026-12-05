@@ -382,3 +382,103 @@ test("the chooser's pictures are escaped like every other value put in its marku
   }
 });
 
+
+// Just enough of the DOM for morph: elements with a class and children, and text.
+function fakeDom() {
+  class Node_ {
+    constructor() {
+      this.parentNode = null;
+      this.childNodes = [];
+    }
+    remove() {
+      if (!this.parentNode) return;
+      const list = this.parentNode.childNodes;
+      list.splice(list.indexOf(this), 1);
+      this.parentNode = null;
+    }
+    get lastChild() {
+      return this.childNodes.at(-1) || null;
+    }
+    adopt(node) {
+      node.remove();
+      node.parentNode = this;
+      return node;
+    }
+    appendChild(node) {
+      this.childNodes.push(this.adopt(node));
+      return node;
+    }
+    insertBefore(node, ref) {
+      this.adopt(node);
+      this.childNodes.splice(this.childNodes.indexOf(ref), 0, node);
+      return node;
+    }
+    replaceChild(node, old) {
+      this.adopt(node);
+      this.childNodes.splice(this.childNodes.indexOf(old), 1, node);
+      old.parentNode = null;
+      return old;
+    }
+  }
+  class Element extends Node_ {
+    constructor(name, attrs = {}, children = []) {
+      super();
+      this.nodeType = 1;
+      this.nodeName = name.toUpperCase();
+      this.attrs = new Map(Object.entries(attrs));
+      for (const child of children) this.appendChild(child);
+    }
+    get attributes() {
+      return [...this.attrs].map(([name, value]) => ({ name, value }));
+    }
+    get classList() {
+      return (this.attrs.get('class') || '').split(' ').filter(Boolean);
+    }
+    hasAttribute(name) {
+      return this.attrs.has(name);
+    }
+    getAttribute(name) {
+      return this.attrs.has(name) ? this.attrs.get(name) : null;
+    }
+    setAttribute(name, value) {
+      this.attrs.set(name, value);
+    }
+    removeAttribute(name) {
+      this.attrs.delete(name);
+    }
+  }
+  const el = (name, cls, children = []) => new Element(name, cls ? { class: cls } : {}, children);
+  return { el };
+}
+
+test('a note being written keeps its field when the ⋮ menu folds away above it, or a notice comes', async () => {
+  const { morphChildren } = await import('../ui/shared/morph.js');
+  globalThis.Node = { ELEMENT_NODE: 1, TEXT_NODE: 3, COMMENT_NODE: 8 };
+  try {
+    const { el } = fakeDom();
+    const note = () => el('form', 'rb-note', [el('span', 'rb-note-at'), el('input')]);
+    // Add a note… from the ⋮ menu: the note opens while the menu is still folding away.
+    const field = note();
+    const input = field.childNodes[1];
+    const above = el('div', 'rb-above', [el('div', 'rb-pop menu'), field]);
+    morphChildren(above, el('div', 'rb-above', [note()]));
+    assert.equal(above.childNodes.length, 1);
+    assert.equal(above.childNodes[0], field, 'the same form');
+    assert.equal(field.childNodes[1], input, 'the same field, which has the keyboard');
+    // A notice comes above it, then a line saying what happened below it: the field stays.
+    morphChildren(above, el('div', 'rb-above', [el('div', 'rb-notes'), note(), el('p', 'rb-tip said')]));
+    assert.deepEqual(above.childNodes.map((n) => n.classList[0]), ['rb-notes', 'rb-note', 'rb-tip']);
+    assert.equal(above.childNodes[1], field);
+    assert.equal(field.childNodes[1], input);
+    // Anything else is still brought in line in place.
+    const pop = el('div', 'rb-pop');
+    const below = el('div', 'rb-below', [pop]);
+    morphChildren(below, el('div', 'rb-below', [el('div', 'rb-pop menu')]));
+    assert.equal(below.childNodes[0], pop);
+    assert.equal(pop.getAttribute('class'), 'rb-pop menu');
+    morphChildren(below, el('div', 'rb-below', [el('p', 'rb-tip')]));
+    assert.deepEqual(below.childNodes.map((n) => n.nodeName), ['P']);
+  } finally {
+    delete globalThis.Node;
+  }
+});

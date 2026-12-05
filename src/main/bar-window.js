@@ -59,6 +59,7 @@ function createBarWindow({
   // The facts.
   let wanted = false; // the person opened the bar and has not closed it
   let dismissed = false; // they closed it during this recording: it stays away
+  let out = false; // it came out of the main window for a recording; back once that is in front
   let host = { open: false, focused: false, slot: null }; // the main window (windows.js)
   // Where the controls are now, or are on their way to.
   let place = 'hidden';
@@ -200,6 +201,8 @@ function createBarWindow({
     if (!system.clickThrough && barShowing() && at() && !glide.moving()) glide.set(at());
     else tellMoved();
   }
+  const inside = (point, r) =>
+    point.x >= r.x && point.x < r.x + r.width && point.y >= r.y && point.y < r.y + r.height;
   // Keeps the whole capsule on the display.
   // (GROWTH: the room it needs to its right while recording, so Stop stays on screen.)
   const onDisplay = (point, area) => ({
@@ -235,6 +238,16 @@ function createBarWindow({
       ? left
       : { x: area.x + area.width / 2, y: area.y + area.height - 16 - CAPSULE.height / 2 };
     return { ...onDisplay(point, area), scale: 1, opacity: 1 };
+  }
+  // Out of the title bar: back where it was floating when it went in, on that display, when
+  // the display is still there; otherwise its place on the display that will be recorded.
+  let parked = null; // where it was floating when it went into the title bar
+  let floatingTo = null; // where it is gliding to while it floats
+  function returnPose() {
+    const point = parked && { x: whole(parked.x), y: whole(parked.y) };
+    const on = point && screen.getAllDisplays().find((d) => inside(point, d.bounds));
+    if (!on) return homePose();
+    return { ...onDisplay(parked, on.workArea), scale: 1, opacity: 1 };
   }
   // In the title bar: over the docked controls, at their size, given way to them.
   const slotPose = (slot) => ({
@@ -275,6 +288,7 @@ function createBarWindow({
     else if (prefs.all().floatingControl && !dismissed) wanted = true;
     // Without setup there is no bar to want: it is asked for again once setup is done.
     if (!available) wanted = false;
+    if (!host.open || host.focused) out = false;
     const next = barPlace({
       available,
       wanted,
@@ -282,13 +296,18 @@ function createBarWindow({
       phase: state.phase,
       floatingControl: prefs.all().floatingControl,
       host,
+      out,
     });
+    // Recording another app with the main window open behind it, the controls float; after
+    // Stop they stay where the person is rather than go back into that window.
+    if (recording(state) && host.open && next === 'floating') out = true;
     if (next === place) {
       if (began) moveOffRecorded();
       return;
     }
     const from = place;
     place = next;
+    if (next === 'hidden') parked = null; // shown again later, it goes to its place
     if (next === 'floating') floatFrom(from);
     else if (next === 'docked' && from === 'floating') intoDock();
     else hideWindow();
@@ -323,21 +342,26 @@ function createBarWindow({
       if (place !== 'floating') return;
     }
     const ms = travelMs();
+    const target = from === 'docked' ? returnPose() : homePose();
+    floatingTo = target;
     // Still on screen, on its way into the title bar: it turns back from where it is.
-    if (barShowing()) return glide.to(homePose(), ms);
+    if (barShowing()) return glide.to(target, ms);
     // Out of the title bar: it appears over the docked controls and travels to its place.
     const out = from === 'docked' && host.slot && ms > 0;
-    glide.set(out ? slotPose(host.slot) : homePose());
+    glide.set(out ? slotPose(host.slot) : target);
     greet();
     bar.showInactive();
     tell({ type: 'shown', entrance: !out });
-    if (out) glide.to(homePose(), ms);
+    if (out) glide.to(target, ms);
   }
 
   // The floating bar travels up into the title bar, dissolving as the controls there appear.
   function intoDock() {
     dragFrom = null;
     if (!barShowing() || !host.slot) return hideWindow();
+    // Where it floats now, or is still gliding to.
+    const now = glide.moving() && floatingTo ? floatingTo : at();
+    parked = now && { x: now.x, y: now.y };
     if (travelMs() > 0) handoff(); // nothing arrives when it does not travel
     glide.to(slotPose(host.slot), travelMs(), () => {
       if (place === 'docked') hideWindow();
@@ -456,9 +480,7 @@ function createBarWindow({
     if (place !== 'floating' || !barShowing() || !at() || glide.moving()) return;
     dragFrom = null;
     const centre = { x: whole(at().x), y: whole(at().y) };
-    const within = (r) =>
-      centre.x >= r.x && centre.x < r.x + r.width && centre.y >= r.y && centre.y < r.y + r.height;
-    if (!screen.getAllDisplays().some((d) => within(d.bounds))) return glide.set(homePose());
+    if (!screen.getAllDisplays().some((d) => inside(centre, d.bounds))) return glide.set(homePose());
     const area = screen.getDisplayNearestPoint(centre).workArea;
     glide.set({ ...at(), ...onDisplay(at(), area) });
   }

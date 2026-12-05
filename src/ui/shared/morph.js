@@ -33,10 +33,29 @@ function morphNode(from, to) {
   morphChildren(from, to);
 }
 
-function morphChildren(from, to) {
+// The same element in both, by its kind and its first class.
+const kin = (a, b) =>
+  a.nodeType === Node.ELEMENT_NODE && same(a, b) && !!a.classList[0] && a.classList[0] === b.classList[0];
+
+// from: a live element; to: the element (or fragment) whose children it is to match.
+export function morphChildren(from, to) {
   const next = [...to.childNodes];
   next.forEach((child, index) => {
-    const current = from.childNodes[index];
+    let current = from.childNodes[index];
+    if (current && !same(current, child)) {
+      // Something before an element that stays went or came (the ⋮ menu folding away above a
+      // note being written, a notice appearing above it): that is taken out or put in, so the
+      // element that stays is kept, not replaced. Replaced, it would lose the keyboard and
+      // whatever was being typed into it.
+      const kept = [...from.childNodes].slice(index + 1).find((node) => kin(node, child));
+      if (kept) {
+        while (from.childNodes[index] !== kept) from.childNodes[index].remove();
+        current = kept;
+      } else if (next.slice(index + 1).some((node) => kin(current, node))) {
+        from.insertBefore(child, current);
+        return;
+      }
+    }
     if (!current) from.appendChild(child);
     else if (same(current, child)) morphNode(current, child);
     else from.replaceChild(child, current);

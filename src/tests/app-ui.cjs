@@ -1199,29 +1199,37 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.equal(await main.locator('.view h1').count(), 0);
     assert.equal(await main.locator('.view .stat, .view .rbar').count(), 0);
     assert.equal(await main.locator('.home .tile').count(), 1);
-    // Docked: while the window is open the floating bar gives way; minimised, the
-    // window sends it back out, and restored it docks again.
+    // The take was stopped with the main window open behind another app (an automated run
+    // never has it in front): the bar stays out, where the person is. Minimised, the window
+    // leaves it out; restored, it docks again, and while the window is open the floating bar
+    // gives way.
     const barUp = () => app.evaluate(() => global.__bloom.barShowing());
     const until = async (want) => {
       for (let i = 0; i < 60 && (await barUp()) !== want; i++)
         await new Promise((resolve) => setTimeout(resolve, 50));
       return barUp();
     };
-    assert.equal(
-      await until(false),
-      false,
-      `docked: no floating bar (${JSON.stringify(await app.evaluate(({ BrowserWindow }) => {
-        const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes('surface=workspace'));
-        return { phase: global.__bloom.getEngine().getState().phase, visible: w.isVisible(), min: w.isMinimized(), focused: w.isFocused(), ...global.__bloom.docked() };
-      }))})`,
-    );
+    assert.equal(await until(true), true, 'stopped behind another app: the bar stays out');
     const mainWindow = (call) =>
       app.evaluate(({ BrowserWindow }, how) => {
         const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes('surface=workspace'));
         w[how]();
       }, call);
     await mainWindow('minimize');
-    assert.equal(await until(true), true, 'minimised: the bar floats again');
+    // The bar is out already: wait for the window to be minimised and that to be reported.
+    for (
+      let i = 0;
+      i < 60 &&
+      !(await app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()
+          .find((x) => x.webContents.getURL().includes('surface=workspace'))
+          .isMinimized(),
+      ));
+      i++
+    )
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.equal(await until(true), true, 'minimised: the bar floats');
     await mainWindow('restore');
     assert.equal(await until(false), false, 'restored: docked again');
     assert.equal(await main.locator('.bar .bar-search').count(), 1);

@@ -41,6 +41,11 @@ test('while recording the controls stay within reach', () => {
   for (const phase of ['starting', 'paused']) assert.equal(barPlace(live({ phase })), 'floating');
   // Stopping is not recording: it is where the person left it.
   assert.equal(barPlace(facts({ phase: 'stopping', wanted: true })), 'floating');
+  // Out for a recording while the main window was behind: after Stop it stays out until that
+  // window is in front again.
+  for (const phase of ['stopping', 'saving', 'finished', 'idle'])
+    assert.equal(barPlace(facts({ phase, out: true, ...window({ focused: false }) })), 'floating', phase);
+  assert.equal(barPlace(facts({ phase: 'finished', out: true, ...window() })), 'docked');
 });
 
 // A glide on a clock and a frame timer the test moves by hand.

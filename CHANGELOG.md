@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Record.md now uses recorder 0.3.7 (Node SDK 0.4.3 at `47067cc`) on every platform and names itself to VideoDB as `record-md` with each recorder request, so VideoDB can tell its recordings from other apps'. Nothing in the app changes.
+
 ## [3.0.1] - 2026-12-05
 
 - On the Mac, once Bloom is no longer installed, Record.md removes what it left: Bloom's Screen Recording, Microphone and Camera entries in System Settings, Bloom in the Trash (so it leaves the app launcher), and Bloom's own data, caches, preferences and logs. Nothing is removed while Bloom is still installed.

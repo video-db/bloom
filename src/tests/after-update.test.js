@@ -169,3 +169,18 @@ test("Bloom's application-support folder is taken only when Bloom's own VideoDB 
   fs.mkdirSync(path.join(home, 'Library/Application Support/Bloom'), { recursive: true });
   assert.deepEqual(bloomFolders(home), [], 'a Bloom folder without VideoDB data is not ours');
 });
+
+test("earlier Bloom's application-support folder (recorder database and config, no VideoDB folders) is Bloom's too", (t) => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const { bloomFolders } = require('../main/after-update');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-bloom-home-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const support = path.join(home, 'Library/Application Support/Bloom');
+  fs.mkdirSync(path.join(support, 'bin'), { recursive: true });
+  for (const f of ['config.json', 'app.log', 'async-recorder.db']) fs.writeFileSync(path.join(support, f), '');
+  // Folders beside it that only start with the name are not Bloom's data.
+  fs.mkdirSync(path.join(home, 'Library/Application Support/bloom-release'), { recursive: true });
+  assert.deepEqual(bloomFolders(home), [support]);
+});

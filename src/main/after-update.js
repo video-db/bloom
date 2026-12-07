@@ -74,12 +74,13 @@ async function findBloom({ home = os.homedir(), exec = run } = {}) {
 }
 
 // Bloom's own folders, by its name and bundle ID. Its application-support folder is taken only
-// when it holds what Bloom wrote there (its VideoDB folders), so another app called Bloom keeps
-// its data.
+// when it holds what Bloom wrote there, so another app called Bloom keeps its data: the VideoDB
+// folders of Bloom 2.3 and later, or the recorder database and config of earlier Bloom.
+const BLOOM_MARKS = ['videodb-prod', 'videodb-dev', 'async-recorder.db'];
 function bloomFolders(home) {
   const lib = path.join(home, 'Library');
   const support = path.join(lib, 'Application Support', 'Bloom');
-  const isBloomsSupport = ['videodb-prod', 'videodb-dev'].some((d) => fs.existsSync(path.join(support, d)));
+  const isBloomsSupport = BLOOM_MARKS.some((d) => fs.existsSync(path.join(support, d)));
   return [
     ...(isBloomsSupport ? [support] : []),
     path.join(lib, 'Caches', BLOOM_ID),

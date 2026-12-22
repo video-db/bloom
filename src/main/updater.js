@@ -164,10 +164,10 @@ async function requirementOf(app) {
   }
 }
 
-const run = (file, args, timeout = 5 * 60 * 1000) =>
+const run = (file, args, { trim = true, timeout = 5 * 60 * 1000 } = {}) =>
   new Promise((resolve, reject) =>
     execFile(file, args, { timeout }, (error, stdout) =>
-      error ? reject(error) : resolve(String(stdout).trim()),
+      error ? reject(error) : resolve(trim ? stdout.trim() : stdout),
     ),
   );
 
@@ -363,10 +363,20 @@ function createUpdater({
   }
 
   async function compatible(plist, dir, version) {
-    // Reading the dictionary distinguishes an absent key from an unreadable plist.
-    const info = JSON.parse(await run('/usr/bin/plutil', ['-convert', 'json', '-o', '-', plist]));
-    if (!Object.hasOwn(info, 'LSMinimumSystemVersion')) return true;
-    const minimum = info.LSMinimumSystemVersion;
+    const key = 'LSMinimumSystemVersion';
+    let type;
+    try {
+      type = await run('/usr/bin/plutil', ['-type', key, plist]);
+    } catch (error) {
+      // plutil exits 1 for both a missing key and an unreadable plist.
+      if (error.code !== 1) throw error;
+      await run('/usr/bin/plutil', ['-lint', plist]);
+      return true;
+    }
+    // Raw extraction alone would also accept a number as a version string.
+    const minimum = type === 'string'
+      ? await run('/usr/bin/plutil', ['-extract', key, 'raw', '-expect', 'string', '-n', plist], { trim: false })
+      : null;
     const running = await macVersion();
     const valid = (v) => typeof v === 'string' && /^\d+(?:\.\d+){0,2}$/.test(v) &&
       v.split('.').every((part) => Number.isSafeInteger(Number(part)));

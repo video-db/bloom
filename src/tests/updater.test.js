@@ -137,7 +137,7 @@ test('an update goes in only when Record.md is not in use', () => {
 });
 
 // A stand-in Record.md.app: right bundle id and version, signed ad hoc as Record.md's builds are.
-function fakeApp(where, version, marker, minimum = '12.0') {
+function fakeApp(where, version, marker, minimum = '12.0', extra = '') {
   const app = path.join(where, 'Record.md.app');
   fs.mkdirSync(path.join(app, 'Contents', 'MacOS'), { recursive: true });
   fs.writeFileSync(
@@ -146,6 +146,7 @@ function fakeApp(where, version, marker, minimum = '12.0') {
 <key>CFBundleIdentifier</key><string>${TEST_ID}</string>
 <key>CFBundleShortVersionString</key><string>${version}</string>
 ${minimum === null ? '' : `<key>LSMinimumSystemVersion</key><string>${minimum}</string>`}
+${extra}
 <key>CFBundleExecutable</key><string>Record.md</string>
 <key>CFBundlePackageType</key><string>APPL</string></dict></plist>`,
   );
@@ -175,7 +176,7 @@ async function serve(t, routes) {
   return `http://127.0.0.1:${server.address().port}`;
 }
 
-async function setup(t, { tamper = false, minimum } = {}) {
+async function setup(t, { tamper = false, minimum, extra } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-update-'));
   t.after(() => {
     fs.chmodSync(path.join(root, 'Applications'), 0o755); // a failed test may leave it locked
@@ -192,7 +193,7 @@ async function setup(t, { tamper = false, minimum } = {}) {
     '-c',
     '-k',
     '--keepParent',
-    fakeApp(build, '2.3.11', 'new-build', minimum),
+    fakeApp(build, '2.3.11', 'new-build', minimum, extra),
     zip,
   ]);
   const bytes = fs.readFileSync(zip);
@@ -264,6 +265,18 @@ signedAppTest('a signed update without a minimum is ready, including from the ca
   assert.deepEqual(logs, []);
 });
 
+signedAppTest('unrelated plist data does not prevent readiness without a minimum', async (t) => {
+  const s = await setup(t, {
+    minimum: null,
+    extra: `<key>OtherData</key><data>${Buffer.from('extra').toString('base64')}</data>`,
+  });
+  const logs = [];
+  const updater = make(s, { macVersion: () => '13.0', log: (line) => logs.push(line) });
+  await updater.checkNow();
+  assert.equal(updater.shown().state, 'ready');
+  assert.deepEqual(logs, []);
+});
+
 signedAppTest('a wrong bundle identity still fails before a minimum can skip the update', async (t) => {
   const s = await setup(t, { minimum: 'unknown' });
   const logs = [];
@@ -274,11 +287,20 @@ signedAppTest('a wrong bundle identity still fails before a minimum can skip the
   assert.equal(fs.existsSync(path.join(s.root, 'updates', '2.3.11', 'skipped-macos')), false);
 });
 
-for (const minimum of ['13.0', 'unknown', '', '13.0beta']) {
-  signedAppTest(`incompatible minimum "${minimum}" is skipped once per OS across restarts`, async (t) => {
-    const s = await setup(t, { minimum });
+const incompatible = [
+  ...['13.0', 'unknown', '', '13.0beta', ' 12.0 '].map((minimum) => ({ minimum })),
+  { minimum: null, type: 'integer', extra: '<key>LSMinimumSystemVersion</key><integer>12</integer>' },
+  {
+    minimum: null,
+    type: 'data',
+    extra: `<key>LSMinimumSystemVersion</key><data>${Buffer.from('13.0').toString('base64')}</data>`,
+  },
+];
+for (const { minimum, type, extra } of incompatible) {
+  signedAppTest(`incompatible minimum "${type ?? minimum}" is skipped once per OS across restarts`, async (t) => {
+    const s = await setup(t, { minimum, extra });
     const logs = [];
-    let running = '12.7.6';
+    let running = type ? '13.0' : '12.7.6';
     let downloads = 0;
     const options = {
       macVersion: () => running,
@@ -294,6 +316,7 @@ for (const minimum of ['13.0', 'unknown', '', '13.0beta']) {
     assert.equal(updater.hasUpdate(), false);
     assert.equal(await updater.applyOnQuit({ reopen: true }), false);
     const dir = path.join(s.root, 'updates', '2.3.11');
+    assert.equal(fs.readFileSync(path.join(dir, 'skipped-macos'), 'utf8'), running);
     fs.unlinkSync(path.join(dir, 'update.zip'));
     await updater.checkNow();
     const next = make(s, options);
@@ -304,7 +327,8 @@ for (const minimum of ['13.0', 'unknown', '', '13.0beta']) {
     assert.equal(logs.length, 1);
     assert.match(logs[0], /skipping update 2\.3\.11/);
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(s.root, 'updates', 'failures.json'))), {});
-    running = '13.0';
+    if (type) assert.match(logs[0], /invalid LSMinimumSystemVersion/);
+    running = '13.0.1';
     await next.checkNow();
     assert.equal(downloads, 2);
     assert.equal(next.shown().state, minimum === '13.0' ? 'ready' : 'current');

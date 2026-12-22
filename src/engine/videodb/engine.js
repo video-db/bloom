@@ -13,6 +13,7 @@ const { createTakes } = require('./takes');
 const { createAgent } = require('./agent');
 const { createTurnInto } = require('./turn-into');
 const { mediaUrl } = require('./library');
+const { sourceWarning } = require('./source-discovery');
 const { createWindowSource } = require('./window-source');
 const { createPractice } = require('./practice');
 const { validCommand } = require('./validate');
@@ -216,7 +217,7 @@ function createVideoDBEngine({
         commands.newRecording();
       if (goal !== undefined) ctx.set({ practice: { on: true, goal } });
       if (state.reselect) {
-        ctx.set({ problem: { kind: 'source', message: state.reselect } });
+        ctx.set({ problem: { kind: 'source', message: sourceWarning(state) } });
         return;
       }
       const ready = state.sources.window
@@ -454,6 +455,7 @@ function createVideoDBEngine({
     // A device list already on its way may still include the removed display.
     // Cancel preflight synchronously and ask again after that list settles.
     async displaysChanged(removed) {
+      if (removed) access.displayRemoved();
       if (removed && !state.sources.window && pendingStart)
         await commands.stop();
       return access.checkDisplay(() => !disposed && !closing);

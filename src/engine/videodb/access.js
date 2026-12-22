@@ -210,6 +210,7 @@ function createAccess(
   };
   return {
     commands, bootstrap, dispose: stopWaiting,
+    displayRemoved: discovery.displayRemoved,
     checkDisplay: (currentStart) => discovery.refresh({ fresh: true, currentStart }),
   };
 }

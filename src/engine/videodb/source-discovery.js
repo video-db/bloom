@@ -12,10 +12,34 @@ function pickDisplay(displays, current, last) {
 
 const UNAVAILABLE = 'A selected recording source is unavailable. Choose it again.';
 
+const NO_DISPLAYS =
+  'No displays are available. Quit and reopen Record.md after allowing screen recording.';
+
+function sourceWarning({ permissions, channels, reselect }) {
+  return permissions.screen && !channels.displays.length ? NO_DISPLAYS : reselect;
+}
+
+// The recorder can renumber identical monitors after an unplug. An unchanged
+// pair is useful only if it still identifies a single display across the change.
+function displayLost(before, after, id, removals) {
+  const selected = before.find((d) => d.id === id);
+  if (!selected) return false;
+  const matches = (a, b) => a.id === b.id && a.name === b.name;
+  if (!after.some((d) => matches(d, selected))) return true;
+  const subset = after.every((d) => before.some((old) => matches(old, d)));
+  // A known removal must be accounted for by other displays disappearing.
+  if (removals && (!subset || before.length - after.length < removals)) return true;
+  if (subset && before.length === after.length) return false;
+  const ambiguous = (list) =>
+    list.filter((d) => d.name === selected.name || d.id === id).length > 1;
+  return ambiguous(before) || ambiguous(after);
+}
+
 // Device discovery may outlive a tray opening, account switch or recording start.
 // Only update choices while the same account is still between recordings.
 function createSourceDiscovery(ctx, recorder) {
   let pending = null;
+  let removals = 0;
   const available = () =>
     ctx.get().account.status === 'signed-in' &&
     canStart(ctx.get()); // the last recording being processed is no reason to wait
@@ -28,7 +52,10 @@ function createSourceDiscovery(ctx, recorder) {
         ? pending.promise.then(() => refresh({ preparing, currentStart }))
         : pending.promise;
     }
-    const current = () => currentStart() && available() && ctx.scope() === scope;
+    // A list requested before a removal cannot settle the new display set.
+    const observed = removals;
+    const current = () =>
+      observed === removals && currentStart() && available() && ctx.scope() === scope;
     if (preparing) ctx.set({ recorder: { status: 'preparing', message: '' } });
     const promise = Promise.resolve()
       .then(async () => {
@@ -38,24 +65,21 @@ function createSourceDiscovery(ctx, recorder) {
           if (!current()) return false;
           const state = ctx.get();
           const { sources } = state;
-          const previous = state.channels.displays.find((d) => d.id === sources.screen);
           const last = ctx.lastDisplay?.();
           const screen = pickDisplay(channels.displays, sources.screen, last);
-          const changed = previous && !channels.displays.some(
-            (d) => d.id === previous.id && d.name === previous.name,
-          );
           const lost = !sources.window && (
-            changed || (!screen && (sources.screen || last?.id))
+            (!screen && (sources.screen || last?.id)) ||
+            displayLost(state.channels.displays, channels.displays, sources.screen, observed)
           );
           // Refreshes, including a reconnect with a reused id, cannot grant consent.
           const reselect = state.reselect || (lost ? UNAVAILABLE : '');
-          const missing =
-            recorder.permissions().screen && !channels.displays.length;
-          const message =
-            'No displays are available. Quit and reopen Record.md after allowing screen recording.';
+          const permissions = recorder.permissions();
+          const missing = permissions.screen && !channels.displays.length;
+          const message = sourceWarning({ permissions, channels, reselect });
+          removals = 0;
           ctx.set({
             channels,
-            permissions: recorder.permissions(),
+            permissions,
             sources: {
               ...sources,
               screen: sources.screen || screen,
@@ -70,8 +94,8 @@ function createSourceDiscovery(ctx, recorder) {
                 }
               : { status: 'ready', message: '' },
             reselect,
-            ...(reselect || missing
-              ? { problem: { kind: 'source', message: reselect || message } }
+            ...(message
+              ? { problem: { kind: 'source', message } }
               : ['source', 'recorder-busy'].includes(ctx.get().problem?.kind)
                 ? { problem: null } // the recorder is free again: its warning goes
                 : {}),
@@ -97,7 +121,12 @@ function createSourceDiscovery(ctx, recorder) {
     pending = { scope, promise };
     return promise;
   }
-  return { refresh };
+  return {
+    refresh,
+    displayRemoved() {
+      removals++;
+    },
+  };
 }
 
-module.exports = { createSourceDiscovery, pickDisplay, UNAVAILABLE };
+module.exports = { createSourceDiscovery, pickDisplay, sourceWarning, UNAVAILABLE };

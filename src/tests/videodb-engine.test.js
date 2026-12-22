@@ -1463,3 +1463,116 @@ test('a native missing target refusal requires a new choice even if discovery st
   await f.command('start');
   assert.equal(f.calls.find(([name]) => name === 'start')[1].channels[0].channelId, 'display:1');
 });
+
+async function withDisplays(t, names) {
+  const f = createFixture();
+  t.after(() => f.engine.dispose());
+  const channels = await f.recorder.channels();
+  const show = (names) => {
+    channels.displays = names.map((name, i) => ({ id: `display:${i + 1}`, name }));
+  };
+  show(names);
+  f.recorder.channels = async () => structuredClone(channels);
+  await f.command('signIn', { key: 'synthetic-key' });
+  await f.command('setSource', { key: 'screen', value: 'display:1' });
+  return { ...f, show };
+}
+
+test('a same-name monitor renumbered to the removed display id needs reselection', async (t) => {
+  const f = await withDisplays(t, ['Monitor', 'Monitor']);
+  // The second monitor takes the first monitor's id.
+  f.show(['Monitor']);
+  await f.engine.displaysChanged(true);
+  await f.command('start');
+  f.show(['Monitor', 'Monitor']); // a stale list cannot undo the block
+  await f.command('refreshSources');
+  f.show(['Monitor']);
+  await f.command('refreshSources');
+  await f.command('start');
+  assert.equal(f.calls.some(([name]) => name === 'start'), false);
+  assert.equal(f.engine.getState().problem.kind, 'source');
+  await f.command('setSource', { key: 'screen', value: 'display:1' });
+  await f.command('start');
+  assert.equal(f.engine.getState().phase, 'recording');
+});
+
+test('an ambiguous display change found at Start blocks even without a removal event', async (t) => {
+  const f = await withDisplays(t, ['Monitor', 'Monitor']);
+  f.show(['Monitor']);
+  await f.command('start');
+  assert.equal(f.calls.some(([name]) => name === 'start'), false);
+});
+
+test('a known removal with unchanged ids and names cannot prove display continuity', async (t) => {
+  const f = await withDisplays(t, ['Monitor']);
+  await f.engine.displaysChanged(true);
+  await f.command('start');
+  assert.equal(f.calls.some(([name]) => name === 'start'), false);
+});
+
+test('removing a distinct display keeps the unique selected display available', async (t) => {
+  const f = await withDisplays(t, ['Built-in', 'External']);
+  f.show(['Built-in']);
+  await f.engine.displaysChanged(true);
+  await f.command('start');
+  assert.equal(f.engine.getState().phase, 'recording');
+});
+
+test('ambiguous display removal leaves a chosen window alone', async (t) => {
+  const f = await withDisplays(t, ['Monitor', 'Monitor']);
+  await f.command('refreshWindows');
+  await f.command('chooseWindow', { id: 'window:a' });
+  f.show(['Monitor']);
+  await f.engine.displaysChanged(true);
+  await f.command('start');
+  assert.equal(f.calls.find(([name]) => name === 'start')[1].channels[0].channelId, 'window:a');
+});
+
+test('the bar keeps the no-displays instruction until reconnect and then requires a choice', async (t) => {
+  const { recorderBar } = await import('../ui/bar/bar.js');
+  const f = await withDisplays(t, ['Monitor']);
+  f.show([]);
+  await f.engine.displaysChanged(true);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const state = f.engine.getState();
+    assert.match(state.recorder.message, /No displays are available/);
+    assert.equal(state.problem.message, state.recorder.message);
+    assert.ok(recorderBar(state).includes(state.recorder.message));
+    await f.command('start');
+  }
+  f.show(['Monitor']);
+  await f.engine.displaysChanged(false);
+  await f.command('start');
+  assert.match(recorderBar(f.engine.getState()), /A selected recording source is unavailable/);
+  assert.equal(f.calls.some(([name]) => name === 'start'), false);
+  await f.command('setSource', { key: 'screen', value: 'display:1' });
+  await f.command('start');
+  assert.equal(f.engine.getState().phase, 'recording');
+});
+
+test('a list requested before removal cannot erase the evidence of duplicate names', async (t) => {
+  const f = await withDisplays(t, ['Monitor', 'Monitor']);
+  const old = deferred();
+  const channels = f.recorder.channels;
+  f.recorder.channels = () => old.promise;
+  f.engine.command('refreshSources');
+  await flush();
+  f.show(['Monitor']);
+  f.recorder.channels = channels;
+  const changed = f.engine.displaysChanged(true);
+  old.resolve(await channels());
+  await changed;
+  await f.command('start');
+  assert.equal(f.calls.some(([name]) => name === 'start'), false);
+});
+
+test('adding another display with the same name requires a new choice', async (t) => {
+  const f = await withDisplays(t, ['Monitor']);
+  f.show(['Monitor', 'Monitor']);
+  await f.engine.displaysChanged(false);
+  await f.command('start');
+  assert.equal(f.calls.some(([name]) => name === 'start'), false);
+  await f.command('setSource', { key: 'screen', value: 'display:2' });
+  await f.command('start');
+  assert.equal(f.calls.find(([name]) => name === 'start')[1].channels[0].channelId, 'display:2');
+});

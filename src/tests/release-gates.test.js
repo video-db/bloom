@@ -76,9 +76,13 @@ test('rejects inconsistent lock versions and SDK bytes even in explicit test mod
 
 test('test variables require labelled mode, which cannot publish', t => {
   const { options, calls } = fixture(t);
-  for (const name of ['RECORD_MD_TEST_SERVERS', 'RECORD_MD_TEST_VERSION', 'RECORD_MD_UPDATE_BASE']) {
-    options.env = { [name]: '' };
-    assert.throws(() => preflight('mac', options), /release/);
+  for (const name of ['RECORD_MD_TEST_SERVERS', 'RECORD_MD_TEST_VERSION', 'RECORD_MD_UPDATE_BASE',
+    'RECORD_MD_UPDATE_FEED', 'RECORD_MD_FIXTURE', 'RECORD_MD_DOCK_TEST_DIR', 'RECORD_MD_TEST_OTHER']) {
+    for (const value of ['', 'http://localhost:8000']) {
+      options.env = { [name]: value };
+      for (const target of ['mac', 'windows', 'linux', 'publish'])
+        assert.throws(() => preflight(target, options), new RegExp(name));
+    }
   }
   options.env = { RECORD_MD_TEST_BUILD: '1', RECORD_MD_TEST_VERSION: '1.2.3' };
   assert.equal(preflight('windows', options).test, true);

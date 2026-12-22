@@ -86,10 +86,14 @@ function preflight(target, {
   if (env.RECORD_MD_TEST_BUILD !== undefined && (!test || publish))
     throw new Error('Use RECORD_MD_TEST_BUILD=1 only for test builds. Publish refuses test mode.');
   if (!test) {
-    for (const name of ['RECORD_MD_TEST_VERSION', 'RECORD_MD_TEST_SERVERS'])
-      if (env[name] !== undefined) throw new Error(name + ' is set for a release.');
-    if (env.RECORD_MD_UPDATE_BASE !== undefined && env.RECORD_MD_UPDATE_BASE !== HOST)
-      throw new Error('Unexpected release update base.');
+    const overrides = [
+      'UPDATE_FEED', 'UPDATE_BASE', 'DOCK_TEST_DIR', 'ELECTRON_PATH', 'PLAYWRIGHT_MODULE',
+      'STYLE_SNAPSHOT', 'UI_EVIDENCE', 'FRESH', 'FIXTURE', 'FIXTURE_BROWSER', 'SKIP_ONBOARDING', 'KEEP_OPEN',
+    ].map(name => 'RECORD_MD_' + name);
+    for (const name of Object.keys(env)) {
+      if (name.startsWith('RECORD_MD_TEST_') || overrides.includes(name))
+        throw new Error(name + ' is set for a release.');
+    }
   }
   const version = checkInputs(root);
   const { PUBLIC_KEY } = require(path.join(root, 'src/main/update-key.js'));

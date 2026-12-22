@@ -4,6 +4,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { DEFAULTS, CHOICES } = require('./prefs');
 const { collectReport, newReportId, zip } = require('./diagnostics');
 
 function sdkFacts() {
@@ -26,6 +27,33 @@ function sdkFacts() {
   }
 }
 
+const FLAGS = [
+  'onboardingComplete', 'bloomChecked', 'floatingControl', 'startChime', 'controlsInRecording',
+  'camMirror', 'openAtLogin', 'defaultMic', 'autoTranscribe', 'defaultSystemAudio', 'defaultCamera',
+  'askPurpose', 'autoSilences', 'autoFiller', 'autoChapters', 'autoCaptions', 'notifyLinkReady',
+  'notifyMeetingEnded',
+];
+
+function diagnosticSettings(prefs) {
+  const settings = {};
+  for (const key of FLAGS)
+    if (typeof prefs[key] === 'boolean') settings[key] = prefs[key];
+  for (const key of ['appearance', 'recordingQuality', 'whenFinished', 'camSize', 'camShape', 'nudgeMinutes', 'practiceTips'])
+    if (CHOICES[key].includes(prefs[key])) settings[key] = prefs[key];
+
+  // New free-text preferences get only a length bucket. Skip device IDs and version metadata.
+  for (const [key, initial] of Object.entries(DEFAULTS)) {
+    if (typeof initial !== 'string' || Object.hasOwn(CHOICES, key) || key === 'camDevice' || key === 'lastVersion') continue;
+    if (typeof prefs[key] !== 'string') continue;
+    const size = prefs[key].length;
+    settings[key] = {
+      present: size > 0,
+      length: size === 0 ? '0' : size <= 40 ? '1-40' : size <= 200 ? '41-200' : '>200',
+    };
+  }
+  return settings;
+}
+
 // Everything here is a version, a state or a choice: never a key, a title or a window name.
 function reportFacts({ state = {}, prefs = {}, version = '' }) {
   return {
@@ -45,12 +73,7 @@ function reportFacts({ state = {}, prefs = {}, version = '' }) {
     recorder: { status: state.recorder?.status || null },
     permissions: state.permissions || null,
     phase: state.phase || null,
-    settings: Object.fromEntries(
-      Object.entries(prefs).filter(([, v]) =>
-        ['boolean', 'number'].includes(typeof v) ||
-        (typeof v === 'string' && v.length <= 40),
-      ),
-    ),
+    settings: diagnosticSettings(prefs),
     recordings: (state.recordings || []).slice(0, 20).map((r) => ({
       id: r.id,
       status: r.status || null,

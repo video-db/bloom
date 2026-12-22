@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Export Diagnostics no longer includes the text of your speaker notes or AI Assist goal.
 - If a window closes or a display disconnects before recording starts, Record.md waits for you to choose what to record again.
 - Pressing Record twice starts only one recording. Stopping, quitting or signing out while Record.md checks the source cancels the pending start.
 - Record.md now uses recorder 0.3.7 (Node SDK 0.4.3 at `47067cc`) on every platform and names itself to VideoDB as `record-md` with each recorder request, so VideoDB can tell its recordings from other apps'. Nothing in the app changes.

@@ -6,6 +6,7 @@ const path = require('node:path');
 const { createLogger, listLogFiles } = require('../main/log-files');
 const { redact, unzip } = require('../main/diagnostics');
 const { hookConsole } = require('../main/console-log');
+const { createPrefs } = require('../main/prefs');
 const { writeDiagnostics, reportFacts } = require('../main/export-diagnostics');
 
 const temp = (t) => {
@@ -92,6 +93,61 @@ test('the diagnostics zip holds a README, the facts and recent logs, and nothing
   const all = Object.values(files).map(String).join('\n');
   assert(!all.includes('Board meeting secrets'));
   assert(!all.includes('synthetic-console-token'));
+});
+
+test('exported diagnostics exclude recording content, short user text, device labels and paths', (t) => {
+  const dir = temp(t);
+  const file = path.join(dir, 'report.zip');
+  const logDir = path.join(dir, 'logs');
+  const prefs = createPrefs();
+  assert(prefs.set('speakerNotes', 'notes-marker'));
+  assert(prefs.set('practiceGoal', 'goal-marker'));
+  assert(prefs.set('lastDisplay', { id: 'display:1', name: 'display-marker' }));
+  assert(prefs.set('camDevice', 'camera-marker'));
+  const log = createLogger(path.join(logDir, 'record.md.log'));
+  const target = { log() {}, info() {}, warn() {}, error() {} };
+  hookConsole(log, { target });
+  target.log('[Capture Binary]: ready');
+  log('info', 'opened', { line: path.join(os.homedir(), 'sample.log') });
+  writeDiagnostics(file, {
+    logDir,
+    prefs: prefs.all(),
+    state: {
+      windows: { list: [{ title: 'window-marker' }] },
+      channels: { mics: [{ id: 'mic:1', name: 'mic-marker' }] },
+      recordings: [{
+        id: 'rec-1', title: 'title-marker', transcript: 'transcript-marker',
+        status: 'ready', duration: 12, createdAt: 0, videoId: 'video-1',
+        path: path.join(dir, 'path-marker.mp4'),
+      }],
+    },
+  });
+  const files = unzip(fs.readFileSync(file));
+  assert.deepEqual(Object.keys(files).sort(), ['README.txt', 'logs/record.md.log', 'report.json']);
+  const report = JSON.parse(files['report.json']);
+  assert.deepEqual(report.recordings, [{
+    id: 'rec-1', status: 'ready', stage: null, duration: 12,
+    createdAt: new Date(0).toISOString(), processed: true,
+  }]);
+  assert.equal(report.settings.defaultMic, true);
+  assert.match(String(files['logs/record.md.log']), /Capture Binary/);
+  for (const [name, bytes] of Object.entries(files))
+    assert(!String(bytes).includes('-marker'), name);
+});
+
+test('settings accept only known choices and flags, and report free text by length', () => {
+  const { settings } = reportFacts({ prefs: {
+    appearance: 'system', nudgeMinutes: 30, defaultMic: false,
+    camSize: 'invalid', practiceTips: 'private', autoFiller: 'yes', lastVersion: 'custom',
+    futureFlag: true, futureNumber: 1, futureText: 'short',
+  } });
+  assert.deepEqual(settings, { appearance: 'system', nudgeMinutes: 30, defaultMic: false });
+  for (const [size, length] of [[0, '0'], [1, '1-40'], [40, '1-40'], [41, '41-200'], [200, '41-200'], [201, '>200']]) {
+    const text = 'x'.repeat(size);
+    const summary = { present: size > 0, length };
+    assert.deepEqual(reportFacts({ prefs: { speakerNotes: text, practiceGoal: text } }).settings,
+      { speakerNotes: summary, practiceGoal: summary });
+  }
 });
 
 test('report facts never carry a title, a key or a window name', () => {

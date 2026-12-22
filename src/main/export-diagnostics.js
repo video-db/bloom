@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { DEFAULTS, CHOICES } = require('./prefs');
+const { CHOICES } = require('./prefs');
 const { collectReport, newReportId, zip } = require('./diagnostics');
 
 function sdkFacts() {
@@ -41,9 +41,7 @@ function diagnosticSettings(prefs) {
   for (const key of ['appearance', 'recordingQuality', 'whenFinished', 'camSize', 'camShape', 'nudgeMinutes', 'practiceTips'])
     if (CHOICES[key].includes(prefs[key])) settings[key] = prefs[key];
 
-  // New free-text preferences get only a length bucket. Skip device IDs and version metadata.
-  for (const [key, initial] of Object.entries(DEFAULTS)) {
-    if (typeof initial !== 'string' || Object.hasOwn(CHOICES, key) || key === 'camDevice' || key === 'lastVersion') continue;
+  for (const key of ['speakerNotes', 'practiceGoal']) {
     if (typeof prefs[key] !== 'string') continue;
     const size = prefs[key].length;
     settings[key] = {

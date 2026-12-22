@@ -61,7 +61,7 @@ anywhere; share it only if you choose to.
 What is inside
 - report.json: Record.md, Electron and system versions, your computer's chip, permission
   states, your settings (choices and approximate lengths of notes and goals),
-  whether you are signed in (never how), and the
+  sign-in status and method, and the
   state of your recent recordings (ids, dates, lengths and stages, no titles).
 - logs/: Record.md's logs from the last ${REPORT_DAYS} days, with what the recorder said about
   itself.

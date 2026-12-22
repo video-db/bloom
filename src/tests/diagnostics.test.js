@@ -6,7 +6,7 @@ const path = require('node:path');
 const { createLogger, listLogFiles } = require('../main/log-files');
 const { redact, unzip } = require('../main/diagnostics');
 const { hookConsole } = require('../main/console-log');
-const { createPrefs } = require('../main/prefs');
+const { createPrefs, DEFAULTS } = require('../main/prefs');
 const { writeDiagnostics, reportFacts } = require('../main/export-diagnostics');
 
 const temp = (t) => {
@@ -99,7 +99,11 @@ test('exported diagnostics exclude recording content, short user text, device la
   const dir = temp(t);
   const file = path.join(dir, 'report.zip');
   const logDir = path.join(dir, 'logs');
+  DEFAULTS.futureText = '';
+  t.after(() => { delete DEFAULTS.futureText; });
   const prefs = createPrefs();
+  assert(prefs.set('futureText', 'future-marker'));
+  assert.equal(prefs.all().futureText, 'future-marker');
   assert(prefs.set('speakerNotes', 'notes-marker'));
   assert(prefs.set('practiceGoal', 'goal-marker'));
   assert(prefs.set('lastDisplay', { id: 'display:1', name: 'display-marker' }));
@@ -129,17 +133,26 @@ test('exported diagnostics exclude recording content, short user text, device la
     id: 'rec-1', status: 'ready', stage: null, duration: 12,
     createdAt: new Date(0).toISOString(), processed: true,
   }]);
+  assert.deepEqual(Object.keys(report.settings).sort(), [
+    'onboardingComplete', 'bloomChecked', 'floatingControl', 'startChime', 'controlsInRecording',
+    'camMirror', 'openAtLogin', 'defaultMic', 'autoTranscribe', 'defaultSystemAudio', 'defaultCamera',
+    'askPurpose', 'autoSilences', 'autoFiller', 'autoChapters', 'autoCaptions', 'notifyLinkReady',
+    'notifyMeetingEnded', 'appearance', 'recordingQuality', 'whenFinished', 'camSize', 'camShape',
+    'nudgeMinutes', 'practiceTips', 'speakerNotes', 'practiceGoal',
+  ].sort());
   assert.equal(report.settings.defaultMic, true);
   assert.match(String(files['logs/record.md.log']), /Capture Binary/);
-  for (const [name, bytes] of Object.entries(files))
+  for (const [name, bytes] of Object.entries(files)) {
+    assert(!String(bytes).includes('futureText'), name);
     assert(!String(bytes).includes('-marker'), name);
+  }
 });
 
 test('settings accept only known choices and flags, and report free text by length', () => {
   const { settings } = reportFacts({ prefs: {
     appearance: 'system', nudgeMinutes: 30, defaultMic: false,
     camSize: 'invalid', practiceTips: 'private', autoFiller: 'yes', lastVersion: 'custom',
-    futureFlag: true, futureNumber: 1, futureText: 'short',
+    futureFlag: true, futureNumber: 1,
   } });
   assert.deepEqual(settings, { appearance: 'system', nudgeMinutes: 30, defaultMic: false });
   for (const [size, length] of [[0, '0'], [1, '1-40'], [40, '1-40'], [41, '41-200'], [200, '41-200'], [201, '>200']]) {

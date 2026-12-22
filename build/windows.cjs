@@ -25,6 +25,7 @@ async function build() {
     for (const folder of ['src', 'build', 'vendor'])
       fs.cpSync(path.join(root, folder), path.join(dir, folder), { recursive: true });
     fs.copyFileSync(path.join(root, 'package-lock.json'), path.join(dir, 'package-lock.json'));
+    if (release.test) release.testKeyId = require('./test-identity').configureClient(root, dir);
     const pkg = require(path.join(root, 'package.json'));
     if (process.env.RECORD_MD_TEST_VERSION) {
       if (!/^\d+\.\d+\.\d+$/.test(process.env.RECORD_MD_TEST_VERSION))

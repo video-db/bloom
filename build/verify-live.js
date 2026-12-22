@@ -3,13 +3,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { HOST } = require('./preflight');
-const { inventory, feeds } = require('./release-files');
+const { inventory, feeds, refuseTestFolder } = require('./release-files');
 const { digest } = require('./source-stamp.cjs');
 const { verifiedPayload } = require('../src/main/updater');
 
 async function verifyLive(version, through = 'pointer', {
   root = path.resolve(__dirname, '../dist/release'), get = fetch, verify = verifiedPayload,
 } = {}) {
+  refuseTestFolder(root);
   const plan = inventory(version);
   if (!['files', 'feeds', 'pointer'].includes(through)) throw new Error('Expected files, feeds or pointer.');
   const read = name => fs.readFileSync(path.join(root, name), 'utf8');

@@ -217,13 +217,60 @@ test('records the full set and reads back 16 files, three feeds and pointer in o
   await assert.rejects(verifyLive(version, undefined, local), /Changed local file/);
 });
 
-test('a labelled single-platform rehearsal cannot replace the release folder', t => {
-  const { events, fake, output } = rehearsal(t);
+const { init, configureClient, testIdentity } = require('../../build/test-identity');
+const { verifiedPayload } = require('../main/updater');
+const localFeed = { version, test: true, only: 'win', host: 'http://127.0.0.1:8000' };
+
+test('test feeds reject missing and non-loopback hosts before reading keys or signing', t => {
+  const { fake } = rehearsal(t);
+  for (const host of [undefined, '', HOST, 'https://localhost', 'http://localhost.example.com',
+    'http://127.0.0.1@other.example.com', 'http://localhost:80?target=other', 'file://server/share'])
+    assert.throws(() => prepare({ ...localFeed, host }, fake), /loopback/);
+});
+
+test('release and test preparation require matching, explicit stamps before signing', t => {
+  const { fake, plan, release, events } = rehearsal(t);
+  const { root } = fake;
+  init(root);
+  const file = path.join(root, 'dist', path.basename(plan.packages[2].installer));
+  assert.throws(() => prepare(localFeed, fake), /test stamp/);
+  writeStamp(file, { root, test: true, testKeyId: 'another' });
+  assert.throws(() => prepare(localFeed, fake), /test stamp/);
+  assert.throws(() => prepare(release, fake), /test copy/);
+  fs.unlinkSync(file + '.build.json');
+  for (const config of [release, localFeed])
+    assert.throws(() => prepare(config, fake), /no .*build.json/);
+  assert.equal(events.some(event => ['mac', 'win', 'linux'].includes(event)), false);
+});
+
+test('the production key cannot be configured as a test identity', t => {
+  const { root, write } = fixture(t);
+  init(root);
+  write('dist/test-keys/public.pem', require('../main/update-key').PUBLIC_KEY);
+  assert.throws(() => testIdentity(root), /separate/);
+});
+
+test('only the isolated test client trusts the local fixture and marked folders cannot ship', async t => {
+  const { fake, output, release, plan } = rehearsal(t);
+  const { root, run } = fake;
+  init(root);
+  const copy = path.join(root, 'copy');
+  fs.mkdirSync(path.join(copy, 'src/main'), { recursive: true });
+  const testKeyId = configureClient(root, copy);
+  const { PUBLIC_KEY } = require(path.join(copy, 'src/main/update-key.js'));
+  const file = path.join(root, 'dist', path.basename(plan.packages[2].installer));
+  writeStamp(file, { root, test: true, testKeyId });
   fs.mkdirSync(output);
   fs.writeFileSync(path.join(output, 'marker'), 'keep');
-  prepare({ version, test: true, only: 'win' }, fake);
-  assert.deepEqual(events, ['win']);
+  for (const host of [localFeed.host, 'http://localhost:9000/test/']) {
+    prepare({ ...localFeed, host }, { root, run });
+    const feed = JSON.parse(fs.readFileSync(path.join(root, 'dist/test-feed/latest-win.json')));
+    assert.equal(verifiedPayload(feed, undefined, 'win32'), null);
+    const payload = verifiedPayload(feed, PUBLIC_KEY, 'win32');
+    assert.equal(payload.files.x64.url, host.replace(/\/$/, '') + '/' + plan.packages[2].zip);
+  }
   assert.equal(fs.readFileSync(path.join(output, 'marker'), 'utf8'), 'keep');
-  assert.ok(fs.existsSync(path.join(fake.root, 'dist/test-feed/latest-win.json')));
-  assert.ok(!fs.existsSync(path.join(fake.root, 'dist/test-feed/attempt.json')));
+  fs.cpSync(path.join(root, 'dist/test-feed'), output, { recursive: true });
+  assert.throws(() => prepare(release, fake), /test feed folder/);
+  await assert.rejects(verifyLive(version, undefined, { root: output, get: assert.fail }), /test feed folder/);
 });

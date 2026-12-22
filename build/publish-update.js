@@ -7,7 +7,7 @@ const { execFileSync } = require('node:child_process');
 const { verifiedPayload } = require('../src/main/updater');
 const { verifyDelivery } = require('./verify-mac-signature');
 const { unfit, digest } = require('./source-stamp.cjs');
-const { inventory, feeds, recordAttempt } = require('./release-files');
+const { inventory, feeds, recordAttempt, refuseTestFolder, testMarker } = require('./release-files');
 
 const ROOT = path.join(__dirname, '..');
 
@@ -28,25 +28,39 @@ function checkHeader(file, prefix) {
   if (header.toString() !== prefix) throw new Error('Invalid installer: ' + path.basename(file));
 }
 
-function writeFeed(folder, os, files, { version, key }) {
+function localBase(value) {
+  if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/[^?#\\]*)?$/.test(value))
+    throw new Error('Set an HTTP loopback base for test feeds.');
+  return new URL(value).href.replace(/\/$/, '');
+}
+
+function writeFeed(folder, os, files, { version, key, test, publicKey }) {
   const platform = feeds[os];
   const payload = JSON.stringify({ version, platform, releasedAt: new Date().toISOString(), files });
   const signature = crypto.sign(null, Buffer.from(payload), key).toString('base64');
   const feed = { payload, signature };
-  if (!verifiedPayload(feed, undefined, platform))
-    throw new Error('The feed does not verify with src/main/update-key.js.');
+  if (!verifiedPayload(feed, test ? publicKey : undefined, platform) ||
+      (test && verifiedPayload(feed, undefined, platform)))
+    throw new Error('Feed failed verification for the intended client.');
   fs.writeFileSync(path.join(folder, 'latest-' + os + '.json'), JSON.stringify(feed, null, 2) + '\n');
 }
 
 function prepare(release, {
   root = ROOT, verify = verifyDelivery, run = execFileSync, sign = writeFeed,
 } = {}) {
-  const { version, signer, test, only, host = HOST } = release;
+  const { version, signer, test, only } = release;
+  const host = test ? localBase(release.host) : HOST;
+  if (test) {
+    if (!['linux', 'win'].includes(only)) throw new Error('Choose a test platform.');
+    release = { ...release, ...require('./test-identity').testIdentity(root) };
+  }
   const plan = inventory(version);
   const dist = path.join(root, 'dist');
   const output = path.join(dist, test ? 'test-feed' : 'release');
+  if (!test) refuseTestFolder(output);
   const folder = fs.mkdtempSync(path.join(dist, 'preparing-'));
   try {
+    if (test) fs.writeFileSync(path.join(folder, testMarker), 'Never publish this folder.\n');
     fs.mkdirSync(path.join(folder, 'v' + version));
     const updates = {};
     for (const { os, arch, installer, zip } of plan.packages) {
@@ -55,10 +69,8 @@ function prepare(release, {
       const file = path.join(folder, installer);
       const archive = path.join(folder, zip);
       fs.copyFileSync(source, file);
-      if (!test) {
-        const reason = unfit(source, root, release, file);
-        if (reason) throw new Error(reason);
-      }
+      const reason = unfit(source, root, release, file);
+      if (reason) throw new Error(reason);
       if (os === 'mac') {
         const app = path.join(dist, arch === 'arm64' ? 'mac-arm64' : 'mac', 'Record.md.app');
         run('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', app, archive]);

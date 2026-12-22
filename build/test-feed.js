@@ -1,13 +1,16 @@
 // Keep single-platform update rehearsals out of dist/release.
-const { preflight, checkKey, HOST } = require('./preflight');
+const path = require('node:path');
+const { preflight } = require('./preflight');
 const { prepare } = require('./publish-update');
-const only = { linux: 'linux', win32: 'win' }[process.argv[2]];
-if (process.env.RECORD_MD_TEST_BUILD !== '1' || !['linux', 'win'].includes(only) || process.platform !== 'darwin')
-  throw new Error('On Mac: RECORD_MD_TEST_BUILD=1 node build/test-feed.js linux|win32');
+const { init } = require('./test-identity');
+const root = path.resolve(__dirname, '..');
+const command = process.argv[2];
+if (process.env.RECORD_MD_TEST_BUILD !== '1' || !['init', 'linux', 'win32'].includes(command) || process.platform !== 'darwin')
+  throw new Error('On Mac: RECORD_MD_TEST_BUILD=1 node build/test-feed.js init|linux|win32');
 const test = preflight('test-feed');
-prepare({
-  ...test, only,
+if (command === 'init') init(root);
+else prepare({
+  ...test, only: command === 'linux' ? 'linux' : 'win',
   version: process.env.RECORD_MD_TEST_VERSION || test.version,
-  host: process.env.RECORD_MD_UPDATE_BASE || HOST,
-  key: checkKey(require('../src/main/update-key').PUBLIC_KEY, require('./update-key').KEY_FILE),
+  host: process.env.RECORD_MD_UPDATE_BASE,
 });

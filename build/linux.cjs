@@ -29,6 +29,7 @@ async function build() {
   try {
     for (const folder of ['src', 'build', 'vendor'])
       fs.cpSync(path.join(root, folder), path.join(dir, folder), { recursive: true });
+    if (release.test) release.testKeyId = require('./test-identity').configureClient(root, dir);
     const pkg = require(path.join(root, 'package.json'));
     const lock = require(path.join(root, 'package-lock.json'));
     json('package-lock.json', lock);

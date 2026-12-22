@@ -5,6 +5,11 @@ const { digest } = require('./source-stamp.cjs');
 const feeds = { mac: 'darwin', win: 'win32', linux: 'linux' };
 const pointer = 'latest-version.txt';
 
+const testMarker = 'TEST-ONLY';
+function refuseTestFolder(folder) {
+  if (fs.existsSync(path.join(folder, testMarker))) throw new Error('Refusing a test feed folder.');
+}
+
 function inventory(version) {
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Expected version x.y.z.');
   const packages = [];
@@ -37,4 +42,4 @@ function recordAttempt(root, { version, attempt, main, signer, dir }) {
   for (const folder of [dir, root]) fs.writeFileSync(path.join(folder, 'attempt.json'), data, { flag: 'wx' });
 }
 
-module.exports = { inventory, feeds, recordAttempt };
+module.exports = { refuseTestFolder, testMarker, inventory, feeds, recordAttempt };

@@ -6,6 +6,8 @@ const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const { createLocalRecorder } = require('../engine/videodb/local-recorder');
 
+const { createFixture, deferred } = require('./helpers/fixture');
+
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 const OWNER = `bloom-${'a'.repeat(24)}`;
 
@@ -629,16 +631,49 @@ test('Stop waits as long as the recorder may take to finish a long recording', (
   assert.equal(stopBudget(3600), 940000); // an hour: 15 min + 30 s, and a margin
 });
 
-test('a start cancelled during authorisation never reaches native capture', async () => {
-  const f = fixture();
-  await f.recorder.channels();
-  let current = true;
-  const authorise = f.service.recorderAuthorization;
-  f.service.recorderAuthorization = (options) => {
-    current = false;
-    return authorise(options);
-  };
-  const result = await f.recorder.start({ sessionId: 'rec-a', channels }, () => current);
-  assert.equal(result.cancelled, true);
-  assert.equal(f.named('start').length, 0);
-});
+for (const live of [false, true]) {
+  test(`engine Stop during ${live ? 'live capabilities' : 'managed authorisation'} prevents dispatch`, async (t) => {
+    const f = createFixture();
+    t.after(() => f.engine.dispose());
+    await f.command('signIn', { key: 'synthetic-key' });
+    const native = fixture();
+    await native.recorder.channels();
+    f.recorder.start = native.recorder.start;
+    const wait = deferred();
+    let entered = false;
+    let liveStarts = 0;
+    if (live) {
+      await f.command('setPractice', { on: true });
+      f.service.practiceSession = async () => ({
+        collectionId: 'collection-1', captureSessionId: 'cap-1', token: 'client-token', socket: {},
+      });
+      native.client().getCapabilities = () => {
+        entered = true;
+        return wait.promise;
+      };
+      native.client().startSession = () => { liveStarts++; };
+    } else {
+      const authorise = native.service.recorderAuthorization;
+      native.service.recorderAuthorization = async (options) => {
+        entered = true;
+        await wait.promise;
+        return authorise(options);
+      };
+    }
+    f.engine.command('start');
+    await flush();
+    assert.equal(entered, true);
+    f.engine.command('stop');
+    wait.resolve({ managedDeferredRecording: true });
+    await f.engine.whenIdle();
+    assert.equal(liveStarts, 0);
+    assert.equal(native.named('start').length, 0);
+    assert.equal(f.engine.getState().phase, 'idle');
+    assert.equal(f.engine.getState().recordings.length, 0);
+    if (!live) {
+      await f.command('start');
+      assert.equal(native.named('start').length, 1);
+      assert.equal(f.engine.getState().phase, 'recording');
+    }
+  });
+}

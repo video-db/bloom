@@ -1256,7 +1256,7 @@ async function delayedWindow(t) {
   };
 }
 
-for (const action of ['stop', 'signOut', 'shutdown', 'suspend']) {
+for (const action of ['stop', 'shutdown', 'suspend']) {
   test(`${action} cancels an outstanding window check`, async (t) => {
     const f = await delayedWindow(t);
     if (action === 'shutdown' || action === 'suspend')
@@ -1265,10 +1265,8 @@ for (const action of ['stop', 'signOut', 'shutdown', 'suspend']) {
     f.resolve();
     await f.engine.whenIdle();
     assert.equal(f.calls.some(([name]) => name === 'start'), false);
-    if (action !== 'signOut') {
-      await f.command('start');
-      assert.equal(f.calls.some(([name]) => name === 'start'), action !== 'shutdown');
-    }
+    await f.command('start');
+    assert.equal(f.calls.some(([name]) => name === 'start'), action !== 'shutdown');
   });
 }
 
@@ -1329,3 +1327,38 @@ for (const outcome of ['cancelled', 'refused']) {
     assert.equal(f.calls.some(([name]) => name === 'stop'), false);
   });
 }
+
+test('sign-out invalidates discovery before recorder teardown finishes', async (t) => {
+  const f = await delayedWindow(t);
+  const teardown = deferred();
+  f.recorder.shutdown = () => teardown.promise;
+  f.engine.command('signOut');
+  f.resolve();
+  await flush();
+  assert.equal(f.engine.getState().account.status, 'signed-in');
+  assert.equal(f.calls.some(([name]) => name === 'start'), false);
+  teardown.resolve();
+  await f.engine.whenIdle();
+  assert.equal(f.engine.getState().account.status, 'signed-out');
+});
+
+test('Stop during native start waits for acknowledgement and stops exactly once', async (t) => {
+  const f = await setup(t);
+  const ack = deferred();
+  const start = f.recorder.start.bind(f.recorder);
+  f.recorder.start = async (args) => {
+    const result = await start(args);
+    await ack.promise;
+    return result;
+  };
+  f.engine.command('start');
+  await flush();
+  assert.deepEqual(f.calls.map(([name]) => name), ['start']);
+  f.engine.command('stop');
+  await flush();
+  assert.deepEqual(f.calls.map(([name]) => name), ['start']);
+  ack.resolve();
+  await f.engine.whenIdle();
+  assert.deepEqual(f.calls.filter(([name]) => name === 'stop'), [['stop']]);
+  assert.equal(f.engine.getState().phase, 'saving');
+});

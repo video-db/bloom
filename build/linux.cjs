@@ -15,6 +15,7 @@ const recorderHash = '08ba4f62a2e1c138b7de7cbf5bc563636b71a70052ee741870345ec169
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
 async function build() {
+  const release = require('./preflight').preflight('linux');
   if (process.platform !== 'linux' || process.arch !== 'x64' || process.argv.length !== 3)
     throw Error('Usage on Ubuntu x64: node build/linux.cjs capture-linux-x64.tar.gz');
   const native = fs.readFileSync(process.argv[2]);
@@ -63,13 +64,13 @@ async function build() {
     // Supply our verified archive to the normal installer; it validates and stamps the bundle.
     installer.downloadFile = async (_url, destination) => fs.writeFileSync(destination, native);
     await installer.install({ force: true });
-    run('npm', ['run', 'dist', '--', '--linux', 'deb', '--x64', '--publish', 'never']);
+    run(path.join(dir, 'node_modules/.bin/electron-builder'), ['--linux', 'deb', '--x64', '--publish', 'never']);
     const artifact = 'record.md-' + pkg.version + '-linux-x64.deb';
     fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
     fs.copyFileSync(path.join(dir, 'dist', artifact), path.join(root, 'dist', artifact));
     require('./source-stamp.cjs').writeStamp(path.join(root, 'dist', artifact), {
       root,
-      test: process.env.RECORD_MD_TEST_VERSION,
+      ...release,
     });
     console.log(path.join(root, 'dist', artifact));
   } finally {

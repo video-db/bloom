@@ -42,12 +42,15 @@ The build and release scripts read these environment variables; an installed Rec
 
 | Variable | Effect |
 |---|---|
-| `RECORD_MD_TEST_VERSION=x.y.z` | `build/windows.cjs` and `build/linux.cjs` give the build this version instead of `package.json`'s, making a test copy for trying an update. With `--only linux` or `--only win32`, `build/publish-update.js` names this version in a test feed. A test copy is never published |
+| `RECORD_MD_ATTEMPT` | Positive integer shared by all builds and release preparation for one attempt. Choose a new number for every rebuild |
+| `RECORD_MD_SIGNING_SHA1` | Selects an approved Mac fingerprint from `build/release-identity.json` for the release line. Defaults to its first entry |
+| `RECORD_MD_TEST_BUILD=1` | Explicit test builds only. Mac DMGs go in `dist/test-mac/`. Release preparation refuses this variable, `RECORD_MD_TEST_VERSION` and `RECORD_MD_TEST_SERVERS` even when empty |
+| `RECORD_MD_TEST_VERSION=x.y.z` | Optional Windows or Linux test version. With test mode enabled, `node build/test-feed.js linux` or `node build/test-feed.js win32` on the Mac prepares a single signed test feed under `dist/test-feed/`. Never publish this folder |
 | `RECORD_MD_UPDATE_KEY` | The private key file that signs the update feeds, for `build/update-key.js` (which creates it) and `build/publish-update.js`. Default: `update-signing-key.pem` in the release signing folder under `~/Library/Application Support/` |
-| `RECORD_MD_UPDATE_BASE` | The address `build/publish-update.js` writes into the feeds for each version's files, for a feed served from elsewhere while testing. Default: `https://artifacts.videodb.io/record.md` |
+| `RECORD_MD_UPDATE_BASE` | The address `build/test-feed.js` writes into the feeds for each version's files, for a feed served from elsewhere while testing. Default: `https://artifacts.videodb.io/record.md` |
 | `RECORD_MD_DOCK_TEST_DIR` | Set by `src/tests/dock-ui.cjs` for the Electron app it launches: the isolated data folder and blank page the Dock check uses. Not set by hand |
 
-The Windows and Linux builds write `<file>.build.json` beside the file they make in `dist/` (`build/source-stamp.cjs`): `source`, a SHA-256 fingerprint of `package.json`, `package-lock.json`, `src/`, `build/` and `vendor/`; and `test`, whether `RECORD_MD_TEST_VERSION` was set. `build/publish-update.js` refuses for a release a file without its stamp, a test copy, or one whose fingerprint differs from the checkout it publishes from. See the [runbook](../runbook.md#build-and-install-locally).
+The release builders write `<file>.build.json` beside each installer in `dist/`. The stamp ties the SHA-256 of the file to its source fingerprint, main commit, attempt and test status. Keep the stamp with its installer until [release preparation](../runbook.md#publish-an-update).
 
 ## Platform permissions
 

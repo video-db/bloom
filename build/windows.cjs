@@ -15,6 +15,7 @@ const { execFileSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 
 async function build() {
+  const release = require('./preflight').preflight('windows');
   if (process.platform !== 'darwin')
     throw Error('The Windows installer is built on the Mac that holds the release signing folder.');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-windows-build-'));
@@ -70,7 +71,7 @@ async function build() {
     fs.copyFileSync(path.join(dir, 'dist', name), path.join(root, 'dist', name));
     require('./source-stamp.cjs').writeStamp(path.join(root, 'dist', name), {
       root,
-      test: process.env.RECORD_MD_TEST_VERSION,
+      ...release,
     });
     console.log(path.join(root, 'dist', name));
   } finally {

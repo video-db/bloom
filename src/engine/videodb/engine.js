@@ -1,6 +1,7 @@
 const { EventEmitter } = require('node:events');
 const { initialState, pending, canStart, discarded } = require('./model');
 const { safeError, ServiceError } = require('./errors');
+const { SAVE_FAILED } = require('./cache');
 const { createCapture } = require('./capture');
 const { createJobs } = require('./jobs');
 const { createAccess } = require('./access');
@@ -69,10 +70,18 @@ function createVideoDBEngine({
         windowHidden: false,
       });
     },
-    records(records) {
+    records(records, { removingPlaceholder = false } = {}) {
       if (disposed || !scopeId) return;
-      cache.save(scopeId, records);
+      let notice;
+      try {
+        cache.save(scopeId, records);
+      } catch (error) {
+        // A failed cache update cannot make a known non-start into a recording.
+        if (!removingPlaceholder) throw error;
+        notice = SAVE_FAILED;
+      }
       ctx.set({
+        ...(notice ? { notice } : {}),
         recordings: records,
         recent: records.slice(0, 3),
         pending: pending(records),

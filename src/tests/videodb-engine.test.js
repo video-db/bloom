@@ -379,6 +379,7 @@ test('a storage failure before native Start never leaves an endless starting sta
     false,
   );
   assert.equal(f.engine.getState().phase, 'idle');
+  assert.equal(f.engine.getState().sessionId, null);
 });
 
 test('a confirmed Stop stays stopped even if the app cache cannot be written', async (t) => {
@@ -1299,3 +1300,32 @@ test('a cancelled lookup cannot release a newer reservation', async (t) => {
   await f.engine.whenIdle();
   assert.equal(f.calls.filter(([name]) => name === 'start').length, 1);
 });
+
+for (const outcome of ['cancelled', 'refused']) {
+  test(`a ${outcome} start returns to idle even if removing the placeholder fails on disk`, async (t) => {
+    const cache = createRecordingCache();
+    const f = await setup(t, { cache });
+    const reply = deferred();
+    f.recorder.start = () => reply.promise;
+    f.engine.command('start');
+    await flush();
+    assert.equal(f.engine.getState().recordings.length, 1);
+    cache.save = () => { throw new Error('disk full'); };
+    if (outcome === 'cancelled') {
+      f.engine.command('stop');
+      reply.resolve({ cancelled: true });
+    } else {
+      reply.reject(Object.assign(new Error(), { refused: true }));
+    }
+    await f.engine.whenIdle();
+    const state = f.engine.getState();
+    assert.equal(state.phase, 'idle');
+    assert.equal(state.sessionId, null);
+    assert.equal(state.recordings.length, 0);
+    assert.equal(state.recent.length, 0);
+    assert.equal(state.pending.length, 0);
+    assert.match(state.notice, /disk space/);
+    assert.notEqual(state.problem?.kind, 'capture-unknown');
+    assert.equal(f.calls.some(([name]) => name === 'stop'), false);
+  });
+}

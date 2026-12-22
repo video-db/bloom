@@ -116,9 +116,14 @@ function createCapture(
       });
       let sessionId = null;
       let record = null;
+      function removePlaceholder() {
+        ctx.records(ctx.get().recordings.filter((r) => r.id !== record.id), {
+          removingPlaceholder: true,
+        });
+      }
       function cancelled() {
         if (live) practice.abandon(live);
-        ctx.records(ctx.get().recordings.filter((r) => r.id !== record.id));
+        removePlaceholder();
         ctx.set({ phase: 'idle', sessionId: null });
       }
       let live = null; // a practice take's live session
@@ -195,9 +200,8 @@ function createCapture(
         const safe = safeError(error);
         // The recorder said no: nothing is being recorded, so there is nothing to stop and
         // nothing to keep. Start is simply available again.
-        if (error?.refused && !started) {
-          if (record)
-            ctx.records(ctx.get().recordings.filter((r) => r.id !== record.id));
+        if (!started && (!attempted || error?.refused)) {
+          if (record && ctx.find(record.id)) removePlaceholder();
           ctx.set({
             phase: 'idle',
             sessionId: null,

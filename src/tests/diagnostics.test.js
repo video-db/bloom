@@ -103,7 +103,9 @@ test('report facts never carry a title, a key or a window name', () => {
 });
 
 test('a JWT, an mcp- key, an x-access-token header and the console sign-in answer never reach a report', () => {
-  const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1LTEyMzQ1Njc4In0.c2lnbmF0dXJlLXZhbHVlLWhlcmU';
+  const jwt = [{ alg: 'test-only' }, { sub: 'sample-user' }, 'sample-signature']
+    .map((part) => Buffer.from(JSON.stringify(part)).toString('base64url'))
+    .join('.');
   const out = redact(
     [
       `id ${jwt}`,
@@ -114,6 +116,7 @@ test('a JWT, an mcp- key, an x-access-token header and the console sign-in answe
     ].join('\n'),
     '/Users/someone',
   );
+  assert(out.includes('[jwt redacted]'));
   for (const leak of [jwt, 'mcp-abcdefghijklmnop', 'consoletokenvalue123', 'console-access-1234', 'console-refresh-5678', 'vdb-key-abcdef', 'vdb-key-ghijkl'])
     assert(!out.includes(leak), leak);
 });

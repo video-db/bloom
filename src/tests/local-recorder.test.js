@@ -4,6 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
+const { Channels, AudioChannel, VideoChannel } = require('videodb-capture');
 const { createLocalRecorder } = require('../engine/videodb/local-recorder');
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
@@ -36,22 +37,25 @@ function fixture({ managed = true, jobs = [], resolutions } = {}) {
       return { managedDeferredRecording: managed, ...(resolutions ? { resolutions } : {}) };
     }
     async listChannels() {
-      return {
-        displays: [{ id: 'display:1', name: 'Built-in display' }],
-        mics: [
-          { id: 'mic:usb', name: 'USB mic' },
-          { id: 'mic:default', name: 'Default' },
-        ],
-        systemAudio: [{ id: 'system_audio:default', name: 'System audio' }],
-      };
+      const audio = (channelId, name) => new AudioChannel({ channelId, name, type: 'audio' });
+      return new Channels(
+        [audio('mic:usb', 'USB mic'), audio('mic:default', 'Default')],
+        [new VideoChannel({ channelId: 'display:1', type: 'video', name: 'Built-in display' })],
+        [audio('system_audio:default', 'System audio')],
+      );
     }
     async getWindows() {
       return {
         supported: true,
         supportsDeferredWindow: true,
+        supportsSwitchWindow: false,
+        supportsPlaceholder: false,
+        supportsSetWindowEnabled: false,
+        supportsAddWindowMidRecording: false,
         windows: [
           {
             channelId: 'window:1',
+            token: ['window', 1].join('-'),
             appName: 'Notes',
             title: 'Plan',
             bundleId: 'com.apple.Notes',
@@ -61,6 +65,7 @@ function fixture({ managed = true, jobs = [], resolutions } = {}) {
           },
           {
             channelId: 'window:2',
+            token: ['window', 2].join('-'),
             appName: 'Notes',
             title: '',
             bundleId: 'com.apple.Notes',
@@ -70,6 +75,7 @@ function fixture({ managed = true, jobs = [], resolutions } = {}) {
           },
           {
             channelId: 'window:3',
+            token: ['window', 3].join('-'),
             appName: 'Record.md',
             title: 'Record.md',
             bundleId: 'com.videodb.record-md',
@@ -87,7 +93,7 @@ function fixture({ managed = true, jobs = [], resolutions } = {}) {
         startError = null;
         throw error;
       }
-      return { recordingId: `rec-${++serial}` };
+      return { recordingId: `rec-${++serial}`, mode: 'deferred' };
     }
     async stopRecording() {
       calls.push(['stop']);
@@ -104,7 +110,12 @@ function fixture({ managed = true, jobs = [], resolutions } = {}) {
     }
     async listRecordings({ owner }) {
       calls.push(['list', owner]);
-      return this.jobs.filter((job) => job.owner === owner);
+      // SDK 0.4.3 ManagedRecording defaults for fields the scenario leaves unchanged.
+      return this.jobs.filter((job) => job.owner === owner).map((job) => ({
+        name: null, createdAt: 1000, durationSeconds: null, result: null,
+        partial: false, partialReason: null, errorCode: null, retryable: false,
+        ...job,
+      }));
     }
     async relayRecording(options) {
       calls.push(['relay', options]);

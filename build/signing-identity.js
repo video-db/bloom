@@ -25,7 +25,7 @@ const PASSWORD = path.join(HOME, 'bloom-signing.password');
 const BACKUP = path.join(HOME, 'bloom-signing.p12');
 const BACKUP_PASSWORD = path.join(HOME, 'bloom-signing.p12.password');
 // Named before the rename to Record.md (30 Nov 2026) and kept: only codesign shows it, and a new
-// certificate would mean a new trust step on the release Mac.
+// certificate would mean a new trust step on the Mac that holds the release signing folder.
 const NAME = 'Bloom Release Signing';
 
 const security = (...args) =>

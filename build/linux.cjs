@@ -2,7 +2,7 @@
 // (so it also installs on newer Ubuntu), without modifying the checkout's SDK or lockfile:
 //   node build/linux.cjs /path/to/capture-linux-x64.tar.gz
 // The package holds the update helper in resources/install-update (root's once installed) and the
-// password prompt's policy. Copy the .deb into dist/ on the release Mac; build/publish-update.js
+// password prompt's policy. Copy the .deb into dist/ on the Mac that holds the release signing folder; build/publish-update.js
 // signs the Linux feed with the release key.
 const fs = require('node:fs');
 const os = require('node:os');

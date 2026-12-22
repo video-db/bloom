@@ -239,7 +239,10 @@ const waitFor = async (check, ms = 15000) => {
 };
 
 // These fixtures build and sign a macOS .app with the system codesign tool.
-const signedAppTest = process.platform === 'darwin' ? test : test.skip;
+const skipSignedApp = process.platform !== 'darwin'
+  ? 'Requires macOS codesign and ditto for temporary app fixtures'
+  : process.env.RECORD_MD_TEST_NO_CODESIGN === '1' && 'Ad hoc fixture signing disabled by RECORD_MD_TEST_NO_CODESIGN=1';
+const signedAppTest = (name, body) => test(name, { skip: skipSignedApp }, body);
 
 signedAppTest('a newer version is downloaded and checked; Record.md is asked to quit only when idle', async (t) => {
   const s = await setup(t);

@@ -23,7 +23,7 @@ The recorder keeps a recording until VideoDB confirms it, then clears its copy; 
 
 ## Automated checks
 
-Run `npm test` for the state, engine, recorder-adapter and service tests. They use controlled Electron objects and a fake SDK: no network requests, no capture. Native notification delivery still needs an installed platform check.
+Run `npm test` for the state, engine, recorder-adapter and service tests. They use controlled Electron objects and a fake SDK: no network requests, no capture. On macOS, eight updater cases run `codesign` on temporary ad hoc app fixtures. Use `RECORD_MD_TEST_NO_CODESIGN=1 npm test` where native signing is unavailable. Each skip reports its reason. Offline release gate tests always run with simulated signing tools. Native notification delivery still needs an installed platform check.
 
 The public text test checks tracked files, including its own source. To check private terms too, set `RECORD_MD_PRIVATE_TERMS_FILE` to a file outside the repository before running `npm test`. Use one case-insensitive JavaScript regular expression per line without delimiters. Blank lines are ignored. With the variable unset, only the local check is skipped.
 

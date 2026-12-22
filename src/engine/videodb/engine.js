@@ -201,7 +201,7 @@ function createVideoDBEngine({
       state.sources.window === window && state.sources.screen === screen;
     try {
       if ((take || goal !== undefined) && state.phase === 'finished')
-        capture.commands.newRecording();
+        commands.newRecording();
       if (goal !== undefined) ctx.set({ practice: { on: true, goal } });
       if (!(await windowSource.ready(current)) || !current()) return;
       ctx.set({ windowHidden: false });
@@ -314,7 +314,7 @@ function createVideoDBEngine({
           },
         });
     },
-    async newRecording() {
+    newRecording() {
       if (state.phase === 'processing-error') {
         // The recorder is left running: it may be sending other recordings.
         const record = state.recordings.find(

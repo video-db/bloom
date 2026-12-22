@@ -873,3 +873,15 @@ test('search-cut provenance is a bounded immutable snapshot', () => {
     engine.dispose();
   }
 });
+
+test('the shortcut cannot start while a source needs reselection', async () => {
+  const h = await mainHarness();
+  try {
+    const engine = h.api.getEngine();
+    engine.getState().reselect = 'That window has closed. Choose what to record.';
+    h.api.toggleCapture();
+    assert.equal(engine.getState().phase, 'idle');
+  } finally {
+    h.dispose();
+  }
+});

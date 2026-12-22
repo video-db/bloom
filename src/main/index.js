@@ -342,6 +342,11 @@ function start() {
     'display-metrics-changed',
   ])
     screen.on(change, () => {
+      if (change !== 'display-metrics-changed') {
+        const removed = change === 'display-removed';
+        if (removed && !engine.getState().sources.window) windows.cancelCount?.();
+        engine.displaysChanged?.(removed);
+      }
       windows.barDisplaysChanged();
       floating.displaysChanged(engine.getState());
     });

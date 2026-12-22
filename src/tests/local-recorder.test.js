@@ -254,7 +254,7 @@ test('a Start that cannot be authorised, or that the recorder refuses, is a plai
   await assert.rejects(
     refused.recorder.start({ sessionId: 'rec-a', channels, title: 'Demo' }),
     (error) =>
-      error.refused === true && /no longer available/.test(error.message),
+      error.refused === true && error.targetMissing && /no longer available/.test(error.message),
   );
   // Another app holds the recorder: a refusal that says so, cleared once it is free.
   const held = fixture();

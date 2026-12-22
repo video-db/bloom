@@ -50,17 +50,17 @@ function display(s, locked) {
     ? `${win.app} · ${win.title}`
     : displays[index]?.name || 'Display';
   const several = displays.length > 1;
-  // With one display and no windows to offer there is nothing to choose.
-  const choice = several || s.windows.supported;
+  // A single remaining display still needs an explicit choice after a removal.
+  const choice = s.reselect || several || s.windows.supported;
   return /* HTML */ `<span class="source on">
     <span
       class="capture-option on"
       role="img"
-      aria-label="Recording ${esc(name)}"
-      title="${esc(name)}"
+      aria-label="${s.reselect ? 'Choose what to record' : `Recording ${esc(name)}`}"
+      title="${s.reselect ? 'Choose what to record' : esc(name)}"
     >
       ${icon(win ? 'window' : 'screen')}${
-        several && !win
+        several && !win && !s.reselect
           ? `<span class="display-number">${index + 1}</span>`
           : ''
       }
@@ -200,6 +200,7 @@ export function sources(s, { locked = false } = {}) {
   // A chooser whose choice has gone (a display unplugged) closes itself.
   if (
     open === 'display' &&
+    !s.reselect &&
     s.channels.displays.length < 2 &&
     !s.windows.supported
   )

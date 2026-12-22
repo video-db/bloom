@@ -38,6 +38,7 @@ function createVideoDBEngine({
   state.environment = 'VideoDB production';
   let scopeId = null;
   let disposed = false;
+  let pendingStart = null;
   let defaults = { mic: true, systemAudio: false };
   let autoTranscribe = true; // transcribe a new recording once it has been processed
   let quality = '720p'; // the height the next recording is made at, from Settings
@@ -50,6 +51,11 @@ function createVideoDBEngine({
     scope: () => scopeId,
     set(patch) {
       if (disposed) return;
+      // Reselecting even the same id cannot revive an older Start.
+      if (pendingStart && (patch.reselect || (patch.sources && (
+        patch.sources.screen !== state.sources.screen ||
+        patch.sources.window !== state.sources.window
+      )))) pendingStart.cancelled = true;
       state = { ...state, ...patch };
       bus.emit('state', structuredClone(state));
     },
@@ -198,21 +204,25 @@ function createVideoDBEngine({
   const between = () => canStart(state);
   // Reserve before discovery or take setup. A cancelled lookup can finish after a
   // newer Start, so only the owner may release the reservation.
-  let pendingStart = null;
   let closing = 0;
   async function start({ take, goal } = {}) {
     if (closing || disposed || pendingStart || !between()) return;
     const token = {};
     pendingStart = token;
-    const { window, screen } = state.sources;
     const current = () =>
-      pendingStart === token && !disposed &&
-      state.sources.window === window && state.sources.screen === screen;
+      pendingStart === token && !token.cancelled && !disposed && !state.reselect;
     try {
       if ((take || goal !== undefined) && state.phase === 'finished')
         commands.newRecording();
       if (goal !== undefined) ctx.set({ practice: { on: true, goal } });
-      if (!(await windowSource.ready(current)) || !current()) return;
+      if (state.reselect) {
+        ctx.set({ problem: { kind: 'source', message: state.reselect } });
+        return;
+      }
+      const ready = state.sources.window
+        ? await windowSource.ready(current)
+        : await access.checkDisplay(current);
+      if (!ready || !current()) return;
       ctx.set({ windowHidden: false });
       if (!current()) return;
       token.capture = capture.commands.start({ current, take });
@@ -296,6 +306,8 @@ function createVideoDBEngine({
         return;
       sourceOverrides.add(key);
       ctx.set({
+        ...(key === 'screen' ? { reselect: '' } : {}),
+        ...(key === 'screen' && state.problem?.kind === 'source' ? { problem: null } : {}),
         sources: {
           ...state.sources,
           [key]: value,
@@ -438,6 +450,13 @@ function createVideoDBEngine({
       commandsInFlight.add(task);
       task.finally(() => commandsInFlight.delete(task));
       return true;
+    },
+    // A device list already on its way may still include the removed display.
+    // Cancel preflight synchronously and ask again after that list settles.
+    async displaysChanged(removed) {
+      if (removed && !state.sources.window && pendingStart)
+        await commands.stop();
+      return access.checkDisplay(() => !disposed && !closing);
     },
     async whenIdle() {
       await Promise.all([...commandsInFlight]);

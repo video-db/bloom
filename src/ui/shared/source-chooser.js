@@ -11,7 +11,7 @@ function screenCards(s) {
   const pics = previews().screens;
   return s.channels.displays
     .map((d) => {
-      const on = !s.sources.window && d.id === s.sources.screen;
+      const on = !s.reselect && !s.sources.window && d.id === s.sources.screen;
       const pic = pics[d.id];
       return /* HTML */ `<button
         class="rbp-screen ${on ? 'on' : ''}"
@@ -35,7 +35,7 @@ function windowRows(s) {
   const pics = previews().windows;
   return s.windows.list
     .map((w) => {
-      const on = w.id === s.sources.window;
+      const on = !s.reselect && w.id === s.sources.window;
       return /* HTML */ `<button
         class="rbp-window ${on ? 'on' : ''}"
         data-pick="window"

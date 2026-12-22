@@ -250,7 +250,9 @@ function createLocalRecorder({
       console.warn(
         `[record] the recorder refused a practice take: ${refusal.code || 'no code'} ${String(refusal.message || '').slice(0, 300)}`,
       );
-      throw refused('Recording could not start. Try again.');
+      const failure = refused('Recording could not start. Try again.');
+      failure.targetMissing = refusal.code === 'TARGET_NOT_FOUND';
+      throw failure;
     }
     if (started?.cancelled) return started;
     const recordingId = started?.recordingId || null;
@@ -437,7 +439,7 @@ function createLocalRecorder({
         console.warn(
           `[record] the recorder refused to start: ${refusal.code || 'no code'} ${String(refusal.message || '').slice(0, 300)}`,
         );
-        throw refused(
+        const failure = refused(
           refusal.code === 'TARGET_NOT_FOUND'
             ? 'That window or display is no longer available. Choose what to record again.'
             : // Linux on Wayland: the desktop asks what to share, and nobody answered in time.
@@ -447,6 +449,8 @@ function createLocalRecorder({
               ? 'Recording could not start. Check that Record.md may record the screen in System Settings, then try again.'
               : 'Recording could not start. Try again.',
         );
+        failure.targetMissing = refusal.code === 'TARGET_NOT_FOUND';
+        throw failure;
       }
       if (started.cancelled) return started;
       sessions.set(started.recordingId, sessionId);

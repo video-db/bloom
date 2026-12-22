@@ -606,14 +606,18 @@ test('device refresh preserves a valid choice, reconciles removal and never runs
   assert.equal(f.engine.getState().sources.screen, 'display:2');
   channels.displays.pop();
   await f.command('checkConnection');
-  assert.equal(f.engine.getState().sources.screen, 'display:1');
+  assert.equal(f.engine.getState().sources.screen, 'display:2');
   await f.command('start');
+  assert.equal(f.calls.some(([name]) => name === 'start'), false);
+  await f.command('setSource', { key: 'screen', value: 'display:1' });
+  await f.command('start');
+  assert.equal(f.engine.getState().phase, 'recording');
   const before = reads;
   await f.command('refreshSources');
   assert.equal(reads, before);
 });
 
-test('a delayed device list cannot replace sources after recording starts', async (t) => {
+test('Start waits for discovery and refuses a replacement display', async (t) => {
   const f = await setup(t);
   const waiting = deferred();
   f.recorder.channels = () => waiting.promise;
@@ -627,7 +631,9 @@ test('a delayed device list cannot replace sources after recording starts', asyn
     systemAudio: [],
   });
   await refresh;
-  assert.equal(f.engine.getState().phase, 'recording');
+  await f.engine.whenIdle();
+  assert.equal(f.engine.getState().phase, 'idle');
+  assert.equal(f.calls.some(([name]) => name === 'start'), false);
   assert.equal(f.engine.getState().sources.screen, 'display:1');
 });
 
@@ -833,8 +839,9 @@ test('a chosen window that has closed is never replaced by the display', async (
   await f.command('start');
   const state = f.engine.getState();
   assert.equal(state.phase, 'idle', 'nothing starts');
-  assert.equal(state.sources.window, '');
+  assert.equal(state.sources.window, 'window:a');
   assert.match(state.problem.message, /window has closed/);
+  await f.command('start');
   assert.equal(
     f.calls.some(([name]) => name === 'start'),
     false,
@@ -1121,7 +1128,7 @@ test('a failed recorder job that captured nothing is not shown as a recording, a
   assert.equal(recordings[0].status, 'error');
 });
 
-test('the display chosen last time is chosen again when it is connected, else the first', async (t) => {
+test('a manual display choice outranks the remembered display', async (t) => {
   const f = createFixture();
   t.after(() => f.engine.dispose());
   const channels = await f.recorder.channels();
@@ -1147,15 +1154,15 @@ test('the display chosen last time is chosen again when it is connected, else th
   assert.equal(f.engine.command('configure', { sources: {}, lastDisplay: { id: 2 } }), false);
 });
 
-test('a remembered display is found by name when its id moved', () => {
+test('a remembered display needs both its name and id', () => {
   const { pickDisplay } = require('../engine/videodb/source-discovery');
   const displays = [
     { id: 'display:0', name: 'Studio Display' },
     { id: 'display:1', name: 'Built-in display' },
   ];
-  assert.equal(pickDisplay(displays, '', { id: 'display:1', name: 'Studio Display' }), 'display:0');
+  assert.equal(pickDisplay(displays, '', { id: 'display:1', name: 'Studio Display' }), '');
   assert.equal(pickDisplay(displays, 'display:1', { id: '', name: '' }), 'display:1');
-  assert.equal(pickDisplay(displays, 'gone', null), 'display:0');
+  assert.equal(pickDisplay(displays, 'gone', null), '');
   const twins = [
     { id: 'display:0', name: 'Monitor' },
     { id: 'display:1', name: 'Monitor' },
@@ -1361,4 +1368,98 @@ test('Stop during native start waits for acknowledgement and stops exactly once'
   await f.engine.whenIdle();
   assert.deepEqual(f.calls.filter(([name]) => name === 'stop'), [['stop']]);
   assert.equal(f.engine.getState().phase, 'saving');
+});
+
+test('refreshing a closed window blocks repeated starts until explicit reselection', async (t) => {
+  const f = await setup(t);
+  await f.command('refreshWindows');
+  await f.command('chooseWindow', { id: 'window:a' });
+  const original = f.recorder.openWindows;
+  f.recorder.openWindows = original.filter((w) => w.id !== 'window:a');
+  await f.command('refreshWindows');
+  await f.command('refreshSources');
+  await f.command('start');
+  // A reused window id does not count as a new choice.
+  f.recorder.openWindows = original;
+  await f.command('refreshWindows');
+  await f.command('start');
+  assert.deepEqual(f.engine.getState().problem, {
+    kind: 'source', message: 'That window has closed. Choose what to record.',
+  });
+  assert.equal(f.calls.some(([name]) => name === 'start'), false);
+  await f.command('chooseWindow', { id: 'window:c' });
+  await f.command('start');
+  assert.equal(f.calls.find(([name]) => name === 'start')[1].channels[0].channelId, 'window:c');
+});
+
+for (const replacement of ['display:2', 'display:1']) {
+  test(`Start detects display removal before refresh, including replacement on ${replacement}`, async (t) => {
+    const f = await setup(t);
+    await f.command('setSource', { key: 'screen', value: 'display:1' });
+    const channels = await f.recorder.channels();
+    f.recorder.channels = async () => ({
+      ...channels, displays: [{ id: replacement, name: 'External display' }],
+    });
+    await f.command('start');
+    await f.command('refreshSources');
+    await f.command('start');
+    assert.equal(f.engine.getState().problem.kind, 'source');
+    assert.equal(f.calls.some(([name]) => name === 'start'), false);
+    await f.command('setSource', { key: 'screen', value: replacement });
+    assert.equal(f.engine.getState().problem, null);
+    await f.command('start');
+    assert.equal(f.calls.find(([name]) => name === 'start')[1].channels[0].channelId, replacement);
+  });
+}
+
+test('a missing remembered display needs a new choice even at launch', async (t) => {
+  const f = createFixture();
+  t.after(() => f.engine.dispose());
+  await f.command('configure', {
+    sources: {}, lastDisplay: { id: 'display:2', name: 'External display' },
+  });
+  await f.command('signIn', { key: 'synthetic-key' });
+  await f.command('start');
+  assert.equal(f.calls.some(([name]) => name === 'start'), false);
+  await f.command('setSource', { key: 'screen', value: 'display:1' });
+  await f.command('start');
+  assert.equal(f.engine.getState().phase, 'recording');
+});
+
+test('a display removal cancels an in-flight device check and requests a fresh list', async (t) => {
+  const f = await setup(t);
+  const original = await f.recorder.channels();
+  const stale = deferred();
+  f.recorder.channels = () => stale.promise;
+  f.engine.command('start');
+  await flush();
+  f.recorder.channels = async () => ({
+    ...original, displays: [{ id: 'display:2', name: 'External display' }],
+  });
+  const change = f.engine.displaysChanged(true);
+  stale.resolve(original);
+  await change;
+  await f.engine.whenIdle();
+  assert.equal(f.engine.getState().channels.displays[0].id, 'display:2');
+  assert.equal(f.engine.getState().problem.kind, 'source');
+  assert.equal(f.calls.some(([name]) => name === 'start'), false);
+});
+
+test('a native missing target refusal requires a new choice even if discovery still lists it', async (t) => {
+  const f = await setup(t);
+  await f.command('refreshWindows');
+  await f.command('chooseWindow', { id: 'window:a' });
+  const start = f.recorder.start;
+  f.recorder.start = async () => {
+    throw Object.assign(new Error(), { refused: true, targetMissing: true });
+  };
+  await f.command('start');
+  f.recorder.start = start;
+  await f.command('refreshWindows');
+  await f.command('start');
+  assert.equal(f.engine.getState().problem.kind, 'source');
+  assert.equal(f.calls.some(([name]) => name === 'start'), false);
+  await f.command('setSource', { key: 'screen', value: 'display:1' });
+  await f.command('start');
+  assert.equal(f.calls.find(([name]) => name === 'start')[1].channels[0].channelId, 'display:1');
 });

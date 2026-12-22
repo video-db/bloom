@@ -482,3 +482,28 @@ test('a note being written keeps its field when the ⋮ menu folds away above it
     delete globalThis.Node;
   }
 });
+
+test('a source lost during the chime sends no Start and the remaining display can be chosen', async () => {
+  const { countIn, counting } = await import('../ui/bar/countdown.js');
+  const { recorderBar } = await import('../ui/bar/bar.js');
+  const s = state({ windows: { supported: false, list: [] } });
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const begin = () => countIn(() => {}, {
+      chime: () => 500,
+      start: () => assert.fail('unexpected Start'),
+      canRecord: () => !s.reselect,
+    });
+    begin();
+    for (let i = 0; i < 3; i++) mock.timers.tick(800);
+    s.reselect = 'A selected recording source is unavailable. Choose it again.';
+    mock.timers.tick(500);
+    begin();
+    assert.equal(counting(), 0);
+    const html = recorderBar(s);
+    assert.match(html, /data-chooser="display"/);
+    assert.match(html, /data-bar="start"[^>]*disabled/);
+  } finally {
+    mock.timers.reset();
+  }
+});

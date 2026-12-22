@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- On Mac, Record.md skips updates that require a newer macOS or specify an invalid minimum version.
 - Export Diagnostics no longer includes the text of your speaker notes or AI Assist goal.
 - If a window closes or a display disconnects before recording starts, Record.md waits for you to choose what to record again.
 - Pressing Record twice starts only one recording. Stopping, quitting or signing out while Record.md checks the source cancels the pending start.

@@ -137,7 +137,7 @@ test('an update goes in only when Record.md is not in use', () => {
 });
 
 // A stand-in Record.md.app: right bundle id and version, signed ad hoc as Record.md's builds are.
-function fakeApp(where, version, marker) {
+function fakeApp(where, version, marker, minimum = '12.0') {
   const app = path.join(where, 'Record.md.app');
   fs.mkdirSync(path.join(app, 'Contents', 'MacOS'), { recursive: true });
   fs.writeFileSync(
@@ -145,6 +145,7 @@ function fakeApp(where, version, marker) {
     `<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>${TEST_ID}</string>
 <key>CFBundleShortVersionString</key><string>${version}</string>
+${minimum === null ? '' : `<key>LSMinimumSystemVersion</key><string>${minimum}</string>`}
 <key>CFBundleExecutable</key><string>Record.md</string>
 <key>CFBundlePackageType</key><string>APPL</string></dict></plist>`,
   );
@@ -174,7 +175,7 @@ async function serve(t, routes) {
   return `http://127.0.0.1:${server.address().port}`;
 }
 
-async function setup(t, { tamper = false } = {}) {
+async function setup(t, { tamper = false, minimum } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-update-'));
   t.after(() => {
     fs.chmodSync(path.join(root, 'Applications'), 0o755); // a failed test may leave it locked
@@ -191,7 +192,7 @@ async function setup(t, { tamper = false } = {}) {
     '-c',
     '-k',
     '--keepParent',
-    fakeApp(build, '2.3.11', 'new-build'),
+    fakeApp(build, '2.3.11', 'new-build', minimum),
     zip,
   ]);
   const bytes = fs.readFileSync(zip);
@@ -243,6 +244,105 @@ const skipSignedApp = process.platform !== 'darwin'
   ? 'Requires macOS codesign and ditto for temporary app fixtures'
   : process.env.RECORD_MD_TEST_NO_CODESIGN === '1' && 'Ad hoc fixture signing disabled by RECORD_MD_TEST_NO_CODESIGN=1';
 const signedAppTest = (name, body) => test(name, { skip: skipSignedApp }, body);
+
+signedAppTest('a signed update without a minimum is ready, including from the cached zip', async (t) => {
+  const s = await setup(t, { minimum: null });
+  const logs = [];
+  const options = { macVersion: () => '12.7.6', log: (line) => logs.push(line) };
+  const updater = make(s, options);
+  await updater.checkNow();
+  assert.equal(updater.shown().state, 'ready');
+  const cached = make(s, {
+    ...options,
+    fetchImpl: (url, opts) => {
+      assert.equal(url, `${s.base}/latest-mac.json`);
+      return fetch(url, opts);
+    },
+  });
+  await cached.checkNow();
+  assert.equal(cached.hasUpdate(), true);
+  assert.deepEqual(logs, []);
+});
+
+signedAppTest('a wrong bundle identity still fails before a minimum can skip the update', async (t) => {
+  const s = await setup(t, { minimum: 'unknown' });
+  const logs = [];
+  const updater = make(s, { bundleId: 'com.example.other', log: (line) => logs.push(line) });
+  await updater.checkNow();
+  assert.equal(updater.shown().state, 'failed');
+  assert.match(logs[0], /not Record.md/);
+  assert.equal(fs.existsSync(path.join(s.root, 'updates', '2.3.11', 'skipped-macos')), false);
+});
+
+for (const minimum of ['13.0', 'unknown', '', '13.0beta']) {
+  signedAppTest(`incompatible minimum "${minimum}" is skipped once per OS across restarts`, async (t) => {
+    const s = await setup(t, { minimum });
+    const logs = [];
+    let running = '12.7.6';
+    let downloads = 0;
+    const options = {
+      macVersion: () => running,
+      log: (line) => logs.push(line),
+      fetchImpl: (url, opts) => {
+        if (url.endsWith('.zip')) downloads++;
+        return fetch(url, opts);
+      },
+    };
+    const updater = make(s, options);
+    await updater.checkNow();
+    assert.equal(updater.shown().state, 'current');
+    assert.equal(updater.hasUpdate(), false);
+    assert.equal(await updater.applyOnQuit({ reopen: true }), false);
+    const dir = path.join(s.root, 'updates', '2.3.11');
+    fs.unlinkSync(path.join(dir, 'update.zip'));
+    await updater.checkNow();
+    const next = make(s, options);
+    next.tidy();
+    await next.checkNow();
+    assert.equal(next.shown().state, 'current');
+    assert.equal(downloads, 1);
+    assert.equal(logs.length, 1);
+    assert.match(logs[0], /skipping update 2\.3\.11/);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(s.root, 'updates', 'failures.json'))), {});
+    running = '13.0';
+    await next.checkNow();
+    assert.equal(downloads, 2);
+    assert.equal(next.shown().state, minimum === '13.0' ? 'ready' : 'current');
+    assert.equal(logs.length, minimum === '13.0' ? 1 : 2);
+  });
+}
+
+signedAppTest('a higher macOS minimum skips staging and install without counting a failure', async (t) => {
+  const s = await setup(t, { minimum: '13.0' });
+  let running = '12.7.6';
+  const logs = [];
+  const updater = make(s, {
+    macVersion: () => running,
+    log: (line) => logs.push(line),
+    systemIdleSeconds: () => 120,
+    quit: () => assert.fail('incompatible update asked to quit'),
+  });
+  await updater.checkNow();
+  assert.equal(updater.shown().state, 'current');
+  assert.equal(updater.hasUpdate(), false);
+  running = '13.0.0';
+  await updater.checkNow();
+  assert.equal(updater.hasUpdate(), true);
+  running = '12.7.6';
+  await updater.whenIdle();
+  assert.equal(updater.hasUpdate(), false);
+  running = '13.1';
+  await updater.checkNow();
+  assert.equal(updater.hasUpdate(), true);
+  running = '12.7.6';
+  assert.equal(await updater.applyOnQuit({ reopen: true }), false);
+  assert.equal(updater.shown().state, 'current');
+  assert.deepEqual(updater.status(), { ready: null, installing: false });
+  assert.equal(logs.filter((line) => line.includes('requires macOS 13.0')).length, 3);
+  assert.equal(fs.existsSync(path.join(s.root, 'updates', '2.3.11', 'install.sh')), false);
+  updater.tidy();
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(s.root, 'updates', 'failures.json'))), {});
+});
 
 signedAppTest('a newer version is downloaded and checked; Record.md is asked to quit only when idle', async (t) => {
   const s = await setup(t);

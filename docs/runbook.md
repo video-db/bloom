@@ -102,6 +102,8 @@ Redact keys, tokens and recording URLs before sharing any diagnostic output.
 
 ## Publish an update
 
+On Mac, the updater checks the verified app’s `LSMinimumSystemVersion` against `sw_vers -productVersion` before marking an update ready, before an idle restart and again before installation. An absent key imposes no minimum. A malformed minimum or one above the running OS leaves the current app in place. The updater logs the skip once and stores the OS version in `skipped-macos` in that update’s folder, separate from install failures. It continues checking the signed feed for other releases and retries that version after macOS changes. This protection only applies to clients that already contain the check.
+
 A packaged Record.md checks `https://artifacts.videodb.io/record.md/latest-mac.json` three minutes after launch and then every four hours. When the feed names a newer version and its signature verifies, Record.md downloads that version's zip in the background, checks it, and puts it in place when Record.md is not in use (nothing recording, being sent or being made, no Record.md window open, the Mac untouched for a minute; or half an hour away with a window open), reopening to the menu bar. Otherwise it goes in when the person next quits Record.md. Nothing waits on it. From 2.3.13, Settings → General shows the status beside the version, with Check for updates, which becomes Restart to update once a newer Record.md is downloaded and checked; Restart to update waits while a recording is being made or processed.
 
 1. Once, on the Mac that builds releases:

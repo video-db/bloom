@@ -7,17 +7,36 @@ const { inventory, feeds, refuseTestFolder } = require('./release-files');
 const { digest } = require('./source-stamp.cjs');
 const { verifiedPayload } = require('../src/main/updater');
 
+// The operator supplies the approved values independently of the mutable release directory.
+function approvedAttempt(root, version, env) {
+  const number = env.RECORD_MD_ATTEMPT;
+  const main = env.RECORD_MD_APPROVED_MAIN;
+  const sha256 = env.RECORD_MD_APPROVED_MANIFEST;
+  if (!/^[1-9]\d*$/.test(number) || !Number.isSafeInteger(Number(number)) ||
+      !/^[a-f0-9]{40}$/.test(main) || !/^[a-f0-9]{64}$/.test(sha256))
+    throw new Error('Supply the approved attempt number, main SHA and manifest SHA-256.');
+  const archive = path.join(root, '..', 'attempts', 'v' + version, number, 'attempt.json');
+  const bytes = fs.readFileSync(archive);
+  if (crypto.createHash('sha256').update(bytes).digest('hex') !== sha256 ||
+      !bytes.equals(fs.readFileSync(path.join(root, 'attempt.json'))))
+    throw new Error('Attempt metadata differs from the approved archive.');
+  const record = JSON.parse(bytes);
+  if (record.version !== version || record.attempt !== Number(number) || record.main !== main)
+    throw new Error('Wrong version, attempt or main commit for this approval.');
+  return record;
+}
+
 async function verifyLive(version, through = 'pointer', {
-  root = path.resolve(__dirname, '../dist/release'), get = fetch, verify = verifiedPayload,
+  root = path.resolve(__dirname, '../dist/release'), get = fetch, verify = verifiedPayload, env = process.env,
 } = {}) {
   refuseTestFolder(root);
   const plan = inventory(version);
   if (!['files', 'feeds', 'pointer'].includes(through)) throw new Error('Expected files, feeds or pointer.');
   const read = name => fs.readFileSync(path.join(root, name), 'utf8');
-  const attempt = JSON.parse(read('attempt.json'));
+  const attempt = approvedAttempt(root, version, env);
   const names = [...plan.files, ...plan.feeds, plan.pointer];
-  if (attempt.version !== version || Object.keys(attempt.files).length !== names.length)
-    throw new Error('Wrong version or incomplete attempt.');
+  if (Object.keys(attempt.files).length !== names.length)
+    throw new Error('Incomplete attempt.');
   for (const name of names) {
     const local = path.join(root, name);
     const expected = attempt.files[name];

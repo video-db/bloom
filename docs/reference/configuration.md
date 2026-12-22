@@ -43,6 +43,8 @@ The build and release scripts read these environment variables; an installed Rec
 | Variable | Effect |
 |---|---|
 | `RECORD_MD_ATTEMPT` | Positive integer shared by all builds and release preparation for one attempt. Choose a new number for every rebuild |
+| `RECORD_MD_APPROVED_MAIN` | Full fetched main SHA from the approval record for `verify-live.js` |
+| `RECORD_MD_APPROVED_MANIFEST` | SHA-256 of the approved attempt record, taken from the same approval |
 | `RECORD_MD_SIGNING_SHA1` | Selects an approved Mac fingerprint from `build/release-identity.json` for the release line. Defaults to its first entry |
 | `RECORD_MD_TEST_BUILD=1` | Explicit test builds only. Mac DMGs go in `dist/test-mac/`. Release preparation refuses this variable, `RECORD_MD_TEST_VERSION` and `RECORD_MD_TEST_SERVERS` even when empty |
 | `RECORD_MD_TEST_VERSION=x.y.z` | Optional Windows or Linux test version. With test mode enabled, `node build/test-feed.js linux` or `node build/test-feed.js win32` on the Mac prepares a single signed test feed under `dist/test-feed/`. Never publish this folder |

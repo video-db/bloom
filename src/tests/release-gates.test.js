@@ -8,7 +8,7 @@ const { preflight, expectedSigner, checkKey, reserve, HOST } = require('../../bu
 const { selectIdentity } = require('../../build/signing-identity');
 const { verifyDelivery, verifyMacSignature } = require('../../build/verify-mac-signature');
 const { inventory } = require('../../build/release-files');
-const { writeStamp } = require('../../build/source-stamp.cjs');
+const { writeStamp, digest } = require('../../build/source-stamp.cjs');
 const { prepare } = require('../../build/publish-update');
 const { verifyLive } = require('../../build/verify-live');
 
@@ -172,6 +172,47 @@ test('even the last Mac delivery can block all feed signing', t => {
   assert.equal(fs.existsSync(output), false);
 });
 
+function approval(release) {
+  return {
+    RECORD_MD_ATTEMPT: String(release.attempt),
+    RECORD_MD_APPROVED_MAIN: release.main,
+    RECORD_MD_APPROVED_MANIFEST: digest(path.join(release.dir, 'attempt.json')),
+  };
+}
+
+test('no GET precedes matching the selected archive, approval and all attempt metadata', async t => {
+  const { release, fake, output, plan } = rehearsal(t);
+  prepare(release, fake);
+  const env = approval(release);
+  const local = { root: output, get: assert.fail, verify: feed => feed, env };
+  const check = overrides => verifyLive(version, 'files', { ...local, env: { ...env, ...overrides } });
+  for (const name of Object.keys(env)) await assert.rejects(check({ [name]: '' }), /Supply the approved/);
+  await assert.rejects(check({ RECORD_MD_APPROVED_MAIN: 'b'.repeat(40) }), /main commit/);
+  await assert.rejects(check({ RECORD_MD_ATTEMPT: '2' }), /ENOENT/);
+  const file = path.join(output, 'attempt.json');
+  const bytes = fs.readFileSync(file);
+  const archive = path.join(release.dir, 'attempt.json');
+  for (const change of [
+    record => { record.attempt++; }, record => { record.main = 'c'.repeat(40); },
+    record => { record.utc = 'different'; },
+    record => { record.files[plan.files[0]].signer = other; },
+    record => { record.files[plan.files[0]].architecture = 'x64'; },
+  ]) {
+    const record = JSON.parse(bytes);
+    change(record);
+    fs.writeFileSync(file, JSON.stringify(record, null, 2) + '\n');
+    await assert.rejects(check(), /metadata/);
+  }
+  fs.copyFileSync(file, archive);
+  await assert.rejects(check(), /metadata/);
+  fs.writeFileSync(file, bytes);
+  fs.writeFileSync(archive, bytes);
+  const stale = path.join(release.dir, '..', '2');
+  fs.mkdirSync(stale);
+  fs.copyFileSync(archive, path.join(stale, 'attempt.json'));
+  await assert.rejects(check({ RECORD_MD_ATTEMPT: '2' }), /attempt or main/);
+});
+
 test('records the full set and reads back 16 files, three feeds and pointer in order', async t => {
   const { release, plan, events, fake, output } = rehearsal(t);
   prepare(release, fake);
@@ -196,7 +237,7 @@ test('records the full set and reads back 16 files, three feeds and pointer in o
     seen.push(name);
     return new Response(fs.readFileSync(path.join(output, name)));
   };
-  const local = { root: output, get, verify: feed => feed };
+  const local = { root: output, get, verify: feed => feed, env: approval(release) };
   for (const [through, count] of [['files', 16], ['feeds', 19], [undefined, 20]]) {
     seen.length = 0;
     await verifyLive(version, through, local);
@@ -212,7 +253,7 @@ test('records the full set and reads back 16 files, three feeds and pointer in o
     assert.equal(seen.length, index + 1);
   }
   await assert.rejects(verifyLive(version, undefined, { ...local, get: async () => new Response(null, { status: 404 }) }), /404/);
-  await assert.rejects(verifyLive(version, undefined, { root: output, get: assert.fail }), /Invalid signed feed/);
+  await assert.rejects(verifyLive(version, undefined, { root: output, get: assert.fail, env: approval(release) }), /Invalid signed feed/);
   fs.appendFileSync(path.join(output, plan.files[0]), 'changed');
   await assert.rejects(verifyLive(version, undefined, local), /Changed local file/);
 });

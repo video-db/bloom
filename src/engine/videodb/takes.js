@@ -6,7 +6,6 @@
 const { quiet } = require('./make');
 const { paragraphs } = require('./paragraphs');
 const { safeError } = require('./errors');
-const { canStart } = require('./model');
 
 const TRANSCRIPT_TRIES = 36; // about three minutes for VideoDB to transcribe the joined take
 const TRANSCRIPT_WAIT = 5000;
@@ -15,7 +14,7 @@ const TRANSCRIPT_WAIT = 5000;
 function createTakes(
   ctx,
   service,
-  { start, newRecording, wait = TRANSCRIPT_WAIT },
+  { start, wait = TRANSCRIPT_WAIT },
 ) {
   const joining = new Set();
   const transcribing = new Set(); // joined takes whose transcript is being waited for
@@ -121,10 +120,7 @@ function createTakes(
         const base =
           onTake && record.take?.status === 'ready' ? record.take : null;
         if (!(from >= 0 && from < ((base || record).duration || 0))) return;
-        const { phase } = ctx.get();
-        if (!canStart(ctx.get())) return;
-        if (phase === 'finished') await newRecording();
-        ctx.set({
+        return start({
           take: {
             of: id,
             from,
@@ -132,11 +128,6 @@ function createTakes(
             ...(base ? { base: base.videoId } : {}),
           },
         });
-        try {
-          await start();
-        } finally {
-          ctx.set({ take: null });
-        }
       },
       // The recording as it was: the joined take is let go (its video stays in VideoDB).
       useOriginal({ id }) {

@@ -70,7 +70,7 @@ function createCapture(
     );
   }
   const commands = {
-    async start() {
+    async start({ current, take }) {
       const state = ctx.get();
       if (transitioning || !canStart(state)) return;
       if (state.account.status !== 'signed-in')
@@ -104,6 +104,7 @@ function createCapture(
       const operationId = randomUUID();
       ctx.set({
         phase: 'starting',
+        take: take || null,
         upload: null,
         muted: { mic: false, systemAudio: false },
         operationId,
@@ -115,6 +116,11 @@ function createCapture(
       });
       let sessionId = null;
       let record = null;
+      function cancelled() {
+        if (live) practice.abandon(live);
+        ctx.records(ctx.get().recordings.filter((r) => r.id !== record.id));
+        ctx.set({ phase: 'idle', sessionId: null });
+      }
       let live = null; // a practice take's live session
       let attempted = false,
         started = false;
@@ -123,7 +129,6 @@ function createCapture(
         sessionId = `rec-${operationId}`;
         const practising = !!practice?.active();
         // A take continues another recording from a moment, under that recording's name.
-        const take = state.take;
         const title = take
           ? `${take.title} · take`
           : state.purpose || (practising && practice.title()) || datedTitle(new Date());
@@ -162,14 +167,17 @@ function createCapture(
           live = await practice.prepare({ title }).catch((error) => {
             throw Object.assign(error, { refused: true });
           });
+        if (!current()) return cancelled();
         attempted = true;
-        const { recordingId } = await recorder.start({
+        const result = await recorder.start({
           sessionId,
           channels,
           title,
           resolution: quality(),
           ...(live ? { live } : {}),
-        });
+        }, current);
+        if (result.cancelled) return cancelled();
+        const { recordingId } = result;
         started = true;
         accumulated = 0;
         began = now();
@@ -219,6 +227,7 @@ function createCapture(
         }
         throw error;
       } finally {
+        if (take) ctx.set({ take: null });
         transitioning = false;
       }
     },

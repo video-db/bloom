@@ -1235,3 +1235,67 @@ test('a recovery that fails once a held recorder is free is shown, not left unha
   assert.deepEqual(unhandled, []);
   assert.ok(f.engine.getState().problem, 'the failure is shown');
 });
+
+async function delayedWindow(t) {
+  const f = await setup(t);
+  await f.command('refreshWindows');
+  await f.command('chooseWindow', { id: 'window:a' });
+  const lookup = deferred();
+  let checks = 0;
+  f.recorder.windows = () => {
+    checks++;
+    return lookup.promise;
+  };
+  f.engine.command('start');
+  assert.equal(checks, 1);
+  return {
+    ...f,
+    checks: () => checks,
+    resolve: () => lookup.resolve({ supported: true, windows: f.recorder.openWindows }),
+  };
+}
+
+for (const action of ['stop', 'signOut', 'shutdown', 'suspend']) {
+  test(`${action} cancels an outstanding window check`, async (t) => {
+    const f = await delayedWindow(t);
+    if (action === 'shutdown' || action === 'suspend')
+      await f.engine.shutdown({ suspend: action === 'suspend' });
+    else f.engine.command(action);
+    f.resolve();
+    await f.engine.whenIdle();
+    assert.equal(f.calls.some(([name]) => name === 'start'), false);
+    if (action !== 'signOut') {
+      await f.command('start');
+      assert.equal(f.calls.some(([name]) => name === 'start'), action !== 'shutdown');
+    }
+  });
+}
+
+test('two starts share one window check and start only once', async (t) => {
+  const f = await delayedWindow(t);
+  f.engine.command('start');
+  assert.equal(f.checks(), 1);
+  f.resolve();
+  await f.engine.whenIdle();
+  assert.equal(f.calls.filter(([name]) => name === 'start').length, 1);
+});
+
+test('a cancelled lookup cannot release a newer reservation', async (t) => {
+  const f = await delayedWindow(t);
+  f.engine.command('stop');
+  const next = deferred();
+  let checks = 0;
+  f.recorder.windows = () => {
+    checks++;
+    return next.promise;
+  };
+  f.engine.command('start');
+  f.resolve();
+  await flush();
+  f.engine.command('start');
+  assert.equal(checks, 1);
+  assert.equal(f.calls.some(([name]) => name === 'start'), false);
+  next.resolve({ supported: true, windows: f.recorder.openWindows });
+  await f.engine.whenIdle();
+  assert.equal(f.calls.filter(([name]) => name === 'start').length, 1);
+});

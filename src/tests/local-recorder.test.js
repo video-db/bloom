@@ -628,3 +628,17 @@ test('Stop waits as long as the recorder may take to finish a long recording', (
   assert.equal(stopBudget(60), 160000); // short: the recorder's 155 s floor and a margin
   assert.equal(stopBudget(3600), 940000); // an hour: 15 min + 30 s, and a margin
 });
+
+test('a start cancelled during authorisation never reaches native capture', async () => {
+  const f = fixture();
+  await f.recorder.channels();
+  let current = true;
+  const authorise = f.service.recorderAuthorization;
+  f.service.recorderAuthorization = (options) => {
+    current = false;
+    return authorise(options);
+  };
+  const result = await f.recorder.start({ sessionId: 'rec-a', channels }, () => current);
+  assert.equal(result.cancelled, true);
+  assert.equal(f.named('start').length, 0);
+});

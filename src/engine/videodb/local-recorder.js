@@ -207,14 +207,12 @@ function createLocalRecorder({
 
   // A practice take: the recorder runs a live session so VideoDB can transcribe while it
   // records, and keeps the file and sends it after Stop, as with any recording.
-  async function startLive({ sessionId, channels, live, resolution }) {
+  async function startLive({ sessionId, channels, live, resolution }, current) {
     const refused = (message) =>
       Object.assign(new ServiceError('recorder-refused', message), { refused: true });
     const capture = ensure();
     // The SDK reads a live session's token from its constructor; the one client this run has
     // (only one recorder may run) is given it here. A managed recording never reads it.
-    capture.sessionToken = live.token;
-    practice.set(live.captureSessionId, sessionId);
     const size = sized(resolution, await request(() => capture.getCapabilities()).catch(() => null));
     let refusal = null;
     let started;
@@ -222,6 +220,9 @@ function createLocalRecorder({
       started = await request(
         async () => {
           try {
+            if (!current()) return { cancelled: true };
+            capture.sessionToken = live.token;
+            practice.set(live.captureSessionId, sessionId);
             return await capture.startSession({
               ...size,
               sessionId: live.captureSessionId,
@@ -248,6 +249,7 @@ function createLocalRecorder({
       );
       throw refused('Recording could not start. Try again.');
     }
+    if (started?.cancelled) return started;
     const recordingId = started?.recordingId || null;
     if (recordingId) sessions.set(recordingId, sessionId);
     active = {
@@ -377,8 +379,8 @@ function createLocalRecorder({
     // recorded, so Start can simply be pressed again.
     // live: { captureSessionId, token } for a practice take, recorded as a live session.
     // resolution: '720p' or '1080p', the height to record at.
-    async start({ sessionId, channels, title, live = null, resolution }) {
-      if (live) return startLive({ sessionId, channels, live, resolution });
+    async start({ sessionId, channels, title, live = null, resolution }, current = () => true) {
+      if (live) return startLive({ sessionId, channels, live, resolution }, current);
       if (!owner())
         throw new ServiceError(
           'signed-out',
@@ -392,6 +394,7 @@ function createLocalRecorder({
       let size;
       try {
         size = sized(resolution, await managed());
+        if (!current()) return { cancelled: true };
         authorization = await authorise();
       } catch (error) {
         const safe = safeError(error);
@@ -404,6 +407,7 @@ function createLocalRecorder({
         started = await request(
           async () => {
             try {
+              if (!current()) return { cancelled: true };
               return await ensure().startRecording({
                 live: false,
                 owner: owner(),
@@ -440,6 +444,7 @@ function createLocalRecorder({
               : 'Recording could not start. Try again.',
         );
       }
+      if (started.cancelled) return started;
       sessions.set(started.recordingId, sessionId);
       active = {
         recordingId: started.recordingId,

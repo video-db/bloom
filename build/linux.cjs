@@ -2,7 +2,7 @@
 // (so it also installs on newer Ubuntu), without modifying the checkout's SDK or lockfile:
 //   node build/linux.cjs /path/to/capture-linux-x64.tar.gz
 // The package holds the update helper in resources/install-update (root's once installed) and the
-// password prompt's policy. Copy the .deb into dist/ on the Mac that holds the release signing folder; build/publish-update.js
+// password prompt's policy. Transfer the entire linux folder to the Mac that holds the release signing folder; build/publish-update.js
 // signs the Linux feed with the release key.
 const fs = require('node:fs');
 const os = require('node:os');
@@ -67,13 +67,11 @@ async function build() {
     await installer.install({ force: true });
     run(path.join(dir, 'node_modules/.bin/electron-builder'), ['--linux', 'deb', '--x64', '--publish', 'never']);
     const artifact = 'record.md-' + pkg.version + '-linux-x64.deb';
-    fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
-    fs.copyFileSync(path.join(dir, 'dist', artifact), path.join(root, 'dist', artifact));
-    require('./source-stamp.cjs').writeStamp(path.join(root, 'dist', artifact), {
-      root,
-      ...release,
+    const output = require('./source-stamp.cjs').stageBuild(root, { ...release, version: pkg.version }, 'linux', folder => {
+      fs.copyFileSync(path.join(dir, 'dist', artifact), path.join(folder, artifact));
+      return [artifact];
     });
-    console.log(path.join(root, 'dist', artifact));
+    console.log(path.join(output, artifact));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

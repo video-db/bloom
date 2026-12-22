@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const { verifiedPayload } = require('../src/main/updater');
 const { verifyDelivery } = require('./verify-mac-signature');
-const { unfit, digest } = require('./source-stamp.cjs');
+const { outputRoot, buildFolder, unfit, digest } = require('./source-stamp.cjs');
 const { inventory, feeds, recordAttempt, refuseTestFolder, testMarker } = require('./release-files');
 
 const ROOT = path.join(__dirname, '..');
@@ -55,7 +55,7 @@ function prepare(release, {
     release = { ...release, ...require('./test-identity').testIdentity(root) };
   }
   const plan = inventory(version);
-  const dist = path.join(root, 'dist');
+  const dist = outputRoot(root, release);
   const output = path.join(dist, test ? 'test-feed' : 'release');
   if (!test) refuseTestFolder(output);
   const folder = fs.mkdtempSync(path.join(dist, 'preparing-'));
@@ -65,14 +65,15 @@ function prepare(release, {
     const updates = {};
     for (const { os, arch, installer, zip } of plan.packages) {
       if (test && only !== os) continue;
-      const source = path.join(dist, path.basename(installer));
+      const input = buildFolder(root, release, os);
+      const source = path.join(input, path.basename(installer));
       const file = path.join(folder, installer);
       const archive = path.join(folder, zip);
       fs.copyFileSync(source, file);
       const reason = unfit(source, root, release, file);
       if (reason) throw new Error(reason);
       if (os === 'mac') {
-        const app = path.join(dist, arch === 'arm64' ? 'mac-arm64' : 'mac', 'Record.md.app');
+        const app = path.join(input, arch === 'arm64' ? 'mac-arm64' : 'mac', 'Record.md.app');
         run('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', app, archive]);
         const options = { version, arch, signer };
         if (verify(file, options) !== verify(archive, options))

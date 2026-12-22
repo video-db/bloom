@@ -6,7 +6,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test src/tests/*.test.js",
-    "pack": "electron-builder --dir",
+    "pack": "electron-builder --dir --config.directories.output=dist-test/pack",
     "dist": "node build/dist.js"
   },
   "keywords": [],

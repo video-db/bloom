@@ -1,4 +1,4 @@
-// What a Mac, Windows or Linux build was made from, written beside it in dist/ as <file>.build.json,
+// What a Mac, Windows or Linux build was made from, written beside it as <file>.build.json,
 // so build/publish-update.js can refuse a test copy, or one built from other code, for a release.
 // The fingerprint covers the files a build copies (src, build, vendor, package and lockfile) and
 // travels with the installer even when the Linux build runs on a separate checkout.
@@ -52,4 +52,31 @@ function unfit(file, root, release, copy = file) {
   return null;
 }
 
-module.exports = { fingerprint, writeStamp, unfit, digest };
+function outputRoot(root, release) {
+  return path.join(root, release.test ? 'dist-test' : 'dist');
+}
+
+function buildFolder(root, release, platform) {
+  const base = path.join(outputRoot(root, release), 'builds', 'v' + release.version);
+  return release.test ? path.join(base, platform) : path.join(base, String(release.attempt), platform);
+}
+
+// Stage on the destination filesystem. A single rename exposes the complete platform
+// directory, so another build can never change which bytes this builder stamps.
+function stageBuild(root, release, platform, make) {
+  const dest = buildFolder(root, release, platform);
+  const parent = path.dirname(dest);
+  fs.mkdirSync(parent, { recursive: true });
+  const pending = fs.mkdtempSync(path.join(parent, '.building-'));
+  try {
+    const names = make(pending);
+    for (const name of names) writeStamp(path.join(pending, name), { root, ...release });
+    if (release.test) fs.rmSync(dest, { recursive: true, force: true });
+    fs.renameSync(pending, dest);
+    return dest;
+  } finally {
+    fs.rmSync(pending, { recursive: true, force: true });
+  }
+}
+
+module.exports = { outputRoot, buildFolder, stageBuild, fingerprint, writeStamp, unfit, digest };

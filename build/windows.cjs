@@ -1,5 +1,5 @@
 // Builds Record.md for Windows on a Mac, as Call.md 2.0 does: a per-user installer,
-// record.md-<version>-win-x64.exe, into dist/. Run from the checkout:
+// record.md-<version>-win-x64.exe, with its stamp in a dedicated build folder. Run from the checkout:
 //   node build/windows.cjs
 // A temporary copy of the checkout gets its packages (install scripts off: the Mac's capture
 // program is not wanted), then the SDK's Windows capture program from the address and checksum
@@ -68,13 +68,11 @@ async function build() {
         throw Error(`The Windows capture program has no ${file}`);
 
     run(path.join(dir, 'node_modules/.bin/electron-builder'), ['--win', 'nsis', '--x64', '--publish', 'never']);
-    fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
-    fs.copyFileSync(path.join(dir, 'dist', name), path.join(root, 'dist', name));
-    require('./source-stamp.cjs').writeStamp(path.join(root, 'dist', name), {
-      root,
-      ...release,
+    const output = require('./source-stamp.cjs').stageBuild(root, { ...release, version: pkg.version }, 'win', folder => {
+      fs.copyFileSync(path.join(dir, 'dist', name), path.join(folder, name));
+      return [name];
     });
-    console.log(path.join(root, 'dist', name));
+    console.log(path.join(output, name));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

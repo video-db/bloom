@@ -8,7 +8,7 @@ const { preflight, expectedSigner, checkKey, reserve, HOST } = require('../../bu
 const { selectIdentity } = require('../../build/signing-identity');
 const { verifyDelivery, verifyMacSignature } = require('../../build/verify-mac-signature');
 const { inventory } = require('../../build/release-files');
-const { writeStamp, digest } = require('../../build/source-stamp.cjs');
+const { writeStamp, digest, buildFolder, stageBuild } = require('../../build/source-stamp.cjs');
 const { prepare } = require('../../build/publish-update');
 const { verifyLive } = require('../../build/verify-live');
 
@@ -153,13 +153,16 @@ test('checks the codesign leaf requirement, seal, version and CPU and detaches o
     assert.throws(() => verifyMacSignature('app', { ...options, display: () => ({ status: 0, stderr }) }), reason);
 });
 
-function rehearsal(t) {
+function rehearsal(t, omit) {
   const { root, options } = fixture(t);
   const release = preflight('mac', options);
   release.dir = reserve(path.join(root, 'dist'), release, 'publish');
   const plan = inventory(version);
   for (const { os, installer } of plan.packages) {
-    const source = path.join(root, 'dist', path.basename(installer));
+    if (os === omit) continue;
+    const dir = buildFolder(root, release, os);
+    fs.mkdirSync(dir, { recursive: true });
+    const source = path.join(dir, path.basename(installer));
     fs.writeFileSync(source, { mac: 'disk', win: 'MZ', linux: '!<arch>\ndebian-binary' }[os]);
     writeStamp(source, { root, ...release });
   }
@@ -288,11 +291,18 @@ test('release and test preparation require matching, explicit stamps before sign
   const { fake, plan, release, events } = rehearsal(t);
   const { root } = fake;
   init(root);
-  const file = path.join(root, 'dist', path.basename(plan.packages[2].installer));
+  const name = path.basename(plan.packages[2].installer);
+  const source = path.join(buildFolder(root, release, 'win'), name);
+  const file = path.join(buildFolder(root, localFeed, 'win'), name);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.copyFileSync(source, file);
+  writeStamp(file, { root, ...release });
   assert.throws(() => prepare(localFeed, fake), /test stamp/);
   writeStamp(file, { root, test: true, testKeyId: 'another' });
   assert.throws(() => prepare(localFeed, fake), /test stamp/);
+  writeStamp(source, { root, test: true });
   assert.throws(() => prepare(release, fake), /test copy/);
+  fs.unlinkSync(source + '.build.json');
   fs.unlinkSync(file + '.build.json');
   for (const config of [release, localFeed])
     assert.throws(() => prepare(config, fake), /no .*build.json/);
@@ -302,7 +312,7 @@ test('release and test preparation require matching, explicit stamps before sign
 test('the production key cannot be configured as a test identity', t => {
   const { root, write } = fixture(t);
   init(root);
-  write('dist/test-keys/public.pem', require('../main/update-key').PUBLIC_KEY);
+  write('dist-test/test-keys/public.pem', require('../main/update-key').PUBLIC_KEY);
   assert.throws(() => testIdentity(root), /separate/);
 });
 
@@ -314,19 +324,74 @@ test('only the isolated test client trusts the local fixture and marked folders 
   fs.mkdirSync(path.join(copy, 'src/main'), { recursive: true });
   const testKeyId = configureClient(root, copy);
   const { PUBLIC_KEY } = require(path.join(copy, 'src/main/update-key.js'));
-  const file = path.join(root, 'dist', path.basename(plan.packages[2].installer));
-  writeStamp(file, { root, test: true, testKeyId });
+  const name = path.basename(plan.packages[2].installer);
+  stageBuild(root, { ...localFeed, testKeyId }, 'win', folder => {
+    fs.writeFileSync(path.join(folder, name), 'MZtest');
+    return [name];
+  });
   fs.mkdirSync(output);
   fs.writeFileSync(path.join(output, 'marker'), 'keep');
   for (const host of [localFeed.host, 'http://localhost:9000/test/']) {
     prepare({ ...localFeed, host }, { root, run });
-    const feed = JSON.parse(fs.readFileSync(path.join(root, 'dist/test-feed/latest-win.json')));
+    const feed = JSON.parse(fs.readFileSync(path.join(root, 'dist-test/test-feed/latest-win.json')));
     assert.equal(verifiedPayload(feed, undefined, 'win32'), null);
     const payload = verifiedPayload(feed, PUBLIC_KEY, 'win32');
     assert.equal(payload.files.x64.url, host.replace(/\/$/, '') + '/' + plan.packages[2].zip);
   }
   assert.equal(fs.readFileSync(path.join(output, 'marker'), 'utf8'), 'keep');
-  fs.cpSync(path.join(root, 'dist/test-feed'), output, { recursive: true });
+  fs.cpSync(path.join(root, 'dist-test/test-feed'), output, { recursive: true });
   assert.throws(() => prepare(release, fake), /test feed folder/);
   await assert.rejects(verifyLive(version, undefined, { root: output, get: assert.fail }), /test feed folder/);
+});
+
+for (const platform of ['win', 'linux']) {
+  test(platform + ' rehearsal between release copy and stamp cannot replace release bytes', t => {
+    const { release, plan, fake, output } = rehearsal(t, platform);
+    const { root } = fake;
+    const { installer } = plan.packages.find(p => p.os === platform);
+    const name = path.basename(installer);
+    const header = platform === 'win' ? 'MZ' : '!<arch>\ndebian-binary';
+    const rehearsalConfig = { version, test: true, testKeyId: 'rehearsal' };
+    // Pause after the release copy. A complete same-version test build finishes before stamping resumes.
+    const folder = stageBuild(root, release, platform, pending => {
+      fs.writeFileSync(path.join(pending, name), header + 'release');
+      stageBuild(root, rehearsalConfig, platform, other => {
+        fs.writeFileSync(path.join(other, name), header + 'rehearsal');
+        return [name];
+      });
+      return [name];
+    });
+    const source = path.join(folder, name);
+    const testFile = path.join(buildFolder(root, rehearsalConfig, platform), name);
+    prepare(release, fake);
+    assert.equal(fs.readFileSync(path.join(output, installer), 'utf8'), header + 'release');
+    assert.equal(fs.readFileSync(testFile, 'utf8'), header + 'rehearsal');
+    assert.equal(JSON.parse(fs.readFileSync(testFile + '.build.json')).test, true);
+    // Even an out-of-band substitution after handoff cannot reach the first signature.
+    fs.copyFileSync(testFile, source);
+    assert.throws(() => prepare(release, { ...fake, sign: assert.fail }), /changed after building/);
+  });
+}
+
+test('an incomplete platform stays private and test output never creates dist', t => {
+  const { root } = fixture(t);
+  fs.rmdirSync(path.join(root, 'dist'));
+  init(root);
+  const name = 'fixture.dmg';
+  const config = { version, test: true };
+  const dest = buildFolder(root, config, 'mac');
+  assert.throws(() => stageBuild(root, config, 'mac', pending => {
+    fs.writeFileSync(path.join(pending, name), 'partial');
+    assert.equal(fs.existsSync(dest), false);
+    return [name, 'missing.dmg'];
+  }), /ENOENT/);
+  assert.equal(fs.existsSync(dest), false);
+  assert.deepEqual(fs.readdirSync(path.dirname(dest)), []);
+  stageBuild(root, config, 'mac', pending => {
+    fs.writeFileSync(path.join(pending, name), 'complete');
+    assert.equal(fs.existsSync(dest), false);
+    return [name];
+  });
+  assert.deepEqual(fs.readdirSync(dest).sort(), [name, name + '.build.json']);
+  assert.equal(fs.existsSync(path.join(root, 'dist')), false);
 });

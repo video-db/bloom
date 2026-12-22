@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const { PUBLIC_KEY } = require('../src/main/update-key');
 
 const format = { type: 'spki', format: 'pem' };
-const keyDir = root => path.join(root, 'dist', 'test-keys');
+const keyDir = root => path.join(root, 'dist-test', 'test-keys');
 
 function init(root) {
   const dir = keyDir(root);

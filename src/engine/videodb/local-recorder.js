@@ -81,9 +81,11 @@ function createLocalRecorder({
       sessionId: sessions.get(recordingId) || practice.get(liveSession) || undefined,
       ...extra,
     });
-  const authorise = (collectionId) =>
+  const authorise = (collectionId, current = () => true) =>
     request(
-      () => service.recorderAuthorization({ owner: owner(), collectionId }),
+      () => current()
+        ? service.recorderAuthorization({ owner: owner(), collectionId, current })
+        : null,
       { timeoutMs: 30000 },
     );
 
@@ -214,6 +216,7 @@ function createLocalRecorder({
     // The SDK reads a live session's token from its constructor; the one client this run has
     // (only one recorder may run) is given it here. A managed recording never reads it.
     const size = sized(resolution, await request(() => capture.getCapabilities()).catch(() => null));
+    if (!current()) return { cancelled: true };
     let refusal = null;
     let started;
     try {
@@ -395,7 +398,8 @@ function createLocalRecorder({
       try {
         size = sized(resolution, await managed());
         if (!current()) return { cancelled: true };
-        authorization = await authorise();
+        authorization = await authorise(undefined, current);
+        if (!current()) return { cancelled: true };
       } catch (error) {
         const safe = safeError(error);
         // Another app holds the recorder: kept as such, so its warning goes once it is free.

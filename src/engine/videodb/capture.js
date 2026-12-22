@@ -168,11 +168,12 @@ function createCapture(
             : []),
         ];
         // A practice take is a live session: VideoDB's refusal here means nothing started.
+        if (!current()) return cancelled();
         if (practising)
-          live = await practice.prepare({ title }).catch((error) => {
+          live = await practice.prepare({ title, current }).catch((error) => {
             throw Object.assign(error, { refused: true });
           });
-        if (!current()) return cancelled();
+        if (!current() || (practising && !live)) return cancelled();
         attempted = true;
         const result = await recorder.start({
           sessionId,

@@ -661,3 +661,53 @@ test('an account that recorded with Bloom keeps its collection: it is renamed fo
   });
   assert.equal((await failing.signIn('synthetic-test-key')).collectionId, 'bloom-collection');
 });
+
+test('cancelled collection setup never mints a managed recording token', async () => {
+  const { service, coll, conn } = fixture({ apiUrl: API_URL });
+  conn.getCollections = async () => [];
+  await login(service);
+  const wait = deferred();
+  let current = true;
+  let issued = 0;
+  conn.createCollection = () => wait.promise;
+  conn.generateRecorderToken = () => { issued++; };
+  const pending = service.recorderAuthorization({ owner: 'bloom-owner', current: () => current });
+  await new Promise((resolve) => setImmediate(resolve));
+  current = false;
+  wait.resolve(coll);
+  assert.equal(await pending, null);
+  assert.equal(issued, 0);
+});
+
+const steps = ['collection', 'socket', 'connect', 'lookup', 'session', 'token'];
+for (const held of steps) {
+  test(`Practice cancellation during ${held} skips later steps and closes any socket`, async () => {
+    const { service, coll, conn } = fixture({ apiUrl: API_URL });
+    conn.getCollections = async () => [];
+    await login(service);
+    const wait = deferred();
+    const seen = [];
+    let current = true;
+    let closed = 0;
+    const step = (name, value) => async () => {
+      seen.push(name);
+      if (name === held) await wait.promise;
+      return value;
+    };
+    const socket = { connectionId: 'connection-1', close: () => closed++ };
+    socket.connect = step('connect', socket);
+    conn.createCollection = step('collection', coll);
+    conn.connectWebsocket = step('socket', socket);
+    conn.getCollection = step('lookup', {
+      ...coll, createCaptureSession: step('session', { id: 'session-1' }),
+    });
+    conn.generateClientToken = step('token', 'client-token');
+    const pending = service.practiceSession({ endUserId: 'bloom-owner', current: () => current });
+    await new Promise((resolve) => setImmediate(resolve));
+    current = false;
+    wait.resolve();
+    assert.equal(await pending, null);
+    assert.deepEqual(seen, steps.slice(0, steps.indexOf(held) + 1));
+    assert.equal(closed, held === 'collection' ? 0 : 1);
+  });
+}

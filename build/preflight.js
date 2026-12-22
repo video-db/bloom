@@ -7,8 +7,12 @@ const { signingIdentity } = require('./signing-identity');
 const ROOT = path.resolve(__dirname, '..');
 const HOST = 'https://artifacts.videodb.io/record.md';
 
+function releaseIdentity(version) {
+  return require('./release-identity.json')[version.split('.').slice(0, 2).join('.')];
+}
+
 function expectedSigner(version, selection) {
-  const allowed = require('./release-identity.json')[version.split('.').slice(0, 2).join('.')];
+  const allowed = releaseIdentity(version)?.signingSha1;
   const hash = selection?.toUpperCase() ?? allowed?.[0];
   if (!/^[A-F0-9]{40}$/.test(hash) || !allowed?.includes(hash))
     throw new Error('No approved release certificate for this version and selection.');
@@ -41,9 +45,15 @@ function checkInputs(root) {
   return version;
 }
 
-function checkKey(publicKey, privateFile) {
+function checkKey(publicKey, privateFile, version) {
   const bundled = crypto.createPublicKey(publicKey);
   if (bundled.asymmetricKeyType !== 'ed25519') throw new Error('Expected an Ed25519 update key.');
+  if (version !== undefined) {
+    const spki = bundled.export({ type: 'spki', format: 'der' });
+    const digest = crypto.createHash('sha256').update(spki).digest('hex');
+    if (digest !== releaseIdentity(version)?.updateSpkiSha256)
+      throw new Error('Bundled update key does not match the approved release line.');
+  }
   if (privateFile === undefined) return;
   const key = crypto.createPrivateKey(fs.readFileSync(privateFile));
   const exported = crypto.createPublicKey(key).export({ type: 'spki', format: 'pem' });
@@ -84,7 +94,7 @@ function preflight(target, {
   const version = checkInputs(root);
   const { PUBLIC_KEY } = require(path.join(root, 'src/main/update-key.js'));
   if (test) {
-    checkKey(PUBLIC_KEY);
+    checkKey(PUBLIC_KEY, undefined, version);
     console.warn('TEST BUILD — never publish this output.');
     return { version, test };
   }
@@ -94,7 +104,7 @@ function preflight(target, {
   const signer = platform === 'darwin' ? expectedSigner(version, env.RECORD_MD_SIGNING_SHA1) : null;
   if (signer && identity(signer)?.hash !== signer) throw new Error('Missing release signing identity.');
   const privateFile = publish ? env.RECORD_MD_UPDATE_KEY || require('./update-key').KEY_FILE : undefined;
-  const key = checkKey(PUBLIC_KEY, privateFile);
+  const key = checkKey(PUBLIC_KEY, privateFile, version);
   const attempt = Number(env.RECORD_MD_ATTEMPT);
   if (!Number.isSafeInteger(attempt) || attempt < 1 || String(attempt) !== env.RECORD_MD_ATTEMPT)
     throw new Error('Set RECORD_MD_ATTEMPT to a fresh positive integer.');

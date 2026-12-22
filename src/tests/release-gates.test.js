@@ -102,6 +102,17 @@ test('requires the Ed25519 public key and a matching private key at publish', t 
   assert.equal(checkKey(pem(publicKey), file).asymmetricKeyType, 'ed25519');
 });
 
+test('Ubuntu rejects an unrelated Ed25519 public key without reading private material', t => {
+  const { options, write } = fixture(t);
+  const { publicKey } = crypto.generateKeyPairSync('ed25519');
+  const pem = publicKey.export({ type: 'spki', format: 'pem' });
+  write('src/main/update-key.js', 'exports.PUBLIC_KEY = ' + JSON.stringify(pem));
+  options.env.RECORD_MD_UPDATE_KEY = path.join(options.root, 'absent');
+  assert.throws(() => preflight('linux', { ...options, platform: 'linux', identity: assert.fail }), /approved release line/);
+  assert.throws(() => preflight('windows', options), /approved release line/);
+  assert.throws(() => preflight('publish', options), /approved release line/);
+});
+
 test('release line pins the valid identity even with identical display names', t => {
   const { options } = fixture(t);
   const first = '  1) ' + other + ' "Bloom Release Signing"\n';

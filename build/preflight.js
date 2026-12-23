@@ -19,14 +19,27 @@ function expectedSigner(version, selection) {
   return hash;
 }
 
-function checkSource(git) {
-  git('fetch', '-q', 'origin', '+refs/heads/main:refs/remotes/origin/main');
+function checkSource(root, version, git = (...args) =>
+  execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()) {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json')));
+  if (version !== pkg.version || !/^\d+\.\d+\.\d+$/.test(version))
+    throw new Error('Release version must match package.json.');
+  const branch = 'release/' + version;
+  const remote = 'refs/remotes/origin/' + branch;
+  // An explicit refspec fails if the branch was deleted, even with a stale tracking ref.
+  git('fetch', '-q', 'origin', '+refs/heads/' + branch + ':' + remote);
   if (git('status', '--porcelain', '--untracked-files=all'))
     throw new Error('Release requires a clean checkout.');
   const sha = git('rev-parse', 'HEAD');
-  if (!/^[a-f0-9]{40}$/.test(sha) || sha !== git('rev-parse', 'refs/remotes/origin/main'))
-    throw new Error('HEAD must match fetched origin/main.');
-  return sha;
+  if (!/^[a-f0-9]{40}$/.test(sha) || sha !== git('rev-parse', remote))
+    throw new Error('HEAD must match fetched origin/' + branch + '.');
+  return { branch, sha };
+}
+
+function checkAttemptSource(root, attempt, git) {
+  const { branch, sha } = checkSource(root, attempt.version, git);
+  if (attempt.branch !== branch || attempt.sha !== sha)
+    throw new Error('Attempt does not match the fetched release branch and commit.');
 }
 
 function checkInputs(root) {
@@ -63,7 +76,7 @@ function checkKey(publicKey, privateFile, version) {
 }
 
 // Reserve even failed builds. Replacing dist/release must never free an attempt number.
-function reserve(dist, { version, attempt, main }, target) {
+function reserve(dist, { version, attempt, sha }, target) {
   const dir = path.join(dist, 'attempts', 'v' + version, String(attempt));
   const current = path.join(dist, 'release', 'attempt.json');
   if (fs.existsSync(current)) {
@@ -73,13 +86,13 @@ function reserve(dist, { version, attempt, main }, target) {
   }
   if (fs.existsSync(path.join(dir, 'attempt.json'))) throw new Error('Release attempt already exists.');
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, target), main + '\n', { flag: 'wx' });
+  fs.writeFileSync(path.join(dir, target), sha + '\n', { flag: 'wx' });
   return dir;
 }
 
 function preflight(target, {
   root = ROOT, env = process.env, platform = process.platform, identity = signingIdentity,
-  git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim(),
+  git,
 } = {}) {
   const publish = target === 'publish';
   const test = env.RECORD_MD_TEST_BUILD === '1';
@@ -102,7 +115,7 @@ function preflight(target, {
     console.warn('TEST BUILD — never publish this output.');
     return { version, test };
   }
-  const main = checkSource(git);
+  const { branch, sha } = checkSource(root, version, git);
   if ((publish || target === 'mac') && platform !== 'darwin')
     throw new Error('Mac release packaging requires macOS.');
   const signer = platform === 'darwin' ? expectedSigner(version, env.RECORD_MD_SIGNING_SHA1) : null;
@@ -112,9 +125,9 @@ function preflight(target, {
   const attempt = Number(env.RECORD_MD_ATTEMPT);
   if (!Number.isSafeInteger(attempt) || attempt < 1 || String(attempt) !== env.RECORD_MD_ATTEMPT)
     throw new Error('Set RECORD_MD_ATTEMPT to a fresh positive integer.');
-  const stamp = { version, main, attempt, test };
+  const stamp = { version, branch, sha, attempt, test };
   const dir = reserve(path.join(root, 'dist'), stamp, target);
   return { ...stamp, signer, key, dir };
 }
 
-module.exports = { preflight, expectedSigner, checkKey, reserve, HOST };
+module.exports = { preflight, checkAttemptSource, expectedSigner, checkKey, reserve, HOST };

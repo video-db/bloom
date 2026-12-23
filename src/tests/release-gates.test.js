@@ -13,7 +13,9 @@ const { prepare } = require('../../build/publish-update');
 const { verifyLive } = require('../../build/verify-live');
 
 const version = '3.0.2';
-const main = 'a'.repeat(40);
+const branch = 'release/' + version;
+const sha = 'a'.repeat(40);
+const remote = 'refs/remotes/origin/' + branch;
 const signer = expectedSigner(version);
 const other = 'B'.repeat(40);
 
@@ -32,24 +34,29 @@ function fixture(t) {
   write('package-lock.json', JSON.stringify(lock));
   fs.copyFileSync(require.resolve('../main/update-key'), path.join(root, 'src/main/update-key.js'));
   const calls = [];
-  function git(cmd, arg) {
-    calls.push([cmd, arg]);
-    return cmd === 'rev-parse' ? main : '';
+  function git(...args) {
+    calls.push(args);
+    if (args[0] === 'fetch') {
+      assert.deepEqual(args, ['fetch', '-q', 'origin', '+refs/heads/' + branch + ':' + remote]);
+      return '';
+    }
+    if (args[0] === 'status') return '';
+    assert.equal(args[0], 'rev-parse');
+    assert.ok(['HEAD', remote].includes(args[1]));
+    return sha;
   }
   const options = { root, platform: 'darwin', git, identity: hash => ({ hash }), env: { RECORD_MD_ATTEMPT: '1' } };
   return { root, write, calls, options, lock };
 }
 
-test('fetches main, rejects dirty or moved source and reserves each target once', t => {
+test('fetches the package release branch and reserves each target once', t => {
   const { options, calls, root } = fixture(t);
-  for (const [cmd, message] of [['status', /clean checkout/], ['refs/remotes/origin/main', /origin\/main/]]) {
-    const git = (...args) => args.includes(cmd) ? 'changed' : options.git(...args);
-    assert.throws(() => preflight('mac', { ...options, git }), message);
-  }
-  assert.equal(calls[0][0], 'fetch');
   assert.throws(() => preflight('mac', { ...options, env: {} }), /ATTEMPT/);
   const release = preflight('mac', options);
-  assert.equal(release.main, main);
+  assert.equal(calls[0][0], 'fetch');
+  assert.deepEqual(calls.slice(2, 4), [['rev-parse', 'HEAD'], ['rev-parse', remote]]);
+  assert.equal(release.branch, branch);
+  assert.equal(release.sha, sha);
   assert.equal(release.signer, signer);
   assert.throws(() => preflight('mac', options), /EEXIST/);
   const linux = preflight('linux', { ...options, platform: 'linux', identity: assert.fail });
@@ -168,7 +175,7 @@ function rehearsal(t, omit) {
   }
   const events = [];
   const fake = {
-    root,
+    root, git: options.git,
     run(cmd, args) {
       fs.writeFileSync(cmd === 'ditto' ? args.at(-1) : args.at(-2), 'archive');
     },
@@ -193,25 +200,67 @@ test('even the last Mac delivery can block all feed signing', t => {
 function approval(release) {
   return {
     RECORD_MD_ATTEMPT: String(release.attempt),
-    RECORD_MD_APPROVED_MAIN: release.main,
+    RECORD_MD_APPROVED_SHA: release.sha,
     RECORD_MD_APPROVED_MANIFEST: digest(path.join(release.dir, 'attempt.json')),
   };
 }
+
+test('missing, dirty and mismatched release heads fail before building, signing or reading artifacts', async t => {
+  const { options } = fixture(t);
+  const { release, fake, output } = rehearsal(t);
+  const moved = 'b'.repeat(40);
+  const cases = [
+    ['fetch', () => { throw new Error('missing remote branch'); }, /missing remote branch/],
+    ['status', () => '?? untracked', /clean checkout/],
+    [remote, () => moved, /HEAD must match fetched origin\/release\/3\.0\.2/],
+    ['HEAD', () => moved, /HEAD must match fetched/],
+  ];
+  for (const [arg, result, reason] of cases) {
+    const git = (...args) => args.includes(arg) ? result() : options.git(...args);
+    for (const target of ['linux', 'mac', 'windows', 'publish'])
+      assert.throws(() => preflight(target, { ...options, git }), reason);
+    assert.throws(() => prepare(release, { ...fake, git, sign: assert.fail }), reason);
+  }
+  prepare(release, fake);
+  const local = { root: output, get: assert.fail, env: approval(release) };
+  for (const [arg, result, reason] of cases) {
+    const git = (...args) => args.includes(arg) ? result() : options.git(...args);
+    await assert.rejects(verifyLive(version, 'files', { ...local, git }), reason);
+  }
+});
+
+test('a matching local and remote head must still match the recorded branch, SHA and package', async t => {
+  const { release, fake, output } = rehearsal(t);
+  const moved = (...args) => args[0] === 'rev-parse' ? 'b'.repeat(40) : fake.git(...args);
+  assert.throws(() => prepare(release, { ...fake, git: moved, sign: assert.fail }), /fetched release branch/);
+  prepare(release, fake);
+  const local = { root: output, get: assert.fail, env: approval(release) };
+  await assert.rejects(verifyLive(version, 'files', { ...local, git: moved }), /fetched release branch/);
+  const file = path.join(output, 'attempt.json');
+  const record = JSON.parse(fs.readFileSync(file));
+  record.branch = 'release/9.9.9';
+  fs.writeFileSync(file, JSON.stringify(record));
+  fs.copyFileSync(file, path.join(release.dir, 'attempt.json'));
+  const check = () => verifyLive(version, 'files', { ...local, git: fake.git, env: approval(release) });
+  await assert.rejects(check(), /fetched release branch/);
+  fs.writeFileSync(path.join(fake.root, 'package.json'), JSON.stringify({ version: '9.9.9' }));
+  await assert.rejects(check(), /match package.json/);
+});
 
 test('no GET precedes matching the selected archive, approval and all attempt metadata', async t => {
   const { release, fake, output, plan } = rehearsal(t);
   prepare(release, fake);
   const env = approval(release);
-  const local = { root: output, get: assert.fail, verify: feed => feed, env };
+  const local = { root: output, git: fake.git, get: assert.fail, verify: feed => feed, env };
   const check = overrides => verifyLive(version, 'files', { ...local, env: { ...env, ...overrides } });
   for (const name of Object.keys(env)) await assert.rejects(check({ [name]: '' }), /Supply the approved/);
-  await assert.rejects(check({ RECORD_MD_APPROVED_MAIN: 'b'.repeat(40) }), /main commit/);
+  await assert.rejects(check({ RECORD_MD_APPROVED_SHA: 'b'.repeat(40) }), /release commit/);
   await assert.rejects(check({ RECORD_MD_ATTEMPT: '2' }), /ENOENT/);
   const file = path.join(output, 'attempt.json');
   const bytes = fs.readFileSync(file);
   const archive = path.join(release.dir, 'attempt.json');
   for (const change of [
-    record => { record.attempt++; }, record => { record.main = 'c'.repeat(40); },
+    record => { record.attempt++; }, record => { record.sha = 'c'.repeat(40); },
     record => { record.utc = 'different'; },
     record => { record.files[plan.files[0]].signer = other; },
     record => { record.files[plan.files[0]].architecture = 'x64'; },
@@ -228,7 +277,7 @@ test('no GET precedes matching the selected archive, approval and all attempt me
   const stale = path.join(release.dir, '..', '2');
   fs.mkdirSync(stale);
   fs.copyFileSync(archive, path.join(stale, 'attempt.json'));
-  await assert.rejects(check({ RECORD_MD_ATTEMPT: '2' }), /attempt or main/);
+  await assert.rejects(check({ RECORD_MD_ATTEMPT: '2' }), /attempt or release/);
 });
 
 test('records the full set and reads back 16 files, three feeds and pointer in order', async t => {
@@ -236,7 +285,8 @@ test('records the full set and reads back 16 files, three feeds and pointer in o
   prepare(release, fake);
   assert.deepEqual(events.slice(4), ['mac', 'win', 'linux']);
   const record = JSON.parse(fs.readFileSync(path.join(output, 'attempt.json')));
-  assert.equal(record.main, main);
+  assert.equal(record.branch, branch);
+  assert.equal(record.sha, sha);
   assert.equal(record.attempt, 1);
   assert.equal(record.version, version);
   assert.match(record.utc, /Z$/);
@@ -255,7 +305,7 @@ test('records the full set and reads back 16 files, three feeds and pointer in o
     seen.push(name);
     return new Response(fs.readFileSync(path.join(output, name)));
   };
-  const local = { root: output, get, verify: feed => feed, env: approval(release) };
+  const local = { root: output, git: fake.git, get, verify: feed => feed, env: approval(release) };
   for (const [through, count] of [['files', 16], ['feeds', 19], [undefined, 20]]) {
     seen.length = 0;
     await verifyLive(version, through, local);
@@ -271,7 +321,7 @@ test('records the full set and reads back 16 files, three feeds and pointer in o
     assert.equal(seen.length, index + 1);
   }
   await assert.rejects(verifyLive(version, undefined, { ...local, get: async () => new Response(null, { status: 404 }) }), /404/);
-  await assert.rejects(verifyLive(version, undefined, { root: output, get: assert.fail, env: approval(release) }), /Invalid signed feed/);
+  await assert.rejects(verifyLive(version, undefined, { root: output, git: fake.git, get: assert.fail, env: approval(release) }), /Invalid signed feed/);
   fs.appendFileSync(path.join(output, plan.files[0]), 'changed');
   await assert.rejects(verifyLive(version, undefined, local), /Changed local file/);
 });
@@ -341,7 +391,7 @@ test('only the isolated test client trusts the local fixture and marked folders 
   assert.equal(fs.readFileSync(path.join(output, 'marker'), 'utf8'), 'keep');
   fs.cpSync(path.join(root, 'dist-test/test-feed'), output, { recursive: true });
   assert.throws(() => prepare(release, fake), /test feed folder/);
-  await assert.rejects(verifyLive(version, undefined, { root: output, get: assert.fail }), /test feed folder/);
+  await assert.rejects(verifyLive(version, undefined, { root: output, git: fake.git, get: assert.fail }), /test feed folder/);
 });
 
 for (const platform of ['win', 'linux']) {

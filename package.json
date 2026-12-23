@@ -15,7 +15,7 @@
   "type": "commonjs",
   "devDependencies": {
     "@electron/osx-sign": "1.0.5",
-    "electron": "^39.8.10",
+    "electron": "^45.8.2",
     "electron-builder": "^24.6.4"
   },
   "build": {
@@ -33,6 +33,7 @@
       "node_modules/videodb-capture/bin/**"
     ],
     "mac": {
+      "minimumSystemVersion": "13.0",
       "identity": null,
       "icon": "build/icon.icns",
       "gatekeeperAssess": false,

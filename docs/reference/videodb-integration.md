@@ -94,3 +94,63 @@ Verified with a fake editor and a fake service in the unit tests, and on VideoDB
 This release includes Sign in with VideoDB, OS permission rechecks, a choice of display or single window, the default microphone and optional system audio, Start/Pause/Resume/Stop, muting a sound source while recording, marks, recovery of a recording whose processing failed, cloud playback, links, transcripts, summaries with chapters, versions made from a recording, rename/delete/download, settings and readiness notifications. Capture is authorised by VideoDB at Start, uses one video source and optional audio, and the recorder sends the finished recording as the final video. No server-storage fallback is introduced. An earlier recording never blocks a new one: Start is available as soon as the recorder says the last recording is ready, and an earlier recording goes on being processed while the next is made.
 
 Quitting asks first only while Record.md is capturing or the file is still being written; the engine then awaits Stop before suspending the recorder. In every other state, including a recording being processed or needing recovery, Record.md quits without a question: it gives the recorder four seconds to suspend and otherwise ends the recorder process through `recorder.abandon()`, the one place the adapter reaches past the public SDK, so the recorder never outlives the app. Retained jobs are discovered at the next launch, which does not wait for that recovery. The current native format does not guarantee recovery of an unfinished MP4 after a forced process kill. Opening the app never starts capture automatically; recording requires its Start action. Live transcript and meeting detection are not part of this release.
+
+**Renderer bridge.** [The sandboxed preload](../../src/preload.js) exposes `window.bloom`. [registerIpc](../../src/main/ipc.js) resolves the sender through `BrowserWindow.fromWebContents` and the window managers’ `roleOf`. An unknown or closed window has no role. Below, **interactive** means main (workspace and settings), panel, bar or onboarding. All seven surfaces receive the same methods. Main enforces the roles. The preload replaces falsy command and UI arguments with an empty object.
+
+| Channel | Preload method | Main handler and checks |
+|---|---|---|
+| `bloom:get-state` | `getState()` | No arguments. Camera gets `camera.state()`, card gets `card.view()`, coach and interactive windows get `appState.withPrefs(engine.getState())`. Otherwise null. |
+| `bloom:screen-preview` | `screenPreview()` | No arguments. Only onboarding calls `screenPreview.capture()`. Otherwise null. |
+| `bloom:source-previews` | `sourcePreviews()` | No arguments. Bar, panel and main call `sourcePreviews.capture(engine.getState())`. Otherwise null. |
+| `bloom:command` | `command(name, args)` | Interactive senders only. Calls `engine.command` with the checks below. IPC also remembers an accepted screen choice, saves up to 500 characters of a string practice goal and associates a newly started onboarding session with its window. |
+| `bloom:copy` | `ui(name, args)` | Main only. Returns a promise of a boolean. Checks a non-array object and the three named actions below. |
+| `bloom:ui` | `ui(name, args)` | Other actions go to the window handler. Requires a string name and a non-null, non-array object. Unknown actions do nothing. |
+| `bloom:state` | `onState(listener)` | Main to renderer. `state.js` broadcasts snapshots. Camera and card send their own limited state. |
+| `bloom:view` | `onView(listener)` | `windows.js` sends the pending view to main when ready. |
+| `bloom:bar` | `onBar(listener)` | `bar-window.js` and `windows.js` send position, visibility and control messages to the bar or main. |
+| `bloom:collection-action` | `onCollectionAction(listener)` | The collection menu sends `{ action, id }` to the requesting main window if still live. Copy ID stays in main. |
+
+The four subscriptions pass only the payload to the listener and return an unsubscribe function. They do not validate the callback or payload. They never expose Electron’s event object.
+
+**Window actions.** The first three rows use `bloom:copy`. The rest use `bloom:ui`. A dash in the argument column means the handler reads no fields. Unless noted, surplus fields are ignored.
+
+| Action | Role and handler | Argument check |
+|---|---|---|
+| `copy-command` | Main → clipboard | String key owned by `COMMANDS`. |
+| `copy-turn` | Main → clipboard | String id and kind, ready turn with string Markdown. |
+| `ask-ai` | Main → clipboard, then optionally `openLink` | String id, ready record with video ID, app one of copy, claude or chatgpt. Recheck the window before opening chat. |
+| `collection-menu` | Main → `collectionMenu` | String id matching a collection. |
+| `main-ready`, `check-update`, `install-update` | Main → `mainRendererReady`, `updates.check`, `updates.install` | — |
+| `dock-slot` | Main → `setDockSlot` | Finite x, y, width and height. |
+| `open-link` | Main → `openLink` | String key, named HTTPS destination on an allowed host. |
+| `card` | Card → `card.act` | String action. Handles close, copy, open, make and delete for its current record. |
+| `camera-drag`, `camera-drop`, `camera-size`, `camera-menu` | Camera → drag, drop, set size or show bar menu | Finite dx and dy for drag. Size s, m or l via preferences. No fields for drop or menu. |
+| `bar-drag`, `bar-reach` | Bar → `dragBar`, `barReach` | Truthy start, move or end. Finite dx and dy or cursor movement. Reach requires finite up, down, left and right, clamped to 0–2,000. |
+| `bar-keyboard`, `bar-pointer`, `bar-close`, `bar-hidden` | Bar → keyboard, pointer, close or clear previews | Coerce on or inside to boolean for the first two. No fields for the others. |
+| `bar-count`, `bar-note` | Bar or main → `setCounting` or `noteOnBar` with mark fallback | Coerce on to boolean for count. No fields for note. |
+| `camera-set`, `camera-pick` | Bar or main → `camera.set` and broadcast | Set validates camShape, camSize or camMirror through preferences. Pick accepts a string id up to 200 characters and enables the camera. |
+| `panel-height` | Panel → `resizePanel` | Finite height. |
+| `get-api-key`, `relaunch` | Main or onboarding → fixed console URL. Only onboarding → restart | — |
+| `reduced-motion` | Interactive or coach → windows and tray | Boolean value. |
+| `set-pref` | Interactive → `prefs.set` | String key. [Preferences](../../src/main/prefs.js) checks known keys, types, choices, coordinates and lengths. |
+| `open-main`, `open-preferences`, `close-panel`, `show-panel`, `open-onboarding` | Interactive → window manager | Optional string view and id for open-main. No fields for the others. |
+| `copy-link`, `download` | Interactive → `copyRecordingLink` or downloads | Copy looks up id or latest result and optional string version, then checks the ready playback URL. Sample uses a fixed link. Download requires a string id outside sample mode. |
+| `open-settings`, `preview-help`, `quit` | Interactive → system settings, About or quit | Key mic selects microphone, everything else selects screen. No fields for About or quit. |
+| `onboarding-done` | Interactive → save completion and show bar | No fields. Outside sample mode require sign-in, screen permission and microphone permission if enabled. |
+
+**Engine commands.** [The production dispatcher](../../src/engine/videodb/engine.js) rejects calls after disposal. [validCommand](../../src/engine/videodb/validate.js) requires an own command name of type string and a non-null, non-array object before dispatch to `commands[name](args)`. Only the empty-object group rejects all extra fields. An ID is a nonempty string up to 180 characters. Text limits below count JavaScript string units. The development [sample dispatcher](../../src/engine/sample/index.js) checks its own command table and [sample arguments](../../src/engine/sample/validate.js) separately.
+
+| Handler names | Checked fields |
+|---|---|
+| `signInWithBrowser`, `cancelSignIn`, `signOut`, `checkConnection`, `refresh`, `checkPermission`, `prepareRecorder`, `refreshSources`, `refreshWindows`, `start`, `stop`, `pause`, `resume`, `newRecording`, `discardRecording`, `showLastTip`, `seenCoach`, `closeCollection` | Empty object. |
+| `signIn` | Nonblank key up to 4,096. |
+| `setCamera`, `setWindowHidden`, `muteCoach`, `setPractice` | Boolean value, or boolean on for setPractice. |
+| `setMuted`, `setPermission`, `setSource` | Boolean value for mic or systemAudio (permission uses mic or screen). Source also accepts an ID value for screen or microphone. |
+| `chooseWindow`, `switchWindow` | ID in id. Only chooseWindow allows an empty string. |
+| `configure` | Required sources object with only boolean mic, systemAudio or camera entries. Optional boolean autoTranscribe, quality 720p or 1080p, practiceGoal up to 500, lastDisplay with string id and name up to 180 and 200. |
+| `setPurpose`, `setPracticeGoal`, `search`, `mark` | Text up to 180, 500, 300 or 500 respectively. For mark, text and finite nonnegative at are optional. |
+| `restoreDiscarded`, `recordAnotherTake`, `openRecording`, `openCollection`, `deleteCollection`, `reconcileCollectionAction`, `deleteRecording`, `reconcileRecording`, `requestTranscript`, `summarise`, `useOriginal`, `closeAgent`, `prepareScreen`, `retryTake`, `retryRecording`, `resumeUpload` | ID in id. |
+| `renameCollection`, `renameRecording` | ID and nonblank text up to 120 or 180 respectively. |
+| `removeVersion`, `recordTake`, `turnInto` | ID plus a version ID, finite nonnegative from with optional boolean onTake, or kind guide, bug, pr, message or agent respectively. |
+| `askAgent` | ID, nonblank request up to 1,000, non-null object current with JSON length under 20,000, optional finite nonnegative playhead and boolean onTake. |
+| `makeVersion` | ID and boolean silences, subtitles, title and chapters. The validator checks optional recipe and style choices, text and endText up to 80 each, boolean options, crop bounds, timed trim, up to 50 zooms and 50 hides, 100 manual intervals and 400 finite nonnegative keep times. |

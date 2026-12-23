@@ -26,12 +26,13 @@ contextBridge.exposeInMainWorld('bloom', {
     ipcRenderer.on('bloom:collection-action', handler);
     return () => ipcRenderer.removeListener('bloom:collection-action', handler);
   },
-  // The clipboard's text, for onboarding's Paste button.
-  clipboardText: () => ipcRenderer.invoke('bloom:clipboard-text'),
   // A small still of the screen for onboarding's proof that recording is allowed.
   screenPreview: () => ipcRenderer.invoke('bloom:screen-preview'),
   // Pictures of the screens and windows, for the recorder bar's chooser.
   sourcePreviews: () => ipcRenderer.invoke('bloom:source-previews'),
   // Window-level actions that are not capture commands.
-  ui: (name, args) => ipcRenderer.send('bloom:ui', name, args || {}),
+  ui: (name, args) =>
+    ['copy-command', 'copy-turn', 'ask-ai'].includes(name)
+      ? ipcRenderer.invoke('bloom:copy', name, args || {}).catch(() => false)
+      : ipcRenderer.send('bloom:ui', name, args || {}),
 });

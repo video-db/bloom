@@ -17,16 +17,25 @@ function linkFor(record, versionId) {
   );
 }
 
-// Copies the link and says so; true when there was one to copy.
-function copyRecordingLink({ engine, clipboard }, id, versionId) {
+// Electron resolves the write only once the system clipboard has accepted it.
+async function copyText(clipboard, text) {
+  try {
+    await clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function copyRecordingLink({ engine, clipboard }, id, versionId) {
   const url = linkFor(findRecord(engine.getState(), id), versionId);
   if (!url) {
     engine.notice?.('The playback link is not ready yet.');
     return false;
   }
-  clipboard.writeText(url);
+  if (!(await copyText(clipboard, url))) return false;
   engine.notice?.('Link copied. Access follows your VideoDB collection settings.');
   return true;
 }
 
-module.exports = { findRecord, linkFor, copyRecordingLink };
+module.exports = { findRecord, linkFor, copyText, copyRecordingLink };

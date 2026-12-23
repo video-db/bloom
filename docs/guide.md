@@ -8,9 +8,11 @@ Download the build for your computer from the [README](../README.md#download).
 
 | System | Installs to | Updates |
 |---|---|---|
-| Mac (Apple silicon or Intel) | `/Applications/Record.md.app`, dragged from the disk image | In the background; a new version goes in when Record.md is not in use, or when you quit it |
+| macOS 13 or later (Apple silicon or Intel) | `/Applications/Record.md.app`, dragged from the disk image | In the background; a new version goes in when Record.md is not in use, or when you quit it |
 | Windows 10 or later, x64 | `%LOCALAPPDATA%\Programs\record-md`, for you alone, no administrator needed | Downloaded in the background; the installer runs silently when you quit Record.md |
-| Ubuntu x64 | `/opt/Record.md`, with the command `record-md` | Downloaded in the background; when you quit Record.md, Ubuntu asks for your password and installs it |
+| Ubuntu 22.04 LTS or newer supported Ubuntu, x64 | `/opt/Record.md`, with the command `record-md` | Downloaded in the background; when you quit Record.md, Ubuntu asks for your password and installs it |
+
+The recorder already required macOS 13 in 3.0.1. Starting with 3.0.2, the app also needs macOS 13 to open.
 
 Every update is checked before it goes in: the update feed is signed, and each download must match the feed's checksum. Settings › General has **Check for updates**.
 
@@ -75,7 +77,7 @@ GNOME on Wayland gives no app global shortcuts. Add your own in Settings › Key
 
 ## Build from source
 
-You need Node.js 22 and npm.
+You need Node.js 22 (22.12.0 or later) and npm.
 
 ```bash
 npm ci

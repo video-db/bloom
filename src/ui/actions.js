@@ -117,21 +117,21 @@ export function bindActions(
       }
       window.bloom.command(target.dataset.command, args);
     }
-    if (target.dataset.ui)
-      window.bloom.ui(target.dataset.ui, {
+    if (target.dataset.ui) {
+      const result = window.bloom.ui(target.dataset.ui, {
         ...(target.dataset.id ? { id: target.dataset.id } : {}),
         ...(target.dataset.key ? { key: target.dataset.key } : {}),
         ...(target.dataset.view ? { view: target.dataset.view } : {}),
         ...(target.dataset.version ? { version: target.dataset.version } : {}),
       });
-    // Copy command says it has copied, in its own place, for a moment.
-    if (target.dataset.ui === 'copy-command') {
-      const label = target.querySelector('span');
-      if (label) {
-        label.textContent = 'Command copied';
-        setTimeout(() => {
-          if (label.isConnected) label.textContent = 'Copy command';
-        }, 2000);
+      if (target.dataset.ui === 'copy-command' && (await result)) {
+        const label = target.querySelector('span');
+        if (label) {
+          label.textContent = 'Command copied';
+          setTimeout(() => {
+            if (label.isConnected) label.textContent = 'Copy command';
+          }, 2000);
+        }
       }
     }
     if (target.dataset.pref) {
@@ -473,7 +473,7 @@ export function bindActions(
       if (record) window.bloom.command('turnInto', { id: record.id, kind: target.dataset.turnAgain });
     }
     if (target.dataset.turnCopy) {
-      window.bloom.ui('copy-turn', { id: target.dataset.id, kind: target.dataset.turnCopy });
+      if (!(await window.bloom.ui('copy-turn', { id: target.dataset.id, kind: target.dataset.turnCopy }))) return;
       const label = target.querySelector('span');
       if (label) {
         label.textContent = 'Copied';
@@ -490,7 +490,7 @@ export function bindActions(
     }
     // Ask AI and Copy for AI: main copies and opens; this window says what happened.
     if (target.dataset.ask) {
-      window.bloom.ui('ask-ai', { id: target.dataset.id, app: target.dataset.ask });
+      const copied = window.bloom.ui('ask-ai', { id: target.dataset.id, app: target.dataset.ask });
       for (const menu of root.querySelectorAll('details.ask-ai[open], details.record-menu[open]'))
         menu.open = false;
       const [said, then] = {
@@ -498,7 +498,7 @@ export function bindActions(
         claude: ['Request copied', 'paste it in Claude'],
         chatgpt: ['Request copied', 'paste it in ChatGPT'],
       }[target.dataset.ask] || [];
-      if (said) toast(said, then);
+      if (said && (await copied)) toast(said, then);
     }
   });
   // The Ask AI menu closes when something else is clicked.

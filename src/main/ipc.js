@@ -11,12 +11,12 @@ const {
 } = require('electron');
 const { collectionMenu } = require('./collection-menu');
 const { createDownloads } = require('./downloads');
-const { findRecord, copyRecordingLink, linkFor } = require('./share');
+const { findRecord, copyText, copyRecordingLink, linkFor } = require('./share');
 const { COMMANDS, openLink } = require('./links');
 const { askPrompt, forAI, collectionOf } = require('./ai-text');
 
 const copyLink = () =>
-  clipboard.writeText('https://example.invalid/sample-recording'); // sample data: there is no real link yet
+  copyText(clipboard, 'https://example.invalid/sample-recording'); // sample data: there is no real link yet
 
 // Windows that only show something (the camera picture, AI Assist mode's tip card) may read
 // what they draw and send nothing that acts.
@@ -41,11 +41,6 @@ function registerIpc({
   const download = createDownloads({ engine, dialog });
   const fromOnboarding = (event) =>
     roleOf(BrowserWindow.fromWebContents(event.sender)) === 'onboarding';
-  // Paste in onboarding: the web clipboard API can wait forever on a permission question
-  // nobody sees, so the main process answers, and only that window.
-  ipcMain.handle('bloom:clipboard-text', (event) =>
-    fromOnboarding(event) ? clipboard.readText().slice(0, 4096) : '',
-  );
   ipcMain.handle('bloom:screen-preview', (event) =>
     fromOnboarding(event) ? screenPreview.capture() : null,
   );
@@ -97,6 +92,35 @@ function registerIpc({
       );
   });
 
+  // These actions show a confirmation in the renderer only after the write completes.
+  ipcMain.handle('bloom:copy', async (event, name, args) => {
+    const from = BrowserWindow.fromWebContents(event.sender);
+    if (roleOf(from) !== 'main' || !args || typeof args !== 'object' || Array.isArray(args))
+      return false;
+    if (name === 'copy-command')
+      return typeof args.key === 'string' && Object.hasOwn(COMMANDS, args.key) &&
+        copyText(clipboard, COMMANDS[args.key]);
+    if (typeof args.id !== 'string') return false;
+    const state = engine.getState();
+    const record = findRecord(state, args.id);
+    if (name === 'copy-turn' && typeof args.kind === 'string') {
+      const turn = record?.turns?.[args.kind];
+      return turn?.status === 'ready' && typeof turn.markdown === 'string' &&
+        copyText(clipboard, turn.markdown);
+    }
+    if (name !== 'ask-ai' || !['claude', 'chatgpt', 'copy'].includes(args.app) ||
+        record?.status !== 'ready' || !record.videoId) return false;
+    const collectionId = collectionOf(state, record);
+    if (args.app === 'copy')
+      return copyText(clipboard, forAI(record, { collectionId, link: linkFor(record) || '' }));
+    // Only the clipboard receives the prompt. Open an empty chat after copying.
+    if (!(await copyText(clipboard, askPrompt(record, collectionId)))) return false;
+    if (event.sender.isDestroyed() || roleOf(from) !== 'main') return false;
+    if (!(await openLink(shell, `chat-${args.app}`)))
+      engine.notice?.('Record.md couldn’t open your browser.');
+    return true;
+  });
+
   ipcMain.on('bloom:ui', (event, name, args = {}) => {
     const from = BrowserWindow.fromWebContents(event.sender);
     const role = roleOf(from);
@@ -118,11 +142,10 @@ function registerIpc({
         .collections.find((c) => c.id === args.id);
       if (!collection) return;
       Menu.buildFromTemplate(
-        collectionMenu(collection, (action) => {
+        collectionMenu(collection, async (action) => {
           if (event.sender.isDestroyed()) return;
           if (action === 'copy-id') {
-            clipboard.writeText(collection.id);
-            engine.notice?.('Collection ID copied.');
+            if (await copyText(clipboard, collection.id)) engine.notice?.('Collection ID copied.');
           } else
             event.sender.send('bloom:collection-action', {
               action,
@@ -257,34 +280,6 @@ function registerIpc({
           args.version,
         );
     }
-    // Turn into's Markdown, as it is kept with the recording.
-    if (name === 'copy-turn' && role === 'main' && typeof args.id === 'string') {
-      const turn = findRecord(engine.getState(), args.id)?.turns?.[args.kind];
-      if (turn?.status === 'ready' && typeof turn.markdown === 'string')
-        clipboard.writeText(turn.markdown);
-    }
-    // Ask Claude, Ask ChatGPT and Copy for AI on a ready recording. What to ask goes on the
-    // clipboard and the chat opens empty: a recording's words are never put in an address.
-    if (
-      name === 'ask-ai' &&
-      role === 'main' &&
-      typeof args.id === 'string' &&
-      ['claude', 'chatgpt', 'copy'].includes(args.app)
-    ) {
-      const state = engine.getState();
-      const record = findRecord(state, args.id);
-      if (record?.status === 'ready' && record.videoId) {
-        const collectionId = collectionOf(state, record);
-        if (args.app === 'copy')
-          clipboard.writeText(forAI(record, { collectionId, link: linkFor(record) || '' }));
-        else {
-          clipboard.writeText(askPrompt(record, collectionId));
-          openLink(shell, `chat-${args.app}`).then((opened) => {
-            if (!opened) engine.notice?.('Record.md couldn’t open your browser.');
-          });
-        }
-      }
-    }
     if (
       name === 'download' &&
       !engine.getState().sample &&
@@ -305,13 +300,6 @@ function registerIpc({
       openLink(shell, args.key).then((opened) => {
         if (!opened) engine.notice?.('Record.md couldn’t open your browser.');
       });
-    if (
-      name === 'copy-command' &&
-      role === 'main' &&
-      typeof args.key === 'string' &&
-      Object.hasOwn(COMMANDS, args.key)
-    )
-      clipboard.writeText(COMMANDS[args.key]);
     if (name === 'open-settings')
       shell.openExternal(
         args.key === 'mic'

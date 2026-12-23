@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-Use Node.js 22 and npm. Recording requires a VideoDB account and network access. macOS packaging uses the Apple signing tools invoked by `build/afterPack.js`.
+Use Node.js 22 (22.12.0 or later) and npm. Electron downloads its development binary on first use. For offline runs, fetch it in advance with `npx install-electron --no` after `npm ci`. Recording requires a VideoDB account and network access. macOS packaging uses the Apple signing tools invoked by `build/afterPack.js`.
 
 ## Run from source
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Export Diagnostics now removes file paths and free text from recorder logs.
+
 ## [3.1.0] - 2026-12-23
 
 ### New

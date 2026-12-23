@@ -59,6 +59,7 @@ src/
     log-files.js      the log files: one a day, kept for 7 days and at most 50 MB
     console-log.js    copies what the main process prints, the capture program's lines included, into the log, redacted
     diagnostics.js    the Export Diagnostics zip: a readable report and the redacted logs
+    diagnostic-logs.js  selects the log fields safe to include in the zip
     export-diagnostics.js  Help ▸ Export Diagnostics…: where to save the zip, writing it, showing it
   engine/
     index.js          the engine surface and factory

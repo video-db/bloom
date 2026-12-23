@@ -4,5 +4,11 @@
       "E1F5DE852D30E8A73D78851F2008CAC582F3FDF0"
     ],
     "updateSpkiSha256": "01c036afc61a0358e178bd139e987df4eef206619a7059ab2adb12b7bac1324c"
+  },
+  "3.1": {
+    "signingSha1": [
+      "E1F5DE852D30E8A73D78851F2008CAC582F3FDF0"
+    ],
+    "updateSpkiSha256": "01c036afc61a0358e178bd139e987df4eef206619a7059ab2adb12b7bac1324c"
   }
 }

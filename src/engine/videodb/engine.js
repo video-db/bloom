@@ -1,6 +1,7 @@
 const { EventEmitter } = require('node:events');
 const { initialState, pending, canStart, discarded } = require('./model');
 const { safeError, ServiceError } = require('./errors');
+const { SAVE_FAILED } = require('./cache');
 const { createCapture } = require('./capture');
 const { createJobs } = require('./jobs');
 const { createAccess } = require('./access');
@@ -69,10 +70,18 @@ function createVideoDBEngine({
         windowHidden: false,
       });
     },
-    records(records) {
+    records(records, { removingPlaceholder = false } = {}) {
       if (disposed || !scopeId) return;
-      cache.save(scopeId, records);
+      let notice;
+      try {
+        cache.save(scopeId, records);
+      } catch (error) {
+        // A failed cache update cannot make a known non-start into a recording.
+        if (!removingPlaceholder) throw error;
+        notice = SAVE_FAILED;
+      }
       ctx.set({
+        ...(notice ? { notice } : {}),
         recordings: records,
         recent: records.slice(0, 3),
         pending: pending(records),
@@ -187,11 +196,43 @@ function createVideoDBEngine({
   // Sources and the purpose are for the next recording: they can change whenever one may
   // start, which the last recording still being processed never prevents.
   const between = () => canStart(state);
-  // Takes start through the engine's own start (below), once commands exist.
-  const takes = createTakes(ctx, service, {
-    start: () => commands.start(),
-    newRecording: () => commands.newRecording(),
-  });
+  // Reserve before discovery or take setup. A cancelled lookup can finish after a
+  // newer Start, so only the owner may release the reservation.
+  let pendingStart = null;
+  let closing = 0;
+  async function start({ take, goal } = {}) {
+    if (closing || disposed || pendingStart || !between()) return;
+    const token = {};
+    pendingStart = token;
+    const { window, screen } = state.sources;
+    const current = () =>
+      pendingStart === token && !disposed &&
+      state.sources.window === window && state.sources.screen === screen;
+    try {
+      if ((take || goal !== undefined) && state.phase === 'finished')
+        commands.newRecording();
+      if (goal !== undefined) ctx.set({ practice: { on: true, goal } });
+      if (!(await windowSource.ready(current)) || !current()) return;
+      ctx.set({ windowHidden: false });
+      if (!current()) return;
+      token.capture = capture.commands.start({ current, take });
+      await token.capture;
+    } catch (error) {
+      if (token.capture || current()) throw error;
+    } finally {
+      if (pendingStart === token) pendingStart = null;
+    }
+  }
+
+  // Discovery can be left to finish. Once capture owns a placeholder, wait for
+  // cleanup or a native answer before stopping or tearing down the recorder.
+  function cancelStart() {
+    const token = pendingStart;
+    pendingStart = null;
+    return token?.capture?.catch(() => {});
+  }
+
+  const takes = createTakes(ctx, service, { start });
   const commands = {
     ...takes.commands,
     ...createAgent(ctx, service).commands,
@@ -207,13 +248,9 @@ function createVideoDBEngine({
     ...windowSource.commands,
     ...practice.commands,
     // A new take of a practice recording, with the same goal.
-    async recordAnotherTake({ id }) {
+    recordAnotherTake({ id }) {
       const goal = practice.goalOf(id);
-      if (goal === null) return;
-      if (!canStart(state)) return;
-      if (state.phase === 'finished') await commands.newRecording();
-      ctx.set({ practice: { on: true, goal } });
-      await commands.start();
+      if (goal !== null) return start({ goal });
     },
     // Opening a recording, or getting its transcript, also makes its summary when it can.
     async openRecording({ id }) {
@@ -226,11 +263,21 @@ function createVideoDBEngine({
       await understand.ensure(id);
     },
     ...capture.commands,
-    // A chosen window is checked again at the last moment; if it has gone, nothing starts.
-    async start() {
-      if (!(await windowSource.ready())) return;
-      ctx.set({ windowHidden: false });
-      await capture.commands.start();
+    start: () => start(),
+    async stop() {
+      const cleanup = cancelStart();
+      if (cleanup) await cleanup;
+      return capture.commands.stop();
+    },
+    async signOut() {
+      closing++;
+      try {
+        const cleanup = cancelStart();
+        if (cleanup) await cleanup;
+        await access.commands.signOut();
+      } finally {
+        closing--;
+      }
     },
     setPurpose({ text }) {
       if (between()) ctx.set({ purpose: text });
@@ -276,7 +323,7 @@ function createVideoDBEngine({
           },
         });
     },
-    async newRecording() {
+    newRecording() {
       if (state.phase === 'processing-error') {
         // The recorder is left running: it may be sending other recordings.
         const record = state.recordings.find(
@@ -405,28 +452,39 @@ function createVideoDBEngine({
       return service.prepareDownload(record.videoId);
     },
     async shutdown({ suspend = false } = {}) {
-      if (['starting', 'stopping'].includes(state.phase))
-        throw new ServiceError(
-          'busy',
-          'Wait for the recording command to finish before quitting.',
-        );
-      if (['recording', 'paused', 'stopped'].includes(state.phase))
-        await capture.commands.stop();
-      if (state.phase === 'stopped')
-        throw new ServiceError(
-          'capture-unknown',
-          'Capture stop could not be confirmed. Keep Record.md open and try Stop again.',
-        );
-      jobs.leave();
+      closing++;
       try {
-        await recorder.shutdown({ suspend });
-      } finally {
-        // Signing out or a recorder restart keeps Record.md running.
-        if (suspend) jobs.stay();
+        const cleanup = cancelStart();
+        if (cleanup) await cleanup;
+        if (['starting', 'stopping'].includes(state.phase))
+          throw new ServiceError(
+            'busy',
+            'Wait for the recording command to finish before quitting.',
+          );
+        if (['recording', 'paused', 'stopped'].includes(state.phase))
+          await capture.commands.stop();
+        if (state.phase === 'stopped')
+          throw new ServiceError(
+            'capture-unknown',
+            'Capture stop could not be confirmed. Keep Record.md open and try Stop again.',
+          );
+        jobs.leave();
+        try {
+          await recorder.shutdown({ suspend });
+        } finally {
+          // Signing out or a recorder restart keeps Record.md running.
+          if (suspend) jobs.stay();
+        }
+      } catch (error) {
+        closing--;
+        throw error;
       }
+      if (suspend) closing--;
     },
     // Last resort when quitting: the recorder did not stop in time and must not outlive Record.md.
     abandon() {
+      closing++;
+      cancelStart();
       recorder.abandon?.();
     },
     dispose() {

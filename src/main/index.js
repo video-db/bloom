@@ -305,7 +305,7 @@ function start() {
   // before it closes would be lost without a word.
   const command = engine.command.bind(engine);
   engine.command = (name, args) =>
-    name === 'start' && (shutdownPending || quitting)
+    ['start', 'recordAnotherTake', 'recordTake'].includes(name) && (shutdownPending || quitting)
       ? false
       : command(name, args);
 

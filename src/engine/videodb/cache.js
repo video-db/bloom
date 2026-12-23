@@ -4,6 +4,8 @@ const { atomicWrite } = require('./files');
 const { ServiceError } = require('./errors');
 const { spans, storedVersions } = require('./make');
 
+const SAVE_FAILED = 'The library could not be saved. Check disk space and try again.';
+
 const fields = [
   'id',
   'videoId',
@@ -115,14 +117,11 @@ function createRecordingCache(file) {
         if (file)
           atomicWrite(file, JSON.stringify({ version: 1, scopes: next }));
       } catch {
-        throw new ServiceError(
-          'storage',
-          'The library could not be saved. Check disk space and try again.',
-        );
+        throw new ServiceError('storage', SAVE_FAILED);
       }
       scopes = next;
     },
   };
 }
 
-module.exports = { createRecordingCache };
+module.exports = { createRecordingCache, SAVE_FAILED };

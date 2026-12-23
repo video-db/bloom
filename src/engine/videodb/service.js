@@ -238,21 +238,24 @@ function createVideoDBService({
     },
     // A fresh recorder token, bound to the Record.md collection (or the one a recording was
     // authorised for), for the recorder's own use: it sends the recording with it. Never cached.
-    async recorderAuthorization({ owner, collectionId } = {}) {
+    async recorderAuthorization({ owner, collectionId, current = () => true } = {}) {
       const scope = account();
       if (typeof owner !== 'string' || !owner)
         throw new ServiceError(
           'signed-out',
           'Connect your VideoDB account first.',
         );
+      if (!current()) return null;
       const target = collectionId || (await this.ensureCollection());
+      if (!current()) return null;
       const issued = await read(scope, () =>
-        scope.conn.generateRecorderToken({
+        current() ? scope.conn.generateRecorderToken({
           collectionId: target,
           userId: owner,
           expiresIn: 3600,
-        }),
+        }) : null,
       );
+      if (!current()) return null;
       if (
         typeof issued?.token !== 'string' ||
         !issued.token ||

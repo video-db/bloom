@@ -430,3 +430,50 @@ test('the review falls back to the standard model when the larger one is not off
   // The review's length check gives way to the counted one.
   assert.deepEqual(feedback.checks.map((c) => c.label), ['Keep it to 60 seconds', 'Few filler words']);
 });
+
+test('Stop during Practice setup cancels capture and removes the placeholder', async (t) => {
+  const { f } = practiceFixture();
+  t.after(() => f.engine.dispose());
+  await f.command('signIn', { key: 'synthetic-key' });
+  await f.command('setPractice', { on: true });
+  const prepare = f.service.practiceSession;
+  f.service.practiceSession = (options) => {
+    f.engine.command('stop');
+    return prepare(options);
+  };
+  await f.command('start');
+  assert.equal(f.engine.getState().phase, 'idle');
+  assert.equal(f.engine.getState().recordings.length, 0);
+  assert(!f.calls.some(([name]) => name === 'start'));
+});
+
+for (const route of ['recordTake', 'recordAnotherTake']) {
+  for (const audio of [false, true]) {
+    test(`${route} restores audio defaults (enabled: ${audio}) after a finished recording`, async (t) => {
+      const { f, time } = practiceFixture();
+      t.after(() => f.engine.dispose());
+      await f.command('signIn', { key: 'synthetic-key' });
+      await f.command('configure', { sources: { mic: audio, systemAudio: audio } });
+      for (const key of ['mic', 'systemAudio'])
+        await f.command('setSource', { key, value: !audio });
+      await f.command('setPractice', { on: true });
+      await f.command('setPracticeGoal', { text: 'Talk practice' });
+      await f.command('start');
+      f.engine.command('stop');
+      await time.advance(5000);
+      await f.engine.whenIdle();
+      f.recorder.finish();
+      await flush();
+      const { phase, recordings } = f.engine.getState();
+      assert.equal(phase, 'finished');
+      await f.command('setPractice', { on: false });
+      const id = recordings[0].id;
+      await f.command(route, route === 'recordTake' ? { id, from: 2 } : { id });
+      const tracks = f.calls.filter(([name]) => name === 'start')
+        .map(([, args]) => args.channels.map((c) => c.channelId));
+      const display = ['display:1'];
+      const all = [...display, 'mic:1', 'system_audio:1'];
+      assert.deepEqual(tracks, audio ? [display, all] : [all, display]);
+    });
+  }
+}

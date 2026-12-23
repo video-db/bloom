@@ -194,10 +194,9 @@ function createPractice(ctx, { service, recorder, clock = () => Date.now(), time
     active: () => !!ctx.get().practice?.on,
     title: () => titleFrom(ctx.get().practice?.goal),
     // A live session for the take. Throws when VideoDB refuses it: nothing has started yet.
-    async prepare({ title }) {
+    async prepare({ title, current }) {
       const endUserId = recorder.ownerName?.();
-      const live = await service.practiceSession({ endUserId, title });
-      return live;
+      return service.practiceSession({ endUserId, title, current });
     },
     // Capture has started: tips follow when the live transcript does.
     begin({ recordId, live, hidden }) {

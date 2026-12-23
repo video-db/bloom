@@ -379,6 +379,7 @@ test('a storage failure before native Start never leaves an endless starting sta
     false,
   );
   assert.equal(f.engine.getState().phase, 'idle');
+  assert.equal(f.engine.getState().sessionId, null);
 });
 
 test('a confirmed Stop stays stopped even if the app cache cannot be written', async (t) => {
@@ -1234,4 +1235,130 @@ test('a recovery that fails once a held recorder is free is shown, not left unha
   assert.equal(f.engine.getState().recorder.status, 'ready');
   assert.deepEqual(unhandled, []);
   assert.ok(f.engine.getState().problem, 'the failure is shown');
+});
+
+async function delayedWindow(t) {
+  const f = await setup(t);
+  await f.command('refreshWindows');
+  await f.command('chooseWindow', { id: 'window:a' });
+  const lookup = deferred();
+  let checks = 0;
+  f.recorder.windows = () => {
+    checks++;
+    return lookup.promise;
+  };
+  f.engine.command('start');
+  assert.equal(checks, 1);
+  return {
+    ...f,
+    checks: () => checks,
+    resolve: () => lookup.resolve({ supported: true, windows: f.recorder.openWindows }),
+  };
+}
+
+for (const action of ['stop', 'shutdown', 'suspend']) {
+  test(`${action} cancels an outstanding window check`, async (t) => {
+    const f = await delayedWindow(t);
+    if (action === 'shutdown' || action === 'suspend')
+      await f.engine.shutdown({ suspend: action === 'suspend' });
+    else f.engine.command(action);
+    f.resolve();
+    await f.engine.whenIdle();
+    assert.equal(f.calls.some(([name]) => name === 'start'), false);
+    await f.command('start');
+    assert.equal(f.calls.some(([name]) => name === 'start'), action !== 'shutdown');
+  });
+}
+
+test('two starts share one window check and start only once', async (t) => {
+  const f = await delayedWindow(t);
+  f.engine.command('start');
+  assert.equal(f.checks(), 1);
+  f.resolve();
+  await f.engine.whenIdle();
+  assert.equal(f.calls.filter(([name]) => name === 'start').length, 1);
+});
+
+test('a cancelled lookup cannot release a newer reservation', async (t) => {
+  const f = await delayedWindow(t);
+  f.engine.command('stop');
+  const next = deferred();
+  let checks = 0;
+  f.recorder.windows = () => {
+    checks++;
+    return next.promise;
+  };
+  f.engine.command('start');
+  f.resolve();
+  await flush();
+  f.engine.command('start');
+  assert.equal(checks, 1);
+  assert.equal(f.calls.some(([name]) => name === 'start'), false);
+  next.resolve({ supported: true, windows: f.recorder.openWindows });
+  await f.engine.whenIdle();
+  assert.equal(f.calls.filter(([name]) => name === 'start').length, 1);
+});
+
+for (const outcome of ['cancelled', 'refused']) {
+  test(`a ${outcome} start returns to idle even if removing the placeholder fails on disk`, async (t) => {
+    const cache = createRecordingCache();
+    const f = await setup(t, { cache });
+    const reply = deferred();
+    f.recorder.start = () => reply.promise;
+    f.engine.command('start');
+    await flush();
+    assert.equal(f.engine.getState().recordings.length, 1);
+    cache.save = () => { throw new Error('disk full'); };
+    if (outcome === 'cancelled') {
+      f.engine.command('stop');
+      reply.resolve({ cancelled: true });
+    } else {
+      reply.reject(Object.assign(new Error(), { refused: true }));
+    }
+    await f.engine.whenIdle();
+    const state = f.engine.getState();
+    assert.equal(state.phase, 'idle');
+    assert.equal(state.sessionId, null);
+    assert.equal(state.recordings.length, 0);
+    assert.equal(state.recent.length, 0);
+    assert.equal(state.pending.length, 0);
+    assert.match(state.notice, /disk space/);
+    assert.notEqual(state.problem?.kind, 'capture-unknown');
+    assert.equal(f.calls.some(([name]) => name === 'stop'), false);
+  });
+}
+
+test('sign-out invalidates discovery before recorder teardown finishes', async (t) => {
+  const f = await delayedWindow(t);
+  const teardown = deferred();
+  f.recorder.shutdown = () => teardown.promise;
+  f.engine.command('signOut');
+  f.resolve();
+  await flush();
+  assert.equal(f.engine.getState().account.status, 'signed-in');
+  assert.equal(f.calls.some(([name]) => name === 'start'), false);
+  teardown.resolve();
+  await f.engine.whenIdle();
+  assert.equal(f.engine.getState().account.status, 'signed-out');
+});
+
+test('Stop during native start waits for acknowledgement and stops exactly once', async (t) => {
+  const f = await setup(t);
+  const ack = deferred();
+  const start = f.recorder.start.bind(f.recorder);
+  f.recorder.start = async (args) => {
+    const result = await start(args);
+    await ack.promise;
+    return result;
+  };
+  f.engine.command('start');
+  await flush();
+  assert.deepEqual(f.calls.map(([name]) => name), ['start']);
+  f.engine.command('stop');
+  await flush();
+  assert.deepEqual(f.calls.map(([name]) => name), ['start']);
+  ack.resolve();
+  await f.engine.whenIdle();
+  assert.deepEqual(f.calls.filter(([name]) => name === 'stop'), [['stop']]);
+  assert.equal(f.engine.getState().phase, 'saving');
 });

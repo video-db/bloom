@@ -40,17 +40,21 @@ function micStream(streams = []) {
 }
 
 function createLive({ account, read, assertCurrent, ensureCollection }) {
-  async function collection(scope, collectionId) {
+  async function collection(scope, collectionId, current = () => true) {
     if (scope.collection?.id === collectionId && scope.collection.createCaptureSession)
       return scope.collection;
-    return read(scope, () => scope.conn.getCollection(collectionId));
+    return read(scope, () => current() ? scope.conn.getCollection(collectionId) : null);
   }
 
-  async function openSocket(scope, collectionId) {
+  async function openSocket(scope, collectionId, current = () => true) {
     let ws = null;
     let gaveUp = false;
     const open = (async () => {
       ws = await scope.conn.connectWebsocket(collectionId);
+      if (gaveUp || !current()) {
+        closeSocket(ws);
+        return null;
+      }
       const connected = await ws.connect();
       if (gaveUp) closeSocket(connected);
       return connected;
@@ -62,6 +66,10 @@ function createLive({ account, read, assertCurrent, ensureCollection }) {
         SOCKET_OPEN_MS,
         'VideoDB did not open the live connection in time.',
       );
+      if (!current()) {
+        closeSocket(connected);
+        return null;
+      }
       if (!connected?.connectionId)
         throw new ServiceError('invalid-response', 'VideoDB opened no live connection.');
       return connected;
@@ -75,34 +83,42 @@ function createLive({ account, read, assertCurrent, ensureCollection }) {
   return {
     // A capture session for one practice take, and the token the recorder starts it with.
     // endUserId is the recorder's owner name for this account: a hash, never a person's details.
-    async practiceSession({ endUserId, title }) {
+    async practiceSession({ endUserId, title, current = () => true }) {
       const scope = account();
       if (typeof endUserId !== 'string' || !endUserId)
         throw new ServiceError('signed-out', 'Connect your VideoDB account first.');
+      if (!current()) return null;
       const collectionId = await ensureCollection();
-      const socket = await openSocket(scope, collectionId);
+      if (!current()) return null;
+      const socket = await openSocket(scope, collectionId, current);
+      let handedOff = false;
       try {
-        const coll = await collection(scope, collectionId);
+        if (!current()) return null;
+        const coll = await collection(scope, collectionId, current);
+        if (!current()) return null;
         const session = await read(scope, () =>
-          coll.createCaptureSession({
+          current() ? coll.createCaptureSession({
             endUserId,
             wsConnectionId: socket.connectionId,
             metadata: { app: 'record-md', practice: true, ...(title ? { title } : {}) },
-          }),
+          }) : null,
         );
-        const token = await this.clientToken(endUserId);
+        if (!current()) return null;
+        const token = await this.clientToken(endUserId, current);
+        if (!current()) return null;
+        handedOff = true;
         return { collectionId, captureSessionId: session.id, token, socket };
-      } catch (error) {
-        closeSocket(socket);
-        throw error;
+      } finally {
+        if (!handedOff) closeSocket(socket);
       }
     },
     // For the same end user as the session: VideoDB refuses a file whose token is another's.
-    async clientToken(endUserId) {
+    async clientToken(endUserId, current = () => true) {
       const scope = account();
       const token = await read(scope, () =>
-        scope.conn.generateClientToken(TOKEN_SECONDS, endUserId),
+        current() ? scope.conn.generateClientToken(TOKEN_SECONDS, endUserId) : null,
       );
+      if (!current()) return null;
       if (typeof token !== 'string' || !token)
         throw new ServiceError('authentication', 'VideoDB issued no recorder token.');
       return token;

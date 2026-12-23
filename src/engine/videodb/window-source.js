@@ -13,11 +13,11 @@ function createWindowSource(ctx, recorder) {
 
   // Read the open windows afresh. Their ids last only as long as the recorder process.
   // Resolves true only when the list was read for the account that is still signed in.
-  async function refresh() {
+  async function refresh(currentStart = () => true) {
     if (typeof recorder.windows !== 'function') return false;
     const scope = ctx.scope();
     const found = await recorder.windows();
-    if (scope !== ctx.scope()) return false;
+    if (!currentStart() || scope !== ctx.scope()) return false;
     // The window being recorded stays in the list even if it is off screen for a moment,
     // so its name stays on the panel.
     const current =
@@ -38,10 +38,10 @@ function createWindowSource(ctx, recorder) {
   return {
     refresh,
     // True when Start may go ahead: no window is chosen, or the chosen one is still there.
-    async ready() {
+    async ready(currentStart) {
       if (!chosen()) return true;
       // A window that could not be checked is not recorded.
-      return (await refresh()) && !!chosen();
+      return (await refresh(currentStart)) && !!chosen();
     },
     commands: {
       // While recording a window: carry on with another one, without stopping.
@@ -71,7 +71,7 @@ function createWindowSource(ctx, recorder) {
         await recorder.setWindowEnabled(!value);
         ctx.set({ windowHidden: value });
       },
-      refreshWindows: refresh,
+      refreshWindows: () => refresh(),
       // '' goes back to recording the display.
       chooseWindow({ id }) {
         if (!between()) return;

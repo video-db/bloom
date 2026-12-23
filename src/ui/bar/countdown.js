@@ -14,8 +14,8 @@ const problemKey = (problem) => (problem ? JSON.stringify(problem) : '');
 
 // onTick: redraw. chime: play the chime, returning how long it sounds (0 for none).
 // start: begin the recording. problem(): the problem showing now, if any.
-export function countIn(onTick, { chime, start, problem = () => null }) {
-  if (count) return;
+export function countIn(onTick, { chime, start, problem = () => null, canRecord = () => true }) {
+  if (count || !canRecord()) return;
   count = 3;
   sent = false;
   begunAt = Date.now();
@@ -32,6 +32,7 @@ export function countIn(onTick, { chime, start, problem = () => null }) {
     onTick();
     // The chime ends before the recording begins, so it is not in the recording.
     timer = setTimeout(() => {
+      if (!canRecord()) return endCount(onTick);
       sent = true;
       before = problemKey(problem());
       start();

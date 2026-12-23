@@ -177,6 +177,7 @@ export function createBarController(root, { state, render, docked = false }) {
         chime();
         return CHIME_MS;
       },
+      canRecord: () => !state()?.reselect,
       start: () => window.bloom.command('start'),
       problem: () => state()?.problem,
     });
@@ -447,6 +448,7 @@ export function createBarController(root, { state, render, docked = false }) {
         restarting = false;
         if (canStart(s)) setTimeout(record, 0);
       }
+      if (s.reselect) endCount();
       if (busy()) {
         // The recording began: the button is Stop now, and the screen chooser has gone.
         endCount();

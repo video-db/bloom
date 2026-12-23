@@ -57,12 +57,12 @@ function first(s, live) {
     s.channels.displays.find((d) => d.id === s.sources.screen) || s.channels.displays[0];
   const name = win ? `${win.app} · ${win.title}` : display?.name || 'Display';
   const several =
-    canStart(s) && (s.channels.displays.length > 1 || s.windows.supported);
+    canStart(s) && (s.reselect || s.channels.displays.length > 1 || s.windows.supported);
   const open = chooser.current() === 'display';
   return /* HTML */ `<button
     class="rb on first"
     ${several ? `data-chooser="display" aria-expanded="${open}" aria-controls="source-chooser"` : 'disabled'}
-    aria-label="Recording ${esc(name)}${several ? '. Choose what to record' : ''}"
+    aria-label="${s.reselect ? 'Choose what to record' : `Recording ${esc(name)}${several ? '. Choose what to record' : ''}`}"
     data-tip="${esc(win ? `Window: ${win.app}` : 'Screen')}"
   >
     ${icon(win ? 'window' : 'screen')}<span class="source-slash"></span>${several ? icon('down') : ''}
@@ -473,7 +473,7 @@ export function recorderBar(s, { below = false, said = '', note = null, notes: n
       label: 'More',
       tip: 'More',
       attrs: `data-chooser="menu" aria-haspopup="menu" aria-expanded="${popped === 'menu'}"`,
-    })}${go(s, { live, starting, stopping, ready: ready && !blocked })}
+    })}${go(s, { live, starting, stopping, ready: ready && !blocked && !s.reselect })}
   </div>`;
   if (docked)
     return /* HTML */ `<div class="rb-dock nodrag" aria-label="Record.md">

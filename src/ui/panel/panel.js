@@ -60,7 +60,7 @@ function ready(s) {
     <button
       class="btn pri capture-start"
       data-command="start"
-      ${s.account.status !== 'signed-in' || blocked ? 'disabled' : ''}
+      ${s.account.status !== 'signed-in' || blocked || s.reselect ? 'disabled' : ''}
     >
       <span class="brandname">${logo}<span>Record</span></span>
     </button>`;

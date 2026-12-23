@@ -29,7 +29,7 @@ function createWindowSource(ctx, recorder) {
     ctx.set({ windows: { supported: found.supported, list } });
     if (chosen() && !found.windows.some((w) => w.id === chosen()) && between())
       ctx.set({
-        sources: { ...ctx.get().sources, window: '' },
+        reselect: GONE,
         problem: { kind: 'source', message: GONE },
       });
     return true;
@@ -39,9 +39,10 @@ function createWindowSource(ctx, recorder) {
     refresh,
     // True when Start may go ahead: no window is chosen, or the chosen one is still there.
     async ready(currentStart) {
+      if (ctx.get().reselect) return false;
       if (!chosen()) return true;
       // A window that could not be checked is not recorded.
-      return (await refresh(currentStart)) && !!chosen();
+      return (await refresh(currentStart)) && !!chosen() && !ctx.get().reselect;
     },
     commands: {
       // While recording a window: carry on with another one, without stopping.
@@ -75,9 +76,13 @@ function createWindowSource(ctx, recorder) {
       // '' goes back to recording the display.
       chooseWindow({ id }) {
         if (!between()) return;
+        const { channels, sources, reselect } = ctx.get();
+        if (!id && (reselect || !channels.displays.some((d) => d.id === sources.screen)))
+          return;
         if (id && !ctx.get().windows.list.some((w) => w.id === id)) return;
         ctx.set({
           sources: { ...ctx.get().sources, window: id },
+          reselect: '',
           ...(ctx.get().problem?.kind === 'source' ? { problem: null } : {}),
         });
       },
@@ -85,4 +90,4 @@ function createWindowSource(ctx, recorder) {
   };
 }
 
-module.exports = { createWindowSource };
+module.exports = { createWindowSource, GONE };

@@ -24,6 +24,7 @@ function initialState() {
     },
     channels: { displays: [], mics: [], systemAudio: [] },
     muted: { mic: false, systemAudio: false }, // a sound source silenced during this recording
+    reselect: '', // source warning kept until a new choice
     windowHidden: false, // a recorded window is blanked with a plain card for now
     windows: { supported: false, list: [] }, // open windows: [{ id, app, title, width, height }]
     permissions: { screen: false, mic: false, camera: false },

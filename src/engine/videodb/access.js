@@ -208,7 +208,11 @@ function createAccess(
       await checkPermission();
     },
   };
-  return { commands, bootstrap, dispose: stopWaiting };
+  return {
+    commands, bootstrap, dispose: stopWaiting,
+    displayRemoved: discovery.displayRemoved,
+    checkDisplay: (currentStart) => discovery.refresh({ fresh: true, currentStart }),
+  };
 }
 
 module.exports = { createAccess };

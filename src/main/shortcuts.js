@@ -22,7 +22,7 @@ function createShortcuts({ engine, windows, notifications, prefs }) {
     }
     // The last recording still being processed is no reason to wait: processing
     // goes on in the background.
-    if (!canStart(state)) {
+    if (state.reselect || !canStart(state)) {
       console.log(`[record] toggle: busy (${phase})`);
       windows.showPanel();
       return;

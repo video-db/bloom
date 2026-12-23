@@ -1,3 +1,5 @@
+const { UNAVAILABLE } = require('./source-discovery');
+const { GONE } = require('./window-source');
 const { randomUUID } = require('node:crypto');
 const { newRecord, datedTitle, canStart } = require('./model');
 const { ServiceError, safeError } = require('./errors');
@@ -98,7 +100,7 @@ function createCapture(
       )
         throw new ServiceError(
           'source',
-          'A selected recording source is unavailable. Choose it again.',
+          UNAVAILABLE,
         );
       transitioning = true;
       const operationId = randomUUID();
@@ -203,11 +205,15 @@ function createCapture(
         // nothing to keep. Start is simply available again.
         if (!started && (!attempted || error?.refused)) {
           if (record && ctx.find(record.id)) removePlaceholder();
+          const reselect = state.sources.window ? GONE : UNAVAILABLE;
           ctx.set({
             phase: 'idle',
             sessionId: null,
-            problem: { kind: safe.code, message: safe.message },
+            ...(error.targetMissing
+              ? { reselect, problem: { kind: 'source', message: reselect } }
+              : { problem: { kind: safe.code, message: safe.message } }),
           });
+          if (error.targetMissing) return;
           throw error;
         }
         ctx.set({

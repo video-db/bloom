@@ -1,13 +1,21 @@
 # Changelog
 
-## Unreleased
+## [3.1.0] - 2026-12-23
+
+### New
 
 - Record.md now requires macOS 13 or later to open, matching the recorder’s existing requirement.
-- On Mac, Record.md skips updates that require a newer macOS or specify an invalid minimum version.
+- If your selected window closes or a display disconnects before recording starts, Record.md waits for you to choose what to record again.
+
+### Improved
+
+- On Mac, Record.md skips updates that require a newer version of macOS or list an invalid minimum version.
+- Record.md now uses recorder 0.3.7 on every platform. VideoDB can tell which recordings were made with Record.md.
+
+### Fixed
+
+- Pressing Record twice starts only one recording. Stopping, quitting or signing out while Record.md checks your selection cancels the pending start.
 - Export Diagnostics no longer includes the text of your speaker notes or AI Assist goal.
-- If a window closes or a display disconnects before recording starts, Record.md waits for you to choose what to record again.
-- Pressing Record twice starts only one recording. Stopping, quitting or signing out while Record.md checks the source cancels the pending start.
-- Record.md now uses recorder 0.3.7 (Node SDK 0.4.3 at `47067cc`) on every platform and names itself to VideoDB as `record-md` with each recorder request, so VideoDB can tell its recordings from other apps'. Nothing in the app changes.
 
 ## [3.0.1] - 2026-12-05
 

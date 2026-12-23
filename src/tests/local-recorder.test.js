@@ -27,7 +27,7 @@ function fixture({ managed = true, jobs = [], resolutions } = {}) {
   class Client extends EventEmitter {
     constructor(options) {
       super();
-      calls.push(['construct', options.apiUrl]);
+      calls.push(['construct', options.apiUrl, options.clientName]);
       this.getRecorderToken = options.getRecorderToken;
       this.jobs = jobs;
       client = this;
@@ -201,7 +201,7 @@ test('Start is authorised by VideoDB first; only the default sound sources are o
   });
   assert.deepEqual(started, { recordingId: 'rec-1' });
   assert.deepEqual(f.named('construct'), [
-    ['construct', 'https://api.example.test'],
+    ['construct', 'https://api.example.test', 'record-md'],
   ]);
   assert.deepEqual(f.named('authorise'), [['authorise', OWNER, undefined]]);
   assert.deepEqual(f.named('start')[0][1], {

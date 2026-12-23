@@ -91,6 +91,8 @@ function createLocalRecorder({
     if (client) return client;
     const instance = new CaptureClient({
       apiUrl: service.apiUrl,
+      // Recorder 0.3.7 sends this with each request, so VideoDB can tell Record.md's apart.
+      clientName: 'record-md',
       // A fresh token every time it is asked for: the recorder asks when the last one failed.
       getRecorderToken: async (job) => {
         if (job.owner) return job.owner === owner() ? (await authorise(job.collectionId)).token : null;

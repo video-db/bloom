@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createLogger, listLogFiles } = require('../main/log-files');
-const { redact, unzip } = require('../main/diagnostics');
+const { collectReport, redact, unzip } = require('../main/diagnostics');
 const { hookConsole } = require('../main/console-log');
 const { createPrefs, DEFAULTS } = require('../main/prefs');
 const { writeDiagnostics, reportFacts } = require('../main/export-diagnostics');
@@ -141,7 +141,9 @@ test('exported diagnostics exclude recording content, short user text, device la
     'nudgeMinutes', 'practiceTips', 'speakerNotes', 'practiceGoal',
   ].sort());
   assert.equal(report.settings.defaultMic, true);
-  assert.match(String(files['logs/record.md.log']), /Capture Binary/);
+  const capture = JSON.parse(String(files['logs/record.md.log']).split('\n')[0]);
+  assert.equal(capture.msg, 'capture');
+  assert.equal(capture.state, 'ready');
   for (const [name, bytes] of Object.entries(files)) {
     assert(!String(bytes).includes('futureText'), name);
     assert(!String(bytes).includes('-marker'), name);
@@ -161,6 +163,68 @@ test('settings accept only known choices and flags, and report free text by leng
     assert.deepEqual(reportFacts({ prefs: { speakerNotes: text, practiceGoal: text } }).settings,
       { speakerNotes: summary, practiceGoal: summary });
   }
+});
+
+test('exported logs retain recorder facts without free text or path components', (t) => {
+  const dir = temp(t);
+  const file = path.join(dir, 'report.zip');
+  const logDir = path.join(dir, 'logs');
+  const current = path.join(logDir, 'record.md.log');
+  const log = createLogger(current, { fields: { v: '3.1.0', run: '1234abcd' } });
+  const target = { log() {}, info() {}, warn() {}, error() {} };
+  hookConsole(log, { target });
+  target.error('[Capture Binary]:', {
+    event: 'processing-failed', code: 'UPLOAD_FAILED', state: 'failed', version: '0.3.7',
+    title: 'TitleMarker', window: 'WindowMarker', device: 'MicMarker',
+    message: 'ERROR NoteMarker code=PRIVATE_MARKER', path: '~/Documents/Home Marker.mov',
+  });
+  target.log('[Capture Binary Debug]: ready DeviceMarker');
+  target.warn('VideoDB Capture: Process error: C:\\Folder Marker\\FileMarker.mov');
+  target.error('Last errors: ReplayMarker');
+  target.log('[Capture Binary]: Capture v0.3.7');
+  target.log('[engine] phase recording -> saving');
+  log('error', 'capture', {
+    errorCode: 'TARGET_NOT_FOUND', line: 'WindowMarker', details: { name: 'DisplayMarker' },
+  });
+  for (const value of ['~/HomeMarker', '/tmp/Absolute Marker.mov', '\\\\server\\share\\ShareMarker',
+    path.join(os.homedir(), 'LocalMarker'), 'C:\\Folder Marker\\FileMarker.mov']) {
+    log('warn', 'app', { error: value });
+  }
+  target.log('[Capture Binary]: ERROR event=recording-failed code=DISK_FULL state=failed title=Marker code=PRIVATE_MARKER');
+  target.warn('[record] the recorder refused to start: TARGET_NOT_FOUND WindowMarker');
+  target.log('VideoDB Capture: Process exited with code 7, signal Marker');
+  fs.appendFileSync(current, 'broken { TruncatedMarker\n');
+  const original = fs.readFileSync(current, 'utf8');
+  assert.match(original, /TitleMarker/);
+  writeDiagnostics(file, { logDir });
+  assert.equal(fs.readFileSync(current, 'utf8'), original);
+  const files = unzip(fs.readFileSync(file));
+  for (const [name, bytes] of Object.entries(files))
+    assert.doesNotMatch(String(bytes), /marker|server\\\\share|Documents/i, name);
+  const rows = String(files['logs/record.md.log']).trim().split('\n').map(JSON.parse);
+  assert.deepEqual(rows[0], {
+    at: JSON.parse(original.split('\n')[0]).at, level: 'error', msg: 'capture',
+    v: '3.1.0', run: '1234abcd', event: 'processing-failed', code: 'UPLOAD_FAILED',
+    state: 'failed', version: '0.3.7', line: '[path redacted]',
+  });
+  assert.equal(rows[4].version, '0.3.7');
+  assert.equal(rows[5].state, 'saving');
+  assert.equal(rows[6].errorCode, 'TARGET_NOT_FOUND');
+  for (const row of rows.slice(7, 12)) assert.equal(row.line, '[path redacted]');
+  assert.equal(rows[12].event, 'recording-failed');
+  assert.equal(rows[12].code, 'DISK_FULL');
+  assert.equal(rows[12].state, 'failed');
+  assert.equal(rows[13].code, 'TARGET_NOT_FOUND');
+  assert.equal(rows[14].code, 7);
+  assert.deepEqual(rows[15], { line: '[text redacted]' });
+});
+
+test('extra logs omit the original filename and unstructured output', (t) => {
+  const file = path.join(temp(t), 'DeviceMarker.log');
+  fs.writeFileSync(file, 'TitleMarker /tmp/FolderMarker/file.mov');
+  const files = collectReport('test', { extraLogs: [file] });
+  assert.deepEqual(Object.keys(files).sort(), ['README.txt', 'logs/extra-1.log', 'report.json']);
+  assert.deepEqual(JSON.parse(files['logs/extra-1.log']), { line: '[path redacted]' });
 });
 
 test('report facts never carry a title, a key or a window name', () => {

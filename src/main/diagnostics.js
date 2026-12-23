@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const crypto = require('node:crypto');
+const { exportLog } = require('./diagnostic-logs');
 const { listLogFiles } = require('./log-files');
 
 const REPORT_DAYS = 7;
@@ -63,15 +64,15 @@ What is inside
   states, your settings (choices and approximate lengths of notes and goals),
   sign-in status and method, and the
   state of your recent recordings (ids, dates, lengths and stages, no titles).
-- logs/: Record.md's logs from the last ${REPORT_DAYS} days, with what the recorder said about
-  itself.
+- logs/: Recent events from the last ${REPORT_DAYS} days, with times, levels, versions,
+  states and error codes when available.
 
 What is never included
 - Your VideoDB API key or sign-in token.
 - Recordings, transcripts, summaries, titles or window names.
 
-Keys, tokens, signed links and email addresses are removed from the logs before they
-are saved here, and your home folder is shown as ~. You can open every file and read it.
+Exported logs omit paths and free text from the app and recorder.
+You can open every file and read it.
 `;
 
 /**
@@ -94,7 +95,7 @@ function collectReport(reportId, { facts = {}, logDir = null, extraLogs = [], no
     } catch {
       return;
     }
-    const kept = tailWithin(redact(text, home), budget);
+    const kept = tailWithin(exportLog(text), budget);
     budget -= Buffer.byteLength(kept);
     files[zipName] = Buffer.from(kept);
   };
@@ -104,13 +105,13 @@ function collectReport(reportId, { facts = {}, logDir = null, extraLogs = [], no
       add(`logs/${f.name}`, path.join(logDir, f.name));
     }
   }
-  for (const file of extraLogs) {
+  for (const [index, file] of extraLogs.entries()) {
     try {
       if (fs.statSync(file).mtime < since) continue;
     } catch {
       continue;
     }
-    add(`logs/${path.basename(file)}`, file);
+    add(`logs/extra-${index + 1}.log`, file);
   }
   return files;
 }

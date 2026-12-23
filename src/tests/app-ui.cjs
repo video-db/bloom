@@ -1553,7 +1553,7 @@ fs.mkdirSync(evidence, { recursive: true });
       global.__opened = [];
       global.__realOpen = shell.openExternal;
       shell.openExternal = async (url) => global.__opened.push(url);
-      clipboard.writeText('');
+      return clipboard.writeText('');
     });
     for (const app_ of ['Claude', 'ChatGPT', 'Cursor'])
       await main.getByRole('button', { name: `Add to ${app_}`, exact: true }).click();

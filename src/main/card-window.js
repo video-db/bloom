@@ -122,7 +122,8 @@ function createCardWindow({
     win = null;
   }
 
-  function copied() {
+  async function copy(current) {
+    if (!(await copyLink(current.id)) || card !== current) return;
     card.copied = true;
     card.armed = false;
     timers.clearTimeout(copiedTimer);
@@ -131,6 +132,7 @@ function createCardWindow({
       card.copied = false;
       send();
     }, 3000);
+    send();
     copiedTimer?.unref?.(); // a timer for the card never keeps the app running
   }
 
@@ -157,7 +159,7 @@ function createCardWindow({
     // Disarmed first: copying says so, and that new state comes back here.
     if (ready && card.armed) {
       card.armed = false;
-      if (copyLink(r.id)) copied();
+      void copy(card);
     }
     send();
   }
@@ -195,8 +197,8 @@ function createCardWindow({
       if (!r) return hide();
       if (action === 'close') return hide();
       if (action === 'copy') {
-        if (r.status === 'ready' && copyLink(id)) copied();
-        else card.armed = true; // Copy when ready
+        if (r.status === 'ready' && r.playerUrl) return copy(card);
+        card.armed = true; // Copy when ready
         return send();
       }
       if (action === 'open' || (action === 'make' && r.status === 'ready')) {

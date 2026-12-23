@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Record.md now requires macOS 13 or later to open, matching the recorder’s existing requirement.
 - On Mac, Record.md skips updates that require a newer macOS or specify an invalid minimum version.
 - Export Diagnostics no longer includes the text of your speaker notes or AI Assist goal.
 - If a window closes or a display disconnects before recording starts, Record.md waits for you to choose what to record again.

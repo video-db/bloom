@@ -18,6 +18,8 @@
 
 ## Download
 
+Starting with 3.0.2, Record.md requires macOS 13 or later to open. The recorder already required macOS 13 in 3.0.1. On Linux, use Ubuntu 22.04 LTS or a newer supported Ubuntu release.
+
 | System | Download |
 |---|---|
 | Mac, Apple silicon | [Record.md for Apple silicon](https://artifacts.videodb.io/record.md/v3.0.1/record.md-3.0.1-mac-arm64.dmg) |

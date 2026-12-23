@@ -25,7 +25,7 @@ function fakeWindow() {
   return w;
 }
 
-function setup({ recordings, phase = 'saving', camera = null, still = async () => null, confirmDelete = async () => true, sayCopied = false } = {}) {
+function setup({ recordings, phase = 'saving', camera = null, still = async () => null, confirmDelete = async () => true, sayCopied = false, copyLink } = {}) {
   let state = {
     phase,
     account: { status: 'signed-in' },
@@ -56,14 +56,14 @@ function setup({ recordings, phase = 'saving', camera = null, still = async () =
     isQuitting: () => false,
     camera: () => camera,
     still,
-    copyLink: (id) => {
+    copyLink: copyLink || (async (id) => {
       const r = state.recordings.find((x) => x.id === id);
       if (r?.status !== 'ready') return false;
       did.push(['copy', id]);
       // The app says the link was copied, and that state reaches the card at once.
       if (sayCopied) card.sync(state);
       return true;
-    },
+    }),
     openRecording: (id, mode) => did.push(['open', id, mode]),
     confirmDelete,
     deleteRecording: (id) => did.push(['delete', id]),
@@ -117,7 +117,7 @@ test('it keeps clear of the camera picture', () => {
   assert.equal(cardBounds(area, { x: 1000, y: 20, width: 200, height: 200 }).x, 18 - PAD);
 });
 
-test('Copy when ready copies the moment the recording is ready; it goes two minutes later', () => {
+test('Copy when ready copies the moment the recording is ready; it goes two minutes later', async () => {
   const { card, windows, did, timers, set } = setup({ recordings: [processing] });
   card.show('r1');
   card.act('copy');
@@ -125,6 +125,7 @@ test('Copy when ready copies the moment the recording is ready; it goes two minu
   assert.deepEqual(did, []);
   set({ phase: 'finished', recordings: [ready] });
   assert.deepEqual(did, [['copy', 'r1']]);
+  await flush();
   const shown = windows[0].sent.at(-1)[1].card;
   assert.equal(shown.copied, true);
   assert.equal(shown.ready, true);
@@ -250,4 +251,21 @@ test('the card goes two minutes after processing ends, whether or not there is a
   s.timers.find((t) => t.ms === 120000).fn();
   assert.equal(s.windows[0].destroyed, true);
   assert.equal(s.card.showingFor('r1'), false);
+});
+
+test('a pending or failed clipboard write cannot mark a replacement card copied', async () => {
+  const { promise, resolve } = Promise.withResolvers();
+  const { card } = setup({ recordings: [ready], copyLink: () => promise });
+  card.show('r1');
+  const pending = card.act('copy');
+  assert.equal(card.view().card.copied, false);
+  card.show('r1');
+  resolve(true);
+  await pending;
+  assert.equal(card.view().card.copied, false);
+
+  const failed = setup({ recordings: [ready], copyLink: async () => false });
+  failed.card.show('r1');
+  await failed.card.act('copy');
+  assert.equal(failed.card.view().card.copied, false);
 });

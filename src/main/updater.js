@@ -164,10 +164,10 @@ async function requirementOf(app) {
   }
 }
 
-const run = (file, args, timeout = 5 * 60 * 1000) =>
+const run = (file, args, { trim = true, timeout = 5 * 60 * 1000 } = {}) =>
   new Promise((resolve, reject) =>
     execFile(file, args, { timeout }, (error, stdout) =>
-      error ? reject(error) : resolve(String(stdout).trim()),
+      error ? reject(error) : resolve(trim ? stdout.trim() : stdout),
     ),
   );
 
@@ -191,6 +191,7 @@ function createUpdater({
         : FEED_URL),
   execPath = process.execPath, // Linux: what opens Record.md again after an update
   pkexecPath = '/usr/bin/pkexec',
+  macVersion = () => run('/usr/bin/sw_vers', ['-productVersion']),
   rootUid = 0,
   // Windows' own tar.exe reads zips; Ubuntu has no unzip by default, so Python reads it there.
   tarPath = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'),
@@ -351,9 +352,47 @@ function createUpdater({
         .on('end', () => resolve(hash.digest('hex')));
     });
 
+  // Keep this separate from install failures. A new OS may make the same update usable.
+  const skippedFile = (dir) => path.join(dir, 'skipped-macos');
+  async function skippedOnThisMac(version) {
+    const marker = skippedFile(path.join(updatesDir, version));
+    if (!fs.existsSync(marker)) return false;
+    if (fs.readFileSync(marker, 'utf8') === (await macVersion())) return true;
+    fs.unlinkSync(marker);
+    return false;
+  }
+
+  async function compatible(plist, dir, version) {
+    const key = 'LSMinimumSystemVersion';
+    let type;
+    try {
+      type = await run('/usr/bin/plutil', ['-type', key, plist]);
+    } catch (error) {
+      // plutil exits 1 for both a missing key and an unreadable plist.
+      if (error.code !== 1) throw error;
+      await run('/usr/bin/plutil', ['-lint', plist]);
+      return true;
+    }
+    // Raw extraction alone would also accept a number as a version string.
+    const minimum = type === 'string'
+      ? await run('/usr/bin/plutil', ['-extract', key, 'raw', '-expect', 'string', '-n', plist], { trim: false })
+      : null;
+    const running = await macVersion();
+    const valid = (v) => typeof v === 'string' && /^\d+(?:\.\d+){0,2}$/.test(v) &&
+      v.split('.').every((part) => Number.isSafeInteger(Number(part)));
+    if (!valid(running)) throw new Error('invalid running macOS version');
+    const known = valid(minimum);
+    if (known && !newer(minimum, running)) return true;
+
+    fs.writeFileSync(skippedFile(dir), running, { flag: 'wx', mode: 0o600 });
+    const reason = known ? `requires macOS ${minimum}` : 'invalid LSMinimumSystemVersion';
+    log(`skipping update ${version}: ${reason}, running macOS ${running}`);
+    return false;
+  }
+
   // Unpacks the checked zip afresh and checks the app in it. Nothing left on disk from
   // before is trusted: the folder is Record.md's, but anything running as the person can
-  // write to it. Returns the app's path.
+  // write to it. Returns the app's path, or null for an incompatible Mac update.
   async function unpack(dir, payload, file) {
     const zip = path.join(dir, updateFile);
     if (
@@ -439,7 +478,7 @@ function createUpdater({
         `-R=${required}`,
         app,
       ]);
-    return app;
+    return (await compatible(plist, dir, payload.version)) ? app : null;
   }
 
   // Downloads one version, unless its checked zip is already here, and checks it. Leaves
@@ -456,8 +495,9 @@ function createUpdater({
       await download(file, zip);
       app = await unpack(dir, payload, file);
     }
+    if (!app) return null;
     ready = { payload, file, dir, app };
-    log(`update ${payload.version} is ready`);
+    if (WIN || LINUX) log(`update ${payload.version} is ready`);
     return ready;
   }
 
@@ -490,13 +530,23 @@ function createUpdater({
       if ((failures()[payload.version] || 0) >= MAX_FAILURES) return current;
       const file = payload.files[arch];
       if (!file) return current;
+      if (platform === 'darwin' && (await skippedOnThisMac(payload.version))) return current;
       show({ state: 'downloading', version: payload.version });
-      await stage(payload, file);
+      if (!(await stage(payload, file))) return current;
       return { state: 'ready', version: payload.version };
     } catch (error) {
       log(`update check: ${error.message}`); // tried again at the next check
       return { state: 'failed' };
     }
+  }
+
+  async function recheck() {
+    const app = await unpack(ready.dir, ready.payload, ready.file);
+    if (!app) {
+      ready = null;
+      show({ state: 'current', checkedAt: Date.now() });
+    }
+    return app;
   }
 
   // Swaps the update in once Record.md has exited, reopening it to the tray when asked. Runs
@@ -506,7 +556,11 @@ function createUpdater({
     if (!ready || installing) return false;
     installing = true;
     try {
-      const app = await unpack(ready.dir, ready.payload, ready.file);
+      const app = await recheck();
+      if (!app) {
+        installing = false;
+        return false;
+      }
       if (WIN) {
         // The installer waits for Record.md to close and runs silently; --force-run opens Record.md
         // after. It is started on its own: Node ties a child that is not detached to Record.md and
@@ -603,7 +657,11 @@ function createUpdater({
       // The update is checked again before Record.md is asked to quit, so a bad one never
       // costs a restart.
       try {
-        await unpack(ready.dir, ready.payload, ready.file);
+        if (!(await recheck())) {
+          relaunchAfter = false;
+          quitAskedAt = 0;
+          return;
+        }
       } catch (error) {
         log(`update not installed: ${error.message}`);
         ready = null;

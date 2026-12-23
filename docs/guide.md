@@ -59,7 +59,7 @@ GNOME on Wayland gives no app global shortcuts. Add your own in Settings › Key
 
 - **In your VideoDB account:** recordings, transcripts, summaries and versions. Links follow the collection's sharing settings.
 - **On your computer:** your sign-in, settings, a list of your recordings and logs from the last 7 days, in the data folder: `~/Library/Application Support/Record.md` (Mac), `%APPDATA%\Record.md` (Windows), `~/.config/Record.md` (Linux). The sign-in is kept in a file only you can read; it is not yet in the system keychain.
-- **Diagnostics:** Help › Export Diagnostics… saves a zip with a README, versions and states, and the logs. Keys, tokens, signed links, email addresses and recording titles are removed, and nothing is sent anywhere; you choose whether to share it.
+- **Diagnostics:** Help › Export Diagnostics… saves a zip with a README, versions and states, and the logs. The report shows only the approximate length of your speaker notes and AI Assist goal. Keys, tokens, signed links, email addresses and recording titles are removed, and nothing is sent anywhere; you choose whether to share it.
 
 ## Uninstall
 

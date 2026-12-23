@@ -105,4 +105,4 @@ function createPrefs(file) {
   };
 }
 
-module.exports = { createPrefs, DEFAULTS };
+module.exports = { createPrefs, DEFAULTS, CHOICES };

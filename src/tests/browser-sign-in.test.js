@@ -14,6 +14,7 @@ const {
 const { createCredentialStore } = require('../engine/videodb/credentials');
 const { createVideoDBService, API_URL } = require('../engine/videodb/service');
 
+const synthetic = (kind) => ['synthetic', kind, 'token'].join('-');
 const ISSUER = 'https://console.example.test';
 const b64url = (bytes) =>
   Buffer.from(bytes)
@@ -30,6 +31,7 @@ const json = (body, status = 200) => ({
 // A stand-in console and API. `browser` is what the person does on the console's page.
 function consoleFake({
   meta = {},
+  reply = { access_token: synthetic('console'), expires_in: 2592000 },
   user = { user_id: 'u-synthetic' },
   register = { client_id: 'vdba_selfregistered' },
   browser = 'approve',
@@ -59,10 +61,10 @@ function consoleFake({
       );
       if (form.get('code') !== 'synthetic-code' || expected !== challenge)
         return json({ error: 'invalid_grant' }, 400);
-      return json({ access_token: 'synthetic-console-token', expires_in: 2592000 });
+      return json(reply);
     }
     if (u.pathname === '/user')
-      return init.headers['x-access-token'] === 'synthetic-console-token' && user
+      return init.headers['x-access-token'] === (reply.videodb_api_key || reply.access_token) && user
         ? json({ success: true, data: user })
         : json({ success: false }, 401);
     return json({}, 404);
@@ -113,7 +115,7 @@ test('Sign in with VideoDB returns the console token and its user, with PKCE and
   const fake = consoleFake();
   const result = await signIn(fake).start();
   assert.deepEqual(result, {
-    token: 'synthetic-console-token',
+    token: synthetic('console'),
     userId: 'u-synthetic',
     expiresAt: 1000 + 2592000 * 1000,
   });
@@ -129,6 +131,40 @@ test('Sign in with VideoDB returns the console token and its user, with PKCE and
   assert.match(fake.seen.page, /You’re signed in to Record.md/);
   assert.doesNotMatch(fake.seen.page, /<script/i);
 });
+
+const access = synthetic('access');
+const key = synthetic('key');
+for (const [name, reply, token, expiresAt] of [
+  ['access only has no expiry', { access_token: access }, access, null],
+  ['expires_in is measured in seconds', { access_token: access, expires_in: 60 }, access, 61000],
+  ['zero expiry is treated as missing', { access_token: access, expires_in: 0 }, access, null],
+  ['refresh_token is currently discarded', {
+    access_token: access, refresh_token: synthetic('refresh'), expires_in: 60,
+  }, access, 61000],
+  ['a key alone has no expiry', { videodb_api_key: key }, key, null],
+  ['a key takes precedence over access and expiry', {
+    videodb_api_key: key, access_token: access, expires_in: 60,
+  }, key, null],
+]) {
+  test(`browser reply and saved credentials: ${name}`, async (t) => {
+    const fake = consoleFake({ reply });
+    const credential = await signIn(fake).start();
+    await fake.seen.done;
+    const userId = 'u-synthetic';
+    assert.deepEqual(credential, { token, userId, expiresAt });
+
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-credential-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const file = path.join(dir, 'credentials.json');
+    createCredentialStore({ file }).writeToken(credential);
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), {
+      version: 2, kind: 'token', token, userId, expiresAt,
+    });
+    assert.deepEqual(createCredentialStore({ file }).readCredential(), {
+      kind: 'token', secret: token, userId, expiresAt,
+    });
+  });
+}
 
 test('by default Sign in with VideoDB asks the production console, with Record.md’s issued client ID', async () => {
   const asked = [];
@@ -222,14 +258,14 @@ test('the credentials file keeps a browser sign-in as version 2 and still reads 
     const store = createCredentialStore({ file });
     store.write('synthetic-test-key');
     assert.deepEqual(store.readCredential(), { kind: 'key', secret: 'synthetic-test-key' });
-    store.writeToken({ token: 'synthetic-console-token', userId: 'u-1', expiresAt: 5 });
+    store.writeToken({ token: synthetic('console'), userId: 'u-1', expiresAt: 5 });
     assert.deepEqual(createCredentialStore({ file }).readCredential(), {
       kind: 'token',
-      secret: 'synthetic-console-token',
+      secret: synthetic('console'),
       userId: 'u-1',
       expiresAt: 5,
     });
-    assert.equal(store.read(), 'synthetic-console-token');
+    assert.equal(store.read(), synthetic('console'));
     assert.equal(fs.statSync(file).mode & 0o777, 0o600);
     assert.throws(() => store.writeToken({ token: 'x', userId: '' }), { code: 'invalid-input' });
     fs.writeFileSync(file, JSON.stringify({ version: 2, kind: 'token', token: 'x' }));
@@ -243,7 +279,8 @@ function serviceWith(store) {
   const conn = { getCollections: async () => [{ id: 'c1', name: 'Record.md Recordings' }] };
   const used = [];
   const service = createVideoDBService({
-    connect: ({ apiKey }) => {
+    connect: ({ apiKey, baseUrl }) => {
+      assert.equal(baseUrl, API_URL);
       used.push(apiKey);
       return conn;
     },

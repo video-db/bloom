@@ -66,7 +66,7 @@ const details = [
     silence: 18,
     filler: 6,
     transcript:
-      'So I’m going to invite Priya to the workspace. I’m in Team settings, on Members. You can see we have twelve of twelve seats used.\n\nI click Invite member, type her email, and when I press Send invite the dialog just closes. Nothing happened. No error, no email. Pending invites still says two.\n\nI think it’s because we’re out of seats, and it should say so. What I’d expect is a clear message that the invite wasn’t sent, with a way to add a seat from the same dialog.',
+      'So I’m going to invite a designer to the workspace. I’m in Team settings, on Members. You can see we have twelve of twelve seats used.\n\nI click Invite member, type their email, and when I press Send invite the dialog just closes. Nothing happened. No error, no email. Pending invites still says two.\n\nI think it’s because we’re out of seats, and it should say so. What I’d expect is a clear message that the invite wasn’t sent, with a way to add a seat from the same dialog.',
   },
   {
     duration: 310,
@@ -117,10 +117,10 @@ recordings.push({
 
 // Fed into the live transcript one line at a time while a sample session records.
 const script = [
-  'So I’m going to invite Priya to the workspace.',
+  'So I’m going to invite a designer to the workspace.',
   'I’m in Team settings, on Members.',
   'You can see we’ve got twelve of twelve seats used.',
-  'I click Invite member, type her email,',
+  'I click Invite member, type their email,',
   'and when I press Send invite the dialog just closes.',
   'Nothing happened. No error, no email.',
   'Pending invites still says two.',

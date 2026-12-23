@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { AuthenticationError, RequestTimeoutError } = require('videodb-capture');
 const { createVideoDBService, API_URL } = require('../engine/videodb/service');
 const { createCredentialStore } = require('../engine/videodb/credentials');
 const { createOperationJournal } = require('../engine/videodb/journal');
@@ -30,15 +31,17 @@ function fixture(options = {}) {
     },
     async delete() {
       calls.push(['delete']);
+      return { data: {} };
     },
     async getTranscript() {
       calls.push(['transcript']);
       return {
-        text: 'Hello',
-        // The shape VideoDB returns: the word is `text`, and "-" marks a silence.
+        text: '- Hello',
+        // SDK 0.4.3 declares word, but the API sends text (checked 2026-12-22).
+        // https://github.com/video-db/call.md/blob/36a2989/recorder/test/fixtures/video-word-timestamps.json
         wordTimestamps: [
-          { text: '-', start: 0, end: 0.3 },
-          { text: 'Hello', start: 0.3, end: 1, speaker: 'A' },
+          { end: 0.3, start: 0, text: '-' },
+          { end: 1, speaker: 'A', start: 0.3, text: 'Hello' },
         ],
       };
     },
@@ -281,15 +284,20 @@ test('pending mutation survives restart and never crosses account scope', async 
   }
 });
 
-test('transcript fetch is read-only, preserves word timing, and rejects service errors', async () => {
+test('transcript timing uses text without a word key, including silence without a speaker', async () => {
+  const { item, service } = fixture();
+  await login(service);
+  const { wordTimestamps } = await item.getTranscript();
+  assert(wordTimestamps.every((entry) => !Object.hasOwn(entry, 'word')));
+  assert.deepEqual((await service.transcript('video-1')).words, [
+    { word: 'Hello', start: 0.3, end: 1 },
+  ]);
+});
+
+test('transcript fetch is read-only and rejects service errors', async () => {
   const { service, item, calls } = fixture();
   await login(service);
-  const result = await service.transcript('video-1');
-  assert.deepEqual(
-    result.words,
-    [{ word: 'Hello', start: 0.3, end: 1 }],
-    'the silence marker is dropped',
-  );
+  await service.transcript('video-1');
   assert.equal(
     calls.some(([name]) => name === 'index'),
     false,
@@ -436,7 +444,6 @@ test('pending work must be durable before any remote mutation is issued', async 
 });
 
 test('SDK AuthenticationError and SDK timeout classes are sanitized without response metadata', async () => {
-  class AuthenticationError extends Error {}
   const { service, conn, item } = fixture();
   conn.getCollections = async () => {
     throw new AuthenticationError('synthetic-secret');
@@ -451,9 +458,7 @@ test('SDK AuthenticationError and SDK timeout classes are sanitized without resp
   ];
   await login(service);
   item.delete = async () => {
-    throw Object.assign(new Error('synthetic-secret'), {
-      name: 'RequestTimeoutError',
-    });
+    throw new RequestTimeoutError('synthetic-secret');
   };
   await assert.rejects(
     service.deleteRecording('video-1'),

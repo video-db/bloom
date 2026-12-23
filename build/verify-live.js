@@ -1,8 +1,8 @@
-// GET only. Each checkpoint repeats all previous checks before reading the next group.
+// Artifact requests use GET only. Each checkpoint repeats all previous checks before reading the next group.
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { HOST } = require('./preflight');
+const { checkAttemptSource, HOST } = require('./preflight');
 const { inventory, feeds, refuseTestFolder } = require('./release-files');
 const { digest } = require('./source-stamp.cjs');
 const { verifiedPayload } = require('../src/main/updater');
@@ -10,30 +10,31 @@ const { verifiedPayload } = require('../src/main/updater');
 // The operator supplies the approved values independently of the mutable release directory.
 function approvedAttempt(root, version, env) {
   const number = env.RECORD_MD_ATTEMPT;
-  const main = env.RECORD_MD_APPROVED_MAIN;
+  const sha = env.RECORD_MD_APPROVED_SHA;
   const sha256 = env.RECORD_MD_APPROVED_MANIFEST;
   if (!/^[1-9]\d*$/.test(number) || !Number.isSafeInteger(Number(number)) ||
-      !/^[a-f0-9]{40}$/.test(main) || !/^[a-f0-9]{64}$/.test(sha256))
-    throw new Error('Supply the approved attempt number, main SHA and manifest SHA-256.');
+      !/^[a-f0-9]{40}$/.test(sha) || !/^[a-f0-9]{64}$/.test(sha256))
+    throw new Error('Supply the approved attempt number, release SHA and manifest SHA-256.');
   const archive = path.join(root, '..', 'attempts', 'v' + version, number, 'attempt.json');
   const bytes = fs.readFileSync(archive);
   if (crypto.createHash('sha256').update(bytes).digest('hex') !== sha256 ||
       !bytes.equals(fs.readFileSync(path.join(root, 'attempt.json'))))
     throw new Error('Attempt metadata differs from the approved archive.');
   const record = JSON.parse(bytes);
-  if (record.version !== version || record.attempt !== Number(number) || record.main !== main)
-    throw new Error('Wrong version, attempt or main commit for this approval.');
+  if (record.version !== version || record.attempt !== Number(number) || record.sha !== sha)
+    throw new Error('Wrong version, attempt or release commit for this approval.');
   return record;
 }
 
 async function verifyLive(version, through = 'pointer', {
-  root = path.resolve(__dirname, '../dist/release'), get = fetch, verify = verifiedPayload, env = process.env,
+  root = path.resolve(__dirname, '../dist/release'), get = fetch, verify = verifiedPayload, env = process.env, git,
 } = {}) {
   refuseTestFolder(root);
   const plan = inventory(version);
   if (!['files', 'feeds', 'pointer'].includes(through)) throw new Error('Expected files, feeds or pointer.');
   const read = name => fs.readFileSync(path.join(root, name), 'utf8');
   const attempt = approvedAttempt(root, version, env);
+  checkAttemptSource(path.resolve(root, '../..'), attempt, git);
   const names = [...plan.files, ...plan.feeds, plan.pointer];
   if (Object.keys(attempt.files).length !== names.length)
     throw new Error('Incomplete attempt.');

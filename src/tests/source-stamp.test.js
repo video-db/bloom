@@ -21,10 +21,11 @@ test('a release refuses a test copy, an unstamped one and one built from other c
   assert.match(unfit(file, root), /test copy/);
   writeStamp(file, { root });
   assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(`${file}.build.json`, 'utf8'))), ['source', 'test', 'sha256']);
-  const release = { main: 'a'.repeat(40), attempt: 1 };
+  const release = { branch: 'release/2.5.0', sha: 'a'.repeat(40), attempt: 1 };
   writeStamp(file, { root, ...release });
   assert.equal(unfit(file, root, release), null);
-  assert.match(unfit(file, root, { ...release, attempt: 2 }), /another commit or attempt/);
+  for (const mismatch of [{ branch: 'release/2.6.0' }, { sha: 'b'.repeat(40) }, { attempt: 2 }])
+    assert.match(unfit(file, root, { ...release, ...mismatch }), /another branch, commit or attempt/);
   fs.appendFileSync(file, 'changed');
   assert.match(unfit(file, root, release), /changed after building/);
   fs.writeFileSync(path.join(root, 'src', 'a.js'), 'two');

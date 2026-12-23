@@ -43,7 +43,7 @@ The build and release scripts read these environment variables; an installed Rec
 | Variable | Effect |
 |---|---|
 | `RECORD_MD_ATTEMPT` | Positive integer shared by all builds and release preparation for one attempt. Choose a new number for every rebuild |
-| `RECORD_MD_APPROVED_MAIN` | Full fetched main SHA from the approval record for `verify-live.js` |
+| `RECORD_MD_APPROVED_SHA` | Full fetched release branch SHA from the approval record for `verify-live.js` |
 | `RECORD_MD_APPROVED_MANIFEST` | SHA-256 of the approved attempt record, taken from the same approval |
 | `RECORD_MD_SIGNING_SHA1` | Selects an approved Mac fingerprint from `build/release-identity.json` for the release line. Defaults to its first entry |
 | `RECORD_MD_TEST_BUILD=1` | Explicit test builds only. Outputs go in `dist-test/builds/v<version>/<platform>/`. Release builds and preparation reject all `RECORD_MD_TEST_*` variables, walkthrough overrides, `RECORD_MD_UPDATE_FEED` and `RECORD_MD_UPDATE_BASE` even when empty |
@@ -52,7 +52,7 @@ The build and release scripts read these environment variables; an installed Rec
 | `RECORD_MD_UPDATE_BASE` | Required for test feeds. Use HTTP on `127.0.0.1` or `localhost` with an optional port and path |
 | `RECORD_MD_DOCK_TEST_DIR` | Set by `src/tests/dock-ui.cjs` for the Electron app it launches: the isolated data folder and blank page the Dock check uses. Not set by hand |
 
-The release builders write `<file>.build.json` beside each installer before moving the complete folder into `dist/builds/v<version>/<attempt>/<platform>/`. The stamp ties the SHA-256 of the file to its source fingerprint, main commit, attempt and test status. Keep the stamp with its installer until [release preparation](../runbook.md#publish-an-update).
+The release builders write `<file>.build.json` beside each installer before moving the complete folder into `dist/builds/v<version>/<attempt>/<platform>/`. The stamp ties the SHA-256 of the file to its source fingerprint, release branch, commit SHA, attempt and test status. Keep the stamp with its installer until [release preparation](../runbook.md#publish-an-update).
 
 ## Platform permissions
 

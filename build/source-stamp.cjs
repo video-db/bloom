@@ -25,10 +25,10 @@ function digest(file) {
   return createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 }
 
-function writeStamp(file, { root, test, testKeyId, main, attempt }) {
+function writeStamp(file, { root, test, testKeyId, branch, sha, attempt }) {
   fs.writeFileSync(
     `${file}.build.json`,
-    `${JSON.stringify({ source: fingerprint(root), test: !!test, testKeyId, main, attempt, sha256: digest(file) }, null, 2)}\n`,
+    `${JSON.stringify({ source: fingerprint(root), test: !!test, testKeyId, branch, sha, attempt, sha256: digest(file) }, null, 2)}\n`,
   );
 }
 
@@ -46,8 +46,9 @@ function unfit(file, root, release, copy = file) {
   } else if (stamp.test !== false) return path.basename(file) + ' is a test copy or lacks a release stamp.';
   if (stamp.source !== fingerprint(root))
     return `${path.basename(file)} was built from other code than this checkout.`;
-  if (release && !release.test && (stamp.main !== release.main || stamp.attempt !== release.attempt))
-    return path.basename(file) + ' belongs to another commit or attempt.';
+  if (release && !release.test && (stamp.branch !== release.branch || stamp.sha !== release.sha ||
+      stamp.attempt !== release.attempt))
+    return path.basename(file) + ' belongs to another branch, commit or attempt.';
   if (stamp.sha256 !== digest(copy)) return path.basename(file) + ' changed after building.';
   return null;
 }

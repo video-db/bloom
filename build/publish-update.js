@@ -1,5 +1,5 @@
 // Prepare all platforms locally. Upload and read-back are separate steps in the runbook.
-const { preflight, HOST } = require('./preflight');
+const { preflight, checkAttemptSource, HOST } = require('./preflight');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -46,7 +46,7 @@ function writeFeed(folder, os, files, { version, key, test, publicKey }) {
 }
 
 function prepare(release, {
-  root = ROOT, verify = verifyDelivery, run = execFileSync, sign = writeFeed,
+  root = ROOT, git, verify = verifyDelivery, run = execFileSync, sign = writeFeed,
 } = {}) {
   const { version, signer, test, only } = release;
   const host = test ? localBase(release.host) : HOST;
@@ -89,7 +89,8 @@ function prepare(release, {
         ...(os === 'mac' ? {} : { packageSha256 }),
       };
     }
-    // No feed is signed until every delivered app and installer has passed.
+    // The branch may have advanced during the delivery checks.
+    if (!test) checkAttemptSource(root, release, git);
     for (const [os, files] of Object.entries(updates)) sign(folder, os, files, release);
     fs.writeFileSync(path.join(folder, 'latest-version.txt'), version + '\n');
     if (!test) recordAttempt(folder, release);

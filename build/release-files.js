@@ -23,7 +23,7 @@ function inventory(version) {
   return { packages, files, feeds: Object.keys(feeds).map(os => 'latest-' + os + '.json'), pointer };
 }
 
-function recordAttempt(root, { version, attempt, main, signer, dir }) {
+function recordAttempt(root, { version, attempt, branch, sha, signer, dir }) {
   const files = {};
   function add(name, architecture, signedBy) {
     const file = path.join(root, name);
@@ -38,7 +38,7 @@ function recordAttempt(root, { version, attempt, main, signer, dir }) {
   for (const os of Object.keys(feeds))
     add('latest-' + os + '.json', os === 'mac' ? ['arm64', 'x64'] : ['x64'], 'Ed25519 (bundled update key)');
   add(pointer, null, null);
-  const data = JSON.stringify({ version, attempt, main, utc: new Date().toISOString(), files }, null, 2) + '\n';
+  const data = JSON.stringify({ version, attempt, branch, sha, utc: new Date().toISOString(), files }, null, 2) + '\n';
   for (const folder of [dir, root]) fs.writeFileSync(path.join(folder, 'attempt.json'), data, { flag: 'wx' });
 }
 

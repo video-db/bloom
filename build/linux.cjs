@@ -11,16 +11,25 @@ const { createHash } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
-const recorderHash = '08ba4f62a2e1c138b7de7cbf5bc563636b71a70052ee741870345ec169e1ceb1';
-const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+
+async function installRecorder(installer, archive) {
+  if (installer.getPlatformInfo().platformKey !== 'linux-x64')
+    throw Error('Expected the linux-x64 recorder installer');
+  const expected = installer.getExpectedChecksum();
+  if (!expected) throw Error('The SDK pins no checksum for linux-x64');
+  if (createHash('sha256').update(archive).digest('hex') !== expected)
+    throw Error('The capture archive does not match the checksum the SDK pins');
+
+  // Supply the same bytes to the SDK for its own verification, extraction and stamp.
+  installer.downloadFile = async (_url, destination) => fs.writeFileSync(destination, archive);
+  await installer.install({ force: true });
+}
 
 async function build() {
   const release = require('./preflight').preflight('linux');
   if (process.platform !== 'linux' || process.arch !== 'x64' || process.argv.length !== 3)
     throw Error('Usage on Ubuntu x64: node build/linux.cjs capture-linux-x64.tar.gz');
   const native = fs.readFileSync(process.argv[2]);
-  if (sha256(native) !== recorderHash)
-    throw Error('The capture archive does not match the checksum SDK 0.4.3 pins');
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-linux-build-'));
   const write = (file, value) => fs.writeFileSync(path.join(dir, file), value);
@@ -58,13 +67,10 @@ async function build() {
     if (png.toString('ascii', 1, 4) !== 'PNG') throw Error('Expected PNG in build/icon.ico');
     write('icon.png', png);
     json('package.json', pkg);
-    run('npm', ['ci', '--no-audit', '--no-fund']);
+    // The SDK install script would download a recorder before we check the supplied archive.
+    run('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund']);
     const { RecorderInstaller } = require(path.join(dir, 'node_modules/videodb-capture/dist/capture/installer'));
-    const installer = new RecorderInstaller();
-    if (installer.getExpectedChecksum() !== recorderHash) throw Error('SDK recorder checksum mismatch');
-    // Supply our verified archive to the normal installer; it validates and stamps the bundle.
-    installer.downloadFile = async (_url, destination) => fs.writeFileSync(destination, native);
-    await installer.install({ force: true });
+    await installRecorder(new RecorderInstaller(), native);
     run(path.join(dir, 'node_modules/.bin/electron-builder'), ['--linux', 'deb', '--x64', '--publish', 'never']);
     const artifact = 'record.md-' + pkg.version + '-linux-x64.deb';
     const output = require('./source-stamp.cjs').stageBuild(root, { ...release, version: pkg.version }, 'linux', folder => {
@@ -76,4 +82,5 @@ async function build() {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
-build().catch(error => { console.error(error.message); process.exitCode = 1; });
+module.exports = { installRecorder };
+if (require.main === module) build().catch(error => { console.error(error.message); process.exitCode = 1; });

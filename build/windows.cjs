@@ -1,5 +1,5 @@
 // Builds Record.md for Windows on a Mac, as Call.md 2.0 does: a per-user installer,
-// record.md-<version>-win-x64.exe, into dist/. Run from the checkout:
+// record.md-<version>-win-x64.exe, with its stamp in a dedicated build folder. Run from the checkout:
 //   node build/windows.cjs
 // A temporary copy of the checkout gets its packages (install scripts off: the Mac's capture
 // program is not wanted), then the SDK's Windows capture program from the address and checksum
@@ -15,6 +15,7 @@ const { execFileSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 
 async function build() {
+  const release = require('./preflight').preflight('windows');
   if (process.platform !== 'darwin')
     throw Error('The Windows installer is built on the Mac that holds the release signing folder.');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-windows-build-'));
@@ -24,6 +25,7 @@ async function build() {
     for (const folder of ['src', 'build', 'vendor'])
       fs.cpSync(path.join(root, folder), path.join(dir, folder), { recursive: true });
     fs.copyFileSync(path.join(root, 'package-lock.json'), path.join(dir, 'package-lock.json'));
+    if (release.test) release.testKeyId = require('./test-identity').configureClient(root, dir);
     const pkg = require(path.join(root, 'package.json'));
     if (process.env.RECORD_MD_TEST_VERSION) {
       if (!/^\d+\.\d+\.\d+$/.test(process.env.RECORD_MD_TEST_VERSION))
@@ -66,13 +68,11 @@ async function build() {
         throw Error(`The Windows capture program has no ${file}`);
 
     run(path.join(dir, 'node_modules/.bin/electron-builder'), ['--win', 'nsis', '--x64', '--publish', 'never']);
-    fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
-    fs.copyFileSync(path.join(dir, 'dist', name), path.join(root, 'dist', name));
-    require('./source-stamp.cjs').writeStamp(path.join(root, 'dist', name), {
-      root,
-      test: process.env.RECORD_MD_TEST_VERSION,
+    const output = require('./source-stamp.cjs').stageBuild(root, { ...release, version: pkg.version }, 'win', folder => {
+      fs.copyFileSync(path.join(dir, 'dist', name), path.join(folder, name));
+      return [name];
     });
-    console.log(path.join(root, 'dist', name));
+    console.log(path.join(output, name));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

@@ -1,0 +1,397 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { preflight, expectedSigner, checkKey, reserve, HOST } = require('../../build/preflight');
+const { selectIdentity } = require('../../build/signing-identity');
+const { verifyDelivery, verifyMacSignature } = require('../../build/verify-mac-signature');
+const { inventory } = require('../../build/release-files');
+const { writeStamp, digest, buildFolder, stageBuild } = require('../../build/source-stamp.cjs');
+const { prepare } = require('../../build/publish-update');
+const { verifyLive } = require('../../build/verify-live');
+
+const version = '3.0.2';
+const main = 'a'.repeat(40);
+const signer = expectedSigner(version);
+const other = 'B'.repeat(40);
+
+function fixture(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'release-check-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  for (const dir of ['build', 'vendor', 'src/main', 'dist']) fs.mkdirSync(path.join(root, dir), { recursive: true });
+  const write = (name, data) => fs.writeFileSync(path.join(root, name), data);
+  const dependencies = { 'videodb-capture': 'file:vendor/sdk.tgz' };
+  const pkg = { version, dependencies };
+  const pin = { resolved: dependencies['videodb-capture'],
+    integrity: 'sha512-' + crypto.createHash('sha512').update('sdk').digest('base64') };
+  const lock = { version, packages: { '': pkg, 'node_modules/videodb-capture': pin } };
+  write('vendor/sdk.tgz', 'sdk');
+  write('package.json', JSON.stringify(pkg));
+  write('package-lock.json', JSON.stringify(lock));
+  fs.copyFileSync(require.resolve('../main/update-key'), path.join(root, 'src/main/update-key.js'));
+  const calls = [];
+  function git(cmd, arg) {
+    calls.push([cmd, arg]);
+    return cmd === 'rev-parse' ? main : '';
+  }
+  const options = { root, platform: 'darwin', git, identity: hash => ({ hash }), env: { RECORD_MD_ATTEMPT: '1' } };
+  return { root, write, calls, options, lock };
+}
+
+test('fetches main, rejects dirty or moved source and reserves each target once', t => {
+  const { options, calls, root } = fixture(t);
+  for (const [cmd, message] of [['status', /clean checkout/], ['refs/remotes/origin/main', /origin\/main/]]) {
+    const git = (...args) => args.includes(cmd) ? 'changed' : options.git(...args);
+    assert.throws(() => preflight('mac', { ...options, git }), message);
+  }
+  assert.equal(calls[0][0], 'fetch');
+  assert.throws(() => preflight('mac', { ...options, env: {} }), /ATTEMPT/);
+  const release = preflight('mac', options);
+  assert.equal(release.main, main);
+  assert.equal(release.signer, signer);
+  assert.throws(() => preflight('mac', options), /EEXIST/);
+  const linux = preflight('linux', { ...options, platform: 'linux', identity: assert.fail });
+  assert.equal(linux.key, undefined);
+  const dist = path.join(root, 'dist');
+  fs.mkdirSync(path.join(dist, 'release'));
+  fs.writeFileSync(path.join(dist, 'release/attempt.json'), JSON.stringify({ version, attempt: 1 }));
+  assert.throws(() => reserve(dist, release, 'publish'), /already exists/);
+});
+
+test('rejects inconsistent lock versions and SDK bytes even in explicit test mode', t => {
+  const { options, write, lock } = fixture(t);
+  options.env = { RECORD_MD_TEST_BUILD: '1' };
+  for (const obj of [lock, lock.packages['']]) {
+    obj.version = '3.0.0';
+    write('package-lock.json', JSON.stringify(lock));
+    assert.throws(() => preflight('linux', options), /versions/);
+    obj.version = version;
+  }
+  write('package-lock.json', JSON.stringify(lock));
+  write('vendor/sdk.tgz', 'changed');
+  assert.throws(() => preflight('mac', options), /SHA-512/);
+});
+
+test('test variables require labelled mode, which cannot publish', t => {
+  const { options, calls } = fixture(t);
+  for (const name of ['RECORD_MD_TEST_SERVERS', 'RECORD_MD_TEST_VERSION', 'RECORD_MD_UPDATE_BASE',
+    'RECORD_MD_UPDATE_FEED', 'RECORD_MD_FIXTURE', 'RECORD_MD_DOCK_TEST_DIR', 'RECORD_MD_TEST_OTHER']) {
+    for (const value of ['', 'http://localhost:8000']) {
+      options.env = { [name]: value };
+      for (const target of ['mac', 'windows', 'linux', 'publish'])
+        assert.throws(() => preflight(target, options), new RegExp(name));
+    }
+  }
+  options.env = { RECORD_MD_TEST_BUILD: '1', RECORD_MD_TEST_VERSION: '1.2.3' };
+  assert.equal(preflight('windows', options).test, true);
+  assert.throws(() => preflight('publish', options), /refuses test mode/);
+  assert.deepEqual(calls, []);
+});
+
+test('requires the Ed25519 public key and a matching private key at publish', t => {
+  const { root, options } = fixture(t);
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+  const pem = key => key.export({ type: 'spki', format: 'pem' });
+  const file = path.join(root, 'test-key');
+  assert.throws(() => checkKey('invalid'));
+  assert.throws(() => checkKey(pem(crypto.generateKeyPairSync('x25519').publicKey)), /Ed25519/);
+  options.env.RECORD_MD_UPDATE_KEY = file;
+  assert.equal(preflight('windows', options).key, undefined);
+  assert.throws(() => preflight('publish', options), /ENOENT/);
+  fs.writeFileSync(file, privateKey.export({ type: 'pkcs8', format: 'pem' }));
+  assert.throws(() => preflight('publish', options), /does not match/);
+  assert.throws(() => checkKey(pem(publicKey) + '\n', file), /does not match/);
+  assert.equal(checkKey(pem(publicKey), file).asymmetricKeyType, 'ed25519');
+});
+
+test('Ubuntu rejects an unrelated Ed25519 public key without reading private material', t => {
+  const { options, write } = fixture(t);
+  const { publicKey } = crypto.generateKeyPairSync('ed25519');
+  const pem = publicKey.export({ type: 'spki', format: 'pem' });
+  write('src/main/update-key.js', 'exports.PUBLIC_KEY = ' + JSON.stringify(pem));
+  options.env.RECORD_MD_UPDATE_KEY = path.join(options.root, 'absent');
+  assert.throws(() => preflight('linux', { ...options, platform: 'linux', identity: assert.fail }), /approved release line/);
+  assert.throws(() => preflight('windows', options), /approved release line/);
+  assert.throws(() => preflight('publish', options), /approved release line/);
+});
+
+test('release line pins the valid identity even with identical display names', t => {
+  const { options } = fixture(t);
+  const first = '  1) ' + other + ' "Bloom Release Signing"\n';
+  assert.throws(() => selectIdentity(first, signer), /No matching/);
+  assert.equal(selectIdentity(first + '  2) ' + signer + ' "Bloom Release Signing"\n', signer), signer);
+  assert.throws(() => expectedSigner('999.0.0'), /approved/);
+  assert.throws(() => expectedSigner(version, other), /approved/);
+  for (const identity of [() => null, () => ({ hash: other })])
+    assert.throws(() => preflight('mac', { ...options, identity }), /signing identity/);
+});
+
+test('checks the codesign leaf requirement, seal, version and CPU and detaches on failure', () => {
+  const details = 'Identifier=com.videodb.record-md\nInfo.plist entries=20\nSealed Resources version=2\nCDHash=abcdef\n';
+  const display = () => ({ status: 0, stderr: details });
+  let detached = 0;
+  function run(cmd, args) {
+    if (cmd === 'codesign') {
+      assert.deepEqual(args.slice(0, 4), ['--verify', '--deep', '--strict', '-R']);
+      if (args[4] !== '=certificate leaf = H"' + signer + '"') throw new Error('leaf mismatch');
+    }
+    if (cmd === 'hdiutil' && args[0] === 'detach') detached++;
+    if (cmd === 'hdiutil' && args[0] === 'attach') fs.mkdirSync(path.join(args.at(-2), 'Record.md.app'));
+    if (cmd === 'ditto') fs.mkdirSync(path.join(args.at(-1), 'Record.md.app'));
+    if (cmd === 'plutil') return args[1] === 'CFBundleExecutable' ? 'Record.md' : version;
+    if (cmd === 'lipo') return 'arm64';
+  }
+  const options = { run, display, signer, version, arch: 'arm64' };
+  assert.equal(verifyDelivery('one.zip', options), 'abcdef');
+  assert.throws(() => verifyDelivery('one.dmg', { ...options, signer: other }), /leaf mismatch/);
+  assert.throws(() => verifyDelivery('one.dmg', { ...options, arch: 'x64' }), /architecture/);
+  assert.throws(() => verifyDelivery('one.zip', { ...options, version: '0.0.1' }), /version/);
+  assert.equal(detached, 2);
+  for (const [stderr, reason] of [[details + 'Signature=adhoc\n', /Ad hoc/], ['', /signature must bind/]])
+    assert.throws(() => verifyMacSignature('app', { ...options, display: () => ({ status: 0, stderr }) }), reason);
+});
+
+function rehearsal(t, omit) {
+  const { root, options } = fixture(t);
+  const release = preflight('mac', options);
+  release.dir = reserve(path.join(root, 'dist'), release, 'publish');
+  const plan = inventory(version);
+  for (const { os, installer } of plan.packages) {
+    if (os === omit) continue;
+    const dir = buildFolder(root, release, os);
+    fs.mkdirSync(dir, { recursive: true });
+    const source = path.join(dir, path.basename(installer));
+    fs.writeFileSync(source, { mac: 'disk', win: 'MZ', linux: '!<arch>\ndebian-binary' }[os]);
+    writeStamp(source, { root, ...release });
+  }
+  const events = [];
+  const fake = {
+    root,
+    run(cmd, args) {
+      fs.writeFileSync(cmd === 'ditto' ? args.at(-1) : args.at(-2), 'archive');
+    },
+    verify(file) { events.push(path.basename(file)); return 'same'; },
+    sign(folder, os, files) {
+      events.push(os);
+      fs.writeFileSync(path.join(folder, 'latest-' + os + '.json'), JSON.stringify({ version, files }));
+    },
+  };
+  return { release, plan, events, fake, output: path.join(root, 'dist/release') };
+}
+
+test('even the last Mac delivery can block all feed signing', t => {
+  const { release, events, fake, output } = rehearsal(t);
+  assert.throws(() => prepare(release, {
+    ...fake, verify(file) { fake.verify(file); return events.length === 4 ? 'different' : 'same'; },
+  }), /different Mac apps/);
+  assert.deepEqual(events.map(name => path.extname(name)), ['.dmg', '.zip', '.dmg', '.zip']);
+  assert.equal(fs.existsSync(output), false);
+});
+
+function approval(release) {
+  return {
+    RECORD_MD_ATTEMPT: String(release.attempt),
+    RECORD_MD_APPROVED_MAIN: release.main,
+    RECORD_MD_APPROVED_MANIFEST: digest(path.join(release.dir, 'attempt.json')),
+  };
+}
+
+test('no GET precedes matching the selected archive, approval and all attempt metadata', async t => {
+  const { release, fake, output, plan } = rehearsal(t);
+  prepare(release, fake);
+  const env = approval(release);
+  const local = { root: output, get: assert.fail, verify: feed => feed, env };
+  const check = overrides => verifyLive(version, 'files', { ...local, env: { ...env, ...overrides } });
+  for (const name of Object.keys(env)) await assert.rejects(check({ [name]: '' }), /Supply the approved/);
+  await assert.rejects(check({ RECORD_MD_APPROVED_MAIN: 'b'.repeat(40) }), /main commit/);
+  await assert.rejects(check({ RECORD_MD_ATTEMPT: '2' }), /ENOENT/);
+  const file = path.join(output, 'attempt.json');
+  const bytes = fs.readFileSync(file);
+  const archive = path.join(release.dir, 'attempt.json');
+  for (const change of [
+    record => { record.attempt++; }, record => { record.main = 'c'.repeat(40); },
+    record => { record.utc = 'different'; },
+    record => { record.files[plan.files[0]].signer = other; },
+    record => { record.files[plan.files[0]].architecture = 'x64'; },
+  ]) {
+    const record = JSON.parse(bytes);
+    change(record);
+    fs.writeFileSync(file, JSON.stringify(record, null, 2) + '\n');
+    await assert.rejects(check(), /metadata/);
+  }
+  fs.copyFileSync(file, archive);
+  await assert.rejects(check(), /metadata/);
+  fs.writeFileSync(file, bytes);
+  fs.writeFileSync(archive, bytes);
+  const stale = path.join(release.dir, '..', '2');
+  fs.mkdirSync(stale);
+  fs.copyFileSync(archive, path.join(stale, 'attempt.json'));
+  await assert.rejects(check({ RECORD_MD_ATTEMPT: '2' }), /attempt or main/);
+});
+
+test('records the full set and reads back 16 files, three feeds and pointer in order', async t => {
+  const { release, plan, events, fake, output } = rehearsal(t);
+  prepare(release, fake);
+  assert.deepEqual(events.slice(4), ['mac', 'win', 'linux']);
+  const record = JSON.parse(fs.readFileSync(path.join(output, 'attempt.json')));
+  assert.equal(record.main, main);
+  assert.equal(record.attempt, 1);
+  assert.equal(record.version, version);
+  assert.match(record.utc, /Z$/);
+  assert.equal(Object.keys(record.files).length, 20);
+  assert.equal(record.files[plan.files[0]].signer, signer);
+  assert.equal(record.files[plan.files[0]].architecture, 'arm64');
+  assert.equal(record.files[plan.files[8]].signer, null);
+  const names = [...plan.files, ...plan.feeds, plan.pointer];
+  const seen = [];
+  const get = async (url, options) => {
+    assert.equal(options.method, 'GET');
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.redirect, 'error');
+    assert.equal(url, HOST + '/' + names[seen.length]);
+    const name = names[seen.length];
+    seen.push(name);
+    return new Response(fs.readFileSync(path.join(output, name)));
+  };
+  const local = { root: output, get, verify: feed => feed, env: approval(release) };
+  for (const [through, count] of [['files', 16], ['feeds', 19], [undefined, 20]]) {
+    seen.length = 0;
+    await verifyLive(version, through, local);
+    assert.deepEqual(seen, names.slice(0, count));
+  }
+  for (const index of [0, 1, 16, 19]) {
+    seen.length = 0;
+    await assert.rejects(verifyLive(version, undefined, { ...local, get: async (...args) => {
+      const body = Buffer.from(await (await get(...args)).arrayBuffer());
+      if (seen.length === index + 1) body[0] ^= 1;
+      return new Response(body);
+    } }), /Live file mismatch/);
+    assert.equal(seen.length, index + 1);
+  }
+  await assert.rejects(verifyLive(version, undefined, { ...local, get: async () => new Response(null, { status: 404 }) }), /404/);
+  await assert.rejects(verifyLive(version, undefined, { root: output, get: assert.fail, env: approval(release) }), /Invalid signed feed/);
+  fs.appendFileSync(path.join(output, plan.files[0]), 'changed');
+  await assert.rejects(verifyLive(version, undefined, local), /Changed local file/);
+});
+
+const { init, configureClient, testIdentity } = require('../../build/test-identity');
+const { verifiedPayload } = require('../main/updater');
+const localFeed = { version, test: true, only: 'win', host: 'http://127.0.0.1:8000' };
+
+test('test feeds reject missing and non-loopback hosts before reading keys or signing', t => {
+  const { fake } = rehearsal(t);
+  for (const host of [undefined, '', HOST, 'https://localhost', 'http://localhost.example.com',
+    'http://127.0.0.1@other.example.com', 'http://localhost:80?target=other', 'file://server/share'])
+    assert.throws(() => prepare({ ...localFeed, host }, fake), /loopback/);
+});
+
+test('release and test preparation require matching, explicit stamps before signing', t => {
+  const { fake, plan, release, events } = rehearsal(t);
+  const { root } = fake;
+  init(root);
+  const name = path.basename(plan.packages[2].installer);
+  const source = path.join(buildFolder(root, release, 'win'), name);
+  const file = path.join(buildFolder(root, localFeed, 'win'), name);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.copyFileSync(source, file);
+  writeStamp(file, { root, ...release });
+  assert.throws(() => prepare(localFeed, fake), /test stamp/);
+  writeStamp(file, { root, test: true, testKeyId: 'another' });
+  assert.throws(() => prepare(localFeed, fake), /test stamp/);
+  writeStamp(source, { root, test: true });
+  assert.throws(() => prepare(release, fake), /test copy/);
+  fs.unlinkSync(source + '.build.json');
+  fs.unlinkSync(file + '.build.json');
+  for (const config of [release, localFeed])
+    assert.throws(() => prepare(config, fake), /no .*build.json/);
+  assert.equal(events.some(event => ['mac', 'win', 'linux'].includes(event)), false);
+});
+
+test('the production key cannot be configured as a test identity', t => {
+  const { root, write } = fixture(t);
+  init(root);
+  write('dist-test/test-keys/public.pem', require('../main/update-key').PUBLIC_KEY);
+  assert.throws(() => testIdentity(root), /separate/);
+});
+
+test('only the isolated test client trusts the local fixture and marked folders cannot ship', async t => {
+  const { fake, output, release, plan } = rehearsal(t);
+  const { root, run } = fake;
+  init(root);
+  const copy = path.join(root, 'copy');
+  fs.mkdirSync(path.join(copy, 'src/main'), { recursive: true });
+  const testKeyId = configureClient(root, copy);
+  const { PUBLIC_KEY } = require(path.join(copy, 'src/main/update-key.js'));
+  const name = path.basename(plan.packages[2].installer);
+  stageBuild(root, { ...localFeed, testKeyId }, 'win', folder => {
+    fs.writeFileSync(path.join(folder, name), 'MZtest');
+    return [name];
+  });
+  fs.mkdirSync(output);
+  fs.writeFileSync(path.join(output, 'marker'), 'keep');
+  for (const host of [localFeed.host, 'http://localhost:9000/test/']) {
+    prepare({ ...localFeed, host }, { root, run });
+    const feed = JSON.parse(fs.readFileSync(path.join(root, 'dist-test/test-feed/latest-win.json')));
+    assert.equal(verifiedPayload(feed, undefined, 'win32'), null);
+    const payload = verifiedPayload(feed, PUBLIC_KEY, 'win32');
+    assert.equal(payload.files.x64.url, host.replace(/\/$/, '') + '/' + plan.packages[2].zip);
+  }
+  assert.equal(fs.readFileSync(path.join(output, 'marker'), 'utf8'), 'keep');
+  fs.cpSync(path.join(root, 'dist-test/test-feed'), output, { recursive: true });
+  assert.throws(() => prepare(release, fake), /test feed folder/);
+  await assert.rejects(verifyLive(version, undefined, { root: output, get: assert.fail }), /test feed folder/);
+});
+
+for (const platform of ['win', 'linux']) {
+  test(platform + ' rehearsal between release copy and stamp cannot replace release bytes', t => {
+    const { release, plan, fake, output } = rehearsal(t, platform);
+    const { root } = fake;
+    const { installer } = plan.packages.find(p => p.os === platform);
+    const name = path.basename(installer);
+    const header = platform === 'win' ? 'MZ' : '!<arch>\ndebian-binary';
+    const rehearsalConfig = { version, test: true, testKeyId: 'rehearsal' };
+    // Pause after the release copy. A complete same-version test build finishes before stamping resumes.
+    const folder = stageBuild(root, release, platform, pending => {
+      fs.writeFileSync(path.join(pending, name), header + 'release');
+      stageBuild(root, rehearsalConfig, platform, other => {
+        fs.writeFileSync(path.join(other, name), header + 'rehearsal');
+        return [name];
+      });
+      return [name];
+    });
+    const source = path.join(folder, name);
+    const testFile = path.join(buildFolder(root, rehearsalConfig, platform), name);
+    prepare(release, fake);
+    assert.equal(fs.readFileSync(path.join(output, installer), 'utf8'), header + 'release');
+    assert.equal(fs.readFileSync(testFile, 'utf8'), header + 'rehearsal');
+    assert.equal(JSON.parse(fs.readFileSync(testFile + '.build.json')).test, true);
+    // Even an out-of-band substitution after handoff cannot reach the first signature.
+    fs.copyFileSync(testFile, source);
+    assert.throws(() => prepare(release, { ...fake, sign: assert.fail }), /changed after building/);
+  });
+}
+
+test('an incomplete platform stays private and test output never creates dist', t => {
+  const { root } = fixture(t);
+  fs.rmdirSync(path.join(root, 'dist'));
+  init(root);
+  const name = 'fixture.dmg';
+  const config = { version, test: true };
+  const dest = buildFolder(root, config, 'mac');
+  assert.throws(() => stageBuild(root, config, 'mac', pending => {
+    fs.writeFileSync(path.join(pending, name), 'partial');
+    assert.equal(fs.existsSync(dest), false);
+    return [name, 'missing.dmg'];
+  }), /ENOENT/);
+  assert.equal(fs.existsSync(dest), false);
+  assert.deepEqual(fs.readdirSync(path.dirname(dest)), []);
+  stageBuild(root, config, 'mac', pending => {
+    fs.writeFileSync(path.join(pending, name), 'complete');
+    assert.equal(fs.existsSync(dest), false);
+    return [name];
+  });
+  assert.deepEqual(fs.readdirSync(dest).sort(), [name, name + '.build.json']);
+  assert.equal(fs.existsSync(path.join(root, 'dist')), false);
+});

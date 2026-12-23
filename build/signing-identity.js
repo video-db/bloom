@@ -32,15 +32,28 @@ const security = (...args) =>
   execFileSync('/usr/bin/security', args, { stdio: 'pipe' }).toString();
 
 // The identity to sign with, or null when this Mac has none (builds are then ad hoc).
-function signingIdentity() {
+function signingIdentity(expected) {
   if (!fs.existsSync(KEYCHAIN) || !fs.existsSync(PASSWORD)) return null;
   const password = fs.readFileSync(PASSWORD, 'utf8').trim();
-  security('unlock-keychain', '-p', password, KEYCHAIN);
+  try {
+    security('unlock-keychain', '-p', password, KEYCHAIN);
+  } catch {
+    // A child-process error includes the command arguments.
+    throw new Error('Cannot unlock the signing keychain.');
+  }
   // The certificate's SHA-1: what codesign is given, so the name can never be ambiguous.
-  const listing = security('find-identity', '-p', 'codesigning', KEYCHAIN);
-  const match = listing.match(new RegExp(`([0-9A-F]{40}) "${NAME}"`));
-  if (!match) throw new Error(`No "${NAME}" identity in ${KEYCHAIN}.`);
-  return { hash: match[1], keychain: KEYCHAIN };
+  const listing = expected
+    ? security('find-identity', '-v', '-p', 'codesigning', KEYCHAIN)
+    : security('find-identity', '-p', 'codesigning', KEYCHAIN);
+  const hash = selectIdentity(listing, expected);
+  return { hash, keychain: KEYCHAIN };
+}
+
+function selectIdentity(listing, expected) {
+  for (const [, hash, name] of listing.matchAll(/^\s*\d+\) ([a-f0-9]{40}) "([^"]+)".*$/gim)) {
+    if (expected ? hash.toUpperCase() === expected : name === NAME) return hash.toUpperCase();
+  }
+  throw new Error('No matching Record.md signing identity.');
 }
 
 function create() {
@@ -164,5 +177,5 @@ async function withSigningKeychain(work) {
   }
 }
 
-module.exports = { signingIdentity, withSigningKeychain, NAME };
+module.exports = { selectIdentity, signingIdentity, withSigningKeychain, NAME };
 if (require.main === module) create();

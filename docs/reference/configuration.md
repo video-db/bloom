@@ -20,7 +20,7 @@ A recording's media is the recorder's: it keeps it until VideoDB confirms the re
 
 ## Environment and flags
 
-The packaged macOS app reads its update feed from `https://artifacts.videodb.io/record.md/latest-mac.json`; `RECORD_MD_UPDATE_FEED` points it elsewhere, for testing a release. The feed must still be signed with the release key.
+The packaged macOS app reads its update feed from `https://artifacts.videodb.io/record.md/latest-mac.json`; `RECORD_MD_UPDATE_FEED` points it elsewhere, for testing a release. The feed must match the key bundled with that copy. Windows and Linux rehearsal builds can use a separate test identity.
 
 The Linux package reads `https://artifacts.videodb.io/record.md/latest-linux.json`, signed with the same release key. See the [Linux build and update instructions](../runbook.md#build-and-install-locally).
 
@@ -42,12 +42,17 @@ The build and release scripts read these environment variables; an installed Rec
 
 | Variable | Effect |
 |---|---|
-| `RECORD_MD_TEST_VERSION=x.y.z` | `build/windows.cjs` and `build/linux.cjs` give the build this version instead of `package.json`'s, making a test copy for trying an update. With `--only linux` or `--only win32`, `build/publish-update.js` names this version in a test feed. A test copy is never published |
+| `RECORD_MD_ATTEMPT` | Positive integer shared by all builds and release preparation for one attempt. Choose a new number for every rebuild |
+| `RECORD_MD_APPROVED_MAIN` | Full fetched main SHA from the approval record for `verify-live.js` |
+| `RECORD_MD_APPROVED_MANIFEST` | SHA-256 of the approved attempt record, taken from the same approval |
+| `RECORD_MD_SIGNING_SHA1` | Selects an approved Mac fingerprint from `build/release-identity.json` for the release line. Defaults to its first entry |
+| `RECORD_MD_TEST_BUILD=1` | Explicit test builds only. Outputs go in `dist-test/builds/v<version>/<platform>/`. Release builds and preparation reject all `RECORD_MD_TEST_*` variables, walkthrough overrides, `RECORD_MD_UPDATE_FEED` and `RECORD_MD_UPDATE_BASE` even when empty |
+| `RECORD_MD_TEST_VERSION=x.y.z` | Optional Windows or Linux test version. With test mode enabled, `node build/test-feed.js linux` or `node build/test-feed.js win32` on the Mac prepares a single signed test feed under `dist-test/test-feed/`. Never publish this folder |
 | `RECORD_MD_UPDATE_KEY` | The private key file that signs the update feeds, for `build/update-key.js` (which creates it) and `build/publish-update.js`. Default: `update-signing-key.pem` in the release signing folder under `~/Library/Application Support/` |
-| `RECORD_MD_UPDATE_BASE` | The address `build/publish-update.js` writes into the feeds for each version's files, for a feed served from elsewhere while testing. Default: `https://artifacts.videodb.io/record.md` |
+| `RECORD_MD_UPDATE_BASE` | Required for test feeds. Use HTTP on `127.0.0.1` or `localhost` with an optional port and path |
 | `RECORD_MD_DOCK_TEST_DIR` | Set by `src/tests/dock-ui.cjs` for the Electron app it launches: the isolated data folder and blank page the Dock check uses. Not set by hand |
 
-The Windows and Linux builds write `<file>.build.json` beside the file they make in `dist/` (`build/source-stamp.cjs`): `source`, a SHA-256 fingerprint of `package.json`, `package-lock.json`, `src/`, `build/` and `vendor/`; and `test`, whether `RECORD_MD_TEST_VERSION` was set. `build/publish-update.js` refuses for a release a file without its stamp, a test copy, or one whose fingerprint differs from the checkout it publishes from. See the [runbook](../runbook.md#build-and-install-locally).
+The release builders write `<file>.build.json` beside each installer before moving the complete folder into `dist/builds/v<version>/<attempt>/<platform>/`. The stamp ties the SHA-256 of the file to its source fingerprint, main commit, attempt and test status. Keep the stamp with its installer until [release preparation](../runbook.md#publish-an-update).
 
 ## Platform permissions
 

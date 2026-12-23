@@ -109,7 +109,9 @@ module.exports = async function afterPack(context) {
   // so every release shares one designated requirement and macOS keeps its permissions
   // across updates. Without it (a contributor's build) the bundle is sealed ad hoc.
   const appPath = path.join(appOutDir, `${appName}.app`);
-  const identity = signingIdentity();
+  const expected = process.env.RECORD_MD_SIGNING_SHA1?.toUpperCase();
+  const identity = signingIdentity(expected);
+  if (expected && !identity) throw new Error('Missing release signing identity.');
   console.log(
     identity
       ? `Signing with Bloom Release Signing (${identity.hash.slice(0, 8)})`
@@ -132,6 +134,6 @@ module.exports = async function afterPack(context) {
       }),
     });
   await (identity ? withSigningKeychain(sign) : sign());
-  verifyMacSignature(appPath, context.packager.appInfo.id);
+  verifyMacSignature(appPath, { expectedId: context.packager.appInfo.id, signer: identity?.hash ?? null });
   console.log('Verified complete Record.md bundle signature.');
 };

@@ -2,7 +2,7 @@
 // (so it also installs on newer Ubuntu), without modifying the checkout's SDK or lockfile:
 //   node build/linux.cjs /path/to/capture-linux-x64.tar.gz
 // The package holds the update helper in resources/install-update (root's once installed) and the
-// password prompt's policy. Copy the .deb into dist/ on the Mac that holds the release signing folder; build/publish-update.js
+// password prompt's policy. Transfer the entire linux folder to the Mac that holds the release signing folder; build/publish-update.js
 // signs the Linux feed with the release key.
 const fs = require('node:fs');
 const os = require('node:os');
@@ -15,6 +15,7 @@ const recorderHash = '08ba4f62a2e1c138b7de7cbf5bc563636b71a70052ee741870345ec169
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
 async function build() {
+  const release = require('./preflight').preflight('linux');
   if (process.platform !== 'linux' || process.arch !== 'x64' || process.argv.length !== 3)
     throw Error('Usage on Ubuntu x64: node build/linux.cjs capture-linux-x64.tar.gz');
   const native = fs.readFileSync(process.argv[2]);
@@ -28,6 +29,7 @@ async function build() {
   try {
     for (const folder of ['src', 'build', 'vendor'])
       fs.cpSync(path.join(root, folder), path.join(dir, folder), { recursive: true });
+    if (release.test) release.testKeyId = require('./test-identity').configureClient(root, dir);
     const pkg = require(path.join(root, 'package.json'));
     const lock = require(path.join(root, 'package-lock.json'));
     json('package-lock.json', lock);
@@ -63,15 +65,13 @@ async function build() {
     // Supply our verified archive to the normal installer; it validates and stamps the bundle.
     installer.downloadFile = async (_url, destination) => fs.writeFileSync(destination, native);
     await installer.install({ force: true });
-    run('npm', ['run', 'dist', '--', '--linux', 'deb', '--x64', '--publish', 'never']);
+    run(path.join(dir, 'node_modules/.bin/electron-builder'), ['--linux', 'deb', '--x64', '--publish', 'never']);
     const artifact = 'record.md-' + pkg.version + '-linux-x64.deb';
-    fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
-    fs.copyFileSync(path.join(dir, 'dist', artifact), path.join(root, 'dist', artifact));
-    require('./source-stamp.cjs').writeStamp(path.join(root, 'dist', artifact), {
-      root,
-      test: process.env.RECORD_MD_TEST_VERSION,
+    const output = require('./source-stamp.cjs').stageBuild(root, { ...release, version: pkg.version }, 'linux', folder => {
+      fs.copyFileSync(path.join(dir, 'dist', artifact), path.join(folder, artifact));
+      return [artifact];
     });
-    console.log(path.join(root, 'dist', artifact));
+    console.log(path.join(output, artifact));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

@@ -390,7 +390,7 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.ok(placesNow.width > placesBefore.width, 'it grows to hold Start over and Discard');
     assert.deepEqual(
       await bar.locator('.rb-well button:not(.gone)').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label'))),
-      ['Pause', 'Mute microphone', 'Camera: Off', 'Start over', 'Discard'],
+      ['Pause', 'Microphone', 'Camera: Off', 'Start over', 'Discard'],
     );
     const whole = await bar.evaluate(() => {
       const r = document.querySelector('.rbar').getBoundingClientRect();

@@ -1577,6 +1577,7 @@ test(
     const leftEl = root.querySelector('[data-trim="l"]');
     const rightEl = root.querySelector('[data-trim="r"]');
     const lanes = element({ attrs: { class: 'lanes', 'data-total': '20' } });
+    lanes.style.setProperty = (k, v) => (lanes.style[k] = v);
     root.append(lanes);
     let trim = { from: 2, to: 8 };
     bindLaneDrag(root, {
@@ -1818,3 +1819,204 @@ test(
     }
   }),
 );
+
+test(
+  'trim drag previews the frame on a paused video, mark clicks seek only to their mark, and track clicks hand off to keyboard',
+  withDom(async () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const { timeline } = await import('../ui/workspace/timeline.js');
+    const { mountPlayer, releasePlayer } = await import('../ui/workspace/player.js');
+    const { bindLaneDrag } = await import('../ui/workspace/lane-drag.js');
+
+    const css = fs.readFileSync(path.join(__dirname, '../ui/workspace/recording.css'), 'utf8');
+    assert.match(css, /\.tl-track\s*\{[^}]*pointer-events:\s*none;/);
+
+    const listen = (target) => {
+      const map = {};
+      target.addEventListener = (name, fn) => (map[name] ||= []).push(fn);
+      target.removeEventListener = (name, fn) => {
+        if (map[name]) map[name] = map[name].filter((f) => f !== fn);
+      };
+      target.emit = (name, event = {}) => {
+        for (const fn of map[name] || []) fn(event);
+      };
+    };
+    listen(globalThis.window);
+    const html = timeline(
+      { id: 'r1', duration: 20, marks: [{ at: 6, text: 'Here' }], summary: { chapters: [] } },
+      { cuts: [], trim: true },
+    );
+    const root = drawn(html);
+    const line = root.querySelector('[data-timeline]');
+    const seekSlider = root.querySelector('[data-timeline-seek]');
+    const track = root.querySelector('.tl-track');
+    const mark = root.querySelector('.tl-mark');
+    const rightTrim = root.querySelector('[data-trim="r"]');
+    listen(line);
+    line.getBoundingClientRect = () => ({ left: 0, width: 200 });
+    line.setPointerCapture = () => {};
+    for (const el of [line, ...line.querySelectorAll('.tl-part')])
+      el.style.setProperty = (k, v) => (el.style[k] = v);
+
+    const video = element({ tag: 'video', attrs: { 'data-player': '' } });
+    video.canPlayType = () => 'probably';
+    video.paused = true;
+    video.currentTime = 2;
+    video.duration = 20;
+    video.removeAttribute = (name) => delete video.attrs[name];
+    video.load = () => {};
+    listen(video);
+    const box = element({ attrs: { class: 'player' } }).append(video);
+    const watchVideo = element({ attrs: { class: 'watch-video' } }).append(box, line);
+    listen(watchVideo);
+    const lanes = element({ attrs: { class: 'lanes', 'data-total': '20' } });
+    lanes.style.setProperty = (k, v) => (lanes.style[k] = v);
+    root.append(watchVideo, lanes);
+
+    let trim = null;
+    bindLaneDrag(root, {
+      find: () => null,
+      add() {},
+      pick() {},
+      remove() {},
+      trim: () => trim,
+      setTrim: (next) => {
+        trim = next;
+      },
+      render() {},
+    });
+
+    const prevQuery = document.querySelector;
+    const prevQueryAll = document.querySelectorAll;
+    document.querySelector = (sel) => root.querySelector(sel);
+    document.querySelectorAll = (sel) => root.querySelectorAll(sel);
+    globalThis.cancelAnimationFrame = () => {};
+    try {
+      mountPlayer({ id: 'r1', duration: 20, streamUrl: 'https://video.example/1.m3u8' });
+      video.emit('loadedmetadata');
+      video.currentTime = 2;
+
+      // 1. Drag end trim handle from 20 s to 12 s: video previews 12 s on paused video.
+      line.emit('pointerdown', { button: 0, pointerId: 1, clientX: 200, target: rightTrim, preventDefault() {} });
+      root.send('pointerdown', { button: 0, pointerId: 1, clientX: 200, target: rightTrim, preventDefault() {} });
+      line.emit('pointermove', { clientX: 120 });
+      globalThis.window.emit('pointermove', { clientX: 120 });
+      assert.equal(video.currentTime, 12, 'trim drag updates video.currentTime for live preview');
+      video.emit('seeked');
+      assert.equal(line.style['--at'], '60%');
+      line.emit('pointerup', {});
+      globalThis.window.emit('pointerup', {});
+      assert.deepEqual(trim, { from: 0, to: 12 });
+
+      // 2. Keyboard on trim handle nudges trim without triggering the 5 s seek shortcut.
+      const before = video.currentTime;
+      const trimKey = key(rightTrim, 'ArrowLeft');
+      line.emit('keydown', trimKey);
+      root.send('keydown', trimKey);
+      assert.deepEqual(trim, { from: 0, to: 11 });
+      assert.equal(video.currentTime, before);
+
+      // 3. Clicking a mark does not seek to pointer X; delegated click seeks only to the mark.
+      line.emit('pointerdown', { button: 0, pointerId: 2, clientX: 100, target: mark, preventDefault() {} });
+      assert.equal(video.currentTime, before, 'pointerdown on mark button does not seek to pointer X');
+      watchVideo.emit('click', { target: mark });
+      assert.equal(video.currentTime, 6, 'mark click seeks to its mark');
+
+      // 4. Clicking the track strip or seek padding focuses seekSlider so ArrowRight works immediately.
+      for (const hit of [track, seekSlider]) {
+        document.activeElement = document.body;
+        line.emit('pointerdown', { button: 0, pointerId: 3, clientX: 40, target: hit, preventDefault() {} });
+        line.emit('pointerup', {});
+        assert.equal(document.activeElement, seekSlider, `${hit.attrs.class} focuses seek slider`);
+        const seekKey = key(document.activeElement, 'ArrowRight');
+        line.emit('keydown', seekKey);
+        assert.ok(seekKey.prevented);
+        assert.equal(video.currentTime, 9);
+        video.currentTime = 4;
+      }
+    } finally {
+      releasePlayer();
+      mountPlayer(null);
+      document.querySelector = prevQuery;
+      document.querySelectorAll = prevQueryAll;
+      delete globalThis.cancelAnimationFrame;
+      delete globalThis.window.addEventListener;
+      delete globalThis.window.removeEventListener;
+      delete globalThis.window.emit;
+    }
+  }),
+);
+
+test('Agent tabpanel preserves 16 px margins on thread, composer and plan bar, and timeline trim uses lane duration', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const { makePanel } = await import('../ui/workspace/make.js');
+  const { timeline } = await import('../ui/workspace/timeline.js');
+
+  const css = fs.readFileSync(path.join(__dirname, '../ui/workspace/recording.css'), 'utf8');
+  assert.match(
+    css,
+    /\.make-tab-panel\s*>\s*:not\(\.make-choices\):not\(\.make-foot\)\s*\{[^}]*margin:\s*16px 16px 0;/,
+  );
+  const plan = {
+    cut: { silences: true, trim: null, stretches: [] },
+    captions: { on: false, style: 'clean', size: 'M', position: 'bottom', highlight: 'yellow' },
+    text: { title: null, titleStyle: 'over', endCard: null },
+    look: { frame: false, background: 'graphite' },
+    zooms: [],
+    hides: [],
+    notes: [],
+    summary: 'Shorten',
+  };
+  const html = makePanel(
+    {
+      id: 'r1',
+      title: 'T',
+      status: 'ready',
+      videoId: 'v1',
+      duration: 10,
+      transcript: 'hi',
+      marks: [],
+      quiet: [],
+      agent: { status: 'ready', request: 'shorten', plan, seconds: 1 },
+    },
+    {
+      mode: 'make',
+      panel: 'agent',
+      recipe: 'walkthrough',
+      choices: {},
+      caption: { style: 'clean', size: 'M', position: 'bottom', colour: 'yellow' },
+      look: { frame: false, padding: 'M', background: 'graphite', crop: null },
+      zooms: [],
+      hides: [],
+      manual: [],
+    },
+    true,
+  );
+  const tags = tagsOf(html);
+  const tabpanel = tags.find((el) => el.attrs.role === 'tabpanel');
+  for (const cls of ['agent-thread', 'plan-bar', 'agent-composer']) {
+    const el = tags.find((node) => (node.attrs.class || '').split(' ').includes(cls));
+    assert.equal(el.ancestors.at(-1), tabpanel, `${cls} is a direct child of .make-tab-panel`);
+  }
+
+  // Timeline extended to 21 by a chapter at 20, while lane duration is 20: trim bounds follow 20.
+  const tl = timeline(
+    {
+      id: 'r1',
+      duration: 20,
+      marks: [],
+      summary: { chapters: [{ title: 'Start', at: 0 }, { title: 'End', at: 20 }] },
+    },
+    { trim: true },
+  );
+  const tlTags = tagsOf(tl);
+  const seek = tlTags.find((el) => el.attrs['data-timeline-seek'] !== undefined);
+  const startTrim = tlTags.find((el) => el.attrs['data-trim'] === 'l');
+  const endTrim = tlTags.find((el) => el.attrs['data-trim'] === 'r');
+  assert.equal(seek.attrs['aria-valuemax'], '21');
+  assert.equal(startTrim.attrs['aria-valuemax'], '19');
+  assert.equal(endTrim.attrs['aria-valuemax'], '20');
+  assert.equal(endTrim.attrs['aria-valuenow'], '20');
+});

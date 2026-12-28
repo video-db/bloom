@@ -237,6 +237,7 @@
   height: 8px;
   border-radius: var(--r-pill);
   overflow: hidden;
+  pointer-events: none;
 }
 .tl-part {
   --done: 0%;
@@ -1068,7 +1069,8 @@
   margin: 0;
 }
 /* Not ready, or no transcript: the message alone. */
-.make-panel > :not(.make-choices):not(.make-foot):not(.make-divider):not(.make-tab-panel) {
+.make-panel > :not(.make-choices):not(.make-foot):not(.make-divider):not(.make-tab-panel),
+.make-tab-panel > :not(.make-choices):not(.make-foot) {
   margin: 16px 16px 0;
 }
 .make-tab-panel {

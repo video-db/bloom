@@ -269,7 +269,9 @@ function wire(record, video) {
   line.addEventListener(
     'pointerdown',
     (event) => {
-      if (event.target.closest('button, [data-trim]')) return; // a mark or trim handle has its own control
+      if (event.target.closest('button')) return; // a mark is its own button
+      if (!event.target.closest('[data-trim]'))
+        slider.focus?.({ preventScroll: true });
       dragging = true;
       line.setPointerCapture(event.pointerId);
       to(event);

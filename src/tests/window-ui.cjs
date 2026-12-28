@@ -294,7 +294,7 @@ for (const folder of [evidence, cameraEvidence])
       await float
         .locator('.rb-well button:not(.gone)')
         .evaluateAll((els) => els.map((el) => el.getAttribute('aria-label'))),
-      ['Pause', 'Mute microphone', 'Camera: Off', 'Hide window', 'Start over', 'Discard'],
+      ['Pause', 'Microphone', 'Camera: Off', 'Hide window', 'Start over', 'Discard'],
     );
     // Grown by Hide window as well, the bar and its shadow still fit its window.
     await new Promise((resolve) => setTimeout(resolve, 400));
@@ -302,8 +302,8 @@ for (const folder of [evidence, cameraEvidence])
       await float.evaluate(() => document.querySelector('.rbar').getBoundingClientRect().right + 40 <= window.innerWidth),
       'the whole bar is in its window',
     );
-    await float.getByRole('button', { name: 'Mute microphone' }).click();
-    await float.getByRole('button', { name: 'Unmute microphone' }).waitFor();
+    await float.getByRole('button', { name: 'Microphone', exact: true, pressed: true }).click();
+    await float.getByRole('button', { name: 'Microphone', exact: true, pressed: false }).waitFor();
     assert.equal(
       await app.evaluate(() => global.__bloom.getEngine().getState().muted.mic),
       true,
@@ -315,7 +315,7 @@ for (const folder of [evidence, cameraEvidence])
     await float.getByRole('button', { name: 'Pause', exact: true }).click();
     await float.getByRole('button', { name: 'Resume', exact: true }).waitFor();
     await float.getByRole('button', { name: 'Resume', exact: true }).click();
-    await float.getByRole('button', { name: 'Unmute microphone' }).click();
+    await float.getByRole('button', { name: 'Microphone', exact: true, pressed: false }).click();
     // Recording a display with only that display to sit on, it stays away (no fake display here
     // matches the recorded one, so nowhere is known to be safe).
     // Pause keeps the same controls; Stop ends as any recording does.

@@ -75,13 +75,8 @@ function mic(s, live) {
   const inRecording = !!s.sources.mic;
   const muted = live && !!s.muted?.mic;
   const on = inRecording && !muted;
-  const label = !live
-    ? `Microphone: ${on ? 'On' : 'Off'}`
-    : !inRecording
-      ? 'Microphone: not in this recording'
-      : muted
-        ? 'Unmute microphone'
-        : 'Mute microphone';
+  const label =
+    live && !inRecording ? 'Microphone: not in this recording' : 'Microphone';
   const attrs = !live
     ? canStart(s)
       ? `data-command="setSource" data-key="mic" data-value="${!on}" data-focus="source-mic" data-optimistic aria-pressed="${on}"`
@@ -208,8 +203,8 @@ function assistPop(s) {
   const { on, goal } = s.practice;
   return /* HTML */ `<div class="rb-pop assist" role="dialog" aria-label="AI Assist mode" data-enter="assist" data-enter-kind="rb-pop">
     <div class="rbp-switch">
-      <span class="rbp-meta"><b>AI Assist mode</b><small>Live tips, only you see them</small></span>
-      <button class="tgl" role="switch" aria-checked="${on}" data-practice="${!on}" data-focus="practice" aria-label="AI Assist mode"></button>
+      <span class="rbp-meta"><b>AI Assist mode</b><small id="hint-bar-practice">Live tips, only you see them</small></span>
+      <button class="tgl" role="switch" aria-checked="${on}" data-practice="${!on}" data-focus="practice" aria-label="AI Assist mode" aria-describedby="hint-bar-practice"></button>
     </div>
     ${
       on

@@ -12,19 +12,23 @@ export const toggle = ({
   label,
   detail = '',
   disabled = false,
-}) =>
-  /* HTML */ `<button
+}) => {
+  const hintId = detail ? `hint-${attr}${key ? `-${key}` : ''}` : '';
+  return /* HTML */ `<button
     class="opt-row"
     role="switch"
     aria-checked="${on}"
+    aria-label="${esc(label)}"
+    ${hintId ? `aria-describedby="${esc(hintId)}"` : ''}
     data-${attr}="${key}"
     ${disabled ? 'disabled' : ''}
   >
     <span class="opt-text"
       ><span class="opt-name">${label}</span
-      >${detail ? `<span class="caption">${detail}</span>` : ''}</span
+      >${detail ? `<span class="caption" id="${esc(hintId)}">${detail}</span>` : ''}</span
     ><span class="switch" aria-hidden="true"></span>
   </button>`;
+};
 
 // A setting: its name, then its control.
 export const group = (label, content, extra = '') =>

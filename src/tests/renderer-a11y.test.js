@@ -1717,3 +1717,52 @@ test(
     }
   }),
 );
+
+test('AI Assist switches link their hints, Make switches label only the option name, and the bar mic has a stable name', async () => {
+  const { panel } = await import('../ui/panel/panel.js');
+  const { recorderBar } = await import('../ui/bar/bar.js');
+  const { chooser } = await import('../ui/panel/sources.js');
+  const { toggle } = await import('../ui/workspace/make-controls.js');
+
+  const panelHtml = panel(tray());
+  const panelSwitch = tagsOf(panelHtml).find((el) => el.attrs['data-focus'] === 'practice');
+  assert.equal(panelSwitch.attrs['aria-describedby'], 'hint-practice');
+  assert.match(panelHtml, /<small id="hint-practice"\s*>Live tips, only you see them<\/small\s*>/);
+
+  chooser.toggle('assist');
+  try {
+    const barAssistHtml = recorderBar(tray());
+    const barSwitch = tagsOf(barAssistHtml).find((el) => el.attrs['data-focus'] === 'practice');
+    assert.equal(barSwitch.attrs['aria-describedby'], 'hint-bar-practice');
+    assert.match(barAssistHtml, /<small id="hint-bar-practice">Live tips, only you see them<\/small>/);
+  } finally {
+    chooser.close();
+  }
+
+  const makeSwitch = toggle({
+    key: 'silences',
+    on: true,
+    label: 'Remove 2 silences',
+    detail: 'Pauses with nothing said · saves 0:06',
+  });
+  const makeEl = tagsOf(makeSwitch).find((el) => el.attrs.role === 'switch');
+  assert.equal(makeEl.attrs['aria-label'], 'Remove 2 silences');
+  assert.equal(makeEl.attrs['aria-describedby'], 'hint-choice-silences');
+  assert.match(makeSwitch, /id="hint-choice-silences"/);
+
+  const micButton = (s) => tagsOf(recorderBar(s)).find((el) => el.attrs.class?.includes('mic'));
+  const idleOn = micButton(tray());
+  const idleOff = micButton(tray({ sources: { screen: 'display:1', window: '', mic: false, camera: false } }));
+  const liveUnmuted = micButton(tray({ phase: 'recording', sessionId: 's1', muted: {} }));
+  const liveMuted = micButton(tray({ phase: 'recording', sessionId: 's1', muted: { mic: true } }));
+  assert.equal(idleOn.attrs['aria-label'], 'Microphone');
+  assert.equal(idleOn.attrs['aria-pressed'], 'true');
+  assert.equal(idleOff.attrs['aria-label'], 'Microphone');
+  assert.equal(idleOff.attrs['aria-pressed'], 'false');
+  assert.equal(liveUnmuted.attrs['aria-label'], 'Microphone');
+  assert.equal(liveUnmuted.attrs['aria-pressed'], 'true');
+  assert.equal(liveUnmuted.attrs['data-tip'], 'Mute');
+  assert.equal(liveMuted.attrs['aria-label'], 'Microphone');
+  assert.equal(liveMuted.attrs['aria-pressed'], 'false');
+  assert.equal(liveMuted.attrs['data-tip'], 'Unmute');
+});

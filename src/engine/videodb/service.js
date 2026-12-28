@@ -218,7 +218,7 @@ function createVideoDBService({
         return null;
       }
     },
-    // The signed-in VideoDB user, for main's usage data only (it is keyed with a salt there);
+    // The signed-in VideoDB user, for main's usage data only (Amplitude's user, as in Call.md);
     // null when signed out or signed in with an API key. Never in state or the log.
     userId: () => current?.userId || null,
     signOut() {

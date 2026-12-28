@@ -461,6 +461,13 @@ test('a stop says how long in a band and why; ready, the first recording, failur
   ev.observe(recording());
   ev.observe(idle({ phase: 'saving' }));
   assert.equal(seen.pop()[1].reason, 'other', 'ended by the recorder itself');
+  // A Stop that stopped nothing (while idle) does not make the next one the person's.
+  ev.observe(idle());
+  ev.command('stop', {}, 'bar');
+  ev.command('start', {}, 'bar');
+  ev.observe(recording());
+  ev.observe(idle({ phase: 'saving' }));
+  assert.deepEqual(seen.splice(0).map(([n, p]) => [n, p.reason]), [['recording_started', undefined], ['recording_stopped', 'other']]);
 
   // Ready: once a recording becomes ready, and the first of all once only.
   const rec = (status, over = {}) => ({ id: 'r1', title: 'Secret plans', status, duration: 42, jobStage: 'sending', ...over });

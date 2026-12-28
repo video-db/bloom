@@ -104,7 +104,8 @@ function createUsageEvents({
             : sourceOf(origin);
       start = { source, at: now(), began: false, problem: problemKey(state.problem) };
     }
-    if (name === 'stop' && !stopCause) stopCause = 'user';
+    // Only a Stop of a recording under way: one that stops nothing says nothing of the next.
+    if (name === 'stop' && !stopCause && LIVE.includes(state.phase)) stopCause = 'user';
     if (name === 'discardRecording' && LIVE.includes(state.phase)) {
       stopCause = 'user'; // recording_discarded says it was thrown away
       track('recording_discarded');
@@ -132,6 +133,7 @@ function createUsageEvents({
       ai_assist: start.source === 'practice' || !!state.practice?.on,
     });
     start = null;
+    stopCause = null; // a new recording: nothing yet says how it will end
   }
 
   function watchStart(prev, state) {

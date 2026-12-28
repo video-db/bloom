@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Screen readers no longer re-announce the same AI Assist coach tip on pace updates, hear Search result counts and empty results, hear playback speed with its current rate, hear Turn into copy confirmations, and get linked AI Assist hints, option-only Make switch labels, stable bar microphone names, Make Edit/Agent tab panels, and sibling timeline sliders with one-second trim bounds.
 - Settings ▸ Version says when Restart to update is waiting for work to finish: “restarts when current work finishes”, with the button off, instead of showing nothing until Record.md restarts by itself. If the update is found broken before the restart, it says “Couldn’t check”.
 - Screen readers say why Restart to update or Check for updates is held back in Settings ▸ Version, by reading the status beside it. Settings also stops saying a restart is waiting as soon as a recording starts, instead of up to a minute later.
 - Clearer contrast and one consistent style for switches, fields and buttons.

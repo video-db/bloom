@@ -188,7 +188,7 @@ strong {
   height: 18px;
   border-radius: 50%;
   background: var(--on-accent);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-knob);
   transition: transform var(--dur-fast);
 }
 .tgl[aria-checked='true'],
@@ -208,7 +208,7 @@ strong {
   .setup-switch:checked::after {
     box-shadow:
       0 0 0 1.5px var(--on-ok),
-      0 1px 2px rgba(0, 0, 0, 0.2);
+      var(--shadow-knob);
   }
 }
 /* A bordered group: settings rows, lists on a page. */

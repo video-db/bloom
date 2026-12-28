@@ -180,7 +180,7 @@
   font: inherit;
 }
 .player-bar button:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--glass-hover);
 }
 .player-bar button:focus-visible {
   outline: 2px solid var(--on-accent);
@@ -442,7 +442,7 @@
   width: 44px;
   aspect-ratio: 16 / 9;
   border-radius: 3px;
-  background: #d9d9e0;
+  background: var(--mini-bg);
   overflow: hidden;
 }
 .mini i {
@@ -490,7 +490,7 @@
 }
 .title-preview.over span {
   padding: 0.25em 0.6em;
-  background: rgba(23, 23, 28, 0.85);
+  background: var(--glass-title);
 }
 .title-preview.card {
   background: var(--always-dark);
@@ -502,7 +502,7 @@
 }
 .title-preview.third span {
   padding: 0.3em 0.7em;
-  background: rgba(23, 23, 28, 0.88);
+  background: var(--glass-third);
 }
 
 .btn.make-go {
@@ -1360,7 +1360,7 @@
   gap: 4px;
   padding: 4px;
   border-radius: var(--r-10);
-  background: rgba(23, 23, 28, 0.82);
+  background: var(--glass-dark);
   backdrop-filter: blur(8px);
   transition: opacity var(--dur-fast);
 }
@@ -1388,7 +1388,7 @@
   font-weight: var(--w-medium);
 }
 .focus-tools button:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--glass-hover);
 }
 .focus-tools button.on {
   background: var(--on-accent);
@@ -1475,7 +1475,7 @@
   display: none;
   padding: 4px 10px;
   border-radius: var(--r-8);
-  background: rgba(23, 23, 28, 0.82);
+  background: var(--glass-dark);
   color: var(--on-accent);
   font-size: var(--t-label);
 }
@@ -2308,7 +2308,7 @@ textarea.composer-input::placeholder {
   border-radius: var(--r-8);
   background: none;
   color: var(--mid);
-  font-size: 16px;
+  font-size: var(--t-control);
 }
 .chg-act button:hover {
   background: var(--paper);

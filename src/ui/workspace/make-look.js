@@ -30,6 +30,17 @@ export const BACKDROPS = {
   ember: ['Ember', '#c43400'],
   white: ['White', '#ffffff'],
 };
+// Rendered preview markup references the fixed tokens so colour updates flow from tokens.css
+// while exported HIGHLIGHTS and BACKDROPS keep their hex values for callers.
+const markToken = (id) => `var(--mark-${id in HIGHLIGHTS ? id : 'yellow'})`;
+const backdropToken = (id) =>
+  `var(--backdrop-${id in BACKDROPS ? id : 'graphite'})`;
+const HIGHLIGHT_SWATCHES = Object.fromEntries(
+  Object.keys(HIGHLIGHTS).map((id) => [id, [id, markToken(id)]]),
+);
+const BACKDROP_SWATCHES = Object.fromEntries(
+  Object.entries(BACKDROPS).map(([id, [name]]) => [id, [name, backdropToken(id)]]),
+);
 const PADDING = { S: 0.92, M: 0.86, L: 0.8 }; // as editing.js
 const POSITIONS = [
   ['top', 'Top'],
@@ -96,7 +107,7 @@ export const captionChoices = (page) => {
             <span class="cap-frame" aria-hidden="true"
               ><span
                 class="cap ${id}"
-                style="--mark:${HIGHLIGHTS[c.colour]}"
+                style="--mark:${markToken(c.colour)}"
                 >${sample(id, ['Said', 'word', 'by', 'word'])}</span
               ></span
             ><span class="cap-name"
@@ -110,7 +121,7 @@ export const captionChoices = (page) => {
     ${seg('Position', 'caption-position', POSITIONS, c.position)}
     ${
       MARKED.has(c.style)
-        ? swatches('Highlight', 'highlight', HIGHLIGHTS, c.colour)
+        ? swatches('Highlight', 'highlight', HIGHLIGHT_SWATCHES, c.colour)
         : ''
     }`;
 };
@@ -134,7 +145,7 @@ export const lookChoices = (page) => {
     })}
     ${
       look.frame
-        ? `${seg('Padding', 'padding', SIZES, look.padding)}${swatches('Background', 'backdrop', BACKDROPS, look.background)}`
+        ? `${seg('Padding', 'padding', SIZES, look.padding)}${swatches('Background', 'backdrop', BACKDROP_SWATCHES, look.background)}`
         : ''
     }
     ${actions(
@@ -165,7 +176,7 @@ export function playerLook(page) {
   if (look.frame) style.push(`transform:scale(${PADDING[look.padding]})`);
   return {
     cls: look.frame ? 'framed' : '',
-    player: look.frame ? `--backdrop:${BACKDROPS[look.background][1]}` : '',
+    player: look.frame ? `--backdrop:${backdropToken(look.background)}` : '',
     video: style.join(';'),
   };
 }
@@ -174,7 +185,7 @@ export function playerLook(page) {
 export function captionPreview(r, page, on) {
   if (!on) return '';
   const c = page.caption;
-  return `<div class="cap-preview ${c.position} size-${c.size}" aria-hidden="true"><span class="cap ${c.style}" style="--mark:${HIGHLIGHTS[c.colour]}">${sample(c.style, firstWords(r))}</span></div>`;
+  return `<div class="cap-preview ${c.position} size-${c.size}" aria-hidden="true"><span class="cap ${c.style}" style="--mark:${markToken(c.colour)}">${sample(c.style, firstWords(r))}</span></div>`;
 }
 
 // While cropping: a frame with a handle at each corner, over the whole picture.

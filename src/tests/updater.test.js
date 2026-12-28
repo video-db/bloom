@@ -663,6 +663,22 @@ signedAppTest('Restart to update waits for work a quit would cut off, then resta
   state = done;
   await again.whenIdle();
   assert.equal(quits, 1, 'a recording since: it waits for idle as any update does');
+  // A short recording that starts and is processed between two idle checks lets it go too.
+  const third = make(s, {
+    quit: () => quits++,
+    getState: () => state,
+    windowsOpen: () => true,
+    systemIdleSeconds: () => 0,
+  });
+  await third.check();
+  state = making;
+  assert.equal(third.installNow(), false);
+  await third.whenIdle();
+  assert.equal(quits, 1, 'still being made');
+  // Neither check saw it record: the version is made, and a new recording is already ready.
+  state = { ...done, recordings: [...done.recordings, { id: 'r2', status: 'ready', createdAt: Date.now() + 1 }] };
+  await third.whenIdle();
+  assert.equal(quits, 1, 'a recording since the restart was asked for: no restart after it');
 });
 
 signedAppTest('Check for updates reports up to date, a failed check, and a Record.md that cannot update itself', async (t) => {

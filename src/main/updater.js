@@ -883,6 +883,12 @@ function createUpdater({
   // as that work ends, without waiting for the person to step away.
   let quitAskedAt = 0;
   let restartAsked = false;
+  let restartAskedAt = 0;
+  // A recording started since Restart to update was chosen, even one that began and ended
+  // between two idle checks (each record keeps when it was started): the restart waits for
+  // idle again, as any update does.
+  const recordedSince = (state, at) =>
+    (state?.recordings || []).some((r) => Number.isFinite(r.createdAt) && r.createdAt >= at);
   async function whenIdle() {
     if (!ready || installing) return;
     // Asked to quit a while ago and still running: the quit was called off. Start over,
@@ -892,10 +898,10 @@ function createUpdater({
       relaunchAfter = false;
     }
     if (quitAskedAt) return;
-    // A recording since Restart to update was chosen: the restart waits for idle again.
-    if (restartAsked && !notRecording(getState())) restartAsked = false;
     const now = () => {
       const state = getState();
+      if (restartAsked && (!notRecording(state) || recordedSince(state, restartAskedAt)))
+        restartAsked = false;
       return restartAsked
         ? quiet({ state, busy: inUse() })
         : idle({ state, windowsOpen: windowsOpen(), systemIdleSeconds: systemIdleSeconds(), busy: inUse() });
@@ -968,6 +974,7 @@ function createUpdater({
       if (!notRecording(state)) return false;
       if (!quiet({ state, busy: inUse() })) {
         restartAsked = true;
+        restartAskedAt = Date.now();
         return false;
       }
       relaunchAfter = true;

@@ -13,6 +13,9 @@
 # it is Record.md, for amd64, that version, and newer than the installed one, and installs it with
 # apt, which also brings anything new it depends on.
 set -euo pipefail
+# Nothing this writes is readable by anyone else until the package has passed every check: the
+# caller chooses which files are copied, and the password prompt runs this as root.
+umask 077
 
 # The update feed's public key, as src/main/update-key.js holds it. build/linux.cjs writes the
 # build's own key here (a test build has its own) and fails if this block is not found.
@@ -26,9 +29,6 @@ deb="${1:-}"; feed="${2:-}"
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-chmod 755 "$work" # apt reads the package as its own sandbox user
-cp -- "$deb" "$work/update.deb"
-chmod 644 "$work/update.deb"
 head -c 1048576 -- "$feed" > "$work/feed.json"
 printf '%s\n' "$UPDATE_KEY" > "$work/key.pem"
 
@@ -42,6 +42,8 @@ open(sys.argv[3], "wb").write(base64.b64decode(feed["signature"], validate=True)
 ' "$work/feed.json" "$work/payload" "$work/signature" || { echo 'install-update: not a feed' >&2; exit 3; }
 openssl pkeyutl -verify -pubin -inkey "$work/key.pem" -rawin -in "$work/payload" -sigfile "$work/signature" >/dev/null 2>&1 \
   || { echo 'install-update: the feed is not signed by Record.md' >&2; exit 3; }
+# The package is copied only once the feed is known to be Record.md's.
+cp -- "$deb" "$work/update.deb"
 
 # What the signed payload says: this platform, the version, and the x64 package's SHA-256.
 read -r version sha < <(python3 -I -c '
@@ -58,4 +60,7 @@ print(p["version"], f["packageSha256"])
 [[ $(dpkg-deb -f "$work/update.deb" Package) == record-md && $(dpkg-deb -f "$work/update.deb" Architecture) == amd64 && $(dpkg-deb -f "$work/update.deb" Version) == "$version" ]] || { echo 'install-update: not this Record.md update' >&2; exit 3; }
 installed=$(dpkg-query -W -f='${Version}' record-md 2>/dev/null || true)
 if [[ -n $installed ]] && ! dpkg --compare-versions "$version" gt "$installed"; then echo 'install-update: not newer than the installed Record.md' >&2; exit 4; fi
+# Checked: apt reads the package as its own sandbox user.
+chmod 755 "$work"
+chmod 644 "$work/update.deb"
 DEBIAN_FRONTEND=noninteractive apt-get install -y -q "$work/update.deb"

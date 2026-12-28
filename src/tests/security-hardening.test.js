@@ -130,13 +130,34 @@ function helperSetup(t) {
   const calls = path.join(root, 'calls');
   const fields = path.join(root, 'fields');
   const installed = path.join(root, 'installed');
-  const tool = (name, body) => fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+  // Each tool the helper runs first writes down the modes of the helper's work folder and its files.
+  const modesLog = path.join(root, 'modes');
+  const modesScript = path.join(root, 'modes.cjs');
+  fs.writeFileSync(
+    modesScript,
+    `const fs = require('fs'), path = require('path');
+const root = ${JSON.stringify(root)};
+for (const name of fs.readdirSync(root)) {
+  const dir = path.join(root, name);
+  if (!/^tmp\\./.test(name) || !fs.statSync(dir).isDirectory()) continue;
+  const files = Object.fromEntries(fs.readdirSync(dir).map((f) => [f, fs.statSync(path.join(dir, f)).mode & 0o777]));
+  fs.appendFileSync(${JSON.stringify(modesLog)}, JSON.stringify({ tool: process.argv[2], dir: fs.statSync(dir).mode & 0o777, files }) + '\\n');
+}
+`,
+  );
+  const real = (name) => spawnSync('/bin/sh', ['-c', `command -v ${name}`], { encoding: 'utf8' }).stdout.trim();
+  const tool = (name, body) =>
+    fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n"${process.execPath}" "${modesScript}" ${name}\n${body}\n`, { mode: 0o755 });
   tool('dpkg-deb', `grep "^$3=" "${fields}" | cut -d= -f2`);
   tool('dpkg-query', `[ -s "${installed}" ] || exit 1; cat "${installed}"`);
   tool('dpkg', `"${process.execPath}" -e 'const [a,b]=[process.argv[1],process.argv[3]].map(v=>v.split(".").map(Number));for(let i=0;i<3;i++)if(a[i]!==b[i])process.exit(a[i]>b[i]?0:1);process.exit(1)' "$2" "$3" "$4"`);
   tool('apt-get', `echo "apt-get $*" >> "${calls}"`);
   tool('openssl', `exec "${OPENSSL}" "$@"`);
-  if (spawnSync('sha256sum', ['--version']).error) tool('sha256sum', 'shasum -a 256 "$@"');
+  tool('python3', `exec "${real('python3')}" "$@"`);
+  // The real mktemp, in this test's folder (macOS's ignores TMPDIR).
+  tool('mktemp', `exec "${real('mktemp')}" -d "${root}/tmp.XXXXXXXX"`);
+  const sha256sum = real('sha256sum');
+  tool('sha256sum', sha256sum ? `exec "${sha256sum}" "$@"` : 'exec shasum -a 256 "$@"');
   const deb = path.join(root, 'record.md-3.2.0-linux-x64.deb');
   fs.writeFileSync(deb, 'a stand-in Debian package');
   const debSha = crypto.createHash('sha256').update(fs.readFileSync(deb)).digest('hex');
@@ -156,8 +177,11 @@ function helperSetup(t) {
     fs.writeFileSync(fields, `Package=${pkg}\nVersion=${version}\nArchitecture=${arch}\n`);
   setFields();
   fs.writeFileSync(installed, '3.1.0');
+  const modes = () =>
+    fs.existsSync(modesLog) ? fs.readFileSync(modesLog, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : [];
   const run = (...args) => {
     fs.rmSync(calls, { force: true });
+    fs.rmSync(modesLog, { force: true });
     const out = spawnSync('/bin/bash', [helper, ...args], {
       encoding: 'utf8',
       env: { PATH: `${bin}:/usr/bin:/bin:/usr/sbin:/sbin`, HOME: root, TMPDIR: root },
@@ -168,7 +192,7 @@ function helperSetup(t) {
       installed: fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').trim() : null,
     };
   };
-  return { root, deb, debSha, feedFile, writeFeed, payload, setFields, installed, run };
+  return { root, deb, debSha, feedFile, writeFeed, payload, setFields, installed, run, modes };
 }
 
 helperTest('Linux: the root helper installs a package only as Record.md’s signed feed names it', (t) => {
@@ -177,6 +201,43 @@ helperTest('Linux: the root helper installs a package only as Record.md’s sign
   const good = s.run(s.deb, s.feedFile);
   assert.equal(good.code, 0, good.error);
   assert.match(good.installed, /^apt-get install -y -q .+\/update\.deb$/);
+});
+
+helperTest('Linux: nothing the root helper copies is readable by others until the package has passed every check', (t) => {
+  const s = helperSetup(t);
+  const closed = (why, tools) => {
+    const before = s.modes().filter((m) => m.tool !== 'apt-get');
+    assert.deepEqual(before.map((m) => m.tool), tools, why);
+    for (const { tool, dir, files } of before) {
+      assert.equal(dir & 0o077, 0, `${why}: the work folder, when ${tool} runs`);
+      for (const [file, mode] of Object.entries(files))
+        assert.equal(mode & 0o077, 0, `${why}: ${file}, when ${tool} runs`);
+    }
+  };
+  // A file only its owner may read, passed as both the package and the feed: refused, never opened to others.
+  const secret = path.join(s.root, 'secret');
+  fs.writeFileSync(secret, JSON.stringify({ payload: 'x', signature: 'eA==' }), { mode: 0o600 });
+  const refused = s.run(secret, secret);
+  assert.equal(refused.code, 3, refused.error);
+  assert.equal(refused.installed, null);
+  closed('a file the caller chose', ['python3', 'openssl']);
+  assert.equal(s.modes().some((m) => 'update.deb' in m.files), false, 'not copied before the feed is checked');
+  // A real feed, but the caller's own file as the package: refused at the SHA-256, still closed.
+  s.writeFeed(s.payload());
+  assert.equal(s.run(secret, s.feedFile).code, 3);
+  closed('a package the feed does not name', ['python3', 'openssl', 'python3', 'sha256sum']);
+  assert.ok(s.modes().some((m) => 'update.deb' in m.files));
+  // The real update: closed through every check, and opened for apt only at the end.
+  fs.chmodSync(s.deb, 0o644);
+  const good = s.run(s.deb, s.feedFile);
+  assert.equal(good.code, 0, good.error);
+  closed('the real update', ['python3', 'openssl', 'python3', 'sha256sum', 'dpkg-deb', 'dpkg-deb', 'dpkg-deb', 'dpkg-query', 'dpkg']);
+  const apt = s.modes().filter((m) => m.tool === 'apt-get');
+  assert.equal(apt.length, 1);
+  assert.equal(apt[0].dir, 0o755);
+  assert.equal(apt[0].files['update.deb'], 0o644);
+  for (const [file, mode] of Object.entries(apt[0].files))
+    if (file !== 'update.deb') assert.equal(mode & 0o077, 0, `${file}, when apt runs`);
 });
 
 helperTest('Linux: the root helper refuses a hash, version or feed the caller makes up', (t) => {

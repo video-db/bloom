@@ -279,7 +279,11 @@ test('a practice take still being sent is not marked failed when the next record
     if (args.live) takes.add(args.sessionId);
     return start(args);
   };
-  f.recorder.recover = async () => f.recorder.jobs.filter((job) => !takes.has(job.sessionId));
+  // The poll for recordings the recorder holds runs every 3 s; on fake timers, so the test
+  // does not wait 3 s for it.
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.now() });
+  let looked = 0;
+  f.recorder.recover = async () => (looked++, f.recorder.jobs.filter((job) => !takes.has(job.sessionId)));
   await f.command('signIn', { key: 'synthetic-key' });
   await f.command('setPractice', { on: true });
   await f.command('setPracticeGoal', { text: 'Pitch in 90 seconds' });
@@ -289,9 +293,10 @@ test('a practice take still being sent is not marked failed when the next record
   await time.advance(5000);
   await f.engine.whenIdle();
   await f.command('start');
-  // The poll for recordings the recorder holds runs every 3 s.
-  await new Promise((resolve) => setTimeout(resolve, 3100));
-  await flush();
+  const before = looked;
+  t.mock.timers.tick(3100);
+  for (let i = 0; i < 5; i++) await flush();
+  assert.ok(looked > before, 'the poll looked');
   const take = () => f.engine.getState().recordings.find((r) => r.sessionId === first);
   assert.notEqual(take().status, 'error', 'still being sent');
   f.recorder.finish(first);

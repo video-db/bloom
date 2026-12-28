@@ -179,6 +179,32 @@ test('an upload’s progress is one write, however many times it moves', async (
   assert.equal(f.engine.getState().recordings[0].progress, 0.95);
 });
 
+test('an upload’s progress reaches the windows once a percent, not at every event', async (t) => {
+  const f = await recording(t);
+  await f.command('stop');
+  const sessionId = f.engine.getState().sessionId;
+  const progress = (value) => f.recorder.emit('recording-progress', { sessionId, recordingId: `job-${sessionId}`, progress: value });
+  progress(0.1);
+  await flush();
+  let sent = 0;
+  f.engine.onState(() => sent++);
+  // The recorder reports many times a second; the windows draw whole percents.
+  for (let i = 1; i <= 50; i++) {
+    progress(0.1 + i * 0.0001);
+    await flush();
+  }
+  assert.equal(sent, 0, 'still 10%: nothing new to draw');
+  progress(0.1234);
+  await flush();
+  assert.equal(sent, 1, 'now 12%');
+  assert.equal(f.engine.getState().recordings[0].progress, 0.1234);
+  // Done sending: the stage changes, whatever the percent.
+  progress(1);
+  await flush();
+  assert.equal(sent, 2);
+  assert.equal(f.engine.getState().recordings[0].jobStage, 'registering');
+});
+
 test('quitting writes what was waiting: no change is lost', async (t) => {
   const file = tempFile(t);
   const f = await recording(t, { cache: createRecordingCache(file) });

@@ -159,6 +159,8 @@ test('Delete asks, then deletes; close, a new recording or a deleted recording t
   for (const change of [
     (x) => x.card.act('close'),
     (x) => x.set({ phase: 'recording' }),
+    // A Stop the recorder did not confirm: capture may still be running (CAPTURING_PHASES).
+    (x) => x.set({ phase: 'stopped' }),
     (x) => x.set({ recordings: [] }),
     (x) => x.set({ account: { status: 'signed-out' } }),
   ]) {

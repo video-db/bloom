@@ -414,6 +414,47 @@ test('sleep: the Stop on waking is said to be Record.md’s own before it is sen
   assert.deepEqual(order, ['unasked s1', 'stop']);
 });
 
+test('Stop and Quit whose stop cannot be confirmed keeps Record.md open, says so, and may be asked again', async () => {
+  const engine = fakeEngine({ phase: 'recording' });
+  engine.shutdown = async () => {
+    engine.calls.shutdown++;
+    throw Object.assign(new Error('Capture stop could not be confirmed.'), { code: 'capture-unknown' });
+  };
+  const { app, dialog, asked, lifecycle } = setup({ engine });
+  const errors = [];
+  dialog.showMessageBox = (box) => errors.push(box);
+  dialog.showMessageBoxSync = (prompt) => (asked.push(prompt), 1); // Stop and Quit
+  lifecycle.restartForPermission(); // a reopen that was asked for; Electron's quit comes here
+  const quits = app.quits;
+  const first = quitEvent();
+  lifecycle.beforeQuit(first);
+  assert.equal(first.prevented, true);
+  await tick(5);
+  assert.equal(app.quits, quits, 'still open');
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0].type, 'error');
+  assert.equal(errors[0].message, 'Record.md could not finish stopping safely');
+  assert.equal(lifecycle.reopenAsked(), false, 'the reopen asked for is off');
+  // The person can try again: asked once more, not held by the first try.
+  lifecycle.beforeQuit(quitEvent());
+  await tick(5);
+  assert.equal(asked.length, 2);
+  assert.equal(engine.calls.shutdown, 2);
+});
+
+test('a usage send that never answers holds the quit for 2.5 s, no longer', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  const hung = setup({ flushUsage: () => new Promise(() => {}), updater: { ...fakeUpdater(), hasUpdate: () => false } });
+  hung.lifecycle.willQuit(quitEvent());
+  t.mock.timers.tick(2499);
+  await settle();
+  assert.equal(hung.app.quits, 0, 'still waiting for the send');
+  t.mock.timers.tick(1);
+  await settle();
+  assert.equal(hung.app.quits, 1, 'then the quit goes on');
+});
+
 test('the last usage events are sent once as a quit goes through, never on the system exit', async () => {
   let sends = 0;
   let finish;
@@ -435,15 +476,6 @@ test('the last usage events are sent once as a quit goes through, never on the s
   assert.equal(second.prevented, false, 'once only');
   assert.equal(sends, 1);
   assert.equal(updater.stopped, 1);
-
-  // A send that never answers holds the quit for at most 2.5 s.
-  const hung = setup({ flushUsage: () => new Promise(() => {}), updater: { ...fakeUpdater(), hasUpdate: () => false } });
-  const event = quitEvent();
-  const started = Date.now();
-  hung.lifecycle.willQuit(event);
-  while (!hung.app.quits && Date.now() - started < 4000) await tick(50);
-  assert.equal(hung.app.quits, 1);
-  assert(Date.now() - started < 3500);
 
   // Usage data off: nothing to wait for. The system's exit never sends.
   const off = setup({ flushUsage: () => null, updater: { ...fakeUpdater(), hasUpdate: () => false } });

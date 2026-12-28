@@ -95,9 +95,7 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     });
     const panel = await windowFor('panel');
     // Setup is done, so the panel may be shown (preferences start empty in a fresh run).
-    await panel.evaluate(() =>
-      window.bloom.ui('set-pref', { key: 'onboardingComplete', value: true }),
-    );
+    await app.evaluate(() => global.__bloom.finishSetup());
     await showPanel();
 
     // 1. Before recording: off by default, one switch, then the goal and its presets.
@@ -165,9 +163,8 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
     console.log('2 on the recording bar');
     // 3. In the panel: no card on screen; a dot on the Coach button until the panel shows it.
-    await panel.evaluate(() =>
-      window.bloom.ui('set-pref', { key: 'practiceTips', value: 'panel' }),
-    );
+    // Settings' choice; the panel itself may not set it (ui-roles.js).
+    await app.evaluate(() => global.__bloom.setPref('practiceTips', 'panel'));
     await advance(21);
     await until((s) => s.coach.tip && s.coach.tips.length === 2, 'the second tip');
     await control.locator('.rb.coach.fresh').waitFor();

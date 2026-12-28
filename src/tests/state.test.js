@@ -687,26 +687,31 @@ test('Share usage data: off takes effect before it is saved, on only once saved;
   });
   try {
     const panel = h.windows[0];
+    // The switch is in Settings, in the main window; no other window may turn it on.
+    h.ui(panel, 'set-pref', { key: 'shareUsage', value: true });
+    assert.deepEqual(saved, [], 'not from the tray panel');
+    h.api.openMain('settings');
+    const main = h.windows.find((w) => w.surface === 'workspace');
     const uuid = /^[0-9a-f-]{36}$/;
     // On, but the save fails: no consent is made.
     refuse = 'shareUsage';
-    h.ui(panel, 'set-pref', { key: 'shareUsage', value: true });
+    h.ui(main, 'set-pref', { key: 'shareUsage', value: true });
     assert.deepEqual(saved.splice(0), [['shareUsage', true]]);
     // On and saved: then the consent ID.
     refuse = null;
-    h.ui(panel, 'set-pref', { key: 'shareUsage', value: true });
+    h.ui(main, 'set-pref', { key: 'shareUsage', value: true });
     const on = saved.splice(0);
     assert.deepEqual(on.map(([key]) => key), ['shareUsage', 'usageGeneration']);
     assert.match(on[1][1], uuid);
     // Off: a new consent ID first, then the switch, even when its save fails.
     refuse = 'shareUsage';
-    h.ui(panel, 'set-pref', { key: 'shareUsage', value: false });
+    h.ui(main, 'set-pref', { key: 'shareUsage', value: false });
     const off = saved.splice(0);
     assert.deepEqual(off.map(([key]) => key), ['usageGeneration', 'shareUsage']);
     assert.match(off[0][1], uuid);
     assert.notEqual(off[0][1], on[1][1]);
     // The consent ID is main's alone.
-    h.ui(panel, 'set-pref', { key: 'usageGeneration', value: crypto.randomUUID() });
+    h.ui(main, 'set-pref', { key: 'usageGeneration', value: crypto.randomUUID() });
     assert.deepEqual(saved, []);
   } finally {
     h.dispose();

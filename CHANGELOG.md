@@ -46,6 +46,9 @@
 - Settings ▸ Shortcuts names the panel's key “Open the menu-bar panel” on a Mac and “Open the panel” on Windows, instead of “Open the tray”; on Linux it says to add a keyboard shortcut that runs `record-md --toggle-panel`.
 - Setup's last step lists the panel's shortcut beside start or stop (on Linux, to add a keyboard shortcut that runs `record-md --toggle-panel`).
 - In a build that sends usage data, setup's last step says so once: “Record.md shares which features are used, never what you record. Change this in Settings.”
+- An AI Assist take whose review is cut short, by signing out or changing account while it is written, no longer shows its feedback as still coming for the rest of the session, and no longer holds back updates until Record.md restarts.
+- A silent update no longer quits Record.md while an AI Assist take waits for its recording's transcript, so the take's full review still comes.
+- Restart to update in Settings waits for a version being made, a summary, a download or other work a restart would cut off, then restarts, instead of cutting it off. An update installing itself while Record.md is idle checks again just before it quits, so a recording or download started meanwhile is never cut off.
 
 ## [3.1.0] - 2026-12-23
 

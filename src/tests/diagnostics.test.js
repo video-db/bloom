@@ -136,8 +136,7 @@ test('exported diagnostics exclude recording content, short user text, device la
   assert.deepEqual(Object.keys(report.settings).sort(), [
     'onboardingComplete', 'floatingControl', 'startChime', 'controlsInRecording',
     'camMirror', 'openAtLogin', 'defaultMic', 'autoTranscribe', 'defaultSystemAudio', 'defaultCamera',
-    'askPurpose', 'autoSilences', 'autoFiller', 'autoChapters', 'autoCaptions', 'notifyLinkReady',
-    'notifyMeetingEnded', 'shareUsage', 'appearance', 'recordingQuality', 'whenFinished', 'camSize', 'camShape',
+    'notifyLinkReady', 'notifyMeetingEnded', 'shareUsage', 'appearance', 'recordingQuality', 'whenFinished', 'camSize', 'camShape',
     'nudgeMinutes', 'practiceTips', 'speakerNotes', 'practiceGoal',
   ].sort());
   assert.equal(report.settings.defaultMic, true);

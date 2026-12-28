@@ -76,6 +76,7 @@ function element({ tag = 'div', attrs = {}, text = '', parent = null } = {}) {
     click() {
       el.clicked++;
     },
+    addEventListener() {},
   };
   return el;
 }
@@ -1426,7 +1427,8 @@ test(
   }),
 );
 
-test('camera size circles expose aria-pressed on the chosen size', () =>
+test(
+  'camera size circles expose aria-pressed on the chosen size',
   withDom(async () => {
     const prevLocation = globalThis.location;
     globalThis.location = { hash: '#still' };
@@ -1458,7 +1460,8 @@ test('camera size circles expose aria-pressed on the chosen size', () =>
   }),
 );
 
-test('forced colors suppress gliding highlights in motion()', () =>
+test(
+  'forced colors suppress gliding highlights in motion()',
   withDom(async () => {
     const prevMatchMedia = globalThis.matchMedia;
     globalThis.matchMedia = (q) => ({ matches: q === '(forced-colors: active)' });
@@ -1466,6 +1469,11 @@ test('forced colors suppress gliding highlights in motion()', () =>
       const { motion } = await import('../ui/shared/motion.js');
       const root = markupRoot();
       const sidebar = element({ tag: 'nav', attrs: { class: 'sidebar' } });
+      sidebar.classList.add = (name) => sidebar.classList.toggle(name, true);
+      sidebar.prepend = (kid) => {
+        kid.parent = sidebar;
+        sidebar.children.unshift(kid);
+      };
       const place = element({ tag: 'button', attrs: { class: 'place on' } });
       sidebar.append(place);
       root.append(sidebar);

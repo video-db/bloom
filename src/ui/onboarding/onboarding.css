@@ -88,7 +88,7 @@
   color: var(--on-accent);
   font-weight: var(--w-strong);
 }
-.setup .btn.pri:hover {
+.setup .btn.pri:hover:where(:not(:disabled, [aria-disabled='true'])) {
   background: var(--action-hover);
   opacity: 1;
 }

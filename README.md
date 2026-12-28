@@ -31,7 +31,7 @@ Starting with 3.1.0, Record.md requires macOS 13 or later to open. The recorder 
 - **Windows:** open the installer; Record.md installs for you alone and opens. The installer is not code-signed yet, so Windows may say "Windows protected your PC"; choose More info, then Run anyway.
 - **Linux:** `sudo apt install ./record.md-3.1.0-linux-x64.deb`. Ubuntu asks for your password when an update installs.
 
-Record.md then updates itself. **Coming from Bloom?** Record.md is Bloom's new name. On the Mac, Bloom updates to its last version, 2.4.1, which offers to install Record.md and then moves Bloom to the Trash; or install Record.md from above. Either way, allow screen recording and the microphone again and sign in. Your recordings are still there.
+Record.md then updates itself. **On Record.md 3.0 or Bloom?** Updating from them isn't supported: uninstall it and install 3.1.0 fresh. Your recordings stay in your VideoDB account; see [Moving from Record.md 3.0](docs/guide.md#moving-from-recordmd-30) for what to keep first.
 
 ## What it does
 

@@ -8,7 +8,7 @@ Recordings are stored in a private **Record.md Recordings** collection in the si
 
 ## Files
 
-Record.md keeps its data in the `Record.md` folder under the system application-support directory (`~/Library/Application Support/Record.md` on macOS). It never opens the folder used by releases up to 2.3.0, and nothing is migrated from it.
+Record.md keeps its data in the `Record.md` folder under the system application-support directory (`~/Library/Application Support/Record.md` on macOS). It never opens Bloom's folders, and nothing is migrated from them or from Record.md 3.0; see [Moving from Record.md 3.0](../guide.md#moving-from-recordmd-30).
 
 | Path | Purpose |
 |---|---|

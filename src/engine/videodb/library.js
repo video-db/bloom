@@ -63,6 +63,9 @@ function createLibrary({ account, read, assertCurrent, operations, journal }) {
     return read(scope, () => coll.getVideo(requireId(id)));
   }
   return {
+    // SDK 0.4.3 asks for the collection's videos in one request, with no page or offset, and
+    // reads only `videos` from the answer, so there is nothing to page through. The answer may
+    // still leave recordings out; the library never takes it as proof one is gone.
     async listRecordings() {
       const scope = account();
       if (!scope.collection) return [];

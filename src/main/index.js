@@ -29,12 +29,8 @@ const { createAppState } = require('./state');
 const { createShortcuts } = require('./shortcuts');
 const { installMenu } = require('./menu');
 const { registerIpc } = require('./ipc');
-const {
-  createQuitGuard,
-  recordingQuitPrompt,
-  quitsQuietly,
-  settledWithin,
-} = require('./quit-guard');
+const { createQuitGuard } = require('./quit-guard');
+const { createLifecycle, watchSleep } = require('./lifecycle');
 const { createScreenPreview } = require('./screen-preview');
 const { createSourcePreviews } = require('./source-previews');
 const { openFirstWindow } = require('./first-window');
@@ -115,11 +111,39 @@ let engine,
   quitGuard,
   fixture,
   updater;
-let quitting = false,
-  shutdownPending = false,
-  reopen = false; // Record.md was asked to reopen once it has quit
+// How Record.md ends: a quit the person asks for, or an exit the system asks for (lifecycle.js).
+const lifecycle = createLifecycle({
+  app,
+  dialog,
+  getEngine: () => engine,
+  getUpdater: () => updater,
+  getQuitGuard: () => quitGuard,
+  dispose() {
+    shortcuts?.unregister();
+    tray?.dispose();
+    floating?.dispose();
+    notifications?.dispose();
+    engine?.dispose();
+  },
+  log,
+});
+const quitting = () => lifecycle.isQuitting();
+// Windows ending the session (sign out, restart, shut down) asks every window first, then ends.
+if (primaryInstance && process.platform === 'win32')
+  app.on('browser-window-created', (_event, window) => {
+    window.on('query-session-end', (event) => lifecycle.sessionQuery(event));
+    window.on('session-end', () => lifecycle.sessionEnd());
+  });
 
 function start() {
+  // A signal (what a Linux logout, a shutdown or `kill` sends; Ctrl+C in a terminal, or SIGHUP
+  // as the terminal closes) saves what it can and exits, without a question. Electron turns a
+  // signal into an ordinary quit with handlers of its own, installed as the app gets ready;
+  // registered here, after them, Node's handler is the one the system calls. Before this, a
+  // signal finds no engine and simply quits.
+  if (process.platform !== 'win32')
+    for (const name of ['SIGTERM', 'SIGINT', 'SIGHUP'])
+      process.on(name, () => lifecycle.signal(name));
   prefs = createPrefs(flags.prefsFile());
   // Windows: the login item carries the argument that tells a login launch from the person's
   // own (openedAtLogin), so it is written again for copies set up before that argument existed.
@@ -199,7 +223,7 @@ function start() {
     engine,
     prefs,
     tray,
-    isQuitting: () => quitting,
+    isQuitting: quitting,
     system: floatingSystem,
   });
   floating = createFloating({
@@ -208,7 +232,7 @@ function start() {
     prefs,
     anchor: () => windows.barBounds(),
     system: floatingSystem,
-    isQuitting: () => quitting,
+    isQuitting: quitting,
     still: !real,
     // macOS asks the first time; after a refusal only System Settings can change it.
     allowCamera: async () =>
@@ -305,7 +329,7 @@ function start() {
   // before it closes would be lost without a word.
   const command = engine.command.bind(engine);
   engine.command = (name, args) =>
-    ['start', 'recordAnotherTake', 'recordTake'].includes(name) && (shutdownPending || quitting)
+    ['start', 'recordAnotherTake', 'recordTake'].includes(name) && lifecycle.closing()
       ? false
       : command(name, args);
 
@@ -366,6 +390,10 @@ function start() {
   engine.onState((state) => afterStop.observe(state));
   const keepAwake = createKeepAwake({ blocker: powerSaveBlocker });
   engine.onState((state) => keepAwake.observe(state));
+  // A long sleep during a recording stops and saves it on waking (lifecycle.js).
+  watchSleep({ powerMonitor, getEngine: () => engine, log });
+  // macOS and Linux: the system is shutting down. Saved and ended as for a signal.
+  if (process.platform !== 'win32') powerMonitor.on('shutdown', (event) => lifecycle.systemShutdown(event));
   appState.broadcast(engine.getState());
   registerIpc({
     engine,
@@ -382,7 +410,7 @@ function start() {
       allowed: () =>
         real && systemPreferences.getMediaAccessStatus?.('screen') === 'granted',
     }),
-    restart: restartForPermission,
+    restart: () => lifecycle.restartForPermission(),
     // Settings' Check for updates and Restart to update; nothing in a build that does not update.
     updates: {
       check: () => updater?.checkNow(),
@@ -445,76 +473,10 @@ app
       'Record.md could not open',
       'Local state could not be opened safely. Existing files have been retained. Check available disk space and restart Record.md; do not delete pending recording data.',
     );
-    quitting = true;
-    app.quit();
+    lifecycle.failedToOpen();
   });
 
-// Quit with nothing being captured: the recorder gets a moment to stop, and is ended if it
-// has not, so it never outlives Record.md. Recordings on this Mac are picked up on the next launch.
-function quitQuietly() {
-  shutdownPending = true;
-  let stopped = false;
-  settledWithin(
-    engine.shutdown({ suspend: true }).then(() => {
-      stopped = true;
-    }),
-  ).then(() => {
-    if (!stopped) engine.abandon?.();
-    quitting = true;
-    app.quit();
-  });
-}
-
-// Setup asks Record.md to reopen so macOS applies a newly granted permission.
-function restartForPermission() {
-  reopen = true; // acted on only if this quit goes through
-  if (!engine || !quitsQuietly(engine.getState())) return app.quit();
-  quitQuietly();
-}
-
-app.on('before-quit', (event) => {
-  if (engine && !engine.getState().sample && !quitting) {
-    event.preventDefault();
-    if (shutdownPending) return;
-    // Only capture, or a file still being written, is worth a question: processing goes
-    // on after the next launch.
-    const prompt = recordingQuitPrompt(engine.getState());
-    if (!prompt) return quitQuietly();
-    if (dialog.showMessageBoxSync(prompt) !== 1) {
-      reopen = false; // staying open: a restart that was asked for is off
-      return;
-    }
-    shutdownPending = true;
-    engine
-      .shutdown({ suspend: true })
-      .then(() => {
-        quitting = true;
-        app.quit();
-      })
-      .catch(() => {
-        shutdownPending = false;
-        reopen = false;
-        dialog.showMessageBox({
-          type: 'error',
-          message: 'Record.md could not finish stopping safely',
-          detail:
-            'Keep Record.md open and check the recording status. Try Stop again before quitting.',
-        });
-      });
-    return;
-  }
-  // The older question about a recording still being processed belongs to the sample engine
-  // only; with the real engine, quitting never asks about processing, which
-  // goes on after the next launch.
-  if (
-    engine?.getState().sample &&
-    !quitting &&
-    quitGuard &&
-    !quitGuard.allows()
-  )
-    return event.preventDefault();
-  quitting = true;
-});
+app.on('before-quit', (event) => lifecycle.beforeQuit(event));
 // Whether this launch is the system opening Record.md at login rather than the person. macOS
 // says so when it can; Windows passes the argument given with the login item. A launch in the
 // first two minutes after start-up counts too, since newer macOS login items do not always say.
@@ -551,32 +513,9 @@ app.on('second-instance', async (_event, argv) => {
   if (!(await commandLineToggle(argv))) windows?.showBar();
 });
 app.on('window-all-closed', () => {}); // a tray app keeps running with no windows
-app.on('will-quit', (event) => {
-  // A downloaded update goes in as Record.md quits: quitting waits the few seconds it takes to
-  // check it again and start the swap, then carries on. If Record.md was to reopen, the update
-  // does it.
-  if (updater?.hasUpdate()) {
-    event.preventDefault();
-    updater
-      .applyOnQuit({ reopen })
-      .then((reopens) => {
-        if (reopens) reopen = false;
-      })
-      .catch(() => {})
-      .finally(() => {
-        updater.stop();
-        app.quit();
-      });
-    return;
-  }
-  updater?.stop();
-  if (reopen) app.relaunch();
-  shortcuts?.unregister();
-  tray?.dispose();
-  floating?.dispose();
-  notifications?.dispose();
-  engine?.dispose();
-});
+// A downloaded update goes in as Record.md quits (never on the system's exit), then the tray,
+// windows and engine go.
+app.on('will-quit', (event) => lifecycle.willQuit(event));
 
 // Test hook: lets automation reach the tray panel, which has no window chrome to click. Only in a
 // run from source: the app people install does not expose the engine this way.
@@ -597,12 +536,8 @@ if (!app.isPackaged)
     hasTray: () => tray.isAvailable(),
     getFixture: () => (!app.isPackaged ? fixture : undefined),
     // For a walkthrough that stands in for quitting: was a reopen asked for, and carry on.
-    reopenAsked: () => reopen,
-    stayOpen() {
-      quitting = false;
-      shutdownPending = false;
-      reopen = false;
-    },
+    reopenAsked: () => lifecycle.reopenAsked(),
+    stayOpen: () => lifecycle.stayOpen(),
     floatingCameraShowing: () => floating.camera.showing(),
     // The recording the corner card shows, or null.
     cardFor: () => floating.card?.view().card?.id || null,

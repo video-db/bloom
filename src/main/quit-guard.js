@@ -72,4 +72,5 @@ module.exports = {
   recordingQuitPrompt,
   quitsQuietly,
   settledWithin,
+  QUIET_SHUTDOWN_MS,
 };

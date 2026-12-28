@@ -5,6 +5,7 @@ const { signAsync } = require('@electron/osx-sign');
 const { verifyMacSignature } = require('./verify-mac-signature');
 const { signingIdentity, withSigningKeychain } = require('./signing-identity');
 const { Arch } = require('electron-builder');
+const { applyFuses } = require('./fuses');
 const {
   prepareMacRecorder,
   hasArchitecture,
@@ -13,8 +14,9 @@ const {
 /**
  * electron-builder afterPack hook.
  *
- * 1. Adds the microphone usage description to VideoDBCapture.app Info.plist
- * 2. Signs all nested code and the outer app, binding Record.md's Info.plist and identity.
+ * 1. Sets Record.md's Electron fuses (build/fuses.js) on every platform and reads them back
+ * 2. Adds the microphone usage description to VideoDBCapture.app Info.plist
+ * 3. Signs all nested code and the outer app, binding Record.md's Info.plist and identity.
  *    Signing only the recorder leaves the outer executable identified as Electron;
  *    macOS then attributes capture to an independent executable-path permission.
  */
@@ -25,15 +27,25 @@ module.exports = async function afterPack(context) {
   console.log('afterPack:', appOutDir);
   console.log('Platform:', platform);
 
+  const appName = context.packager.appInfo.productFilename;
+  const fuses = (target) =>
+    applyFuses(target, platform).then((states) => console.log('Electron fuses:', JSON.stringify(states)));
+
   // Linux: the update helper must stay executable; dpkg makes it root's when installed.
   if (platform === 'linux') {
     const helper = path.join(appOutDir, 'resources', 'install-update');
     if (fs.existsSync(helper)) fs.chmodSync(helper, 0o755);
+    await fuses(path.join(appOutDir, context.packager.executableName));
+    return;
+  }
+  // Windows: electron-builder edits the executable's resources after this hook, so build/windows.cjs
+  // reads the fuses back again from the finished executable.
+  if (platform === 'windows') {
+    await fuses(path.join(appOutDir, `${appName}.exe`));
     return;
   }
   if (platform !== 'mac') return;
 
-  const appName = context.packager.appInfo.productFilename;
   const resourcesPath = path.join(
     appOutDir,
     `${appName}.app`,
@@ -109,6 +121,8 @@ module.exports = async function afterPack(context) {
   // so every release shares one designated requirement and macOS keeps its permissions
   // across updates. Without it (a contributor's build) the bundle is sealed ad hoc.
   const appPath = path.join(appOutDir, `${appName}.app`);
+  // Before signing: writing the fuses changes Electron's framework binary.
+  await fuses(appPath);
   const expected = process.env.RECORD_MD_SIGNING_SHA1?.toUpperCase();
   const identity = signingIdentity(expected);
   if (expected && !identity) throw new Error('Missing release signing identity.');

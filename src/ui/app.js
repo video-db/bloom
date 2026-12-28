@@ -19,6 +19,8 @@ import { morph } from './shared/morph.js';
 import { redrawHeld } from './shared/drag-hold.js';
 import { watchStatus } from './shared/announce.js';
 import { typedGoal } from './shared/typed-goal.js';
+import { shapeKey, readingsKey } from './shared/shape.js';
+import { readings as coachReadings } from './panel/practice.js';
 
 // Which system draws the windows: Windows and Linux get small adjustments (shared/platform.css).
 const platform = globalThis.navigator?.platform || '';
@@ -37,6 +39,7 @@ const [startView, startSection] = (location.hash.slice(1) || 'home').split('/');
 let state = null,
   drawnRest = '', // the last drawing's shape, leaving out AI Assist's goal
   shape = '',
+  drawnReadings = '', // AI Assist's live readings as the tray panel last showed them
   anchor = startView === 'settings' ? startSection || null : null, // the section to bring into view
   view = startView === 'settings' ? 'settings' : location.hash.slice(1) || 'home', // 'home' | 'recordings' | 'recording/<id>' | 'settings'
   previous = 'home', // where Settings goes back to
@@ -108,9 +111,9 @@ function render(force = false) {
     redrawAfterFullScreen = true;
     return;
   }
-  const shapeOf = (s) =>
-    JSON.stringify({ ...s, elapsed: 0, view, activeId, browse, tab, page });
+  const shapeOf = (s) => shapeKey(surface, s, { view, activeId, browse, tab, page });
   const next = shapeOf(state);
+  const readings = surface === 'panel' ? readingsKey(state) : '';
   // A keystroke in AI Assist's goal comes back as a state with only the goal changed: the field
   // already shows it, so the presets are brought up to date and nothing is redrawn under it.
   const rest = state.practice
@@ -227,23 +230,36 @@ function render(force = false) {
         .forEach((el, index) => el.style.setProperty('--i', index));
       bar.drawn();
     }
-    if (surface === 'panel') {
-      const header = root.querySelector('.ph'),
-        body = root.querySelector('.pb'),
-        footer = root.querySelector('.pf');
-      window.bloom.ui('panel-height', {
-        height: Math.min(
-          640,
-          (header?.offsetHeight || 0) +
-            (body?.scrollHeight || 0) +
-            (footer?.offsetHeight || 0) +
-            4,
-        ),
-      });
-    }
+    drawnReadings = readings;
+    if (surface === 'panel') reportPanelHeight();
+  } else if (readings !== drawnReadings && !redrawHeld()) {
+    // Only AI Assist's readings changed: the tray panel puts them in place of the old ones.
+    const shown = root.querySelector('.coach-metrics');
+    if (shown && state.coach) shown.outerHTML = coachReadings(state.coach);
+    drawnReadings = readings;
+    reportPanelHeight();
   }
+  showClock();
+}
+
+function showClock() {
   for (const node of root.querySelectorAll('[data-clock]'))
     node.textContent = clock(state.elapsed);
+}
+
+function reportPanelHeight() {
+  const header = root.querySelector('.ph'),
+    body = root.querySelector('.pb'),
+    footer = root.querySelector('.pf');
+  window.bloom.ui('panel-height', {
+    height: Math.min(
+      640,
+      (header?.offsetHeight || 0) +
+        (body?.scrollHeight || 0) +
+        (footer?.offsetHeight || 0) +
+        4,
+    ),
+  });
 }
 
 const route = () => {
@@ -343,6 +359,19 @@ const receive = (next) => {
   render();
 };
 window.bloom.onState(receive);
+// Once a second while recording, the time alone (main/state.js). Only the clocks change, as
+// when the whole state came with it: the time is never part of a page's shape.
+window.bloom.onElapsed?.((elapsed) => {
+  if (!state || firstRun || cameraView || surface === 'card') return;
+  state = { ...state, elapsed };
+  bar?.stateChanged();
+  dock?.stateChanged();
+  if (document.fullscreenElement) {
+    redrawAfterFullScreen = true;
+    return;
+  }
+  showClock();
+});
 window.bloom.getState().then((s) => {
   receive(s);
   window.bloom.ui('main-ready');

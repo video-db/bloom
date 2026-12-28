@@ -76,7 +76,7 @@ test('the preload routes requests by live window role and strips event objects',
     api.command('pause');
     assert.deepEqual(commands, ['main', 'bar', 'panel', 'onboarding'].includes(role) ? ['pause'] : []);
     for (const [method, channel] of Object.entries({
-      onState: 'state', onView: 'view', onBar: 'bar', onCollectionAction: 'collection-action',
+      onState: 'state', onElapsed: 'elapsed', onView: 'view', onBar: 'bar', onCollectionAction: 'collection-action',
     })) {
       const seen = [];
       const off = api[method]((...args) => seen.push(args));

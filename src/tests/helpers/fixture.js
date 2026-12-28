@@ -23,6 +23,8 @@ function createFixture({
   practiceOptions,
   busyRetryMs,
   tipsHidden, // (state) => whether AI Assist's tips would be in the recording
+  saveDelayMs, // how long library changes gather before they are written; the app's own by default
+  beforeLibrary,
 } = {}) {
   let answer = null;
   const browser = {
@@ -384,6 +386,8 @@ function createFixture({
     practiceOptions,
     busyRetryMs,
     tipsHidden,
+    ...(saveDelayMs !== undefined ? { saveDelayMs } : {}),
+    beforeLibrary,
   });
   async function command(name, args = {}) {
     engine.command(name, args);

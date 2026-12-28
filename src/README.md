@@ -82,7 +82,8 @@ src/
                       Contrast included (platform.css); what screen readers are told (announce.js),
                       the pop-up menus (menus.js), tabs from the keyboard (tabs.js), markup that
                       escapes its values (html`` in dom.js), a held key drawn once it stops
-                      (settle.js), and the goal typed without a redraw (typed-goal.js)
+                      (settle.js), the goal typed without a redraw (typed-goal.js), and what a
+                      window's drawing depends on, so it is not redrawn for less (shape.js)
     bar/              the recorder bar: what opens when the person opens Record.md, and the
                       recording's controls, with Start over and Discard, which ask in a card
                       the bar draws. bar.js draws it; controller.js is its behaviour;

@@ -1,7 +1,7 @@
 const { EventEmitter } = require('node:events');
 const { initialState, pending, canStart, discarded } = require('./model');
 const { safeError, ServiceError } = require('./errors');
-const { SAVE_FAILED } = require('./cache');
+const { SAVE_FAILED, persisted } = require('./cache');
 const { createCapture } = require('./capture');
 const { createJobs } = require('./jobs');
 const { createAccess } = require('./access');
@@ -18,6 +18,11 @@ const { createWindowSource } = require('./window-source');
 const { createPractice } = require('./practice');
 const { validCommand } = require('./validate');
 
+// How long library changes gather before library.json is written: a burst of updates (an
+// upload's progress, a refresh, the recorder's events) is one write. Quitting, signing out and
+// the steps a crash must not lose write at once.
+const SAVE_DELAY_MS = 250;
+
 // One owner for app state. SDK, disk and UI code never share mutable state objects.
 function createVideoDBEngine({
   service,
@@ -30,6 +35,10 @@ function createVideoDBEngine({
   practiceOptions = {}, // { clock, timers } for tests of Practice mode
   busyRetryMs, // how soon a recorder held by another app is tried again
   tipsHidden, // (state) => whether AI Assist's tips would be in the recording (capture.js)
+  saveDelayMs = SAVE_DELAY_MS,
+  // Resolves when the saved library may be read at launch: the app lets its first window be
+  // made first. Tests read it at once.
+  beforeLibrary = null,
 }) {
   const bus = new EventEmitter();
   const commandsInFlight = new Set();
@@ -45,6 +54,39 @@ function createVideoDBEngine({
   let quality = '720p'; // the height the next recording is made at, from Settings
   const sourceOverrides = new Set();
   let lastDisplay = null; // { id, name } of the display chosen last time, from preferences
+  // What the listeners were last given. A change of the recording's clock alone, once a second,
+  // gives them a shallow copy of it instead of a copy of the whole state, library included.
+  let emitted = null;
+  // The library waiting to be written: { scope, records }, the newest list for that account.
+  let unsaved = null;
+  let saveTimer = null;
+  function writeLibrary() {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    if (!unsaved) return;
+    cache.save(unsaved.scope, unsaved.records);
+    unsaved = null;
+  }
+  function saveLater() {
+    saveTimer = null;
+    try {
+      writeLibrary();
+    } catch {
+      // Kept, and written with the next change or at quit. Recording goes on.
+      console.warn('[library] the library could not be written; it is tried again with the next change');
+      ctx.set({ notice: SAVE_FAILED });
+    }
+  }
+  // Quitting and signing out: whatever is waiting is written now. Never throws.
+  function flushLibrary() {
+    try {
+      writeLibrary();
+      return true;
+    } catch {
+      console.warn('[library] the library could not be written');
+      return false;
+    }
+  }
   const ctx = {
     get: () => state,
     // A display chosen by hand this session outranks the remembered one.
@@ -58,9 +100,16 @@ function createVideoDBEngine({
         patch.sources.window !== state.sources.window
       )))) pendingStart.cancelled = true;
       state = { ...state, ...patch };
-      bus.emit('state', structuredClone(state));
+      const keys = Object.keys(patch);
+      emitted =
+        emitted && keys.length === 1 && keys[0] === 'elapsed'
+          ? { ...emitted, elapsed: state.elapsed }
+          : structuredClone(state);
+      bus.emit('state', emitted);
     },
     switchScope(id) {
+      // The account being left keeps what was waiting to be written.
+      flushLibrary();
       scopeId = id;
       const records = id ? cache.load(id) : [];
       ctx.set({
@@ -77,15 +126,30 @@ function createVideoDBEngine({
         windowHidden: false,
       });
     },
-    records(records, { removingPlaceholder = false } = {}) {
+    // durable: written before this returns, and a failure throws, for the steps a crash must
+    // not lose (a recording's placeholder before the recorder starts, its recorder id).
+    // persist: false when nothing library.json keeps has changed.
+    records(records, { removingPlaceholder = false, durable = removingPlaceholder, persist = true } = {}) {
       if (disposed || !scopeId) return;
       let notice;
-      try {
-        cache.save(scopeId, records);
-      } catch (error) {
-        // A failed cache update cannot make a known non-start into a recording.
-        if (!removingPlaceholder) throw error;
-        notice = SAVE_FAILED;
+      if (durable || persist) {
+        const before = unsaved;
+        unsaved = { scope: scopeId, records };
+        if (durable || !saveDelayMs) {
+          try {
+            writeLibrary();
+          } catch (error) {
+            // A failed cache update cannot make a known non-start into a recording.
+            if (!removingPlaceholder) {
+              unsaved = before;
+              throw error;
+            }
+            notice = SAVE_FAILED;
+          }
+        } else if (!saveTimer) {
+          saveTimer = setTimeout(saveLater, saveDelayMs);
+          saveTimer.unref?.();
+        }
       }
       ctx.set({
         ...(notice ? { notice } : {}),
@@ -98,17 +162,29 @@ function createVideoDBEngine({
     find: (id) =>
       state.recordings.find((r) => r.id === id) ||
       state.browsing?.recordings.find((r) => r.id === id),
-    update(id, patch) {
+    update(id, patch, { durable = false } = {}) {
       const apply = (r) => (r.id === id ? { ...r, ...patch } : r);
-      if (state.recordings.some((r) => r.id === id))
-        ctx.records(state.recordings.map(apply));
-      else if (state.browsing)
+      const keys = Object.keys(patch);
+      // A patch that changes nothing is neither written nor sent (the recorder's poll repeats
+      // what is already known).
+      const same = (r) => keys.every((key) => r[key] === patch[key]);
+      const own = state.recordings.find((r) => r.id === id);
+      if (own) {
+        if (same(own) && !durable) return;
+        ctx.records(state.recordings.map(apply), {
+          durable,
+          persist: keys.some((key) => persisted(key) && own[key] !== patch[key]),
+        });
+      } else if (state.browsing) {
+        const other = state.browsing.recordings.find((r) => r.id === id);
+        if (other && same(other)) return;
         ctx.set({
           browsing: {
             ...state.browsing,
             recordings: state.browsing.recordings.map(apply),
           },
         });
+      }
     },
     run(work) {
       try {
@@ -188,6 +264,7 @@ function createVideoDBEngine({
     leave: jobs.leave,
     stay: jobs.stay,
     browserSignIn,
+    beforeLibrary,
     ...(busyRetryMs ? { busyRetryMs } : {}),
   });
   const practice = createPractice(ctx, { service, recorder, ...practiceOptions });
@@ -504,6 +581,7 @@ function createVideoDBEngine({
             'Capture stop could not be confirmed. Keep Record.md open and try Stop again.',
           );
         jobs.leave();
+        flushLibrary();
         try {
           await recorder.shutdown({ suspend });
         } finally {
@@ -522,7 +600,10 @@ function createVideoDBEngine({
       cancelStart();
       recorder.abandon?.();
     },
+    // Writes the library now if a change is waiting. False when it could not be written.
+    flush: flushLibrary,
     dispose() {
+      flushLibrary();
       disposed = true;
       access.dispose?.();
       unsubscribe();

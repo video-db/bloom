@@ -453,6 +453,12 @@ function createWindows({
     send(channel, payload) {
       for (const w of open()) w.webContents.send(channel, payload);
     },
+    // The recording's time, to the windows that show it: the tray panel, the recorder bar and
+    // the main window's docked controls. Setup shows no clock.
+    sendClock(elapsed) {
+      for (const w of [panel, barWindow.window(), mainWindow].filter(alive))
+        w.webContents.send('bloom:elapsed', elapsed);
+    },
     repaint() {
       // The bar is see-through and draws its own surface.
       for (const w of open())

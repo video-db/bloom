@@ -292,6 +292,13 @@ const general = (s) =>
           ? toggle(s, 'openAtLogin', 'Open Record.md when I log in')
           : '<span class="soft">Not available</span>',
       )}
+      ${s.usageData
+        ? row(
+            'Share usage data',
+            'Which features are used, never what you record.',
+            toggle(s, 'shareUsage', 'Share usage data'),
+          )
+        : ''}
       ${s.version ? version(s) : ''}
     </div>`;
 

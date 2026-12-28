@@ -40,3 +40,15 @@ test('Settings never says where things are kept', async () => {
   assert.doesNotMatch(html, /on this (Mac|computer)|saved on|kept on/i);
   assert.match(html, /Changes are saved as you make them\./);
 });
+
+test('Settings has Share usage data only in a build that can send it', async () => {
+  const { settings } = await import('../ui/settings/settings.js');
+  assert.doesNotMatch(settings(state()), /Share usage data/);
+  const html = settings({ ...state(), usageData: true });
+  assert.match(html, /<b>Share usage data<\/b><small id="hint-shareUsage">Which features are used, never what you record\.<\/small>/);
+  assert.match(html, /class="tgl on"\s+data-pref="shareUsage"\s+data-value="false"/);
+  const prefs = createPrefs(null);
+  assert.equal(prefs.all().shareUsage, true, 'on unless turned off');
+  assert.equal(prefs.set('usageGeneration', 'not-an-id'), false);
+  assert.equal(prefs.set('usageGeneration', require('node:crypto').randomUUID()), true);
+});

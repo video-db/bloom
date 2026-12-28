@@ -748,3 +748,25 @@ test('the names on the zoom frame and the hidden box are escaped', async () => {
   const html = focusOverlay({ look, hides: [], zooms: [zoom], focus: 'zoom-1' });
   assert.match(html, /aria-label="Zoom 1 · &quot;&lt;b&gt;×"/);
 });
+
+test('a small hidden box resized from the keyboard stays at least 3% and never snaps to 10%', async () => {
+  const { boxKey } = await import('../ui/workspace/focus-keys.js');
+  const { MIN_HIDE } = await import('../ui/workspace/crop-drag.js');
+  const width = (b) => 1 - b.left - b.right;
+  const height = (b) => 1 - b.top - b.bottom;
+  // 4% each way, as a drawn box may be.
+  let box = { top: 0.48, right: 0.48, bottom: 0.48, left: 0.48 };
+  for (const key of ['ArrowLeft', 'ArrowLeft', 'ArrowUp', 'ArrowUp']) {
+    box = boxKey(box, key, true);
+    assert.ok(width(box) >= MIN_HIDE - 1e-9 && width(box) < 0.05, `width ${width(box)}`);
+    assert.ok(height(box) >= MIN_HIDE - 1e-9 && height(box) < 0.05, `height ${height(box)}`);
+  }
+  assert.ok(Math.abs(width(box) - MIN_HIDE) < 1e-9);
+  assert.ok(Math.abs(height(box) - MIN_HIDE) < 1e-9);
+  // Grown again, it grows from there, not from a tenth.
+  box = boxKey(box, 'ArrowRight', true);
+  assert.ok(Math.abs(width(box) - 0.05) < 1e-9, `width ${width(box)}`);
+  // Moving keeps its size.
+  const moved = boxKey(box, 'ArrowDown', false);
+  assert.ok(Math.abs(height(moved) - height(box)) < 1e-9);
+});

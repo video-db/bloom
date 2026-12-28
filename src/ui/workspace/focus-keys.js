@@ -3,7 +3,7 @@
 // resize it: a box by its right or bottom edge, a zoom a step closer (←/↑) or farther (→/↓),
 // as do + and −. A move is drawn in place at once and the page once the keys stop.
 import { selected, stepAmount, panZoom } from './make-focus.js';
-import { reshape, place } from './crop-drag.js';
+import { reshape, place, keptBox, MIN_HIDE } from './crop-drag.js';
 import { settler } from '../shared/settle.js';
 
 const STEP = 0.02; // a fiftieth of the picture per press
@@ -34,8 +34,8 @@ export function boxKey(box, key, shift) {
   if (!arrow) return null;
   const [dx, dy] = [arrow[0] * STEP, arrow[1] * STEP];
   const side = arrow[0] ? 'e' : 's';
-  const next = reshape(box, shift ? side : 'move', dx, dy);
-  return Object.fromEntries(Object.entries(next).map(([k, n]) => [k, tidy(n)]));
+  // As small as a drawn one may be (MIN_HIDE), rounded so it never ends up smaller.
+  return keptBox(reshape(box, shift ? side : 'move', dx, dy, MIN_HIDE));
 }
 
 export function bindFocusKeys(root, { page, render }) {

@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { createFixture, flush } = require('./helpers/fixture');
+const { createFixture, deferred, flush } = require('./helpers/fixture');
 const { createRecordingCache } = require('../engine/videodb/cache');
 const { createVideoDBBoundary } = require('../engine/videodb');
 const { createAppState } = require('../main/state');
@@ -203,6 +203,93 @@ test('an upload’s progress reaches the windows once a percent, not at every ev
   await flush();
   assert.equal(sent, 2);
   assert.equal(f.engine.getState().recordings[0].jobStage, 'registering');
+});
+
+test('polling a 101-record library sends full window state only for visible upload changes', async (t) => {
+  const records = Array.from({ length: 100 }, (_, i) => ({
+    id: `video-${i}`, title: 'Earlier', streamUrl: 'https://stream.example/earlier', transcript: 'Words '.repeat(1000),
+  }));
+  const f = await recording(t, { records });
+  await f.command('stop');
+  assert.equal(f.engine.getState().recordings.length, 101);
+  const windows = fakeWindows();
+  appStateFor(f.engine, windows);
+  const poll = async (progress) => {
+    f.recorder.jobs[0].progress = progress;
+    t.mock.timers.tick(3000);
+    await flush();
+  };
+  await poll(0.1);
+  const first = windows.sent.state;
+  await poll(0.1);
+  await poll(0.104);
+  await poll(0.109);
+  assert.equal(windows.sent.state, first);
+  await poll(0.12);
+  assert.equal(windows.sent.state, first + 1);
+  assert.equal(f.engine.getState().recordings[0].progress, 0.12);
+  await poll(1);
+  assert.equal(f.engine.getState().recordings[0].jobStage, 'registering');
+  assert.equal(windows.sent.state, first + 2);
+});
+
+test('one rejected poll is followed by successful recovery without recorder events', async (t) => {
+  const f = await recording(t);
+  await f.command('stop');
+  const job = f.recorder.jobs[0];
+  f.recorder.recover = async () => {
+    f.recorder.recover = async () => [{ ...job, progress: 0.42 }];
+    throw new Error('unavailable');
+  };
+  t.mock.timers.tick(3000);
+  await flush();
+  t.mock.timers.tick(6000);
+  await flush();
+  assert.equal(f.engine.getState().recordings[0].progress, 0.42);
+});
+
+test('a rejected poll backs off up to a minute and resumes without recorder events', async (t) => {
+  const f = await recording(t);
+  await f.command('stop');
+  let calls = 0;
+  f.recorder.recover = async () => {
+    calls++;
+    if (calls <= 6) throw new Error('unavailable');
+    return [{ ...f.recorder.jobs[0], progress: 0.5 }];
+  };
+  for (const seconds of [3, 6, 12, 24, 48, 60, 60, 3]) {
+    const before = calls;
+    t.mock.timers.tick(seconds * 1000 - 1);
+    await flush();
+    assert.equal(calls, before);
+    t.mock.timers.tick(1);
+    await flush();
+    assert.equal(calls, before + 1);
+  }
+  assert.equal(f.engine.getState().recordings[0].progress, 0.5);
+});
+
+test('a poll rejected after sign-out leaves the new scope alone', async (t) => {
+  const f = await recording(t);
+  await f.command('stop');
+  const pending = deferred();
+  let calls = 0;
+  f.recorder.recover = () => {
+    calls++;
+    return pending.promise;
+  };
+  t.mock.timers.tick(3000);
+  assert.equal(calls, 1);
+  f.recorder.finish();
+  await flush();
+  await f.command('signOut');
+  assert.equal(f.engine.getState().account.status, 'signed-out');
+  pending.reject(new Error('unavailable'));
+  await flush();
+  t.mock.timers.tick(60000);
+  await flush();
+  assert.equal(calls, 1);
+  assert.equal(f.engine.getState().problem, null);
 });
 
 test('quitting writes what was waiting: no change is lost', async (t) => {

@@ -4,6 +4,10 @@
 
 - The Make agent’s working indicator stops spinning when reduced motion is enabled.
 - The floating camera’s Small, Medium and Large size buttons have 24×24 px hit areas while keeping their visible circle sizes, and report their pressed state.
+- Restart to update waits for AI Assist feedback even when playback is ready first. Signing out while the live transcript closes prevents a new review request.
+- Returning to an account whose library could not be saved no longer lets an abandoned Turn into request block updates.
+- Large libraries refresh less often during uploads when the displayed percentage stays the same.
+- Record.md resumes checking upload progress after a temporary recorder error.
 - Settings avoids announcing the same update status twice when it describes the focused button.
 - Disabled update buttons keep a clear keyboard focus ring and no longer change colour or move when hovered or pressed.
 - Settings ▸ Version keeps keyboard focus as Check for updates becomes Restart to update and while a recording holds it back.

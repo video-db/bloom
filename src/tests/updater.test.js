@@ -732,6 +732,89 @@ signedAppTest('Settings is told while Restart to update waits, and no longer onc
   t.after(() => fs.rmSync(path.join(s.root, 'updates'), { recursive: true, force: true }));
 });
 
+// Restart to update chosen while a version is still being made, with the person at the computer.
+const waitingFixture = async (t) => {
+  const s = await setup(t);
+  t.after(() => fs.rmSync(path.join(s.root, 'updates'), { recursive: true, force: true }));
+  const making = { phase: 'idle', pending: [], recordings: [{ id: 'r', making: { status: 'working' } }] };
+  const done = { phase: 'idle', pending: [], recordings: [{ id: 'r', making: { status: 'ready' } }] };
+  const f = { making, done, state: making, quits: 0, seen: [] };
+  f.updater = make(s, {
+    quit: () => f.quits++,
+    getState: () => f.state,
+    windowsOpen: () => true,
+    systemIdleSeconds: () => 0,
+  });
+  f.updater.onStatus((shown) => f.seen.push(shown));
+  await f.updater.check();
+  return f;
+};
+
+signedAppTest('a second Restart to update while one waits keeps the first time, so a recording between the two still lets it go', async (t) => {
+  const f = await waitingFixture(t);
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  assert.equal(f.updater.installNow(), false, 'a version is being made');
+  assert.equal(f.updater.shown().waiting, true);
+  t.mock.timers.tick(1000);
+  // A short recording, made and processed between two idle checks.
+  const short = { id: 'r2', status: 'ready', createdAt: Date.now() };
+  t.mock.timers.tick(1000);
+  f.state = { ...f.making, recordings: [...f.making.recordings, short] };
+  assert.equal(f.updater.installNow(), false, 'pressed again, after the recording');
+  // The version is made: the recording since the first press lets the request go.
+  f.state = { ...f.done, recordings: [...f.done.recordings, short] };
+  await f.updater.whenIdle();
+  assert.equal(f.quits, 0, 'no restart after the recording');
+  assert.deepEqual(f.updater.shown(), { state: 'ready', version: '2.3.11' });
+});
+
+signedAppTest('a quit called off for Restart to update stops Settings saying it waits', async (t) => {
+  const f = await waitingFixture(t);
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  assert.equal(f.updater.installNow(), false);
+  f.state = f.done;
+  await f.updater.whenIdle();
+  assert.equal(f.quits, 1, 'asked to quit once the version is made');
+  assert.equal(f.updater.shown().waiting, true, 'still waiting while Record.md quits');
+  // Record.md is still running: the quit was called off (the person said no).
+  t.mock.timers.tick(2 * 60 * 1000 - 1);
+  await f.updater.whenIdle();
+  assert.equal(f.updater.shown().waiting, true, 'not yet two minutes');
+  t.mock.timers.tick(1);
+  await f.updater.whenIdle();
+  assert.deepEqual(f.updater.shown(), { state: 'ready', version: '2.3.11' }, 'no longer waiting');
+  assert.equal(f.seen.at(-1).waiting, undefined, 'Settings is told');
+  assert.equal(f.quits, 1, 'not asked again: the person is at the computer');
+});
+
+signedAppTest('a recording lets a waiting Restart to update go at once, without waiting for the idle check', async (t) => {
+  const f = await waitingFixture(t);
+  assert.equal(f.updater.installNow(), false);
+  // The engine's state changes as the recording starts: Settings hears of it then.
+  f.state = { ...f.making, phase: 'recording' };
+  f.updater.observe(f.state);
+  assert.deepEqual(f.updater.shown(), { state: 'ready', version: '2.3.11' });
+  assert.equal(f.seen.at(-1).waiting, undefined, 'Settings is told at once');
+  // Asked again; a recording made and processed in one go (its record says when it started).
+  f.state = f.making;
+  assert.equal(f.updater.installNow(), false);
+  f.state = { ...f.making, recordings: [...f.making.recordings, { id: 'r2', status: 'ready', createdAt: Date.now() + 1 }] };
+  f.updater.observe(f.state);
+  assert.equal(f.updater.shown().waiting, undefined, 'a recording since lets it go too');
+  // Work that ends changes nothing here: the restart itself is left to the idle check.
+  f.state = f.making;
+  assert.equal(f.updater.installNow(), false);
+  f.state = f.done;
+  f.updater.observe(f.state);
+  assert.equal(f.quits, 0, 'never quits from a state change');
+  assert.equal(f.updater.shown().waiting, true);
+  await f.updater.whenIdle();
+  assert.equal(f.quits, 1);
+  // Record.md hands each engine state to the updater.
+  const main = fs.readFileSync(path.join(__dirname, '..', 'main', 'index.js'), 'utf8');
+  assert.match(main, /engine\.onState\(\(state\) => updater\.observe\(state\)\)/);
+});
+
 signedAppTest('Check for updates reports up to date, a failed check, and a Record.md that cannot update itself', async (t) => {
   const s = await setup(t);
   const current = make(s, { version: '2.3.11' });

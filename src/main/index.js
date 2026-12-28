@@ -502,6 +502,7 @@ function start() {
       appState.setUpdate(shown);
       appState.broadcast(engine.getState());
     });
+    engine.onState((state) => updater.observe(state));
     updater.start();
     appState.broadcast(engine.getState());
   }

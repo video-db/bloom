@@ -1,0 +1,271 @@
+// Practice mode when the live transcript is late or drops: the streams are asked for again until
+// Stop, a dropped connection is started again, the lines it missed are filled in afterwards, and
+// the coach says nothing about lines that did not come.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { createFixture, flush } = require('./helpers/fixture');
+const { manualTime, socket } = require('./helpers/practice');
+const { watchSocket, storedLinesOf } = require('../engine/videodb/live');
+
+const SPEECH = 'so this is the part of the talk where we walk through what the product does for the team every day';
+
+function liveFixture({ micAfter = 0 } = {}) {
+  const time = manualTime();
+  const f = createFixture({ practiceOptions: { clock: time.clock, timers: time.timers } });
+  const sockets = [];
+  const prompts = [];
+  const looks = [];
+  const stored = []; // lines VideoDB kept for the stream: { text, start, end } epoch s
+  const started = time.now();
+  Object.assign(f.service, {
+    async practiceSession() {
+      return { collectionId: 'collection-1', captureSessionId: 'cap-1', token: 'client-token', socket: socket() };
+    },
+    async liveMic() {
+      looks.push(time.now());
+      return time.now() - started >= micAfter ? { id: 'rts-mic' } : null;
+    },
+    async transcribe(stream) {
+      f.calls.push(['transcribe', stream.id]);
+      const ws = socket();
+      sockets.push(ws);
+      return ws;
+    },
+    async stopTranscript(stream) {
+      f.calls.push(['stopTranscript', stream?.id]);
+    },
+    closeSocket: (ws) => ws?.close?.(),
+    async storedLines(stream, range) {
+      f.calls.push(['storedLines', range]);
+      return stored.filter((l) => l.end >= range.from && l.start <= range.to);
+    },
+    async generateText(prompt, options) {
+      prompts.push({ prompt, options });
+      return options.model === 'pro' ? { checks: [] } : { tip: '', checks: [] };
+    },
+  });
+  f.recorder.ownerName = () => 'bloom-owner';
+  // Seconds into the take, as VideoDB's epoch seconds.
+  const at = (s) => started / 1000 + s;
+  const line = (text, from, to) => ({ channel: 'transcript', data: { text, is_final: true, start: at(from), end: at(to) } });
+  const say = (text, from, to) => sockets.at(-1).say(line(text, from, to));
+  const coach = () => f.engine.getState().coach;
+  async function begin(goal = 'Talk practice in under two minutes') {
+    await f.command('signIn', { key: 'synthetic-key' });
+    await f.command('setPractice', { on: true });
+    await f.command('setPracticeGoal', { text: goal });
+    await f.command('start');
+    await time.advance(10);
+  }
+  async function stop() {
+    f.engine.command('stop');
+    await time.advance(20000);
+    await f.engine.whenIdle();
+    await time.advance(10);
+  }
+  const reviews = () => prompts.filter(({ options }) => options.model === 'pro');
+  return { f, time, sockets, prompts, looks, stored, at, say, coach, begin, stop, reviews, started };
+}
+
+test('streams that did not come in the first minutes are asked for again until Stop, and tips start when they come', async (t) => {
+  const x = liveFixture({ micAfter: 4 * 60 * 1000 });
+  t.after(() => x.f.engine.dispose());
+  await x.begin();
+  await x.time.advance(3 * 60 * 1000 + 1000);
+  assert.equal(x.coach().status, 'unavailable');
+  assert.equal(x.coach().message, 'Live tips are not available for this recording. Feedback comes afterwards.');
+  assert.equal(x.sockets.length, 0);
+  // Before this fix the looks ended at three minutes.
+  await x.time.advance(150 * 1000);
+  assert.equal(x.sockets.length, 1, 'the late stream is transcribed');
+  assert.equal(x.coach().status, 'live');
+  x.say(SPEECH, 320, 326);
+  await x.time.advance(3000);
+  assert.equal(x.f.engine.getState().coach.readings.fillers.total, 0);
+  const looks = x.looks.length;
+  await x.time.advance(10 * 60 * 1000);
+  assert.equal(x.looks.length, looks, 'found: nobody looks any more');
+});
+
+test('a live transcript that could not start is asked for again; one refused for credit is not', async (t) => {
+  for (const [what, error, live] of [
+    ['a lost connection', new Error('VideoDB Error: Request failed: socket hang up'), true],
+    ['no credit', Object.assign(new Error('Insufficient credit'), { status: 402 }), false],
+  ]) {
+    const x = liveFixture();
+    try {
+      const real = x.f.service.transcribe;
+      let first = true;
+      x.f.service.transcribe = async (stream) => {
+        if (first) {
+          first = false;
+          throw error;
+        }
+        return real(stream);
+      };
+      await x.begin();
+      assert.equal(x.coach().status, 'unavailable', what);
+      await x.time.advance(5000);
+      assert.equal(x.coach().status, live ? 'live' : 'unavailable', what);
+      assert.equal(x.sockets.length, live ? 1 : 0, what);
+      if (!live) assert.equal(x.coach().message, 'Live tips need VideoDB credit. Feedback comes afterwards.');
+    } finally {
+      x.f.engine.dispose();
+    }
+  }
+});
+
+test('Stop ends the later looks for the streams', async (t) => {
+  const x = liveFixture({ micAfter: Infinity });
+  t.after(() => x.f.engine.dispose());
+  await x.begin();
+  await x.time.advance(4 * 60 * 1000);
+  assert.ok(x.looks.length > 0);
+  await x.stop();
+  const looks = x.looks.length;
+  await x.time.advance(30 * 60 * 1000);
+  assert.equal(x.looks.length, looks);
+});
+
+test('a dropped live transcript is started again; no tips are made from the stretch it missed, and its stored lines fill it', async (t) => {
+  const x = liveFixture();
+  t.after(() => x.f.engine.dispose());
+  await x.begin('Talk practice in under five minutes');
+  assert.equal(x.coach().status, 'live');
+  await x.time.advance(8000);
+  x.say(SPEECH, 1, 7);
+  await x.time.advance(1000);
+  // The connection drops at 9 s, and comes back after the network does.
+  x.f.service.transcribe = (() => {
+    const real = x.f.service.transcribe;
+    let failures = 2;
+    return async (stream) => {
+      if (failures-- > 0) throw Object.assign(new Error('VideoDB Error: Request failed: getaddrinfo ENOTFOUND'), {});
+      return real(stream);
+    };
+  })();
+  x.sockets[0].close();
+  await x.time.advance(30 * 1000);
+  // Thirty seconds without a line: before this fix, the pause tip said "Keep going".
+  assert.notEqual(x.coach().tip?.kind, 'pause');
+  assert.ok(!x.coach().tips.some((tip) => tip.kind === 'pause'), 'no tip about a silence nobody heard');
+  assert.equal(x.sockets.length, 2, 'started again on a new connection');
+  assert.ok(x.f.calls.some(([name]) => name === 'stopTranscript'), 'the old transcript is stopped first');
+  // VideoDB kept what was said while the connection was down.
+  x.stored.push({ text: 'and this is what was said while the connection was gone', start: x.at(12), end: x.at(17) });
+  await x.time.advance(5000);
+  x.say('and here the live lines are back again', 40, 44);
+  await x.time.advance(3000);
+  const ask = x.f.calls.find(([name]) => name === 'storedLines');
+  assert.ok(ask, 'the gap is read from the stored lines');
+  assert.ok(ask[1].from <= x.at(9) && ask[1].to >= x.at(40));
+  assert.equal(x.coach().readings.longestPause < 20, true, 'the missed stretch is no pause');
+  await x.stop();
+  const record = x.f.engine.getState().recordings[0];
+  assert.equal(record.feedback.status, 'ready');
+  assert.match(x.reviews().at(-1).prompt, /while the connection was gone/);
+  assert.equal(x.reviews().length, 1);
+});
+
+test('lines missed while the internet was off come from the recording\'s transcript, and the review waits for them', async (t) => {
+  const x = liveFixture();
+  t.after(() => x.f.engine.dispose());
+  await x.begin('Talk practice in under five minutes');
+  await x.time.advance(8000);
+  x.say(SPEECH, 1, 7);
+  await x.time.advance(1000);
+  x.sockets[0].close(); // Wi-Fi off at 9 s: nothing reaches VideoDB, so nothing is stored
+  await x.time.advance(29 * 1000);
+  x.say('back online now and the talk goes on to its ending', 32, 37);
+  await x.time.advance(3000);
+  await x.stop();
+  const record = () => x.f.engine.getState().recordings[0];
+  assert.equal(record().feedback.status, 'ready', 'the rules\' feedback on what was heard, at once');
+  assert.equal(x.reviews().length, 0, 'the review waits for the whole take');
+  // The recording's transcript: its clock is the take's, and it has the words of the gap.
+  const said = [
+    ...SPEECH.split(' ').map((word, i) => ({ word, start: 1 + i * 0.3, end: 1.25 + i * 0.3 })),
+    ...'the gap had this whole sentence about pricing in it.'.split(' ').map((word, i) => ({ word, start: 14 + i * 0.4, end: 14.3 + i * 0.4 })),
+    ...'back online now and the talk goes on to its ending'.split(' ').map((word, i) => ({ word, start: 32 + i * 0.45, end: 32.3 + i * 0.45 })),
+  ];
+  x.f.service.transcript = async () => ({ status: 'ready', text: said.map((w) => w.word).join(' '), words: said });
+  x.f.recorder.finish();
+  for (let i = 0; i < 10; i++) await flush();
+  await x.f.engine.whenIdle();
+  await x.time.advance(10);
+  await x.f.engine.whenIdle();
+  assert.equal(x.reviews().length, 1, 'asked once, with the whole take');
+  const prompt = x.reviews()[0].prompt;
+  assert.match(prompt, /whole sentence about pricing/);
+  assert.equal((prompt.match(/back online now/g) || []).length, 1, 'a line the live transcript had is not added twice');
+  assert.equal(record().feedback.status, 'ready');
+});
+
+test('with nothing missed, the review is asked for at Stop as before', async (t) => {
+  const x = liveFixture();
+  t.after(() => x.f.engine.dispose());
+  await x.begin();
+  await x.time.advance(8000);
+  x.say(SPEECH, 1, 7);
+  await x.time.advance(3000);
+  await x.stop();
+  assert.equal(x.reviews().length, 1);
+  assert.ok(!x.f.calls.some(([name]) => name === 'storedLines'), 'no gap: nothing more is read');
+});
+
+test('a connection that stops answering pings is noticed; one whose server never answers is never cut', async () => {
+  const time = manualTime();
+  const raw = () => {
+    const handlers = { pong: new Set(), message: new Set() };
+    return {
+      readyState: 1,
+      pings: 0,
+      answers: true,
+      on(name, fn) {
+        handlers[name]?.add(fn);
+      },
+      off(name, fn) {
+        handlers[name]?.delete(fn);
+      },
+      ping() {
+        this.pings += 1;
+        if (this.answers) for (const fn of handlers.pong) fn();
+      },
+    };
+  };
+  const a = raw();
+  let dead = null;
+  watchSocket({ _connection: a }, { timers: time.timers, clock: time.clock, onDead: (seen) => (dead = seen) });
+  await time.advance(31 * 1000);
+  assert.equal(dead, null);
+  const lastPong = time.now() - 1000;
+  a.answers = false; // the network is gone
+  await time.advance(60 * 1000);
+  assert.ok(dead !== null && dead <= lastPong + 1000, 'reported with its last sign of life');
+  const b = raw();
+  b.answers = false;
+  let cut = false;
+  watchSocket({ _connection: b }, { timers: time.timers, clock: time.clock, onDead: () => (cut = true) });
+  await time.advance(10 * 60 * 1000);
+  assert.equal(cut, false);
+  assert.ok(b.pings > 0);
+  assert.equal(watchSocket({}, {}), null, 'a connection without a way to ping is left alone');
+});
+
+test('stored lines are read from the SDK\'s answer shape, in seconds or milliseconds', () => {
+  const base = 1_700_000_000;
+  const lines = storedLinesOf({
+    transcriptionRecords: [
+      { text: ' later  line ', start: base + 5, end: base + 7 },
+      { text: 'first line', start: (base + 1) * 1000, end: (base + 3) * 1000 },
+      { text: 'not final yet', start: base + 8, end: base + 9, isFinal: false },
+      { text: '', start: base + 10, end: base + 11 },
+    ],
+    nextPage: false,
+    totalCount: 4,
+  });
+  assert.deepEqual(lines, [
+    { text: 'first line', start: base + 1, end: base + 3 },
+    { text: 'later line', start: base + 5, end: base + 7 },
+  ]);
+});

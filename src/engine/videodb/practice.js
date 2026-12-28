@@ -4,10 +4,22 @@
 // Transcript words stay in memory and in the recording's feedback; the log gets kinds, never words.
 const coach = require('./practice-coach');
 const { safeError } = require('./errors');
+const { writeText } = require('./ai-text');
+const { addLines, linesFromWords } = require('./practice-fill');
 const { canStart, discarded } = require('./model');
 
 const LIVE_WAIT_MS = 3 * 60 * 1000; // VideoDB opens the live streams a little after capture starts
 const LIVE_POLL_MS = 2000;
+// No streams in that time: they are asked for again after these waits, then every last one, until Stop.
+const LIVE_AGAIN_MS = [30, 60, 120, 240].map((s) => s * 1000);
+const LIVE_AGAIN_LOOK_MS = 20 * 1000; // each later look polls this long
+// A dropped live transcript is started again after these waits, then every last one, until Stop.
+const RECONNECT_MS = [1, 2, 4, 8, 15, 30].map((s) => s * 1000);
+const STOP_WAIT_MS = 10 * 1000; // a stop of the old transcript is not waited for longer
+const STORED_WAIT_MS = 8000; // after Stop, the stored lines of a gap are waited for this long
+// A take with lines still missing after Stop waits this long for the recording's transcript,
+// which has them, before its review is asked for with what was heard.
+const FILL_WAIT_MS = 10 * 60 * 1000;
 const TICK_MS = 2000; // readings and rule tips
 const TIP_SHOWN_MS = 7000; // a tip stays about 6 s; the card fades it
 const AI_EVERY_MS = 150 * 1000;
@@ -30,14 +42,20 @@ const toSeconds = (value) => {
   return n > 1e12 ? n / 1000 : n > 1e9 ? n : null; // epoch ms or s; anything else is not a time
 };
 
-const outOfCredit = (error) => {
-  const status = error?.response?.status ?? error?.status;
-  return status === 402 || /insufficient|credit|balance/i.test(String(error?.message || ''));
-};
+// Refusals that a second request will not change: no credit, or the plan's limit.
+const refused = (error) => ['insufficient-credit', 'plan-limit'].includes(safeError(error).code);
+const outOfCredit = (error) => safeError(error).code === 'insufficient-credit';
 
-function createPractice(ctx, { service, recorder, clock = () => Date.now(), timers = globalThis }) {
+function createPractice(ctx, {
+  service,
+  recorder,
+  clock = () => Date.now(),
+  timers = globalThis,
+  willTranscribe = () => true, // whether a finished recording gets its transcript by itself
+}) {
   let take = null; // the practice take recording now, and what is known about it
   let savedGoal = ''; // the goal from preferences, used when none was written this session
+  const waiting = new Map(); // recordId -> a finished take waiting for its recording's transcript
 
   const coachState = (patch) => {
     if (!take) return;
@@ -45,11 +63,24 @@ function createPractice(ctx, { service, recorder, clock = () => Date.now(), time
   };
   const elapsed = () => (take ? Math.max(0, (clock() - take.startedAt) / 1000) : 0);
 
+  const sleep = (ms) => new Promise((resolve) => timers.setTimeout(resolve, ms));
+  const ended = (t) => t.closed || t.finishing;
+  const openGap = (t) => t.gaps.find((g) => g.to === null);
+  // Seconds into the take of a clock time.
+  const into = (t, at) => Math.max(0, (at - t.startedAt) / 1000);
+
   function close(t) {
     timers.clearInterval(t.tick);
     timers.clearTimeout(t.tipTimer);
     t.closed = true;
+    t.watch?.stop();
     for (const socket of [t.socket, t.transcript]) service.closeSocket?.(socket);
+  }
+
+  // The live transcript misses lines from this time on, until its next line.
+  function missFrom(t, from) {
+    if (openGap(t)) return;
+    t.gaps.push({ from, to: null, stored: false });
   }
 
   // One final transcript line from VideoDB's message, as seconds into the take.
@@ -67,14 +98,31 @@ function createPractice(ctx, { service, recorder, clock = () => Date.now(), time
     const base = t.startedAt / 1000;
     const end = ends !== null ? Math.min(now, Math.max(0, ends - base)) : now;
     const start = begins !== null ? Math.min(end, Math.max(0, begins - base)) : Math.max(0, end - text.split(' ').length / 2.5);
+    t.lastSign = clock();
+    const gap = openGap(t);
+    // The first line after a gap ends it. A late line from before the gap does not.
+    if (gap && end > gap.from) {
+      gap.to = Math.max(gap.from, start);
+      console.log(`[practice] the live transcript is back after ${Math.round(gap.to - gap.from)} s`);
+      fillStored(t, gap);
+    }
     t.segments.push({ text, start, end, final: true });
     t.lastLineAt = clock();
   }
 
-  async function listen(t) {
+  // Reads a live connection until it ends. One that ends while the take records was dropped.
+  async function listen(t, socket) {
+    t.watch?.stop();
+    t.watch =
+      service.watchSocket?.(socket, {
+        timers,
+        clock,
+        onDead: (lastSeen) => dropped(t, socket, lastSeen),
+      }) || null;
     try {
-      for await (const msg of t.transcript.receive()) {
-        if (t.closed) break;
+      for await (const msg of socket.receive()) {
+        if (t.closed || t.transcript !== socket) break;
+        t.lastSign = clock();
         try {
           onMessage(t, msg);
         } catch {
@@ -84,43 +132,197 @@ function createPractice(ctx, { service, recorder, clock = () => Date.now(), time
     } catch (error) {
       if (!t.closed) console.warn(`[practice] the live transcript ended: ${safeError(error).code}`);
     }
+    dropped(t, socket);
   }
 
-  // Waits for the microphone's live stream, then transcribes it.
-  async function goLive(t) {
-    const until = clock() + LIVE_WAIT_MS;
-    let stream = null;
-    while (!t.closed && !stream && clock() < until) {
+  // The live connection is gone while the take records: what it misses counts from its last sign
+  // of life, and the transcript is started again.
+  function dropped(t, socket, lastSeen) {
+    if (ended(t) || t.transcript !== socket) return;
+    t.transcript = null;
+    t.watch?.stop();
+    t.watch = null;
+    service.closeSocket?.(socket);
+    missFrom(t, into(t, Math.min(clock(), lastSeen ?? t.lastSign ?? clock())));
+    console.warn('[practice] the live transcript dropped; starting it again');
+    reconnect(t);
+  }
+
+  // Starts the live transcript on the newest microphone stream. Resolves whether it runs.
+  async function startLive(t, stream) {
+    t.stream = stream;
+    const socket = await service.transcribe(stream, t.collectionId);
+    if (ended(t)) {
+      service.closeSocket?.(socket);
+      return false;
+    }
+    t.transcript = socket;
+    t.lastSign = clock();
+    listen(t, socket);
+    return true;
+  }
+
+  // Asks for the live transcript again until it runs or the take stops.
+  async function reconnect(t) {
+    if (t.reconnecting) return;
+    t.reconnecting = true;
+    try {
+      for (let attempt = 0; !ended(t); attempt += 1) {
+        await sleep(RECONNECT_MS[Math.min(attempt, RECONNECT_MS.length - 1)]);
+        if (ended(t)) return;
+        try {
+          // A capture that restarted has a newer stream; VideoDB may also still take the old
+          // transcript for running and leave a new connection out, so it is stopped first.
+          const stream = (await service.liveMic({ captureSessionId: t.captureSessionId, collectionId: t.collectionId })) || t.stream;
+          if (ended(t)) return;
+          await Promise.race([service.stopTranscript?.(t.stream), sleep(STOP_WAIT_MS)]);
+          if (ended(t)) return;
+          if (!(await startLive(t, stream))) return;
+          console.log('[practice] live transcript started again');
+          // It had not started before: the tips start now.
+          if (take === t && ctx.get().coach?.status === 'unavailable') coachState({ status: 'live', message: '' });
+          return;
+        } catch (error) {
+          if (refused(error)) {
+            console.warn(`[practice] the live transcript did not start again: ${safeError(error).code}`);
+            return;
+          }
+          if (attempt < 3 || attempt % 10 === 0)
+            console.warn(`[practice] the live transcript is not back yet: ${safeError(error).code}`);
+        }
+      }
+    } finally {
+      t.reconnecting = false;
+    }
+  }
+
+  // Reads the lines VideoDB stored for a gap. When the sound reached it while the connection was
+  // down they are there; when the internet was off they are not, and the recording has them.
+  async function fillStored(t, gap) {
+    if (!service.storedLines || !t.stream || gap.stored) return;
+    const base = t.startedAt / 1000;
+    try {
+      const lines = await service.storedLines(t.stream, { from: base + gap.from, to: base + gap.to });
+      if (t.closed && !t.finishing) return;
+      const inside = lines.map((l) => ({ text: l.text, start: l.start - base, end: l.end - base }));
+      const added = addLines(t.segments, inside, [gap]);
+      gap.stored = inside.some((l) => l.end >= gap.from && l.start <= gap.to);
+      if (added) console.log(`[practice] ${added} missed lines filled from VideoDB's stored lines`);
+    } catch (error) {
+      console.warn(`[practice] the stored lines were not read: ${safeError(error).code}`);
+    }
+  }
+
+  // Polls for the microphone's live stream for ms, or until the take stops.
+  async function findMic(t, ms) {
+    const until = clock() + ms;
+    while (!ended(t) && clock() < until) {
       try {
-        stream = await service.liveMic({ captureSessionId: t.captureSessionId, collectionId: t.collectionId });
+        const stream = await service.liveMic({ captureSessionId: t.captureSessionId, collectionId: t.collectionId });
+        if (stream) return stream;
       } catch {
         // not open yet, or VideoDB was slow: asked again
       }
-      if (!stream) await new Promise((resolve) => timers.setTimeout(resolve, LIVE_POLL_MS));
+      await sleep(LIVE_POLL_MS);
     }
-    if (t.closed) return;
+    return null;
+  }
+
+  // Waits for the microphone's live stream, then transcribes it. When none came in time the
+  // streams are asked for again, with growing waits, until they are there or the take stops.
+  async function goLive(t) {
+    let stream = await findMic(t, LIVE_WAIT_MS);
+    if (ended(t)) return;
     if (!stream) {
-      console.warn('[practice] no live microphone stream; feedback comes from the recording');
+      console.warn('[practice] no live microphone stream; asked for again until Stop');
       coachState({ status: 'unavailable', message: 'Live tips are not available for this recording. Feedback comes afterwards.' });
-      return;
+      missFrom(t, 0);
+      for (let attempt = 0; !stream && !ended(t); attempt += 1) {
+        await sleep(LIVE_AGAIN_MS[Math.min(attempt, LIVE_AGAIN_MS.length - 1)]);
+        if (!ended(t)) stream = await findMic(t, LIVE_AGAIN_LOOK_MS);
+      }
+      if (!stream || ended(t)) return;
+      console.log('[practice] the live microphone stream came late');
     }
     try {
-      t.stream = stream;
-      t.transcript = await service.transcribe(stream, t.collectionId);
-      if (t.closed) return service.closeSocket(t.transcript);
-      listen(t);
+      if (!(await startLive(t, stream))) return;
       console.log('[practice] live transcript started');
       if (ctx.get().coach?.status !== 'hidden') coachState({ status: 'live', message: '' });
     } catch (error) {
       const safe = safeError(error);
       console.warn(`[practice] the live transcript did not start: ${safe.code}`);
+      if (ended(t)) return;
       coachState({
         status: 'unavailable',
         message: outOfCredit(error)
           ? 'Live tips need VideoDB credit. Feedback comes afterwards.'
           : 'Live tips are not available for this recording. Feedback comes afterwards.',
       });
+      // Not a refusal of the account: asked for again until Stop.
+      if (refused(error)) return;
+      missFrom(t, 0);
+      reconnect(t);
     }
+  }
+
+  const feedbackOf = (done, review) =>
+    coach.feedbackFrom({ goal: done.goal, segments: done.segments, durationSeconds: done.seconds, tips: done.tips, review });
+
+  // The paid review of a finished take, then its feedback. A discarded take gets the rules'
+  // feedback only: the review is not asked for one the person threw away.
+  async function reviewed(recordId, done) {
+    const heard = done.segments.reduce((n, s) => n + coach.wordCount(s.text), 0);
+    let review = null;
+    if (heard >= 20 && !discarded(ctx.find(recordId))) {
+      try {
+        const { model, format } = coach.REVIEW_MODEL;
+        const prompt = coach.reviewPrompt({ goal: done.goal, segments: done.segments, length: done.seconds, gaps: done.gaps });
+        // A free plan may not use the larger model: the basic one then (ai-text.js).
+        const written = await writeText(
+          (name) => service.generateText(prompt, { model: name, json: format === 'json', timeoutMs: 120000 }),
+          { model, what: 'practice review', wait: sleep },
+        );
+        review = written && coach.parseReview(written.output);
+      } catch (error) {
+        console.warn(`[practice] the review did not finish: ${safeError(error).code}`);
+      }
+    }
+    ctx.update(recordId, { feedback: heard ? feedbackOf(done, review) : { status: 'failed', goal: done.goal } });
+  }
+
+  // A take that waited for its recording's transcript gets its review now, with what it has.
+  async function finishWaiting(id, w = waiting.get(id)) {
+    if (!w) return;
+    waiting.delete(id);
+    timers.clearTimeout(w.timer);
+    // Signed out, or in as someone else: this take's words are not sent to that account.
+    if (ctx.scope && w.scope !== ctx.scope()) return;
+    if (!ctx.find(id)) return;
+    await reviewed(id, w);
+  }
+
+  // The recording's transcript is there (or will not come): the lines a take's live transcript
+  // missed are filled in from it, then the review is asked for with the whole take.
+  async function transcriptReady(id) {
+    const w = waiting.get(id);
+    if (!w) return;
+    const record = ctx.find(id);
+    if (!record?.transcript || !record.videoId) {
+      // None coming (no speech, or refused): the review goes with what was heard. Still being
+      // made: the time limit ends the wait.
+      if (record && record.transcriptStatus && record.transcriptStatus !== 'processing') await finishWaiting(id, w);
+      return;
+    }
+    waiting.delete(id);
+    timers.clearTimeout(w.timer);
+    try {
+      const found = await service.transcript(record.videoId, record.collectionId);
+      const added = addLines(w.segments, linesFromWords(w.segments, found?.words, w.holes, { paused: w.paused }), w.holes);
+      console.log(`[practice] ${added} missed lines filled from the recording's transcript`);
+    } catch (error) {
+      console.warn(`[practice] the recording's transcript was not read: ${safeError(error).code}`);
+    }
+    await finishWaiting(id, w);
   }
 
   function show(t, tip) {
@@ -134,8 +336,13 @@ function createPractice(ctx, { service, recorder, clock = () => Date.now(), time
     }, TIP_SHOWN_MS);
   }
 
+  // Lines missing from the last stretch the live tip reads: a tip from it would be about lines
+  // that did not come.
+  const missing = (t, from) => t.gaps.some((g) => !g.stored && (g.to === null || g.to >= from));
+
   async function aiTip(t, now) {
     if (t.ai.busy || t.ai.off || clock() < t.ai.next) return;
+    if (missing(t, now - 300)) return;
     const recent = t.segments.filter((s) => s.end >= now - 300);
     if (recent.reduce((n, s) => n + coach.wordCount(s.text), 0) < AI_MIN_WORDS) return;
     t.ai.busy = true;
@@ -155,7 +362,7 @@ function createPractice(ctx, { service, recorder, clock = () => Date.now(), time
         service.generateText(prompt, { model, json: format === 'json', maxTokens, temperature }),
         new Promise((_, reject) => timers.setTimeout(() => reject(new Error('timeout')), AI_TIMEOUT_MS)),
       ]);
-      if (take !== t || t.closed) return;
+      if (take !== t || t.closed || missing(t, now - 300)) return;
       const { tip, checks } = coach.parseLiveTip(raw, t.rules.shown(), ctx.get().coach?.checks || []);
       if (checks.length) coachState({ checks });
       const muted = ctx.get().coach?.muted;
@@ -166,9 +373,9 @@ function createPractice(ctx, { service, recorder, clock = () => Date.now(), time
         show(t, shown);
       }
     } catch (error) {
-      if (outOfCredit(error)) t.ai.off = true;
+      if (refused(error)) t.ai.off = true;
       else t.ai.next = clock() + AI_BACKOFF_MS;
-      console.warn(`[practice] no coach tip this time: ${outOfCredit(error) ? 'credit' : safeError(error).code}`);
+      console.warn(`[practice] no coach tip this time: ${safeError(error).code}`);
     } finally {
       t.ai.busy = false;
     }
@@ -178,15 +385,18 @@ function createPractice(ctx, { service, recorder, clock = () => Date.now(), time
     if (take !== t || t.closed) return;
     const now = elapsed();
     const status = ctx.get().coach?.status;
+    if (ctx.get().phase === 'paused') t.paused = true; // the recording's clock and the take's part
     coachState({
-      readings: { ...coach.readings(t.segments, { elapsed: now, target: t.rules.target }), range: t.rules.range },
+      readings: { ...coach.readings(t.segments, { elapsed: now, target: t.rules.target, gaps: t.gaps }), range: t.rules.range },
     });
     // Paused: nothing is said, so no tips (a pause would read as silence).
     if (status !== 'live' || ctx.get().phase !== 'recording') return;
     const muted = !!ctx.get().coach?.muted;
-    const tip = t.rules.evaluate(t.segments, { elapsed: now, muted });
+    // While lines are missing only the clock is known: the length tips still come, nothing else.
+    const gap = !!openGap(t);
+    const tip = t.rules.evaluate(t.segments, { elapsed: now, muted, lengthOnly: gap });
     if (tip) show(t, tip);
-    else if (!muted) aiTip(t, now);
+    else if (!muted && !gap) aiTip(t, now);
   }
 
   return {
@@ -213,6 +423,7 @@ function createPractice(ctx, { service, recorder, clock = () => Date.now(), time
         tips: [],
         rules: coach.createRuleCoach({ goal }),
         ai: { busy: false, off: false, next: clock() + 60 * 1000 },
+        gaps: [], // [{ from, to, stored }]: seconds the live transcript missed (to: null while it does)
         closed: false,
       };
       take = t;
@@ -251,7 +462,12 @@ function createPractice(ctx, { service, recorder, clock = () => Date.now(), time
       timers.clearInterval(t.tick);
       const seconds = Number.isFinite(durationSeconds) ? durationSeconds : elapsed();
       await service.stopTranscript?.(t.stream);
-      await new Promise((resolve) => timers.setTimeout(resolve, t.transcript ? FINAL_LINES_MS : 0));
+      await sleep(t.transcript ? FINAL_LINES_MS : 0);
+      const gap = openGap(t);
+      if (gap) gap.to = Math.max(gap.from, Math.min(seconds, elapsed()));
+      // What VideoDB stored for the gaps, for a few seconds at most.
+      const stored = t.gaps.filter((g) => !g.stored).map((g) => fillStored(t, g));
+      if (stored.length) await Promise.race([Promise.all(stored), sleep(STORED_WAIT_MS)]);
       close(t);
       // A newer take may have begun in these seconds (one can start while this one saves):
       // the coach is that take's now, and stays.
@@ -259,33 +475,26 @@ function createPractice(ctx, { service, recorder, clock = () => Date.now(), time
         take = null;
         ctx.set({ coach: null });
       }
-      ctx.update(t.recordId, { feedback: { status: 'pending', goal: t.goal } });
-      const heard = t.segments.reduce((n, s) => n + coach.wordCount(s.text), 0);
-      let review = null;
-      // A discarded take gets the rules' feedback only: the paid review is not asked for one
-      // the person threw away.
-      if (heard >= 20 && !discarded(ctx.find(t.recordId))) {
-        try {
-          const { model, format, maxTokens } = coach.REVIEW_MODEL;
-          const prompt = coach.reviewPrompt({ goal: t.goal, segments: t.segments, length: seconds });
-          const ask = (name) =>
-            service.generateText(prompt, { model: name, json: format === 'json', maxTokens, timeoutMs: 120000 });
-          // The larger model is not offered on every account (seen 1 Dec): the standard one then.
-          const raw = await ask(model).catch((error) => {
-            if (outOfCredit(error) || model === 'basic') throw error;
-            console.warn(`[practice] the review asked the standard model: ${safeError(error).code}`);
-            return ask('basic');
-          });
-          review = coach.parseReview(raw);
-        } catch (error) {
-          console.warn(`[practice] the review did not finish: ${outOfCredit(error) ? 'credit' : safeError(error).code}`);
-        }
+      const holes = t.gaps.filter((g) => !g.stored && g.to > g.from);
+      const done = { goal: t.goal, segments: t.segments, seconds, tips: t.tips, gaps: t.gaps };
+      // Lines still missing: the recording's transcript has them. Until it comes the feedback is
+      // the rules' on what was heard, and the paid review waits for the whole take.
+      if (holes.length && willTranscribe() && !discarded(ctx.find(t.recordId))) {
+        const heard = t.segments.reduce((n, s) => n + coach.wordCount(s.text), 0);
+        ctx.update(t.recordId, {
+          feedback: heard ? feedbackOf(done, null) : { status: 'pending', goal: t.goal },
+        });
+        const scope = ctx.scope?.();
+        const timer = timers.setTimeout(() => finishWaiting(t.recordId), FILL_WAIT_MS);
+        waiting.set(t.recordId, { ...done, holes, paused: !!t.paused, scope, timer });
+        // Already there (a short take, processed fast): filled at once.
+        if (ctx.find(t.recordId)?.transcript) await transcriptReady(t.recordId);
+        return;
       }
-      const feedback = heard
-        ? coach.feedbackFrom({ goal: t.goal, segments: t.segments, durationSeconds: seconds, tips: t.tips, review })
-        : { status: 'failed', goal: t.goal };
-      ctx.update(t.recordId, { feedback });
+      ctx.update(t.recordId, { feedback: { status: 'pending', goal: t.goal } });
+      await reviewed(t.recordId, done);
     },
+    transcriptReady,
     commands: {
       setPractice({ on }) {
         if (!canStart(ctx.get())) return; // whenever a recording may start
@@ -328,6 +537,8 @@ function createPractice(ctx, { service, recorder, clock = () => Date.now(), time
     dispose() {
       if (take) close(take);
       take = null;
+      for (const w of waiting.values()) timers.clearTimeout(w.timer);
+      waiting.clear();
     },
   };
 }

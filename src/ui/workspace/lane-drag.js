@@ -7,6 +7,7 @@ import { holdRedraws, releaseRedraws } from '../shared/drag-hold.js';
 import { settler } from '../shared/settle.js';
 import { clock } from '../shared/dom.js';
 import { announce } from '../shared/announce.js';
+import { trimBounds } from './timeline.js';
 
 const MIN = 0.5; // seconds: the shortest block
 const CLICK = 4; // pixels: less movement than this is a click
@@ -45,6 +46,24 @@ export function nudgeSpan(span, key, stretch, total) {
 // The times at the end of a block's name ("Zoom 1 · 2×, 0:04 to 0:09"), for its new place.
 const renamed = (label, span) =>
   label.replace(/\d+:\d\d to \d+:\d\d$/, `${clock(span.from)} to ${clock(span.to)}`);
+
+// Keep both trim sliders' values and one-second limits in sync as either handle moves.
+function syncTrimAria(line, kept, total) {
+  if (!line?.querySelector) return;
+  const { startMax, endMin } = trimBounds(kept.from, kept.to, total);
+  const left = line.querySelector('[data-trim="l"]');
+  const right = line.querySelector('[data-trim="r"]');
+  if (left) {
+    left.setAttribute('aria-valuemax', String(startMax));
+    left.setAttribute('aria-valuenow', String(Math.round(kept.from)));
+    left.setAttribute('aria-valuetext', clock(kept.from));
+  }
+  if (right) {
+    right.setAttribute('aria-valuemin', String(endMin));
+    right.setAttribute('aria-valuenow', String(Math.round(kept.to)));
+    right.setAttribute('aria-valuetext', clock(kept.to));
+  }
+}
 
 // find(id): the item a block stands for. add(kind, at, to?): a new one. pick(id, at): open it.
 // remove(id): take it off its lane. trim(): Make's trim or null; setTrim({ from, to }): a new one
@@ -143,12 +162,14 @@ export function bindLaneDrag(root, { find, add, pick, remove, trim, setTrim, ren
       if (next === undefined) return;
       event.preventDefault();
       setTrim(next);
+      const line = handle.closest('[data-timeline]');
       const kept = next || { from: 0, to: total };
       const side = handle.dataset.trim === 'l' ? kept.from : kept.to;
       handle.style.left = `${(side / total) * 100}%`;
       handle.setAttribute('aria-valuenow', String(Math.round(side)));
       handle.setAttribute('aria-valuetext', clock(side));
-      const outs = handle.closest('[data-timeline]')?.querySelectorAll('.tl-trim-out') || [];
+      syncTrimAria(line, kept, total);
+      const outs = line?.querySelectorAll('.tl-trim-out') || [];
       if (outs[0]) outs[0].style.width = `${(kept.from / total) * 100}%`;
       if (outs[1]) outs[1].style.left = `${(kept.to / total) * 100}%`;
       settle();
@@ -216,6 +237,7 @@ export function bindLaneDrag(root, { find, add, pick, remove, trim, setTrim, ren
           ? { from: clamp(at, 0, start.to - 1), to: start.to }
           : { from: start.from, to: clamp(at, start.from + 1, total) };
       handle.style.left = `${((side === 'l' ? next.from : next.to) / total) * 100}%`;
+      syncTrimAria(line, next, total);
       if (outs[0]) outs[0].style.width = `${(next.from / total) * 100}%`;
       if (outs[1]) outs[1].style.left = `${(next.to / total) * 100}%`;
     };

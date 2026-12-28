@@ -220,7 +220,12 @@
   cursor: pointer;
   touch-action: none;
 }
-.tl:focus-visible {
+.tl-seek {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.tl-seek:focus-visible {
   outline: 2px solid var(--ev);
   outline-offset: 2px;
 }

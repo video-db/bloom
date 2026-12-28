@@ -399,9 +399,10 @@ test(
       attrs: { 'data-span': 'zoom-1', 'aria-label': 'Zoom 1 · 2×, 0:02 to 0:05' },
     });
     const lanes = element({ attrs: { class: 'lanes', 'data-total': '20' } }).append(block);
+    const leftHandle = element({ tag: 'span', attrs: { 'data-trim': 'l' } });
     const handle = element({ tag: 'span', attrs: { 'data-trim': 'r' } });
     const outs = [0, 1].map(() => element({ tag: 'span', attrs: { class: 'tl-trim-out' } }));
-    const line = element({ attrs: { 'data-timeline': '' } }).append(...outs, handle);
+    const line = element({ attrs: { 'data-timeline': '' } }).append(...outs, leftHandle, handle);
     const root = rootWith(lanes, line);
     let trim = null;
     const removed = [];
@@ -443,6 +444,7 @@ test(
       assert.equal(outs[1].style.left, '90%');
       assert.equal(handle.attrs['aria-valuenow'], '18');
       assert.equal(handle.attrs['aria-valuetext'], '0:18', 'read as a time, not a number');
+      assert.equal(leftHandle.attrs['aria-valuemax'], '17', 'start trim stays 1s before end');
       assert.equal(renders, 1);
       mock.timers.tick(300);
       assert.equal(renders, 2);
@@ -1544,5 +1546,52 @@ test(
     } finally {
       mock.timers.reset();
     }
+  }),
+);
+
+test(
+  'timeline keeps seek slider, marks and trim sliders as siblings with one-second trim bounds',
+  withDom(async () => {
+    const { timeline } = await import('../ui/workspace/timeline.js');
+    const { bindLaneDrag } = await import('../ui/workspace/lane-drag.js');
+    const html = timeline(
+      { id: 'r1', duration: 20, marks: [{ at: 4, text: 'Intro' }], summary: { chapters: [] } },
+      { cuts: [], trim: { from: 2, to: 8 } },
+    );
+    const tags = tagsOf(html);
+    const container = tags.find((el) => el.attrs['data-timeline'] !== undefined);
+    assert.equal(container.attrs.role, undefined, 'container is not a slider');
+    const seek = tags.find((el) => el.attrs['data-timeline-seek'] !== undefined);
+    const mark = tags.find((el) => el.attrs.class === 'tl-mark');
+    const startTrim = tags.find((el) => el.attrs['data-trim'] === 'l');
+    const endTrim = tags.find((el) => el.attrs['data-trim'] === 'r');
+    assert.equal(seek.attrs.role, 'slider');
+    for (const sibling of [mark, startTrim, endTrim])
+      assert.ok(!sibling.ancestors.some((a) => a.attrs.role === 'slider'), `${sibling.attrs.class} is not nested in a slider`);
+    assert.equal(startTrim.attrs['aria-valuemin'], '0');
+    assert.equal(startTrim.attrs['aria-valuemax'], '7');
+    assert.equal(endTrim.attrs['aria-valuemin'], '3');
+    assert.equal(endTrim.attrs['aria-valuemax'], '20');
+
+    const root = drawn(html);
+    const leftEl = root.querySelector('[data-trim="l"]');
+    const rightEl = root.querySelector('[data-trim="r"]');
+    const lanes = element({ attrs: { class: 'lanes', 'data-total': '20' } });
+    root.append(lanes);
+    let trim = { from: 2, to: 8 };
+    bindLaneDrag(root, {
+      find: () => null,
+      add() {},
+      pick() {},
+      remove() {},
+      trim: () => trim,
+      setTrim: (next) => {
+        trim = next;
+      },
+      render() {},
+    });
+    root.send('keydown', key(leftEl, 'ArrowRight'));
+    assert.deepEqual(trim, { from: 3, to: 8 });
+    assert.equal(rightEl.attrs['aria-valuemin'], '4');
   }),
 );

@@ -12,6 +12,10 @@ const { whole } = require('./float-placement');
 
 const COACH = { width: 316, height: 230 }; // the tip card's window; its content is centred in it
 
+// What the tip card draws (ui/control/coach.js): the coach alone, never the recordings, their
+// transcripts or the account.
+const coachView = (state) => ({ coach: state?.coach ?? null });
+
 function createFloating({
   screen,
   surface,
@@ -134,8 +138,10 @@ function createFloating({
           : card?.is(window)
             ? 'card'
             : null,
+    coachView,
     send(channel, payload) {
-      if (alive(coach)) coach.webContents.send(channel, payload);
+      if (alive(coach))
+        coach.webContents.send(channel, channel === 'bloom:state' ? coachView(payload) : payload);
       camera.send(channel, payload);
       if (channel === 'bloom:state') card?.send(payload);
     },
@@ -148,4 +154,4 @@ function createFloating({
   };
 }
 
-module.exports = { createFloating };
+module.exports = { createFloating, coachView };

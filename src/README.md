@@ -44,6 +44,7 @@ src/
     menu.js           application menu
     shortcuts.js      global shortcuts
     ipc.js            messages from renderers
+    command-roles.js  which engine commands each window may send
     collection-menu.js  the menu on a collection in the sidebar
     downloads.js      saving a recording to a file the person chooses
     screen-preview.js the still of the screen shown in setup

@@ -25,6 +25,22 @@ async function installRecorder(installer, archive) {
   await installer.install({ force: true });
 }
 
+// The root update helper checks the signed feed with its own copy of the update key, the one this
+// build's src/main/update-key.js holds (a test build's own key, once configureClient has run).
+const HELPER_KEY = /^UPDATE_KEY='-----BEGIN PUBLIC KEY-----\n[A-Za-z0-9+/=\n]+-----END PUBLIC KEY-----'$/m;
+function writeHelperKey(copy) {
+  const helper = path.join(copy, 'build/linux/install-update');
+  const file = path.join(copy, 'src/main/update-key.js');
+  const { PUBLIC_KEY } = require(file);
+  delete require.cache[require.resolve(file)];
+  const script = fs.readFileSync(helper, 'utf8');
+  if (!HELPER_KEY.test(script)) throw Error('The update helper holds no update key to replace');
+  const pem = PUBLIC_KEY.trim();
+  if (!/^-----BEGIN PUBLIC KEY-----\n[A-Za-z0-9+/=\n]+\n-----END PUBLIC KEY-----$/.test(pem))
+    throw Error('Unexpected update key format');
+  fs.writeFileSync(helper, script.replace(HELPER_KEY, () => `UPDATE_KEY='${pem}'`));
+}
+
 async function build() {
   const release = require('./preflight').preflight('linux');
   if (process.platform !== 'linux' || process.arch !== 'x64' || process.argv.length !== 3)
@@ -39,6 +55,7 @@ async function build() {
     for (const folder of ['src', 'build', 'vendor'])
       fs.cpSync(path.join(root, folder), path.join(dir, folder), { recursive: true });
     if (release.test) release.testKeyId = require('./test-identity').configureClient(root, dir);
+    writeHelperKey(dir);
     const pkg = require(path.join(root, 'package.json'));
     const lock = require(path.join(root, 'package-lock.json'));
     json('package-lock.json', lock);
@@ -47,6 +64,8 @@ async function build() {
       if (!/^\d+\.\d+\.\d+$/.test(process.env.RECORD_MD_TEST_VERSION)) throw Error('RECORD_MD_TEST_VERSION must be x.y.z');
       pkg.version = process.env.RECORD_MD_TEST_VERSION;
     }
+    // A test build reads a test update feed (src/main/flags.js); a release build never carries this.
+    if (release.test) pkg.recordMdTestBuild = true;
     pkg.homepage = 'https://github.com/video-db/bloom';
     pkg.build.extraResources = [{ from: 'build/linux/install-update', to: 'install-update' }];
     pkg.build.linux = {
@@ -84,5 +103,5 @@ async function build() {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
-module.exports = { installRecorder };
+module.exports = { installRecorder, writeHelperKey };
 if (require.main === module) build().catch(error => { console.error(error.message); process.exitCode = 1; });

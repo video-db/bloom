@@ -20,7 +20,7 @@ A recording's media is the recorder's: it keeps it until VideoDB confirms the re
 
 ## Environment and flags
 
-The packaged macOS app reads its update feed from `https://artifacts.videodb.io/record.md/latest-mac.json`; `RECORD_MD_UPDATE_FEED` points it elsewhere, for testing a release. The feed must match the key bundled with that copy. Windows and Linux rehearsal builds can use a separate test identity.
+The packaged macOS app reads its update feed from `https://artifacts.videodb.io/record.md/latest-mac-v2.json`, and from `latest-mac.json` beside it while the first is not published (see [Publish an update](../runbook.md#publish-an-update)); `RECORD_MD_UPDATE_FEED` points it at one feed elsewhere, for testing a release. The feed must match the key bundled with that copy. Windows and Linux rehearsal builds can use a separate test identity.
 
 The Linux package reads `https://artifacts.videodb.io/record.md/latest-linux.json`, signed with the same release key. See the [Linux build and update instructions](../runbook.md#build-and-install-locally).
 

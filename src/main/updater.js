@@ -16,9 +16,13 @@ const path = require('node:path');
 const { execFile, spawn } = require('node:child_process');
 const { Readable } = require('node:stream');
 const { PUBLIC_KEY } = require('./update-key');
+const SIGNERS = require('./update-signers');
 
 const FEED_BASE = 'https://artifacts.videodb.io/record.md';
 const FEED_URL = `${FEED_BASE}/latest-mac.json`;
+// The Mac feed a copy from this release on reads first. latest-mac.json stays for copies that
+// read only it, and can be held on the release that moves the Mac to Apple signing.
+const MAC_FEED_V2_URL = `${FEED_BASE}/latest-mac-v2.json`;
 const LINUX_FEED_URL = `${FEED_BASE}/latest-linux.json`;
 const WIN_FEED_URL = `${FEED_BASE}/latest-win.json`;
 // Beside Record.md.exe when the per-user installer put Record.md there (not a copy run from elsewhere).
@@ -26,12 +30,21 @@ const WIN_UNINSTALLER = 'Uninstall Record.md.exe';
 // Linux: the package's root-owned helper (build/linux/install-update), in /opt/Record.md/resources.
 const LINUX_HELPER = path.join('resources', 'install-update');
 const LINUX_PACKAGE = 'record-md';
-const BUNDLE_ID = 'com.videodb.record-md';
+const BUNDLE_ID = SIGNERS.bundleId;
 const FIRST_CHECK_MS = 3 * 60 * 1000;
 const CHECK_EVERY_MS = 4 * 60 * 60 * 1000;
 const IDLE_POLL_MS = 60 * 1000;
 const MAX_FAILURES = 2; // a version that fails to go in this often is left for a newer one
 const MAX_SIZE = 800 * 1024 * 1024;
+const MAX_STEPS = 16;
+// A step that failed twice is tried again a day later: the release after it may need what only
+// the step brings (a signer or key), so going straight to the newest would fail as well.
+const STEP_RETRY_MS = 24 * 60 * 60 * 1000;
+// Windows: how long the installer's waiter gives Record.md to be running again after a restart
+// it asked for, and how long an attempt with no result yet may still have its waiter running.
+const WIN_REOPEN_SECONDS = 60;
+const WIN_WAITER_GRACE_MS = 15 * 60 * 1000;
+const VERSION = /^\d+\.\d+\.\d+$/;
 
 // Swaps the new app in once Record.md has exited, keeping the old one until that has worked
 // and putting it back if it has not. Paths arrive as arguments, never inside the script.
@@ -74,6 +87,50 @@ if [ "$RELAUNCH" = "1" ]; then nohup "$APP" >/dev/null 2>&1 & fi
 exit 0
 `;
 
+// Windows: waits for the silent installer and writes what it did, so a failed install no longer
+// leaves Record.md closed. The installer itself waits for Record.md to close. When a restart was
+// asked for and the installer failed, or Record.md is not running again in time, the installed
+// Record.md is opened (the previous version when the install failed). Paths arrive in the
+// environment, never inside the script or through cmd's argument parsing. The decisions are
+// windowsOutcome's, below. cmd, not PowerShell: PowerShell started detached does not run its script.
+const WIN_INSTALL_SCRIPT = [
+  '@echo off',
+  'setlocal DisableDelayedExpansion',
+  'set "RMD_FLAGS=--updated /S"',
+  'if "%RMD_UPDATE_RELAUNCH%"=="1" set "RMD_FLAGS=--updated /S --force-run"',
+  '"%RMD_UPDATE_INSTALLER%" %RMD_FLAGS%',
+  'set "RMD_CODE=%ERRORLEVEL%"',
+  'if not "%RMD_CODE%"=="0" goto failed',
+  'if not "%RMD_UPDATE_RELAUNCH%"=="1" goto installed',
+  'set /a RMD_WAITED=0',
+  ':wait',
+  'tasklist /NH /FI "IMAGENAME eq %RMD_UPDATE_IMAGE%" /FI "USERNAME eq %USERDOMAIN%\\%USERNAME%" 2>nul | find /I "%RMD_UPDATE_IMAGE%" >nul && goto installed',
+  'if %RMD_WAITED% GEQ %RMD_UPDATE_WAIT% goto notreopened',
+  'ping -n 3 127.0.0.1 >nul',
+  'set /a RMD_WAITED+=2',
+  'goto wait',
+  ':installed',
+  '>"%RMD_UPDATE_RESULT%" echo installed',
+  'exit /b 0',
+  ':notreopened',
+  '>"%RMD_UPDATE_RESULT%" echo failed-not-reopened',
+  'start "" "%RMD_UPDATE_APP%"',
+  'exit /b 0',
+  ':failed',
+  '>"%RMD_UPDATE_RESULT%" echo failed-%RMD_CODE%',
+  'if "%RMD_UPDATE_RELAUNCH%"=="1" start "" "%RMD_UPDATE_APP%"',
+  'exit /b 0',
+  '',
+].join('\r\n');
+
+// What WIN_INSTALL_SCRIPT does once the installer has exited: the result it writes, and whether
+// it opens Record.md. `runningAgain` is whether Record.md was running within WIN_REOPEN_SECONDS.
+function windowsOutcome({ exitCode, relaunch, runningAgain }) {
+  if (exitCode !== 0) return { result: `failed-${exitCode}`, open: relaunch };
+  if (!relaunch || runningAgain) return { result: 'installed', open: false };
+  return { result: 'failed-not-reopened', open: true };
+}
+
 // "2.3.10" is newer than "2.3.9".
 function newer(candidate, current) {
   const parts = (v) =>
@@ -100,8 +157,43 @@ function allowedUrl(value) {
   }
 }
 
+// One file an update names: where it is, its SHA-256 and size. Linux also has the package's own
+// SHA-256, signed with the rest, for the root helper.
+function goodFile(file, platform) {
+  return (
+    allowedUrl(file?.url) &&
+    /^[a-f0-9]{64}$/.test(file?.sha256) &&
+    (file?.packageSha256 === undefined || /^[a-f0-9]{64}$/.test(file.packageSha256)) &&
+    (platform !== 'linux' || file?.packageSha256 !== undefined) &&
+    Number.isInteger(file?.size) &&
+    file.size > 0 &&
+    file.size <= MAX_SIZE
+  );
+}
+
+// Mac stepping stones: a copy older than `below` installs `version` first, a release that changed
+// what older copies accept (its signer, say). Each step lifts a copy to at least `below`, so it is
+// never taken twice, and is older than the feed's own version. Both Mac CPUs are named.
+function goodSteps(steps, top) {
+  if (!Array.isArray(steps) || steps.length > MAX_STEPS) return false;
+  const versions = new Set();
+  for (const step of steps) {
+    if (!step || typeof step !== 'object') return false;
+    if (!VERSION.test(step.below) || !VERSION.test(step.version)) return false;
+    if (newer(step.below, step.version) || !newer(top, step.version)) return false;
+    if (versions.has(step.version)) return false;
+    versions.add(step.version);
+    const files = step.files;
+    if (!files || typeof files !== 'object' || !files.arm64 || !files.x64) return false;
+    for (const file of Object.values(files))
+      if (!goodFile(file, 'darwin') || file.packageSha256 !== undefined) return false;
+  }
+  return true;
+}
+
 // The feed's payload, only when Record.md's key signed it and it says what an update must.
 // A feed for another platform is refused; the Mac feed predates the field, so it may leave it out.
+// Only the Mac's may carry steps.
 function verifiedPayload(feed, publicKey = PUBLIC_KEY, platform = 'darwin') {
   if (typeof feed?.payload !== 'string' || typeof feed?.signature !== 'string')
     return null;
@@ -115,26 +207,17 @@ function verifiedPayload(feed, publicKey = PUBLIC_KEY, platform = 'darwin') {
     if (!signed) return null;
     const payload = JSON.parse(feed.payload);
     const files = payload?.files;
-    if (
-      !/^\d+\.\d+\.\d+$/.test(payload?.version) ||
-      !files ||
-      typeof files !== 'object'
-    )
+    if (!VERSION.test(payload?.version) || !files || typeof files !== 'object')
       return null;
     if ((payload.platform ?? (platform === 'darwin' ? 'darwin' : null)) !== platform)
       return null;
     for (const file of Object.values(files))
-      if (
-        !allowedUrl(file?.url) ||
-        !/^[a-f0-9]{64}$/.test(file?.sha256) ||
-        // Linux: the package's own SHA-256, signed with the rest, for the root helper.
-        (file?.packageSha256 !== undefined && !/^[a-f0-9]{64}$/.test(file.packageSha256)) ||
-        (platform === 'linux' && file?.packageSha256 === undefined) ||
-        !Number.isInteger(file?.size) ||
-        file.size <= 0 ||
-        file.size > MAX_SIZE
-      )
-        return null;
+      if (!goodFile(file, platform)) return null;
+    if (
+      payload.steps !== undefined &&
+      (platform !== 'darwin' || !goodSteps(payload.steps, payload.version))
+    )
+      return null;
     return payload;
   } catch {
     return null;
@@ -153,10 +236,54 @@ function idle({ state, windowsOpen, systemIdleSeconds }) {
   return windowsOpen ? systemIdleSeconds >= 30 * 60 : systemIdleSeconds >= 60;
 }
 
+// The version a Mac copy installs from this feed: the lowest step it is below, else the newest.
+function target(payload, installed) {
+  const step = (payload.steps || [])
+    .filter((s) => newer(s.below, installed) && newer(s.version, installed))
+    .sort((a, b) => (newer(a.version, b.version) ? 1 : -1))[0];
+  if (!step) return { payload, step: false };
+  const { steps, ...rest } = payload;
+  return { payload: { ...rest, version: step.version, files: step.files }, step: true };
+}
+
+// VideoDB's Apple Developer ID for Record.md: Apple's Developer ID intermediate and Developer ID
+// Application leaf markers, and the team, never a name. Written as codesign states a Developer ID
+// app's own designated requirement.
+const developerIdRequirement = (id, team) =>
+  `identifier "${id}" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "${team}"`;
+// What codesign states for an app signed with Record.md's own certificate (3.0 and 3.1).
+const releaseRequirement = (id, sha1) =>
+  `identifier "${id}" and certificate root = H"${sha1.toLowerCase()}"`;
+// codesign writes "exists" as a comment and may leave a team unquoted.
+const plain = (text) =>
+  text.replace(/\/\*\s*exists\s*\*\//g, 'exists').replace(/"/g, '').replace(/\s+/g, ' ').trim();
+
+// The requirement an update must meet, from the installed app's own; null when there is none to
+// trust. Installed with Record.md's certificate: that certificate or the Developer ID. Installed
+// with the Developer ID: the Developer ID alone. Anything else, ad hoc or another signer or none:
+// nothing is accepted.
+function updateRequirement(installed, { bundleId, releaseCertificateSha1, developerIdTeam } = SIGNERS) {
+  if (
+    typeof installed !== 'string' ||
+    !/^[\w.-]+$/.test(bundleId || '') ||
+    !/^[A-Fa-f0-9]{40}$/.test(releaseCertificateSha1 || '') ||
+    !/^[A-Z0-9]{10}$/.test(developerIdTeam || '')
+  )
+    return null;
+  const developerId = developerIdRequirement(bundleId, developerIdTeam);
+  const release = releaseRequirement(bundleId, releaseCertificateSha1);
+  if (plain(installed) === plain(release)) return `(${release}) or (${developerId})`;
+  if (plain(installed) === plain(developerId)) return developerId;
+  return null;
+}
+
+// A signature that is not trusted: logged and the update left alone, not counted as a failed install.
+const refused = (message) => Object.assign(new Error(message), { refused: true });
+
 // The designated requirement an app is signed with, as codesign states it, or null.
-async function requirementOf(app) {
+async function requirementOf(app, codesign = (args) => run('/usr/bin/codesign', args)) {
   try {
-    const text = await run('/usr/bin/codesign', ['-d', '-r-', app]);
+    const text = await codesign(['-d', '-r-', app]);
     const line = text.split('\n').find((l) => l.startsWith('designated => '));
     return line ? line.slice('designated => '.length).trim() : null;
   } catch {
@@ -183,28 +310,37 @@ function createUpdater({
   fetchImpl = globalThis.fetch,
   arch = process.arch,
   platform = process.platform,
-  feedUrl = process.env.RECORD_MD_UPDATE_FEED ||
-    (platform === 'linux'
-      ? LINUX_FEED_URL
-      : platform === 'win32'
-        ? WIN_FEED_URL
-        : FEED_URL),
+  // One feed, for testing a release; without it the platform's own (two on the Mac).
+  feedUrl = process.env.RECORD_MD_UPDATE_FEED || undefined,
   execPath = process.execPath, // Linux: what opens Record.md again after an update
   pkexecPath = '/usr/bin/pkexec',
   macVersion = () => run('/usr/bin/sw_vers', ['-productVersion']),
   rootUid = 0,
   // Windows' own tar.exe reads zips; Ubuntu has no unzip by default, so Python reads it there.
   tarPath = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'),
+  cmdPath = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'cmd.exe'),
   pythonPath = '/usr/bin/python3',
   debFields = (deb) =>
     run('/usr/bin/dpkg-deb', ['-f', deb, 'Package', 'Version', 'Architecture']),
   publicKey = PUBLIC_KEY,
   pid = process.pid,
   bundleId = BUNDLE_ID, // tests use another, so their stand-in apps never pass for Record.md
+  signers = SIGNERS,
+  codesign = (args) => run('/usr/bin/codesign', args),
+  spawnImpl = spawn,
+  now = Date.now,
   log = () => {},
 }) {
   const LINUX = platform === 'linux';
   const WIN = platform === 'win32';
+  const feeds = feedUrl
+    ? [feedUrl]
+    : LINUX
+      ? [LINUX_FEED_URL]
+      : WIN
+        ? [WIN_FEED_URL]
+        : [MAC_FEED_V2_URL, FEED_URL];
+  const trust = { ...signers, bundleId };
   // The file the feed names is a zip on every system: VideoDB's artifacts publisher takes only
   // zips as update packages. On Windows it holds the installer, on Linux the package.
   const updateFile = 'update.zip';
@@ -297,16 +433,25 @@ function createUpdater({
     } catch {
       /* not tried yet */
     }
-    // Windows: an install was started and Record.md is open again on the old version.
-    if (!result && fs.existsSync(path.join(dir, 'attempt')) && newer(name, version)) {
-      result = 'failed-not-installed';
-      fs.rmSync(path.join(dir, 'attempt'), { force: true });
+    // Windows: an install was started and Record.md is open again on the old version. Its
+    // waiter writes the result; with none, it never ran or ended early. One that may still be
+    // running (the installer can open Record.md before it exits) is left for a later launch, so
+    // the attempt is counted once.
+    const attempt = path.join(dir, 'attempt');
+    if (fs.existsSync(attempt)) {
+      if (!result && newer(name, version)) {
+        if (now() - fs.statSync(attempt).mtimeMs < WIN_WAITER_GRACE_MS) return;
+        result = 'failed-not-installed';
+      }
+      fs.rmSync(attempt, { force: true });
     }
     if (result && result !== 'installed') {
       // A wait that ran out, or a password prompt the person cancelled (Linux), is not a
       // failed install: the update is offered again at the next quit.
-      if (!['timeout', 'cancelled'].includes(result))
+      if (!['timeout', 'cancelled'].includes(result)) {
         counts[name] = (counts[name] || 0) + 1;
+        counts.lastFailedAt = { ...counts.lastFailedAt, [name]: now() };
+      }
       log(`update ${name} did not go in: ${result}`);
       fs.rmSync(path.join(dir, 'result'), { force: true });
     }
@@ -465,20 +610,27 @@ function createUpdater({
       throw new Error('the update is not Record.md');
     if ((await read('CFBundleShortVersionString')) !== payload.version)
       throw new Error('the update is not the version the feed says');
-    await run('/usr/bin/codesign', ['--verify', '--deep', '--strict', app]);
-    // Once Record.md is signed with its own certificate, an update must be signed with the same
-    // one: the running app's requirement names it ("certificate root" for a self-signed
-    // one). An ad hoc Record.md names only its own build's hash.
-    const required = await requirementOf(appPath);
-    if (/certificate (leaf|root)/.test(required || ''))
-      await run('/usr/bin/codesign', [
-        '--verify',
-        '--deep',
-        '--strict',
-        `-R=${required}`,
-        app,
-      ]);
+    try {
+      await codesign(['--verify', '--deep', '--strict', app]);
+    } catch {
+      throw refused('the update’s signature does not verify');
+    }
+    // The signer: Record.md's certificate or VideoDB's Developer ID, as the installed app allows
+    // (updateRequirement), with Record.md's identifier. Ad hoc, another team or identifier, or an
+    // installed app whose requirement cannot be read or is not one of these: refused.
+    const required = await installedRequirement();
+    try {
+      await codesign(['--verify', '--deep', '--strict', `-R=${required}`, app]);
+    } catch {
+      throw refused('the update is not signed by a signer Record.md trusts');
+    }
     return (await compatible(plist, dir, payload.version)) ? app : null;
+  }
+
+  async function installedRequirement() {
+    const required = updateRequirement(await requirementOf(appPath, codesign), trust);
+    if (!required) throw refused('the installed Record.md has no signature updates can be checked against');
+    return required;
   }
 
   // Downloads one version, unless its checked zip is already here, and checks it. Leaves
@@ -490,7 +642,9 @@ function createUpdater({
     let app;
     try {
       app = await unpack(dir, payload, file);
-    } catch {
+    } catch (error) {
+      // The zip matched the feed and its signer was refused: the same bytes would be again.
+      if (error.refused) throw error;
       fs.rmSync(zip, { force: true });
       await download(file, zip);
       app = await unpack(dir, payload, file);
@@ -516,26 +670,58 @@ function createUpdater({
       if (manual || outcome.state !== 'failed') show(outcome);
     });
   }
+  // A feed that is not published: a 404, or the 403 AccessDenied the artifacts host answers for
+  // a file it does not have.
+  async function notPublished(response) {
+    if (response.status === 404) return true;
+    if (response.status !== 403) return false;
+    const text = await response.text().catch(() => '');
+    return /<Code>(?:NoSuchKey|AccessDenied)<\/Code>/.test(text.slice(0, 4096));
+  }
+  // The first feed that is published. Only a feed that is not there moves on to the next one: a
+  // network error, another answer or a bad signature fails the check.
+  let fellBack = false;
+  async function readFeed() {
+    for (const [i, url] of feeds.entries()) {
+      const response = await fetchImpl(url, {
+        signal: AbortSignal.timeout(30 * 1000),
+      });
+      if (i < feeds.length - 1 && (await notPublished(response))) {
+        if (!fellBack) log(`update feed ${path.basename(new URL(url).pathname)} is not published, reading the next one`);
+        fellBack = true;
+        continue;
+      }
+      if (!response.ok) throw new Error(`feed answered ${response.status}`);
+      return response.json();
+    }
+  }
   async function lookForUpdate() {
     try {
       if (!placeable()) return { state: 'unavailable' };
-      const response = await fetchImpl(feedUrl, {
-        signal: AbortSignal.timeout(30 * 1000),
-      });
-      if (!response.ok) throw new Error(`feed answered ${response.status}`);
-      const payload = verifiedPayload(await response.json(), publicKey, platform);
-      if (!payload) throw new Error('the feed is not signed by Record.md');
-      const current = { state: 'current', checkedAt: Date.now() };
+      const signed = verifiedPayload(await readFeed(), publicKey, platform);
+      if (!signed) throw new Error('the feed is not signed by Record.md');
+      const { payload, step } = target(signed, version);
+      const current = { state: 'current', checkedAt: now() };
       if (!newer(payload.version, version)) return current;
-      if ((failures()[payload.version] || 0) >= MAX_FAILURES) return current;
+      const counts = failures();
+      if ((counts[payload.version] || 0) >= MAX_FAILURES) {
+        if (!step) return current;
+        const since = now() - (counts.lastFailedAt?.[payload.version] || 0);
+        if (since >= 0 && since < STEP_RETRY_MS) return current;
+      }
       const file = payload.files[arch];
       if (!file) return current;
-      if (platform === 'darwin' && (await skippedOnThisMac(payload.version))) return current;
+      if (platform === 'darwin') {
+        if (await skippedOnThisMac(payload.version)) return current;
+        // Nothing is downloaded for an installed app no update could be accepted for.
+        await installedRequirement();
+      }
       show({ state: 'downloading', version: payload.version });
       if (!(await stage(payload, file))) return current;
       return { state: 'ready', version: payload.version };
     } catch (error) {
-      log(`update check: ${error.message}`); // tried again at the next check
+      // Tried again at the next check. A refused signer is not a failed install.
+      log(`update ${error.refused ? 'refused' : 'check'}: ${error.message}`);
       return { state: 'failed' };
     }
   }
@@ -563,16 +749,34 @@ function createUpdater({
       }
       if (WIN) {
         // The installer waits for Record.md to close and runs silently; --force-run opens Record.md
-        // after. It is started on its own: Node ties a child that is not detached to Record.md and
-        // ends it as Record.md quits, and PowerShell started detached does not run its script, so
-        // nothing waits for its exit code. The attempt is written down instead; if Record.md opens
-        // still on the old version, tidy() counts it as a failure.
+        // after. A detached waiter (WIN_INSTALL_SCRIPT) runs it: Node ties a child that is not
+        // detached to Record.md and ends it as Record.md quits. The attempt is written down too;
+        // if the waiter never writes a result and Record.md opens still on the old version,
+        // tidy() counts it as a failure.
+        const script = path.join(ready.dir, 'install.cmd');
+        const result = path.join(ready.dir, 'result');
+        fs.writeFileSync(script, WIN_INSTALL_SCRIPT);
         fs.writeFileSync(path.join(ready.dir, 'attempt'), ready.payload.version);
-        fs.rmSync(path.join(ready.dir, 'result'), { force: true });
-        const child = spawn(
-          app,
-          ['--updated', '/S', ...(relaunch ? ['--force-run'] : [])],
-          { detached: true, stdio: 'ignore', windowsHide: true },
+        fs.rmSync(result, { force: true });
+        const child = spawnImpl(
+          cmdPath,
+          // /s keeps the outer quotes from cmd's own rules; Node must not quote them again.
+          ['/d', '/q', '/s', '/c', `""${script}""`],
+          {
+            detached: true,
+            stdio: 'ignore',
+            windowsHide: true,
+            windowsVerbatimArguments: true,
+            env: {
+              ...process.env,
+              RMD_UPDATE_INSTALLER: app,
+              RMD_UPDATE_APP: execPath,
+              RMD_UPDATE_IMAGE: path.basename(execPath),
+              RMD_UPDATE_RESULT: result,
+              RMD_UPDATE_RELAUNCH: relaunch ? '1' : '0',
+              RMD_UPDATE_WAIT: String(WIN_REOPEN_SECONDS),
+            },
+          },
         );
         child.on('error', (error) => log(`installer: ${error.message}`));
         child.unref();
@@ -585,7 +789,7 @@ function createUpdater({
       });
       fs.rmSync(path.join(ready.dir, 'result'), { force: true });
       if (LINUX) {
-        const child = spawn(
+        const child = spawnImpl(
           '/bin/sh',
           [
             script,
@@ -608,7 +812,7 @@ function createUpdater({
         log(`installing update ${ready.payload.version}`);
         return true;
       }
-      const child = spawn(
+      const child = spawnImpl(
         '/bin/sh',
         [
           script,
@@ -737,9 +941,16 @@ module.exports = {
   verifiedPayload,
   newer,
   idle,
+  updateRequirement,
+  developerIdRequirement,
+  windowsOutcome,
+  target,
   INSTALL_SCRIPT,
   LINUX_INSTALL_SCRIPT,
+  WIN_INSTALL_SCRIPT,
+  WIN_REOPEN_SECONDS,
   FEED_URL,
+  MAC_FEED_V2_URL,
   LINUX_FEED_URL,
   WIN_FEED_URL,
 };

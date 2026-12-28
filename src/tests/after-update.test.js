@@ -131,9 +131,14 @@ test("Bloom's residue goes once Bloom is no longer installed; nothing while it i
   make('Library/Saved Application State/com.videodb.bloom.savedState/x');
   make('Library/Logs/Bloom/bloom.log');
   const unrelated = make('Library/Application Support/Bloom Painter/settings.json');
+  // A stand-in Trash beside the home: what goes there is moved, not deleted.
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-bloom-trash-'));
+  t.after(() => fs.rmSync(bin, { recursive: true, force: true }));
+  let binned = 0;
+  const trash = async (p) => fs.renameSync(p, path.join(bin, `${binned++}-${path.basename(p)}`));
   const run = (opts = {}) => {
     let marked = 0;
-    return cleanUpBloom({ checked: false, packaged: true, platform: 'darwin', home, exec, running: async () => false, markChecked: () => marked++, ...opts })
+    return cleanUpBloom({ checked: false, packaged: true, platform: 'darwin', home, exec, trash, running: async () => false, markChecked: () => marked++, ...opts })
       .then((result) => ({ result, marked }));
   };
   // Bloom still installed: nothing removed, asked again next launch.
@@ -147,8 +152,9 @@ test("Bloom's residue goes once Bloom is no longer installed; nothing while it i
   calls.length = 0;
   const { result, marked } = await run();
   assert.equal(marked, 1);
-  assert.equal(result.length, 6, 'the trashed app and five folders');
+  assert.equal(result.length, 7, 'the trashed app, what was in Bloom’s folder, four other folders and the emptied folder');
   assert.equal(fs.existsSync(trashed), false);
+  assert.equal(binned, 5, 'Bloom’s data went to the Trash; its app, already there, was deleted from it');
   for (const rel of ['Library/Application Support/Bloom', 'Library/Caches/com.videodb.bloom', 'Library/Preferences/com.videodb.bloom.plist', 'Library/Saved Application State/com.videodb.bloom.savedState', 'Library/Logs/Bloom'])
     assert.equal(fs.existsSync(path.join(home, rel)), false, rel);
   assert.ok(fs.existsSync(otherBloom) && fs.existsSync(unrelated), 'another app called Bloom keeps its app and data');
@@ -182,5 +188,59 @@ test("earlier Bloom's application-support folder (recorder database and config, 
   for (const f of ['config.json', 'app.log', 'async-recorder.db']) fs.writeFileSync(path.join(support, f), '');
   // Folders beside it that only start with the name are not Bloom's data.
   fs.mkdirSync(path.join(home, 'Library/Application Support/bloom-release'), { recursive: true });
-  assert.deepEqual(bloomFolders(home), [support]);
+  assert.deepEqual(
+    bloomFolders(home).sort(),
+    ['app.log', 'async-recorder.db', 'bin', 'config.json'].map((n) => path.join(support, n)),
+  );
+});
+
+test("Bloom's application-support folder loses only what Bloom and Electron put there; anything else keeps the folder", async (t) => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const { cleanUpBloom } = require('../main/after-update');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-bloom-home-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const support = path.join(home, 'Library/Application Support/Bloom');
+  const make = (rel) => {
+    const full = path.join(support, rel);
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    fs.writeFileSync(full, 'x');
+    return full;
+  };
+  for (const rel of ['videodb-prod/library.json', 'async-recorder.db', 'config.json', 'Local Storage/leveldb/x', 'Cookies'])
+    make(rel);
+  // Not Bloom's, or not known to be: a recording, a list of files, something the person put there.
+  const unexpected = ['recordings/take.mp4', 'local-recordings.json', 'notes.txt'].map(make);
+  // A dry run: Bloom is gone, nothing is run for real, the home is a throwaway folder, and the
+  // Trash is a stand-in that refuses one item, which is then deleted instead.
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-bloom-trash-'));
+  t.after(() => fs.rmSync(bin, { recursive: true, force: true }));
+  const trashed = [];
+  const removed = [];
+  const result = await cleanUpBloom({
+    checked: false,
+    packaged: true,
+    platform: 'darwin',
+    home,
+    find: async () => ({ installed: [], trashed: [] }),
+    exec: async () => '',
+    running: async () => false,
+    markChecked: () => {},
+    trash: async (p) => {
+      if (path.basename(p) === 'Cookies') throw new Error('the Trash refused it');
+      trashed.push(path.relative(support, p));
+      fs.renameSync(p, path.join(bin, path.basename(p)));
+    },
+    remove: (p) => {
+      removed.push(path.relative(support, p));
+      fs.rmSync(p, { recursive: true, force: true });
+    },
+  });
+  assert.deepEqual(trashed.sort(), ['Local Storage', 'async-recorder.db', 'config.json', 'videodb-prod']);
+  assert.deepEqual(removed, ['Cookies'], 'deleted only where the Trash refused');
+  assert.ok(fs.existsSync(path.join(bin, 'videodb-prod', 'library.json')), 'Bloom’s library can be put back');
+  assert.equal(result.includes(support), false, 'the folder itself stays');
+  for (const file of unexpected) assert.ok(fs.existsSync(file), path.relative(support, file));
+  assert.deepEqual(fs.readdirSync(support).sort(), ['local-recordings.json', 'notes.txt', 'recordings']);
 });

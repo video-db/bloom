@@ -20,6 +20,7 @@ export function createOnboarding(root) {
     micAskedAt: 0,
     micDenied: false,
     browser: false, // this window started Sign in with VideoDB
+    usageNotice: false, // Ready shows the line about usage data (noticeUsage)
   };
   let state = null;
   let shape = '';
@@ -30,11 +31,21 @@ export function createOnboarding(root) {
 
   function draw() {
     if (flow.step === 0) return connect(state, flow);
-    return flow.step === 1 ? permissions(state, flow) : ready(state);
+    return flow.step === 1 ? permissions(state, flow) : ready(state, flow);
+  }
+
+  // In a build that sends usage data, the Ready step says so once: it stays while this setup is
+  // open, and is remembered so it is not shown again.
+  const usageUnsaid = () => !!state?.usageData && !state.prefs.usageNoticeShown;
+  function noticeUsage() {
+    if (flow.step !== 2 || flow.usageNotice || !usageUnsaid()) return;
+    flow.usageNotice = true;
+    window.bloom.ui('set-pref', { key: 'usageNoticeShown', value: true });
   }
 
   function render() {
     if (!state) return;
+    noticeUsage();
     const next = JSON.stringify([
       flow,
       state.account.status,
@@ -141,8 +152,9 @@ export function createOnboarding(root) {
       // Recording without a microphone is a choice, so the default follows it.
       if (!state.permissions.mic && state.prefs.defaultMic)
         window.bloom.ui('set-pref', { key: 'defaultMic', value: false });
-      // Someone who has been through setup before does not need the tour again.
-      if (state.prefs.onboardingComplete)
+      // Someone who has been through setup before does not need the tour again, unless the
+      // line about usage data has not been shown yet.
+      if (state.prefs.onboardingComplete && !usageUnsaid())
         return window.bloom.ui('onboarding-done');
       goTo(2);
     },

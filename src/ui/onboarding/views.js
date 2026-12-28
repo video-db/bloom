@@ -227,7 +227,11 @@ export function permissions(s, flow) {
 
 // ---- 3 · Ready -------------------------------------------------------------------------
 
-export function ready(s) {
+// The one line about usage data, shown once (index.js remembers it), in a build that sends it.
+const USAGE_NOTICE =
+  'Record.md shares which features are used, never what you record. Change this in Settings.';
+
+export function ready(s, flow = {}) {
   return shell(
     2,
     /* HTML */ `<section class="setup-content" aria-labelledby="setup-title">
@@ -265,6 +269,7 @@ export function ready(s) {
               : ''
           }
         </div>
+        ${flow.usageNotice ? `<p class="setup-message soft">${USAGE_NOTICE}</p>` : ''}
         ${
           s.prefError
             ? `<p class="setup-message warn" data-alert>${icons.warning}<span>${esc(s.prefError)}</span></p>`

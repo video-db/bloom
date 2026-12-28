@@ -977,7 +977,11 @@ function drawn(html) {
 function markupRoot() {
   const root = rootWith();
   Object.defineProperty(root, 'innerHTML', {
+    get() {
+      return root.html || '';
+    },
     set(html) {
+      root.html = html;
       for (const kid of root.children) kid.parent = null;
       root.children = [];
       root.append(...drawn(html).children);
@@ -1317,6 +1321,61 @@ test(
     } finally {
       mock.timers.reset();
       delete globalThis.matchMedia;
+    }
+  }),
+);
+
+test(
+  'setup says once, in a build that sends usage data, that it does and where to change it',
+  withDom(async () => {
+    const LINE = 'Record.md shares which features are used, never what you record. Change this in Settings.';
+    const { createOnboarding } = await import('../ui/onboarding/index.js');
+    document.hasFocus = () => true;
+    mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+    try {
+      const state = (usageData, prefs = {}) => ({
+        account: { status: 'signed-in', method: 'browser' },
+        recorder: { status: 'ready' },
+        problem: null,
+        loginSupported: false,
+        permissions: { screen: true, mic: true, micDecided: true },
+        prefs: { defaultMic: true, ...prefs },
+        livePreviews: false,
+        usageData,
+      });
+      // To Ready, as a person goes through setup. sent: the preferences it saved.
+      const through = (s) => {
+        const sent = [];
+        window.bloom.ui = (name, args) => sent.push([name, args]);
+        const root = markupRoot();
+        const flow = createOnboarding(root);
+        flow.receive(s);
+        mock.timers.tick(10);
+        root.send('click', { target: root.querySelector('button[data-act="continue"]') });
+        return { root, flow, sent };
+      };
+      const first = through(state(true));
+      assert.ok(first.root.innerHTML.includes(LINE), 'shown at the end of setup');
+      const saved = first.sent.filter(([name, args]) => name === 'set-pref' && args.key === 'usageNoticeShown');
+      assert.deepEqual(saved, [['set-pref', { key: 'usageNoticeShown', value: true }]], 'and remembered');
+      // The saved preference comes back: the line stays while this setup is open.
+      first.flow.receive(state(true, { usageNoticeShown: true }));
+      assert.ok(first.root.innerHTML.includes(LINE));
+      // Setup again later: not shown again.
+      const again = through(state(true, { usageNoticeShown: true }));
+      assert.ok(!again.root.innerHTML.includes(LINE));
+      assert.ok(again.root.querySelector('h1'), 'on Ready');
+      // A build that cannot send usage data never says it.
+      const none = through(state(false));
+      assert.ok(!none.root.innerHTML.includes(LINE));
+      assert.ok(!none.sent.some(([, args]) => args?.key === 'usageNoticeShown'));
+      // Someone who has done setup before skips Ready, unless the line is still to be shown.
+      const back = through(state(true, { onboardingComplete: true }));
+      assert.ok(back.root.innerHTML.includes(LINE));
+      const done = through(state(true, { onboardingComplete: true, usageNoticeShown: true }));
+      assert.ok(done.sent.some(([name]) => name === 'onboarding-done'));
+    } finally {
+      mock.timers.reset();
     }
   }),
 );

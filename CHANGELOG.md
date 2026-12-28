@@ -45,6 +45,7 @@
 - In dark mode, a switch that is on has a dark ring round its knob, so the knob stands out from the green track.
 - Settings ▸ Shortcuts names the panel's key “Open the menu-bar panel” on a Mac and “Open the panel” on Windows, instead of “Open the tray”; on Linux it says to add your own in Keyboard settings.
 - Setup's last step lists the panel's shortcut beside start or stop (on Linux, to add your own in Keyboard settings).
+- In a build that sends usage data, setup's last step says so once: “Record.md shares which features are used, never what you record. Change this in Settings.”
 
 ## [3.1.0] - 2026-12-23
 

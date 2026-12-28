@@ -37,6 +37,7 @@ const DEFAULTS = {
   speakerNotes: '', // the recorder bar's speaker notes (at most 5000 characters)
   shareUsage: true, // Settings › General › Share usage data, in a build that can send it
   usageGeneration: '', // a random ID for this consent, made again at each opt-out (main/usage-data.js)
+  usageNoticeShown: false, // setup's one line about usage data has been shown, in a build that sends it
 };
 
 const CHOICES = {

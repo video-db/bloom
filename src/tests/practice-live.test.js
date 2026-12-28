@@ -168,6 +168,41 @@ test('a dropped live transcript is started again; no tips are made from the stre
   assert.equal(x.reviews().length, 1);
 });
 
+test('a live transcript that VideoDB accepts and drops at once is not started again every second', async (t) => {
+  const x = liveFixture();
+  t.after(() => x.f.engine.dispose());
+  await x.begin('Talk practice in under five minutes');
+  await x.time.advance(8000);
+  x.say(SPEECH, 1, 7);
+  await x.time.advance(1000);
+  // From now on every new connection closes as soon as it opens.
+  const real = x.f.service.transcribe;
+  x.f.service.transcribe = async (stream) => {
+    const ws = await real(stream);
+    queueMicrotask(() => ws.close());
+    return ws;
+  };
+  const starts = () => x.f.calls.filter(([name]) => name === 'transcribe').length;
+  const before = starts();
+  x.sockets.at(-1).close();
+  await x.time.advance(60 * 1000);
+  const minute = starts() - before;
+  assert.ok(minute >= 3 && minute <= 6, `${minute} starts in the first minute`);
+  const later = starts();
+  await x.time.advance(5 * 60 * 1000);
+  assert.ok(starts() - later <= 11, 'then about one every 30 s');
+  // Once the connection holds and lines come, a later drop starts from the shortest wait again.
+  x.f.service.transcribe = real;
+  await x.time.advance(31 * 1000);
+  const back = starts();
+  const at = (x.time.now() - x.started) / 1000;
+  x.say('and the live lines are back again now', at - 4, at - 1);
+  await x.time.advance(1000);
+  x.sockets.at(-1).close();
+  await x.time.advance(1500);
+  assert.equal(starts(), back + 1, 'started again after a second');
+});
+
 test('lines missed while the internet was off come from the recording\'s transcript, and the review waits for them', async (t) => {
   const x = liveFixture();
   t.after(() => x.f.engine.dispose());

@@ -14,7 +14,11 @@ const LIVE_POLL_MS = 2000;
 const LIVE_AGAIN_MS = [30, 60, 120, 240].map((s) => s * 1000);
 const LIVE_AGAIN_LOOK_MS = 20 * 1000; // each later look polls this long
 // A dropped live transcript is started again after these waits, then every last one, until Stop.
+// The waits go on growing across drops: they start again from the first only once a restarted
+// transcript has sent a line or stayed up for STEADY_MS, so one that VideoDB accepts and drops
+// at once is not started again every second.
 const RECONNECT_MS = [1, 2, 4, 8, 15, 30].map((s) => s * 1000);
+const STEADY_MS = 60 * 1000;
 const STOP_WAIT_MS = 10 * 1000; // a stop of the old transcript is not waited for longer
 const STORED_WAIT_MS = 8000; // after Stop, the stored lines of a gap are waited for this long
 // A take with lines still missing after Stop waits this long for the recording's transcript,
@@ -99,6 +103,7 @@ function createPractice(ctx, {
     const end = ends !== null ? Math.min(now, Math.max(0, ends - base)) : now;
     const start = begins !== null ? Math.min(end, Math.max(0, begins - base)) : Math.max(0, end - text.split(' ').length / 2.5);
     t.lastSign = clock();
+    t.reconnects = 0; // lines come: the next drop starts from the shortest wait
     const gap = openGap(t);
     // The first line after a gap ends it. A late line from before the gap does not.
     if (gap && end > gap.from) {
@@ -139,6 +144,7 @@ function createPractice(ctx, {
   // of life, and the transcript is started again.
   function dropped(t, socket, lastSeen) {
     if (ended(t) || t.transcript !== socket) return;
+    if (clock() - (t.liveSince ?? clock()) >= STEADY_MS) t.reconnects = 0;
     t.transcript = null;
     t.watch?.stop();
     t.watch = null;
@@ -158,16 +164,24 @@ function createPractice(ctx, {
     }
     t.transcript = socket;
     t.lastSign = clock();
+    t.liveSince = clock();
     listen(t, socket);
     return true;
   }
 
   // Asks for the live transcript again until it runs or the take stops.
   async function reconnect(t) {
-    if (t.reconnecting) return;
+    // A connection that drops while it is being started is started again once this run ends.
+    if (t.reconnecting) {
+      t.reconnectAgain = true;
+      return;
+    }
     t.reconnecting = true;
+    t.reconnectAgain = false;
     try {
-      for (let attempt = 0; !ended(t); attempt += 1) {
+      while (!ended(t)) {
+        const attempt = t.reconnects;
+        t.reconnects += 1;
         await sleep(RECONNECT_MS[Math.min(attempt, RECONNECT_MS.length - 1)]);
         if (ended(t)) return;
         try {
@@ -193,6 +207,7 @@ function createPractice(ctx, {
       }
     } finally {
       t.reconnecting = false;
+      if (t.reconnectAgain && !ended(t) && !t.transcript) reconnect(t);
     }
   }
 
@@ -430,6 +445,7 @@ function createPractice(ctx, {
         rules: coach.createRuleCoach({ goal }),
         ai: { busy: false, off: false, next: clock() + 60 * 1000 },
         gaps: [], // [{ from, to, stored }]: seconds the live transcript missed (to: null while it does)
+        reconnects: 0, // restarts since the live transcript last sent a line or stayed up (RECONNECT_MS)
         closed: false,
       };
       take = t;

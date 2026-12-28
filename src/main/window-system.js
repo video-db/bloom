@@ -7,6 +7,9 @@
 //   does nothing on Linux.
 // - placeable: the app may put a window where it likes and read the cursor's position. A
 //   Wayland compositor places windows itself and does not tell an app where the cursor is.
+// - inputRecovery: the system can drop a click-through window's pointer forwarding without a
+//   word (Windows, after a remote desktop reconnect, an unlock, a wake, a display change or the
+//   window being shown again), so the bar applies it again then: Windows only.
 // - wayland: Record.md is a native Wayland client (Chromium's Ozone on Wayland). Run through
 //   XWayland (--ozone-platform=x11) it is an X11 window and can be placed.
 
@@ -24,6 +27,7 @@ function windowSystem({ platform, env = {}, ozone = '' }) {
     linux,
     wayland,
     clickThrough: !linux,
+    inputRecovery: platform === 'win32',
     protectedFromCapture: !linux,
     placeable: !wayland,
   };

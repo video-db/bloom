@@ -8,6 +8,7 @@ const { verifiedPayload } = require('../src/main/updater');
 const { verifyDelivery } = require('./verify-mac-signature');
 const { outputRoot, buildFolder, unfit, digest } = require('./source-stamp.cjs');
 const { inventory, feeds, feedFiles, recordAttempt, refuseTestFolder, testMarker } = require('./release-files');
+const { readFuses, checkFuseStates } = require('./fuses');
 
 const ROOT = path.join(__dirname, '..');
 
@@ -61,6 +62,29 @@ function writeFeed(folder, os, files, { version, key, test, publicKey }, steps =
     fs.writeFileSync(path.join(folder, name), JSON.stringify(feed, null, 2) + '\n');
 }
 
+const macApp = (input, arch) => path.join(input, arch === 'arm64' ? 'mac-arm64' : 'mac', 'Record.md.app');
+
+// Every package of a release must report Record.md's Electron fuses. The Mac apps are read
+// directly (prepare then checks that each DMG and zip holds the same signed app); the Windows
+// and Linux installers are compressed, so their stamps carry what the packed executable reported.
+async function checkReleaseFuses(release, { root = ROOT, read } = {}) {
+  for (const { os, arch, installer } of inventory(release.version).packages) {
+    const input = buildFolder(root, release, os);
+    const name = path.basename(installer);
+    if (os === 'mac') {
+      await readFuses(macApp(input, arch), 'mac', { read, label: name });
+      continue;
+    }
+    let stamp;
+    try {
+      stamp = JSON.parse(fs.readFileSync(path.join(input, name) + '.build.json', 'utf8'));
+    } catch {
+      throw new Error(name + ' has no build stamp to read its Electron fuses from.');
+    }
+    checkFuseStates(stamp.fuses, os === 'win' ? 'windows' : 'linux', name);
+  }
+}
+
 function prepare(release, {
   root = ROOT, git, verify = verifyDelivery, run = execFileSync, sign = writeFeed,
 } = {}) {
@@ -90,7 +114,7 @@ function prepare(release, {
       const reason = unfit(source, root, release, file);
       if (reason) throw new Error(reason);
       if (os === 'mac') {
-        const app = path.join(input, arch === 'arm64' ? 'mac-arm64' : 'mac', 'Record.md.app');
+        const app = macApp(input, arch);
         run('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', app, archive]);
         const options = { version, arch, signer };
         if (verify(file, options) !== verify(archive, options))
@@ -121,6 +145,10 @@ function prepare(release, {
 
 if (require.main === module) {
   if (process.argv.length !== 2) throw new Error('Publish takes no test options. See build/test-feed.js.');
-  prepare(preflight('publish'));
+  const release = preflight('publish');
+  checkReleaseFuses(release).then(() => prepare(release)).catch((error) => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });
 }
-module.exports = { prepare, writeFeed, macSteps };
+module.exports = { prepare, writeFeed, macSteps, checkReleaseFuses };

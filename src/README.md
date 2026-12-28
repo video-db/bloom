@@ -23,6 +23,7 @@ src/
   preload.js          the only bridge between a renderer and the main process
   main/               main process, one responsibility per file
     index.js          lifecycle and wiring
+    lifecycle.js      how Record.md ends: the quit that asks first, and the system's exits (Windows session end, signals, shutdown) that save within a deadline; sleep during a recording
     flags.js          flags and paths
     prefs.js          saved preferences
     theme.js          forced or preferred theme, window backdrop colour

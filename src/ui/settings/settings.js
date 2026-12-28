@@ -262,11 +262,10 @@ function version(s) {
       `<button class="btn sm pri" data-ui="install-update" ${recording || processing ? 'disabled' : ''}>Restart to update</button>`,
     ],
     failed: [`${current} · Couldn’t check`, check()],
-    // Moving the app is the Mac's remedy. Windows and Linux have no approved wording of
-    // their own for an install that cannot update, so they show the usual failure.
+    // Moving the app is the Mac's remedy; on Windows and Linux it is installing again.
     unavailable: MAC
       ? [`${current} · Move Record.md to Applications to update`, '']
-      : [`${current} · Couldn’t check`, ''],
+      : [`${current} · Record.md can’t update itself in this folder. Reinstall it to get updates.`, ''],
   }[u.state] || [current, check()];
   return row('Version', hint, control);
 }

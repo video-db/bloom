@@ -21,7 +21,7 @@
 - A recording that sleeps through 15 minutes or more is stopped once on waking, and saved like any other Stop.
 - Better keyboard and screen-reader support in the main window, Make, the tray panel, the corner card, Settings and setup.
 - Record.md does less work while recording, sending and refreshing a large library: the recording's clock no longer resends the whole library to every window each second, library changes made together are saved once, AI Assist's readings no longer redraw the main window, and a recording waiting for a better connection is checked less often while offline. The saved library and VideoDB's SDK are loaded once the first window is under way.
-- On Windows and Linux, when Record.md cannot update itself, Settings no longer tells you to move it to Applications; it says it couldn’t check.
+- On Windows and Linux, when Record.md cannot update itself, Settings no longer tells you to move it to Applications; it says “Record.md can’t update itself in this folder. Reinstall it to get updates.”
 - An update waits to install itself until a re-recorded take is joined, practice feedback is ready, an Agent plan, Turn into or summary is written, and a download is saved.
 - On Linux, the update helper that asks for your password checks Record.md’s signed update feed itself, so nothing else on the computer can use it to install a package of its own.
 

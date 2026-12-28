@@ -182,6 +182,7 @@ function render(force = false) {
       if (opened.includes(el.dataset.keep)) el.open = true;
     if (note !== undefined && root.querySelector('input[name="note"]'))
       root.querySelector('input[name="note"]').value = note;
+    dock?.drawn();
     const target = findAgain(root, mark);
     if (mark?.key) {
       // A field being typed in keeps what was typed; a switch has nothing typed.

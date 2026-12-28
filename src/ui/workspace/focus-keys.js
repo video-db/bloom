@@ -2,7 +2,7 @@
 // with the pointer in crop-drag.js). The arrow keys move the frame or box; with Shift they
 // resize it: a box by its right or bottom edge, a zoom a step closer (←/↑) or farther (→/↓),
 // as do + and −. A move is drawn in place at once and the page once the keys stop.
-import { selected, stepAmount, panZoom } from './make-focus.js';
+import { addHide, addZoom, selected, stepAmount, panZoom } from './make-focus.js';
 import { reshape, place, keptBox, MIN_HIDE } from './crop-drag.js';
 import { settler } from '../shared/settle.js';
 
@@ -38,10 +38,30 @@ export function boxKey(box, key, shift) {
   return keptBox(reshape(box, shift ? side : 'move', dx, dy, MIN_HIDE));
 }
 
-export function bindFocusKeys(root, { page, render }) {
+export function bindFocusKeys(root, { page, render, now, duration }) {
   const settle = settler(render);
   root.addEventListener('keydown', (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (page.tool && event.target.hasAttribute('data-draw') && ['Enter', ' '].includes(event.key)) {
+      event.preventDefault();
+      if (event.repeat) return;
+      const add = page.tool === 'zoom' ? addZoom : addHide;
+      add(page, now(), duration());
+      page.tool = null;
+      render(true);
+      root.querySelector('[data-drag]')?.focus();
+      return;
+    }
+    if (page.cropping && event.target.matches('.crop-box')) {
+      const arrow = ARROWS[event.key];
+      if (!arrow) return;
+      event.preventDefault();
+      const [x, y] = arrow;
+      const edge = event.shiftKey ? (x ? 'e' : 's') : (x ? 'w' : 'n');
+      page.cropping = keptBox(reshape(page.cropping, edge, x * STEP, y * STEP));
+      place(event.target, page.cropping);
+      return settle();
+    }
     const frame = event.target.closest?.('.zoom-frame[data-drag], .hide-box[data-drag]');
     const item = frame && selected(page);
     if (!item) return;

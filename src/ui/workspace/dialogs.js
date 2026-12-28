@@ -26,7 +26,7 @@ export function confirmRecordingAction(action, record) {
           </p>`
     }
     <div class="dialog-actions">
-      <button class="btn" value="cancel" formnovalidate>Cancel</button
+      <button class="btn" value="cancel" ${action === 'rename' ? 'type="button"' : 'formnovalidate'}>Cancel</button
       ><button
         class="btn ${action === 'delete' ? 'danger' : 'pri'}"
         value="confirm"
@@ -35,6 +35,8 @@ export function confirmRecordingAction(action, record) {
       </button>
     </div>
   </form>`;
+  if (action === 'rename')
+    modal.querySelector('[value="cancel"]').addEventListener('click', () => modal.close('cancel'));
   document.body.append(modal);
   modal.showModal();
   modal.addEventListener(

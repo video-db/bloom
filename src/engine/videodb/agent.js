@@ -4,6 +4,7 @@
 // the settings as they are now. Nothing is changed here: the window applies the plan.
 // Tried on VideoDB's development servers on 2 Dec 2026, with real recordings.
 const { safeError } = require('./errors');
+const { MIN_HIDE } = require('./focus');
 
 const MODEL = 'pro'; // the basic model inverted a request on a 33-minute meeting
 const MAX_PROMPT_LINES = 60000; // characters of timed lines; longer recordings get coarser lines
@@ -134,7 +135,8 @@ function box(value) {
   const [x0, y0, x1, y1] = value.map((n) =>
     Math.max(0, Math.min(1, num(n) ?? -1)),
   );
-  return x1 - x0 >= 0.05 && y1 - y0 >= 0.05 ? [x0, y0, x1, y1] : null;
+  // No smaller than Make lets a person draw, so the engine takes what the plan offers.
+  return x1 - x0 >= MIN_HIDE && y1 - y0 >= MIN_HIDE ? [x0, y0, x1, y1] : null;
 }
 function checkPlan(raw, duration, current) {
   const plan =

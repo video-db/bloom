@@ -4,6 +4,10 @@
 // of the frame, positive to the right and down, and a clip scaled about its centre by s
 // brings the point c to the middle when offset by (0.5 - c) * s.
 const RAMP = { smooth: 0.6, quick: 0.25 }; // seconds to zoom in and out
+// The smallest hidden part, across and down, as a part of the picture. VideoDB's editor sets
+// no lower bound on a crop, so this is the smallest box Make can draw: a smaller drag is a
+// click. Make's window (crop-drag.js) and the Agent use the same; a test holds them together.
+const MIN_HIDE = 0.03;
 const round = (n) => Math.round(n * 1000) / 1000;
 
 // How much of the frame the picture takes, across and down, once cropped and framed.
@@ -117,4 +121,4 @@ function hiddenClips(ranges, hides = [], crop = null, base = 1, lead = 0) {
   return out;
 }
 
-module.exports = { picture, pieces, zoomKeyframes, hiddenClips, RAMP };
+module.exports = { picture, pieces, zoomKeyframes, hiddenClips, RAMP, MIN_HIDE };

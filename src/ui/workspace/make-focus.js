@@ -71,6 +71,18 @@ export function addHide(page, at, duration, box) {
   page.focus = hide.id;
   page.open = 'focus';
 }
+// A drawn rect as a box inside the picture, its size kept: a drag to the edge, once rounded,
+// can reach a hair past it, and the engine refuses a side below 0.
+export function boxFor({ left, top, w, h }) {
+  const x = Math.min(Math.max(left, 0), 1 - w);
+  const y = Math.min(Math.max(top, 0), 1 - h);
+  return {
+    top: y,
+    left: x,
+    right: Math.max(0, 1 - x - w),
+    bottom: Math.max(0, 1 - y - h),
+  };
+}
 // What was drawn with a tool: rect { left, top, w, h } as parts of the picture.
 export function addDrawn(page, rect, at, duration) {
   if (page.tool === 'zoom')
@@ -79,13 +91,7 @@ export function addDrawn(page, rect, at, duration) {
       x: rect.left + rect.w / 2,
       y: rect.top + rect.h / 2,
     });
-  else
-    addHide(page, at, duration, {
-      top: rect.top,
-      left: rect.left,
-      right: 1 - rect.left - rect.w,
-      bottom: 1 - rect.top - rect.h,
-    });
+  else addHide(page, at, duration, boxFor(rect));
   page.tool = null;
 }
 // A zoom at each of the person's marks that has none yet.

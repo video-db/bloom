@@ -852,7 +852,8 @@ test('zooms and hidden parts are checked before they reach VideoDB', async (t) =
   await f.command('makeVersion', {
     id,
     ...all,
-    hides: [{ from: 1, to: 2, box: { top: 0, left: 0, right: 0.95, bottom: 0 } }],
+    // 2 % wide: smaller than the smallest hidden part (focus.js MIN_HIDE).
+    hides: [{ from: 1, to: 2, box: { top: 0, left: 0, right: 0.98, bottom: 0 } }],
   });
   assert.equal(asked().length, 0);
   await f.command('makeVersion', {

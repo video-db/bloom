@@ -1,16 +1,22 @@
 const text = (value, limit) =>
   typeof value === 'string' && value.length <= limit;
 const id = (value) => text(value, 180) && value.length > 0;
+const { MIN_HIDE } = require('./focus');
+
 const none = (args) => Object.keys(args).length === 0;
-// A crop: how much to take off each side, as parts of the frame, leaving at least a tenth.
-const crop = (c) =>
+// A box: how much to take off each side, as parts of the frame, leaving at least `min` of
+// it each way. The margins allow for sizes worked out in floating point; the engine takes a
+// side a hair below 0 as 0 (make-commands.js).
+const box = (c, min) =>
   c !== null &&
   typeof c === 'object' &&
   ['top', 'right', 'bottom', 'left'].every(
-    (side) => Number.isFinite(c[side]) && c[side] >= 0 && c[side] < 0.9,
+    (side) => Number.isFinite(c[side]) && c[side] >= -1e-9 && c[side] < 1,
   ) &&
-  c.left + c.right <= 0.9 &&
-  c.top + c.bottom <= 0.9;
+  1 - c.left - c.right >= min - 1e-9 &&
+  1 - c.top - c.bottom >= min - 1e-9;
+// Look's crop leaves at least a tenth of the picture; a hidden part can be smaller.
+const crop = (c) => box(c, 0.1);
 
 // Focus: a stretch of the original, at most fifty of each kind.
 const stretch = (f) =>
@@ -35,7 +41,7 @@ const zooms = (list) =>
 const hides = (list) =>
   Array.isArray(list) &&
   list.length <= 50 &&
-  list.every((h) => stretch(h) && crop(h.box));
+  list.every((h) => stretch(h) && box(h.box, MIN_HIDE));
 
 const commandArgs = {
   signIn: (a) => text(a.key, 4096) && !!a.key.trim(),

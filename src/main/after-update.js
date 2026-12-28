@@ -77,12 +77,76 @@ async function findBloom({ home = os.homedir(), exec = run } = {}) {
 // when it holds what Bloom wrote there, so another app called Bloom keeps its data: the VideoDB
 // folders of Bloom 2.3 and later, or the recorder database and config of earlier Bloom.
 const BLOOM_MARKS = ['videodb-prod', 'videodb-dev', 'async-recorder.db'];
+// What may be in that folder, by name: what Bloom wrote (async-recorder.db is earlier Bloom's
+// list of recordings already in VideoDB, not a queue of unsent ones), and what Electron writes
+// for any app. Only these go. Anything else stays, and so does the folder with it.
+const BLOOM_SUPPORT_ENTRIES = new Set([
+  ...BLOOM_MARKS,
+  'config.json',
+  'app.log',
+  'bin',
+  'prefs.json',
+  'logs',
+  'updates',
+  '.DS_Store',
+  'Cache',
+  'Code Cache',
+  'GPUCache',
+  'DawnCache',
+  'DawnGraphiteCache',
+  'DawnWebGPUCache',
+  'GrShaderCache',
+  'GraphiteDawnCache',
+  'ShaderCache',
+  'Local Storage',
+  'Session Storage',
+  'IndexedDB',
+  'Service Worker',
+  'WebStorage',
+  'blob_storage',
+  'databases',
+  'Crashpad',
+  'Network',
+  'Shared Dictionary',
+  'SharedStorage',
+  'SharedStorage-wal',
+  'Cookies',
+  'Cookies-journal',
+  'Network Persistent State',
+  'TransportSecurity',
+  'Trust Tokens',
+  'Trust Tokens-journal',
+  'Preferences',
+  'Local State',
+  'VideoDecodeStats',
+  'QuotaManager',
+  'QuotaManager-journal',
+  'Dictionaries',
+  'shared_proto_db',
+  'DIPS',
+  'DIPS-journal',
+  'DIPS-wal',
+  'SingletonCookie',
+  'SingletonLock',
+  'SingletonSocket',
+]);
+const bloomSupport = (home) => path.join(home, 'Library', 'Application Support', 'Bloom');
 function bloomFolders(home) {
   const lib = path.join(home, 'Library');
-  const support = path.join(lib, 'Application Support', 'Bloom');
+  const support = bloomSupport(home);
   const isBloomsSupport = BLOOM_MARKS.some((d) => fs.existsSync(path.join(support, d)));
+  let inSupport = [];
+  try {
+    if (isBloomsSupport)
+      inSupport = fs
+        .readdirSync(support)
+        .filter((name) => BLOOM_SUPPORT_ENTRIES.has(name))
+        .map((name) => path.join(support, name));
+  } catch {
+    inSupport = [];
+  }
   return [
-    ...(isBloomsSupport ? [support] : []),
+    ...inSupport,
     path.join(lib, 'Caches', BLOOM_ID),
     path.join(lib, 'Caches', `${BLOOM_ID}.ShipIt`),
     path.join(lib, 'Preferences', `${BLOOM_ID}.plist`),
@@ -94,9 +158,22 @@ function bloomFolders(home) {
   ].filter((p) => fs.existsSync(p));
 }
 
+// The application-support folder itself goes only once nothing is left in it.
+function removeIfEmpty(folder) {
+  try {
+    if (fs.readdirSync(folder).length) return false;
+    fs.rmdirSync(folder);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // On the Mac, in a packaged Record.md, until it has run once with Bloom gone. Resolves to
 // 'kept' (Bloom is still installed or running: nothing removed, asked again next launch),
-// 'skipped', or the list of what was removed.
+// 'skipped', or the list of what was removed. Bloom's files and folders go to the Trash, so
+// its data (the last copy of its notes and versions) can still be put back; only where the
+// Trash refuses one is it deleted. Bloom's app is already in the Trash and is deleted from it.
 async function cleanUpBloom({
   checked,
   packaged,
@@ -108,6 +185,7 @@ async function cleanUpBloom({
   exec = run,
   running = async () => !!(await exec('/usr/bin/pgrep', ['-f', 'Bloom.app/Contents/MacOS/Bloom']))?.trim(),
   remove = (p) => fs.rmSync(p, { recursive: true, force: true }),
+  trash = (p) => require('electron').shell.trashItem(p),
 }) {
   if (checked || !packaged || platform !== 'darwin' || ownId === BLOOM_ID) return 'skipped';
   const { installed, trashed } = await find({ home, exec });
@@ -119,10 +197,17 @@ async function cleanUpBloom({
     remove(app);
     removed.push(app);
   }
-  for (const folder of bloomFolders(home)) {
-    remove(folder);
+  const folders = bloomFolders(home);
+  for (const folder of folders) {
+    try {
+      await trash(folder);
+    } catch {
+      remove(folder);
+    }
     removed.push(folder);
   }
+  const support = bloomSupport(home);
+  if (folders.some((p) => path.dirname(p) === support) && removeIfEmpty(support)) removed.push(support);
   markChecked();
   return removed;
 }

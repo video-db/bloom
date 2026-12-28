@@ -273,3 +273,32 @@ test('an unsent take outlives sign-out and still joins the recording it continue
     [['v1', 4]],
   );
 });
+
+test('a check by id keeps a record when an uncertain rename is unsettled, and stops when the account changes', async () => {
+  let scope = SCOPE;
+  let state = { recordings: ['v1', 'v2', 'v3'].map(held) };
+  const ctx = {
+    get: () => state,
+    scope: () => scope,
+    set: (patch) => (state = { ...state, ...patch }),
+    records: (list) => (state = { ...state, recordings: list }),
+  };
+  const asked = [];
+  const service = {
+    listRecordings: async () => [],
+    pendingOperations: () => [],
+    reconcileRecording: async (id) => {
+      asked.push(id);
+      // Not found, but a rename of it is still uncertain: settled by the person, not here.
+      if (id === 'v1') return { exists: false, recording: null, reconciliationNeeded: true };
+      // The account changes while VideoDB is asked about the second.
+      scope = OTHER;
+      return { exists: false, recording: null, reconciliationNeeded: false };
+    },
+  };
+  const library = createLibraryCommands(ctx, service);
+  await library.refresh();
+  await library.checked();
+  assert.deepEqual(asked, ['v1', 'v2'], 'no check after the account changed');
+  assert.deepEqual(state.recordings.map((r) => r.id), ['v1', 'v2', 'v3']);
+});

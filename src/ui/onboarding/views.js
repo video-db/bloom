@@ -1,6 +1,6 @@
 // The three onboarding steps as markup. Pure: each view is a function of the app state and
 // this window's flow state, so every state can be drawn and tested on its own.
-import { esc, logo, keys, trayPlace } from '../shared/dom.js';
+import { esc, logo, keys, trayPlace, panelKey } from '../shared/dom.js';
 
 const STEPS = ['Connect', 'Permissions', 'Ready'];
 
@@ -227,7 +227,11 @@ export function permissions(s, flow) {
 
 // ---- 3 · Ready -------------------------------------------------------------------------
 
-export function ready(s) {
+// The one line about usage data, shown once (index.js remembers it), in a build that sends it.
+const USAGE_NOTICE =
+  'Record.md shares which features are used, never what you record. Change this in Settings.';
+
+export function ready(s, flow = {}) {
   return shell(
     2,
     /* HTML */ `<section class="setup-content" aria-labelledby="setup-title">
@@ -244,12 +248,20 @@ export function ready(s) {
           <div class="setup-line">
             <span>Start or stop from anywhere</span><kbd>${keys.record}</kbd>
           </div>
+          <div class="setup-line">
+            <span>${panelKey.name}</span>${
+              panelKey.key
+                ? `<kbd>${panelKey.key}</kbd>`
+                : `<span class="soft">${panelKey.hint[0].toUpperCase()}${panelKey.hint.slice(1)}</span>`
+            }
+          </div>
           ${
             s.loginSupported
               ? /* HTML */ `<label class="setup-line"
                   ><span>Open Record.md at login</span
                   ><input
                     type="checkbox"
+                    role="switch"
                     class="setup-switch"
                     data-pref="openAtLogin"
                     ${s.prefs.openAtLogin ? 'checked' : ''}
@@ -257,6 +269,7 @@ export function ready(s) {
               : ''
           }
         </div>
+        ${flow.usageNotice ? `<p class="setup-message soft">${USAGE_NOTICE}</p>` : ''}
         ${
           s.prefError
             ? `<p class="setup-message warn" data-alert>${icons.warning}<span>${esc(s.prefError)}</span></p>`

@@ -67,7 +67,7 @@ body.coach #root {
 .coach-bar {
   height: 3px;
   margin-top: 6px;
-  border-radius: 99px;
+  border-radius: var(--r-pill);
   background: var(--line);
   overflow: hidden;
 }

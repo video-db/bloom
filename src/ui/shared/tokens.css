@@ -57,14 +57,19 @@
   --lane-hide: #8a7ce0;
   --zoom-mark: #ffb35c; /* a zoom's frame on the video */
   --zoom-mark-ink: #1a1a1a;
+  --on-glass: #e6e6ea; /* quiet text on the dark glass over video */
+  --video-bg: #101014; /* behind the video, before it draws */
+  --dialog-dim: #1114; /* the dim behind a dialog */
   /* Corners: the radii used most. */
   --r-4: 4px;
+  --r-5: 5px;
   --r-6: 6px;
   --r-7: 7px;
   --r-8: 8px;
   --r-9: 9px;
   --r-10: 10px;
   --r-12: 12px;
+  --r-14: 14px;
   --r-pill: 999px;
   /* Elevation, where the same shadow is used more than once. */
   --shadow-hair: 0 1px 2px rgba(20, 20, 30, 0.06);

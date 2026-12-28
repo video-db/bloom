@@ -75,7 +75,7 @@ body.card #root {
   right: 7px;
   bottom: 7px;
   padding: 2px 6px;
-  border-radius: 5px;
+  border-radius: var(--r-5);
   background: var(--video-scrim);
   color: var(--on-accent);
   font: var(--w-medium) var(--t-caption) / 1.2 var(--mono);
@@ -183,7 +183,7 @@ body.card #root {
   width: 100%;
   padding: 7px 9px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--r-5);
   background: none;
   font-size: var(--t-label);
   text-align: left;

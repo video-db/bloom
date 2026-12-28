@@ -138,7 +138,7 @@ strong {
   font: var(--w-medium) var(--t-caption)/1 var(--mono);
   color: var(--ev);
   background: var(--evbg);
-  border-radius: 5px;
+  border-radius: var(--r-5);
   padding: 3px 6px;
 }
 /* Fields and selects share one shape: 8px corners, the stronger border, 10px padding. */
@@ -160,7 +160,8 @@ strong {
   color: var(--soft);
 }
 /* One switch everywhere: Settings and AI Assist mode (.tgl), Make's options (.switch) and
-   setup (.setup-switch). The off track holds 3:1 against the surface; on is --ok. */
+   setup (.setup-switch). The off track holds 3:1 against the surface; on is --ok. Each is a
+   role="switch", and is drawn on from what a screen reader is told: aria-checked, or checked. */
 .tgl,
 .switch,
 .setup-switch {
@@ -186,19 +187,29 @@ strong {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--on-accent);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
   transition: transform var(--dur-fast);
 }
-.tgl.on,
+.tgl[aria-checked='true'],
 .opt-row[aria-checked='true'] .switch,
 .setup-switch:checked {
   background: var(--ok);
 }
-.tgl.on::after,
+.tgl[aria-checked='true']::after,
 .opt-row[aria-checked='true'] .switch::after,
 .setup-switch:checked::after {
   transform: translateX(14px);
+}
+/* In dark the white knob is 2.22:1 on the lighter --ok; a dark ring sets it off the track. */
+@media (prefers-color-scheme: dark) {
+  .tgl[aria-checked='true']::after,
+  .opt-row[aria-checked='true'] .switch::after,
+  .setup-switch:checked::after {
+    box-shadow:
+      0 0 0 1.5px var(--on-ok),
+      0 1px 2px rgba(0, 0, 0, 0.2);
+  }
 }
 /* A bordered group: settings rows, lists on a page. */
 .card {
@@ -246,16 +257,10 @@ strong {
 kbd {
   font: var(--w-medium) var(--t-caption)/1 var(--mono);
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: var(--r-5);
   padding: 2px 5px;
   color: var(--soft);
   background: var(--fill);
-}
-.btn.pri kbd {
-  background: transparent;
-  border-color: color-mix(in srgb, var(--on) 30%, transparent);
-  color: inherit;
-  opacity: 0.7;
 }
 .ic {
   width: 1.05em;
@@ -451,11 +456,12 @@ select {
   background: var(--line2);
   overflow: hidden;
 }
+/* The fill holds 3:1 against its track in both themes; --brand did not in light. */
 .progress > i {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--brand);
+  background: var(--ev);
   transition: width 0.4s ease;
 }
 

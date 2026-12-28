@@ -272,7 +272,7 @@ dialog {
   box-shadow: 0 15px 60px #0003;
 }
 dialog::backdrop {
-  background: #1114;
+  background: var(--dialog-dim);
 }
 dialog h2 {
   margin: 0 0 16px;

@@ -6,6 +6,7 @@ import {
   openCollection,
 } from './workspace/collection-actions.js';
 import { toast } from './shared/toast.js';
+import { announce } from './shared/announce.js';
 import { chooser } from './panel/sources.js';
 import { loadPreviews } from './shared/source-previews.js';
 import {
@@ -116,12 +117,14 @@ export function bindActions(
     const target = event.target.closest('button');
     // aria-disabled: off, but still reached by the keyboard so its reason can be read.
     if (!target || target.disabled || target.getAttribute('aria-disabled') === 'true') return;
-    // A switch shows its new state at once; the state that comes back confirms it.
+    // A switch shows its new state at once; the state that comes back confirms it. It says
+    // its state with aria-checked (role="switch") or aria-pressed (a toggle button).
     if (target.hasAttribute('data-optimistic')) {
-      const on = target.getAttribute('aria-pressed') !== 'true';
+      const said = target.getAttribute('role') === 'switch' ? 'aria-checked' : 'aria-pressed';
+      const on = target.getAttribute(said) !== 'true';
       target.classList.toggle('on', on);
       target.classList.toggle('off', !on);
-      target.setAttribute('aria-pressed', String(on));
+      target.setAttribute(said, String(on));
       // If the engine refuses, no state comes back: a redraw puts the truth back.
       clearTimeout(recheck);
       recheck = setTimeout(() => render(true), 600);
@@ -147,6 +150,8 @@ export function bindActions(
       });
       if (target.dataset.ui === 'copy-command' && (await result)) {
         const label = target.querySelector('span');
+        // The new label is said too: a label changed in place is not read out.
+        announce('Command copied');
         if (label) {
           label.textContent = 'Command copied';
           setTimeout(() => {

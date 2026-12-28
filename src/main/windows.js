@@ -190,11 +190,15 @@ function createWindows({
     panel.setPosition(x, y, false);
   }
 
+  // Opened from the keyboard (its shortcut): once shown, the panel puts the keyboard on its
+  // first control (app.js), as nothing in it has the keyboard yet.
+  let keyboardOpen = false;
   function showPanel() {
     const state = engine.getState();
     // Between recordings the panel takes the bar's place; while recording the bar stays.
     barWindow.hideBar();
     if (!controlsAvailable(state, prefs.all())) {
+      keyboardOpen = false;
       hidePanel();
       openOnboarding();
       return;
@@ -207,11 +211,15 @@ function createWindows({
     placePanel();
     if (!state.sample) engine.command('refreshSources');
     reveal(panel);
+    if (keyboardOpen) panel.webContents.send('bloom:view', 'first-control');
+    keyboardOpen = false;
   }
 
-  function togglePanel() {
-    if (alive(panel) && panel.isVisible()) panel.hide();
-    else showPanel();
+  // keyboard: opened by its shortcut, not a click on the tray icon.
+  function togglePanel({ keyboard = false } = {}) {
+    if (alive(panel) && panel.isVisible()) return panel.hide();
+    keyboardOpen = keyboard;
+    showPanel();
   }
 
   function hidePanel() {

@@ -27,9 +27,11 @@ export function practiceSetup(s) {
         >
       </div>
       <button
-        class="tgl ${on ? 'on' : ''}"
+        class="tgl"
+        role="switch"
+        aria-checked="${on}"
         data-practice="${!on}"
-        aria-pressed="${on}"
+        data-focus="practice"
         aria-label="AI Assist mode"
       ></button>
     </div>

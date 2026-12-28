@@ -2,7 +2,7 @@
 // The engine (agent.js) asks VideoDB for the plan; this file shows it as rows of changes,
 // applies the rows that are kept to the page's own settings, and undoes them in one step
 // without touching edits made by hand. Approved design: design/editor/agent/ frames 1 and 2.
-import { esc, clock, keys, html, raw } from '../shared/dom.js';
+import { esc, clock, keys, html, raw, MAC } from '../shared/dom.js';
 import { amountFor } from './make-focus.js';
 
 const SIZES = { S: 'small', M: 'medium', L: 'large' };
@@ -326,14 +326,15 @@ export const makeTabs = (r, page) =>
       tabindex="${page.panel === 'agent' ? 0 : -1}"
       class="${page.panel === 'agent' ? 'on' : ''}"
       data-make-panel="agent"
+      aria-keyshortcuts="${MAC ? 'Meta+K' : 'Control+K'}"
     >
       ${svg('spark')}Agent<span class="beta">Beta</span>${
         r.agent?.status === 'working' && page.panel !== 'agent'
-          ? '<span class="tab-dot"></span>'
+          ? '<span class="tab-dot"></span><span class="sr-only">(working)</span>'
           : ''
       }
     </button>
-    <kbd>${keys.agent}</kbd>
+    <kbd aria-hidden="true">${keys.agent}</kbd>
   </div>`;
 
 // Suggestions for a recording: built from what it has.

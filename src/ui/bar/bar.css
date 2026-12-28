@@ -255,7 +255,7 @@ body.recorder #root {
   width: 10px;
   height: 10px;
   border-radius: 2.5px;
-  background: #fff;
+  background: var(--on-accent);
 }
 .rb-time {
   min-width: 4ch;
@@ -315,7 +315,7 @@ body.recorder #root {
   height: 4px;
   margin: -2px 0 0 -2px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--on-accent);
   transition:
     left 0.34s var(--rb-spring),
     top 0.34s var(--rb-spring),
@@ -345,7 +345,7 @@ body.recorder #root {
   height: 13px;
   margin: -6.5px 0 0 -6.5px;
   background: var(--rec-light);
-  box-shadow: 0 0 0 2.5px #fff;
+  box-shadow: 0 0 0 2.5px var(--on-accent);
 }
 .rb-go.is-hover:not(:disabled) .rb-dot::after {
   animation: rb-ping 1.3s cubic-bezier(0.2, 0.7, 0.3, 1) 0.3s infinite;
@@ -769,7 +769,7 @@ body.bar-region .rbar input {
   position: absolute;
   top: 7px;
   right: 7px;
-  box-shadow: 0 0 0 2px #fff;
+  box-shadow: 0 0 0 2px var(--on-accent);
 }
 .rbp-windows {
   display: grid;

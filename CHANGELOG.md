@@ -4,7 +4,7 @@
 
 - Clearer contrast and one consistent style for switches, fields and buttons.
 - Settings ▸ Account says what signing out keeps: “Connected to VideoDB. After you sign out, this account’s notes and versions stay on this Mac.” (“on this computer” on Windows and Linux).
-- A new shortcut, ⌥⇧⌘R on a Mac (Ctrl+Alt+Shift+R on Windows and Linux), opens and closes the menu-bar panel from anywhere, so the recorder's choices can be reached from the keyboard; Esc closes the panel too. Settings ▸ Shortcuts lists it.
+- A new shortcut, ⌥⇧⌘R on a Mac (Ctrl+Alt+Shift+R on Windows), opens and closes the menu-bar panel from anywhere, with the keyboard on its first control, so the recorder's choices can be reached from the keyboard; Esc closes the panel too. Settings ▸ Shortcuts lists it. On Linux, where GNOME records the screen with Ctrl+Alt+Shift+R, Record.md sets no key for the panel: add your own in the system's keyboard settings with the command `record-md --toggle-panel`.
 - Updating from Record.md 3.0 isn't supported. A 3.0 copy may still update itself to 3.1.0, within hours of its release; either way, uninstall it and install 3.1.0 fresh; see [Moving from Record.md 3.0](docs/guide.md#moving-from-recordmd-30).
 - If your library can't be saved as you change account, Record.md tries again and keeps your last changes instead of losing them, and says it couldn't save if trying again doesn't help.
 - Record.md's main window no longer appears in your display recordings on Mac and Windows. From the 3, 2, 1 count until Stop, it and the menu-bar panel are left out of the recording, and also of screenshots and other apps' screen sharing; between recordings they show as usual. Settings ▸ Show the controls in recordings keeps them in. Linux cannot leave a window out.
@@ -35,6 +35,17 @@
 - Summaries, Turn into, the Make agent and the AI Assist review ask VideoDB once more when it could not write the text, and no longer come back empty or cut short. Turn into and the agent say when the account has no credit left.
 - AI Assist: when the live transcript drops, it starts again, and the feedback includes what was said while it was down. Tips no longer react to a silence that was only a lost connection, and live tips start when they come late instead of never.
 - Record.md sends usage events, such as a recording started or a start that failed and why, never anything from your recordings, so VideoDB can see what works and what does not. Turn it off with Share usage data in Settings › General.
+- A switch pressed from the keyboard keeps the keyboard, in Settings (Share usage data included), the menu-bar panel's microphone, sound, camera and AI Assist mode, and the recorder's controls; screen readers hear every switch as a switch, on or off.
+- Check for updates keeps the keyboard while it checks, and screen readers hear its answer. Setup keeps the keyboard on the Open at login switch and puts it on each new step's heading.
+- In Windows High Contrast, a muted or off source is struck through in the menu-bar panel and on the recorder bar, sources that are on and Make's Zoom or Hide tool in use are highlighted, the Agent box, the search box and Make's divider show focus, and a switch's knob sits clear of its edge.
+- The recorder's ⋮ menu takes the arrow keys as well as Tab, Esc gives the keyboard back to ⋮, and screen readers hear it as a list of buttons, like the app's other menus.
+- Screen readers hear the menu-bar panel's sources named once, “Command copied” after Copy command, a Make block's new times once you stop moving it, trim handles as times, the keys the zoom frame and hidden box take, and when the Agent is working.
+- In the floating recorder bar's speaker notes, Esc gives the keyboard back to the app you were in and leaves the notes open.
+- The processing bar's fill stands out more from its track, in light mode especially.
+- In dark mode, a switch that is on has a dark ring round its knob, so the knob stands out from the green track.
+- Settings ▸ Shortcuts names the panel's key “Open the menu-bar panel” on a Mac and “Open the panel” on Windows, instead of “Open the tray”; on Linux it says to add a keyboard shortcut that runs `record-md --toggle-panel`.
+- Setup's last step lists the panel's shortcut beside start or stop (on Linux, to add a keyboard shortcut that runs `record-md --toggle-panel`).
+- In a build that sends usage data, setup's last step says so once: “Record.md shares which features are used, never what you record. Change this in Settings.”
 - An AI Assist take whose review is cut short, by signing out or changing account while it is written, no longer shows its feedback as still coming for the rest of the session, and no longer holds back updates until Record.md restarts.
 - A silent update no longer quits Record.md while an AI Assist take waits for its recording's transcript, so the take's full review still comes.
 - Restart to update in Settings waits for a version being made, a summary, a download or other work a restart would cut off, then restarts, instead of cutting it off. An update installing itself while Record.md is idle checks again just before it quits, so a recording or download started meanwhile is never cut off.

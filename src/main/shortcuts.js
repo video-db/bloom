@@ -5,7 +5,9 @@ const { globalShortcut } = require('electron');
 // the keyboard, so the panel is how a keyboard reaches its controls. The panel's key is the
 // record key with Alt (⌥) added: free in the common apps, where Shift+Space is not (password
 // managers' quick access, Word's non-breaking space, Excel's select-all). The system tells the
-// two apart by their modifiers, so neither fires the other.
+// two apart by their modifiers, so neither fires the other. Linux sets no key for the panel:
+// GNOME records the screen with Ctrl+Alt+Shift+R, on X11 as on Wayland, so the person adds a key
+// of their own in the desktop's keyboard settings that runs `record-md --toggle-panel`.
 const KEYS = {
   record: 'CommandOrControl+Shift+R',
   mark: 'CommandOrControl+Shift+M',
@@ -14,7 +16,7 @@ const KEYS = {
 const { setupReady } = require('./access');
 const { canStart } = require('../engine');
 
-function createShortcuts({ engine, windows, notifications, prefs }) {
+function createShortcuts({ engine, windows, notifications, prefs, platform = process.platform }) {
   // From anywhere: stop a running capture, start one if nothing is in the way, otherwise show why not.
   // Each outcome goes to the log, so a shortcut that seemed to do nothing can be explained.
   function toggleCapture() {
@@ -68,8 +70,9 @@ function createShortcuts({ engine, windows, notifications, prefs }) {
         if (!windows.noteOnBar?.()) engine.command('mark');
       });
       // The tray panel, opened and closed as a click on the tray icon does (setup first, if it
-      // is not done).
-      if (!globalShortcut.register(KEYS.panel, () => windows.togglePanel()))
+      // is not done), with the keyboard on its first control.
+      if (platform === 'linux') return;
+      if (!globalShortcut.register(KEYS.panel, () => windows.togglePanel({ keyboard: true })))
         console.warn('[record] the tray panel shortcut could not be registered');
     },
     unregister() {

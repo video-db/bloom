@@ -255,6 +255,14 @@ export const focusTools = (page) =>
 // On the video: while a tool is chosen, the area to draw on; otherwise the open zoom's frame
 // or hidden part's box (only while paused), and the hidden parts and the zoom label the
 // player shows while it plays.
+
+// The keys the zoom's frame and the hidden part's box take (focus-keys.js), for screen readers:
+// nothing on screen says them.
+const KEYS_SAID = {
+  zoom: '<span class="sr-only" id="zoom-keys">Arrows move · Shift+arrows, + and − zoom in or out</span>',
+  hide: '<span class="sr-only" id="hide-keys">Arrows move · Shift+arrows resize</span>',
+};
+
 export function focusOverlay(page) {
   if (page.cropping) return '';
   const pic = pictureBox(page.look);
@@ -273,12 +281,14 @@ export function focusOverlay(page) {
   if (isZoom(item)) {
     const half = 50 / item.amount;
     return /* HTML */ `${playing}<div class="focus-pic editing" style="${place}" data-drag-area>
+      ${KEYS_SAID.zoom}
       <div
         class="zoom-frame"
         data-drag="zoom"
         role="group"
         tabindex="0"
         aria-label="${esc(name(page, item))}"
+        aria-describedby="zoom-keys"
         style="left:${item.x * 100 - half}%;top:${item.y * 100 - half}%;width:${half * 2}%;height:${half * 2}%"
       >
         <span>${name(page, item)}</span>
@@ -293,12 +303,14 @@ export function focusOverlay(page) {
   }
   const b = item.box;
   return /* HTML */ `${playing}<div class="focus-pic editing" style="${place}" data-drag-area>
+    ${KEYS_SAID.hide}
     <div
       class="hide-box"
       data-drag="hide"
       role="group"
       tabindex="0"
       aria-label="${esc(name(page, item))}"
+      aria-describedby="hide-keys"
       style="top:${b.top * 100}%;right:${b.right * 100}%;bottom:${b.bottom * 100}%;left:${b.left * 100}%"
     >
       ${['nw', 'ne', 'sw', 'se']

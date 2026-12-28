@@ -22,6 +22,7 @@ import { typedGoal } from './shared/typed-goal.js';
 import { shapeKey, readingsKey } from './shared/shape.js';
 import { readings as coachReadings } from './panel/practice.js';
 import { land, menuOf } from './shared/landing.js';
+import { focusMark, findAgain } from './shared/keep-focus.js';
 
 // Which system draws the windows: Windows and Linux get small adjustments (shared/platform.css).
 const platform = globalThis.navigator?.platform || '';
@@ -37,6 +38,7 @@ const surface =
 document.body.className = surface;
 // Settings can be opened at one of its sections: 'settings/<section>' (the menu's AI Apps…).
 const [startView, startSection] = (location.hash.slice(1) || 'home').split('/');
+let focusFirst = false; // the tray panel's first control takes the keyboard once drawn
 let state = null,
   drawnRest = '', // the last drawing's shape, leaving out AI Assist's goal
   shape = '',
@@ -134,13 +136,8 @@ function render(force = false) {
     const focused = root.contains(document.activeElement)
       ? document.activeElement
       : null;
-    const focusKey = focused?.dataset.focus;
-    // A button is found again by what it is: its data attributes, which say what it does.
-    const sameAs = (el) => JSON.stringify(Object.entries(el.dataset).sort());
-    const focusLike =
-      focused && !focusKey && Object.keys(focused.dataset).length
-        ? [focused.tagName, sameAs(focused)]
-        : null;
+    // Found again after the redraw (shared/keep-focus.js).
+    const mark = focusMark(focused);
     // Columns that scroll by themselves are put back where they were.
     const scrolls = new Map(
       [...root.querySelectorAll('[data-scroll]')].map((el) => [
@@ -185,21 +182,15 @@ function render(force = false) {
       if (opened.includes(el.dataset.keep)) el.open = true;
     if (note !== undefined && root.querySelector('input[name="note"]'))
       root.querySelector('input[name="note"]').value = note;
-    if (focusKey) {
-      const target = [...root.querySelectorAll('[data-focus]')].find(
-        (el) => el.dataset.focus === focusKey,
-      );
-      // A field being typed in keeps what was typed.
-      if (target && focusValue !== undefined && 'value' in target)
+    const target = findAgain(root, mark);
+    if (mark?.key) {
+      // A field being typed in keeps what was typed; a switch has nothing typed.
+      if (target && focusValue !== undefined && 'value' in target && target.tagName !== 'BUTTON')
         target.value = focusValue;
       target?.focus();
       if (range && target?.setSelectionRange && target.type !== 'number')
         target.setSelectionRange(...range);
-    }
-    if (focusLike)
-      [...root.querySelectorAll(focusLike[0])]
-        .find((el) => sameAs(el) === focusLike[1])
-        ?.focus({ preventScroll: true });
+    } else target?.focus({ preventScroll: true });
     land(root, { landing, focused, menu });
     landing = null;
     if (drawn === view)
@@ -238,6 +229,7 @@ function render(force = false) {
     }
     drawnReadings = readings;
     if (surface === 'panel') reportPanelHeight();
+    if (focusFirst) firstControl();
   } else if (readings !== drawnReadings && !redrawHeld()) {
     // Only AI Assist's readings changed: the tray panel puts them in place of the old ones.
     const shown = root.querySelector('.coach-metrics');
@@ -322,8 +314,22 @@ const dock =
   surface === 'workspace'
     ? createBarController(root, { state: () => state, render, docked: true })
     : null;
+// Opened with its shortcut, the tray panel puts the keyboard on its first control, past Open
+// Home in its header: what to record, or Stop. Once drawn, if it is not yet (focusFirst).
+function firstControl() {
+  focusFirst = !state;
+  if (focusFirst) return;
+  const body = root.querySelector('.pb') || root;
+  const first = [...body.querySelectorAll('button, input, [tabindex="0"]')].find(
+    (el) => !el.disabled && !el.closest('[hidden], [inert], [aria-hidden="true"]'),
+  );
+  first?.focus();
+}
 if (bar) window.bloom.onBar(bar.message);
-else window.bloom.onView(go);
+else
+  window.bloom.onView((name) =>
+    surface === 'panel' && name === 'first-control' ? firstControl() : go(name),
+  );
 if (dock) window.bloom.onBar(dock.message);
 const receive = (next) => {
   if (!next) return;

@@ -135,9 +135,9 @@ test('D8: one switch in Settings, Make and setup, its off track over 3:1, on in 
   const track = rule(css, '.tgl, .switch, .setup-switch');
   assert.equal(track.width, '36px');
   assert.equal(track.height, '22px');
-  assert.equal(rule(css, ".tgl.on, .opt-row[aria-checked='true'] .switch, .setup-switch:checked").background, 'var(--ok)');
+  assert.equal(rule(css, ".tgl[aria-checked='true'], .opt-row[aria-checked='true'] .switch, .setup-switch:checked").background, 'var(--ok)');
   assert.equal(
-    rule(css, ".tgl.on::after, .opt-row[aria-checked='true'] .switch::after, .setup-switch:checked::after").transform,
+    rule(css, ".tgl[aria-checked='true']::after, .opt-row[aria-checked='true'] .switch::after, .setup-switch:checked::after").transform,
     'translateX(14px)',
   );
   for (const [theme, off, on] of [['light', 3.52, 5.3], ['dark', 4.81, 8.08]]) {
@@ -240,4 +240,127 @@ test('A2: one primary button, the deep orange with white, written once', () => {
     assert.deepEqual(rule(read(name), `${scope} .btn.pri`), {}, `${name} no longer overrides it`);
   near(WHITE, tokens('light')('--action'), 5.41, 'Save');
   near(WHITE, tokens('light')('--action-hover'), 6.43, 'hover');
+});
+
+test('Windows High Contrast: a muted or off source is struck through, what is on and the tool in hand are lit, and focus shows', () => {
+  const css = read('shared/platform.css');
+  const HC = '@media (forced-colors: active)';
+  const slash = rule(css, '.source-slash', HC);
+  assert.equal(slash['forced-color-adjust'], 'none');
+  assert.equal(slash.background, 'ButtonText');
+  const lit = rule(css, '.capture-option.on, .source .capture-option.on, .rb-well .rb.on, .focus-tools button.on', HC);
+  assert.equal(lit['forced-color-adjust'], 'none');
+  assert.equal(lit.background, 'Highlight');
+  assert.equal(lit.color, 'HighlightText');
+  assert.equal(rule(css, '.rb-well .rb.on > .ic', HC).color, 'HighlightText');
+  // Focus drawn as a shadow or a border elsewhere is an outline here.
+  assert.equal(rule(css, '.composer-box:focus-within, .search-box:focus-within, .make-divider:focus-visible', HC).outline, '2px solid Highlight');
+  // The 1px border takes a pixel of the track: the knob sits 1px in, clear of the edge.
+  const knob = rule(css, '.tgl::after, .switch::after, .setup-switch::after', HC);
+  assert.equal(knob.top, '1px');
+  assert.equal(knob.left, '1px');
+  // The switches are drawn on from aria-checked, which is what a screen reader hears.
+  assert.equal(rule(css, ".tgl[aria-checked='true'], .opt-row[aria-checked='true'] .switch, .setup-switch:checked", HC).background, 'Highlight');
+  assert.ok(!declarations(read('shared/base.css')).some(([where]) => /\.tgl\.on\b|\.btn\.pri kbd/.test(where)), 'no .tgl.on, no dead .btn.pri kbd');
+});
+
+test('the processing bar’s fill holds 3:1 against its track in light and dark', () => {
+  const css = read('shared/base.css');
+  const track = rule(css, '.progress').background;
+  const fill = rule(css, '.progress > i').background;
+  assert.equal(fill, 'var(--ev)');
+  for (const [theme, measured] of [['light', 3.67], ['dark', 5.09]]) {
+    const t = tokens(theme);
+    assert.ok(near(t(fill), t(track), measured, theme) >= 3, theme);
+  }
+});
+
+test('in dark, an on switch’s white knob has a dark ring that holds 3:1 against the green track', () => {
+  const css = read('shared/base.css');
+  const ring = rule(
+    css,
+    ".tgl[aria-checked='true']::after, .opt-row[aria-checked='true'] .switch::after, .setup-switch:checked::after",
+    '@media (prefers-color-scheme: dark)',
+  )['box-shadow'];
+  assert.match(ring, /^0 0 0 1\.5px var\(--on-ok\)/);
+  const t = tokens('dark');
+  near(WHITE, t('--ok'), 2.22, 'the knob alone');
+  assert.ok(near(t('--on-ok'), t('--ok'), 8.51, 'the ring') >= 3);
+  assert.ok(contrast(t('--on-ok'), WHITE) >= 3, 'and it sets off the knob too');
+  // Light keeps its knob as it was: 5.30:1 on --ok.
+  assert.ok(near(WHITE, tokens('light')('--ok'), 5.3, 'light') >= 3);
+});
+
+// The stylesheets in the order app.html loads them, and the declaration that wins for an element
+// under forced colours in light: every rule outside other at-rules or inside forced-colors, by
+// specificity and then order. Enough selector for these: tags, classes, and descendant or child.
+const SHEETS = [...read('app.html').matchAll(/href="([^"]+\.css)"/g)].map((m) => m[1]);
+function compound(part) {
+  if (/[:[#*+~]/.test(part)) return null; // pseudo-classes, attributes and others: not matched here
+  return { tag: /^[a-z]+/i.exec(part)?.[0] || '', classes: [...part.matchAll(/\.([\w-]+)/g)].map((m) => m[1]) };
+}
+const fits = (c, el) => (!c.tag || c.tag === el.tag) && c.classes.every((k) => el.classes.includes(k));
+function selects(selector, path) {
+  const tokens = selector.trim().replace(/\s*>\s*/g, ' > ').split(/\s+/);
+  const parts = [];
+  for (let i = 0; i < tokens.length; i++)
+    if (tokens[i] === '>') parts[parts.length - 1].child = true;
+    else {
+      const c = compound(tokens[i]);
+      if (!c) return null;
+      parts.push(c);
+    }
+  // Right to left: the last part is the element itself.
+  let at = path.length - 1;
+  if (!fits(parts.at(-1), path[at])) return null;
+  for (let p = parts.length - 2; p >= 0; p--) {
+    const child = parts[p].child;
+    let found = -1;
+    for (let a = at - 1; a >= 0; a--) {
+      if (fits(parts[p], path[a])) {
+        found = a;
+        break;
+      }
+      if (child) break;
+    }
+    if (found < 0) return null;
+    at = found;
+  }
+  return parts.reduce((n, c) => n + c.classes.length * 10 + (c.tag ? 1 : 0), 0);
+}
+function winning(path, prop) {
+  let best = null;
+  let order = 0;
+  for (const sheet of SHEETS)
+    for (const [where, name, value] of declarations(read(sheet))) {
+      order++;
+      if (name !== prop) continue;
+      const levels = where.split(' » ');
+      const at = levels.slice(0, -1);
+      if (at.some((a) => a !== '@media (forced-colors: active)')) continue;
+      for (const one of levels.at(-1).split(',')) {
+        const spec = selects(one, path);
+        if (spec === null) continue;
+        if (!best || spec > best.spec || (spec === best.spec && order > best.order)) best = { spec, order, value, sheet, one };
+      }
+    }
+  return best;
+}
+
+test('Windows High Contrast: what wins the cascade for every lit source, the panel’s own included', () => {
+  const el = (tag, ...classes) => ({ tag, classes });
+  const lit = {
+    'panel microphone, on': [el('span', 'source', 'on'), el('button', 'capture-option', 'on')],
+    'panel display': [el('span', 'source', 'on'), el('span', 'capture-option', 'on')],
+    'panel sound, on': [el('div', 'capture-options'), el('button', 'capture-option', 'on')],
+    'bar microphone, on': [el('span', 'rb-well'), el('button', 'rb', 'on', 'mic')],
+    'Make tool in hand': [el('div', 'focus-tools'), el('button', 'on')],
+  };
+  for (const [name, path] of Object.entries(lit)) {
+    assert.equal(winning(path, 'background')?.value, 'Highlight', `${name}: ${JSON.stringify(winning(path, 'background'))}`);
+    assert.equal(winning(path, 'color')?.value, 'HighlightText', name);
+  }
+  const number = [el('span', 'source', 'on'), el('span', 'capture-option', 'on'), el('span', 'display-number')];
+  assert.equal(winning(number, 'background').value, 'Canvas');
+  assert.equal(winning(number, 'color').value, 'CanvasText');
 });

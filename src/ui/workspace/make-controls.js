@@ -2,7 +2,8 @@
 // its name, segmented choices that run the card's width, a row of colours, and actions.
 import { esc } from '../shared/dom.js';
 
-// Something that is on or off: its name, a line under it, and a switch at the end.
+// Something that is on or off: its name, a line under it, and a switch at the end, said as a
+// switch (role="switch", aria-checked) as every switch in Record.md is.
 // key: the page choice it flips (data-choice), or attr: another data attribute.
 export const toggle = ({
   key,
@@ -14,7 +15,7 @@ export const toggle = ({
 }) =>
   /* HTML */ `<button
     class="opt-row"
-    role="checkbox"
+    role="switch"
     aria-checked="${on}"
     data-${attr}="${key}"
     ${disabled ? 'disabled' : ''}

@@ -616,7 +616,7 @@ button.capture-option:not(:disabled):hover {
   position: relative;
   height: 4px;
   margin-top: 4px;
-  border-radius: 99px;
+  border-radius: var(--r-pill);
   background: var(--line);
 }
 .pace-ok {

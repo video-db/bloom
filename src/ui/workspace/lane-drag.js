@@ -6,6 +6,7 @@
 import { holdRedraws, releaseRedraws } from '../shared/drag-hold.js';
 import { settler } from '../shared/settle.js';
 import { clock } from '../shared/dom.js';
+import { announce } from '../shared/announce.js';
 
 const MIN = 0.5; // seconds: the shortest block
 const CLICK = 4; // pixels: less movement than this is a click
@@ -49,7 +50,14 @@ const renamed = (label, span) =>
 // remove(id): take it off its lane. trim(): Make's trim or null; setTrim({ from, to }): a new one
 // (null when it keeps it all).
 export function bindLaneDrag(root, { find, add, pick, remove, trim, setTrim, render }) {
-  const settle = settler(render);
+  // A block moved from the keyboard: its new place is said once the keys stop, as its name
+  // changing in place is not read out.
+  let moved = '';
+  const settle = settler((force) => {
+    render(force);
+    announce(moved);
+    moved = '';
+  });
   root.addEventListener('pointerdown', (event) => {
     const handle = event.target.closest('[data-trim]');
     if (handle) return dragTrim(event, handle);
@@ -139,6 +147,7 @@ export function bindLaneDrag(root, { find, add, pick, remove, trim, setTrim, ren
       const side = handle.dataset.trim === 'l' ? kept.from : kept.to;
       handle.style.left = `${(side / total) * 100}%`;
       handle.setAttribute('aria-valuenow', String(Math.round(side)));
+      handle.setAttribute('aria-valuetext', clock(side));
       const outs = handle.closest('[data-timeline]')?.querySelectorAll('.tl-trim-out') || [];
       if (outs[0]) outs[0].style.width = `${(kept.from / total) * 100}%`;
       if (outs[1]) outs[1].style.left = `${(kept.to / total) * 100}%`;
@@ -168,7 +177,10 @@ export function bindLaneDrag(root, { find, add, pick, remove, trim, setTrim, ren
     block.style.left = `${(next.from / total) * 100}%`;
     block.style.width = `${((next.to - next.from) / total) * 100}%`;
     const label = block.getAttribute('aria-label');
-    if (label) block.setAttribute('aria-label', renamed(label, next));
+    if (label) {
+      moved = renamed(label, next);
+      block.setAttribute('aria-label', moved);
+    }
     settle();
   });
 

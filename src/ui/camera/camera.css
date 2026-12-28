@@ -89,7 +89,7 @@ body.camera {
   border-radius: 50%;
 }
 .cam-sizes button.on {
-  background: #fff;
+  background: var(--on-accent);
 }
 .cam-sizes button[data-size='s'] {
   width: 8px;

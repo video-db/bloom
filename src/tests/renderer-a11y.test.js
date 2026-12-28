@@ -429,6 +429,12 @@ test(
       assert.equal(renders, 0, 'not drawn while the keys go on');
       mock.timers.tick(300);
       assert.equal(renders, 1, 'drawn once when they stop');
+      mock.timers.tick(100);
+      assert.equal(
+        document.getElementById('announcer').textContent,
+        'Zoom 1 · 2×, 0:05 to 0:09',
+        'and its new place is said, once',
+      );
       // A trim handle: the same, in place first.
       root.send('keydown', key(handle, 'ArrowLeft'));
       root.send('keydown', key(handle, 'ArrowLeft'));
@@ -436,6 +442,7 @@ test(
       assert.equal(handle.style.left, '90%');
       assert.equal(outs[1].style.left, '90%');
       assert.equal(handle.attrs['aria-valuenow'], '18');
+      assert.equal(handle.attrs['aria-valuetext'], '0:18', 'read as a time, not a number');
       assert.equal(renders, 1);
       mock.timers.tick(300);
       assert.equal(renders, 2);
@@ -491,6 +498,11 @@ test('a zoom’s frame and a hidden part’s box move and resize from the keyboa
   assert.match(z, /class="zoom-frame"\s+data-drag="zoom"\s+role="group"\s+tabindex="0"\s+aria-label="Zoom 1 · 1.5×"/);
   const h = focusOverlay({ look, zooms: [], hides: [{ id: 'hide-1', from: 0, to: 5, box }], focus: 'hide-1' });
   assert.match(h, /class="hide-box"\s+data-drag="hide"\s+role="group"\s+tabindex="0"\s+aria-label="Hidden 1"/);
+  // Nothing on screen names their keys, so a screen reader is told them.
+  assert.match(z, /aria-describedby="zoom-keys"/);
+  assert.match(z, /<span class="sr-only" id="zoom-keys">Arrows move/);
+  assert.match(h, /aria-describedby="hide-keys"/);
+  assert.match(h, /<span class="sr-only" id="hide-keys">Arrows move · Shift\+arrows resize<\/span>/);
 });
 
 test(
@@ -943,5 +955,433 @@ test(
     const button = element({ tag: 'button', attrs: { 'data-command': 'refresh' } });
     assert.equal(land(rootWith(element({ tag: 'main' }).append(element({ tag: 'h1' }))), { focused: button }), null);
     assert.equal(document.activeElement, document.body);
+  }),
+);
+
+// ---- the keyboard kept through a redraw ---------------------------------------------------------
+
+// A page drawn from markup, as the elements above: every tag becomes an element in its place, so
+// keep-focus.js and the views' own code can look for what they look for.
+function drawn(html) {
+  const root = rootWith();
+  const made = new Map();
+  for (const tag of tagsOf(html)) {
+    const el = element({ tag: tag.tag, attrs: tag.attrs });
+    if (tag.attrs.disabled !== undefined) el.disabled = true;
+    made.set(tag, el);
+    (made.get(tag.ancestors.at(-1)) || root).append(el);
+  }
+  return root;
+}
+// A root whose innerHTML is drawn as above each time it is set (setup draws each step whole).
+function markupRoot() {
+  const root = rootWith();
+  Object.defineProperty(root, 'innerHTML', {
+    get() {
+      return root.html || '';
+    },
+    set(html) {
+      root.html = html;
+      for (const kid of root.children) kid.parent = null;
+      root.children = [];
+      root.append(...drawn(html).children);
+    },
+  });
+  return root;
+}
+const tray = (over = {}) => ({
+  phase: 'idle',
+  elapsed: 0,
+  account: { status: 'signed-in' },
+  permissions: { screen: true, mic: true },
+  sources: { screen: 'display:1', window: '', mic: true, systemAudio: false, camera: false },
+  channels: { displays: [{ id: 'display:1', name: 'Built-in' }], mics: [], systemAudio: [] },
+  windows: { supported: true, list: [] },
+  muted: {},
+  recordings: [],
+  recent: [],
+  pending: [],
+  collections: [],
+  marks: [],
+  prefs: {},
+  practice: { on: false, goal: '' },
+  ...over,
+});
+// Focus `pick` in the first drawing, then look for it in the second as app.js does: the same
+// control must have the keyboard, showing its new state.
+async function keepsFocus(before, after, pick, name) {
+  const { focusMark, findAgain } = await import('../ui/shared/keep-focus.js');
+  const old = drawn(before).all().find(pick);
+  assert.ok(old, `${name}: drawn`);
+  assert.ok(old.attrs['data-focus'], `${name}: a data-focus that stays`);
+  const found = findAgain(drawn(after), focusMark(old));
+  assert.ok(found, `${name}: found again after the redraw`);
+  assert.equal(found.attrs['data-focus'], old.attrs['data-focus'], name);
+  const state = (el) => el.attrs['aria-checked'] ?? el.attrs['aria-pressed'] ?? el.attrs['aria-label'];
+  assert.notEqual(state(found), state(old), `${name}: and it shows the new state`);
+}
+
+test('a switch pressed from the keyboard keeps it: every Settings switch, Share usage data too', async () => {
+  const { settings } = await import('../ui/settings/settings.js');
+  const { DEFAULTS } = require('../main/prefs');
+  const page = (prefs) =>
+    settings({
+      prefs,
+      permissions: { screen: true, mic: true },
+      phase: 'idle',
+      pending: [],
+      practice: null,
+      version: '3.1.0',
+      loginSupported: true,
+      usageData: true,
+    });
+  const html = page({ ...DEFAULTS });
+  const keys = [...html.matchAll(/role="switch"\s+aria-checked="(?:true|false)"\s+data-pref="(\w+)"/g)].map((m) => m[1]);
+  assert.ok(keys.includes('shareUsage') && keys.includes('defaultMic') && keys.length >= 8, keys.join());
+  for (const key of keys)
+    await keepsFocus(
+      html,
+      page({ ...DEFAULTS, [key]: !DEFAULTS[key] }),
+      (el) => el.attrs['data-pref'] === key && el.attrs.role === 'switch',
+      key,
+    );
+});
+
+test('the tray panel’s microphone, sound, camera and AI Assist keep the keyboard when pressed', async () => {
+  const { panel } = await import('../ui/panel/panel.js');
+  const flip = (s, key) => ({ ...s, sources: { ...s.sources, [key]: !s.sources[key] } });
+  const idle = tray();
+  for (const key of ['mic', 'systemAudio', 'camera'])
+    await keepsFocus(panel(idle), panel(flip(idle, key)), (el) => el.attrs['data-focus'] === `source-${key}`, key);
+  await keepsFocus(
+    panel(idle),
+    panel({ ...idle, practice: { on: true, goal: '' } }),
+    (el) => el.attrs['data-practice'] !== undefined,
+    'AI Assist mode',
+  );
+  // While recording, the microphone mutes and comes back.
+  const live = tray({ phase: 'recording', sessionId: 's1' });
+  await keepsFocus(
+    panel(live),
+    panel({ ...live, muted: { mic: true } }),
+    (el) => el.attrs['data-command'] === 'setMuted',
+    'mute',
+  );
+});
+
+test('the bar’s microphone, Hide window and AI Assist switch keep the keyboard when pressed', async () => {
+  const { recorderBar } = await import('../ui/bar/bar.js');
+  const { chooser } = await import('../ui/panel/sources.js');
+  const docked = (s) => recorderBar(s, { docked: true });
+  const idle = tray();
+  await keepsFocus(
+    docked(idle),
+    docked({ ...idle, sources: { ...idle.sources, mic: false } }),
+    (el) => el.attrs['data-key'] === 'mic',
+    'microphone',
+  );
+  const win = tray({
+    phase: 'recording',
+    sources: { ...idle.sources, window: 'w1' },
+    windows: { supported: true, list: [{ id: 'w1', app: 'Notes', title: 'Plan' }] },
+  });
+  await keepsFocus(
+    docked(win),
+    docked({ ...win, windowHidden: true }),
+    (el) => el.attrs['data-command'] === 'setWindowHidden',
+    'Hide window',
+  );
+  const assist = tray({ practice: { on: true, goal: '' } });
+  chooser.toggle('assist');
+  try {
+    await keepsFocus(
+      docked(assist),
+      docked({ ...assist, practice: { on: false, goal: '' } }),
+      (el) => el.attrs['data-practice'] !== undefined,
+      'AI Assist switch',
+    );
+  } finally {
+    chooser.close();
+  }
+});
+
+test('every switch is a role="switch" with aria-checked, in Settings, the panel, the bar, Make and setup', async () => {
+  const { settings } = await import('../ui/settings/settings.js');
+  const { panel } = await import('../ui/panel/panel.js');
+  const { toggle } = await import('../ui/workspace/make-controls.js');
+  const { ready } = await import('../ui/onboarding/views.js');
+  const { DEFAULTS } = require('../main/prefs');
+  const html = [
+    settings({ prefs: { ...DEFAULTS }, permissions: {}, phase: 'idle', pending: [], practice: null, version: '', loginSupported: true, usageData: true }),
+    panel(tray()),
+    toggle({ key: 'subtitles', on: true, label: 'Subtitles' }),
+    ready({ loginSupported: true, prefs: { openAtLogin: true } }, {}),
+  ].join('');
+  const switches = tagsOf(html).filter((el) => /\b(tgl|opt-row|setup-switch)\b/.test(el.attrs.class || ''));
+  assert.ok(switches.length >= 10);
+  for (const el of switches) {
+    assert.equal(el.attrs.role, 'switch', el.attrs.class);
+    assert.equal(el.attrs['aria-pressed'], undefined, el.attrs.class);
+    if (el.tag === 'button') assert.match(el.attrs['aria-checked'], /^(true|false)$/);
+  }
+  // Each describedby names a hint that is there: Open at login, with no hint, describes nothing.
+  for (const [, id] of html.matchAll(/aria-describedby="(hint-[\w-]+)"/g)) assert.match(html, new RegExp(`id="${id}"`), id);
+  assert.doesNotMatch(html, /aria-describedby="hint-openAtLogin"/);
+});
+
+test('Check for updates keeps the keyboard while checking, and its answer is said', async () => {
+  const { settings } = await import('../ui/settings/settings.js');
+  const { DEFAULTS } = require('../main/prefs');
+  const page = (update) =>
+    settings({ prefs: { ...DEFAULTS }, permissions: {}, phase: 'idle', pending: [], practice: null, version: '3.1.0', update });
+  const button = (html) => tagsOf(html).find((el) => el.attrs['data-ui'] === 'check-update');
+  const hint = (html) => tagsOf(html).find((el) => el.tag === 'small' && /Record\.md 3\.1\.0/.test(html) && el.ancestors.some((a) => a.attrs.class === 'srow') && el.attrs.role !== undefined);
+  const checking = button(page({ state: 'checking' }));
+  assert.equal(checking.attrs.disabled, undefined, 'still focusable');
+  assert.equal(checking.attrs['aria-disabled'], 'true');
+  assert.equal(hint(page({ state: 'idle' })), undefined, 'the version alone is not a status');
+  assert.equal(hint(page({ state: 'checking' })), undefined);
+  for (const state of ['current', 'failed'])
+    assert.equal(hint(page({ state, checkedAt: Date.now() })).attrs.role, 'status', state);
+});
+
+test('the tray’s sources are named once: the state is aria-pressed, not words in the name', async () => {
+  const { panel } = await import('../ui/panel/panel.js');
+  const html = panel(tray({ sources: { screen: 'display:1', window: '', mic: true, systemAudio: false, camera: false } }));
+  const byKey = (key) => tagsOf(html).find((el) => el.attrs['data-focus'] === `source-${key}`);
+  assert.equal(byKey('mic').attrs['aria-label'], 'Microphone');
+  assert.equal(byKey('mic').attrs['aria-pressed'], 'true');
+  assert.equal(byKey('camera').attrs['aria-label'], 'Camera');
+  assert.equal(byKey('camera').attrs['aria-pressed'], 'false');
+  assert.match(byKey('camera').attrs.title, /Camera: Off/, 'the pointer’s tooltip still says it');
+  assert.match(html, /<h1 class="sr-only">Record\.md<\/h1>/, 'a heading for screen readers');
+});
+
+test(
+  'setup keeps the keyboard on the Open at login switch, and a new step puts it on the step’s heading',
+  withDom(async () => {
+    window.bloom.ui = () => {};
+    window.bloom.command = () => {};
+    document.hasFocus = () => true;
+    const { createOnboarding } = await import('../ui/onboarding/index.js');
+    mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+    try {
+      const root = markupRoot();
+      const flow = createOnboarding(root);
+      const state = (openAtLogin) => ({
+        account: { status: 'signed-in', method: 'browser' },
+        recorder: { status: 'ready' },
+        problem: null,
+        loginSupported: true,
+        permissions: { screen: true, mic: true, micDecided: true },
+        prefs: { openAtLogin },
+        livePreviews: false,
+      });
+      flow.receive(state(true));
+      mock.timers.tick(10); // on to Permissions, by itself
+      const go = root.querySelector('button[data-act="continue"]');
+      go.focus();
+      root.send('click', { target: go });
+      // Ready: the keyboard was on Continue, which has gone; the step's heading has it.
+      const heading = root.querySelector('h1');
+      assert.equal(document.activeElement, heading);
+      assert.equal(heading.getAttribute('tabindex'), '-1');
+      // The switch is pressed: the step is drawn again, and the new switch has the keyboard.
+      const toggle = root.querySelector('input[data-pref="openAtLogin"]');
+      toggle.focus();
+      flow.receive(state(false));
+      const again = root.querySelector('input[data-pref="openAtLogin"]');
+      assert.notEqual(again, toggle, 'drawn again');
+      assert.equal(document.activeElement, again);
+      assert.equal(again.getAttribute('role'), 'switch');
+    } finally {
+      mock.timers.reset();
+    }
+  }),
+);
+
+test(
+  'the bar’s ⋮ menu takes the arrow keys, and Esc gives the keyboard back to ⋮',
+  withDom(async () => {
+    globalThis.matchMedia = () => ({ matches: true, addEventListener() {} });
+    const { createBarController } = await import('../ui/bar/controller.js');
+    const { recorderBar } = await import('../ui/bar/bar.js');
+    const { chooser } = await import('../ui/panel/sources.js');
+    const root = markupRoot();
+    const s = tray({ practice: { on: false, goal: '' } });
+    const render = () => (root.innerHTML = recorderBar(s, { docked: true }));
+    try {
+      createBarController(root, { state: () => s, render, docked: true });
+      chooser.toggle('menu');
+      render();
+      const rows = root.querySelectorAll('.rbp-row');
+      assert.ok(rows.length >= 4);
+      const press = (target, name) => {
+        const event = key(target, name);
+        root.send('keydown', event);
+        return event;
+      };
+      const more = root.querySelector('[data-chooser="menu"]');
+      assert.ok(press(more, 'ArrowDown').prevented);
+      assert.equal(document.activeElement, rows[0]);
+      press(rows[0], 'ArrowDown');
+      assert.equal(document.activeElement, rows[1]);
+      press(rows[1], 'End');
+      assert.equal(document.activeElement, rows.at(-1));
+      press(rows.at(-1), 'ArrowDown');
+      assert.equal(document.activeElement, rows[0], 'round to the first');
+      press(rows[0], 'ArrowUp');
+      assert.equal(document.activeElement, rows.at(-1));
+      assert.equal(press(rows[0], 'a').prevented, false, 'other keys are left alone');
+      // Esc closes it (no motion here) and ⋮ has the keyboard again.
+      press(rows[1], 'Escape');
+      assert.equal(chooser.isOpen(), false);
+      assert.equal(document.activeElement, root.querySelector('[data-chooser="menu"]'));
+    } finally {
+      chooser.close();
+      delete globalThis.matchMedia;
+    }
+  }),
+);
+
+test('the Agent tab says it is working, and its shortcut is the tab’s, not text inside the tab list', async () => {
+  const { makeTabs } = await import('../ui/workspace/make-agent.js');
+  const html = makeTabs({ agent: { status: 'working' } }, { panel: 'edit' });
+  assert.match(html, /<span class="tab-dot"><\/span><span class="sr-only">\(working\)<\/span>/);
+  assert.match(html, /<kbd aria-hidden="true">/);
+  assert.match(html, /data-make-panel="agent"\s+aria-keyshortcuts="(Meta|Control)\+K"/);
+  assert.doesNotMatch(makeTabs({ agent: { status: 'ready' } }, { panel: 'edit' }), /\(working\)/);
+});
+
+test(
+  'Copy command says “Command copied”, as the label changed in place is not read out',
+  withDom(async () => {
+    const { bindActions } = await import('../ui/actions.js');
+    window.bloom.ui = async () => true;
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      const label = element({ tag: 'span', text: 'Copy command' });
+      const button = element({ tag: 'button', attrs: { 'data-ui': 'copy-command', 'data-key': 'codex' } }).append(label);
+      const root = rootWith(button);
+      bindActions(root, {
+        state: () => null,
+        browse: {},
+        go() {},
+        setTab() {},
+        page: { tool: null, zooms: [], hides: [], manual: [], trim: null },
+        activeId: () => null,
+        onRecording: () => false,
+        render() {},
+      });
+      button.closest = (selector) => (selector === 'button' ? button : null);
+      root.send('click', { target: button, preventDefault() {}, stopPropagation() {} });
+      await new Promise((resolve) => setImmediate(resolve));
+      mock.timers.tick(100);
+      assert.equal(document.getElementById('announcer').textContent, 'Command copied');
+      assert.equal(label.textContent, 'Command copied');
+    } finally {
+      mock.timers.reset();
+    }
+  }),
+);
+
+test(
+  'Esc in the floating bar’s speaker notes gives the keyboard back and leaves them open',
+  withDom(async () => {
+    globalThis.matchMedia = () => ({ matches: true, addEventListener() {} });
+    const sent = [];
+    window.bloom.ui = (name, args) => sent.push([name, args]);
+    const { createBarController } = await import('../ui/bar/controller.js');
+    const { recorderBar } = await import('../ui/bar/bar.js');
+    const root = markupRoot();
+    const s = tray();
+    let notes = false;
+    const render = () => (root.innerHTML = recorderBar(s, { notes }));
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      const bar = createBarController(root, { state: () => s, render });
+      bar.message({ type: 'notes' });
+      notes = true;
+      render();
+      const keyboard = () => sent.filter(([name]) => name === 'bar-keyboard').at(-1)?.[1].on;
+      assert.equal(keyboard(), true, 'open: the bar has the keyboard');
+      const pad = root.querySelector('[data-speaker-notes]');
+      assert.ok(pad, 'the notes are drawn');
+      let blurred = 0;
+      pad.blur = () => blurred++;
+      root.send('keydown', key(pad, 'Escape'));
+      assert.equal(keyboard(), false, 'Esc gives it back');
+      assert.equal(blurred, 1);
+      assert.ok(root.querySelector('[data-speaker-notes]'), 'and the notes stay open');
+      // A press on them takes it again.
+      root.send('pointerdown', { target: pad });
+      assert.equal(keyboard(), true);
+      mock.timers.tick(10);
+      assert.equal(document.activeElement, pad);
+    } finally {
+      mock.timers.reset();
+      delete globalThis.matchMedia;
+    }
+  }),
+);
+
+test(
+  'setup says once, in a build that sends usage data, that it does and where to change it',
+  withDom(async () => {
+    const LINE = 'Record.md shares which features are used, never what you record. Change this in Settings.';
+    const { createOnboarding } = await import('../ui/onboarding/index.js');
+    document.hasFocus = () => true;
+    mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+    try {
+      const state = (usageData, prefs = {}) => ({
+        account: { status: 'signed-in', method: 'browser' },
+        recorder: { status: 'ready' },
+        problem: null,
+        loginSupported: false,
+        permissions: { screen: true, mic: true, micDecided: true },
+        prefs: { defaultMic: true, ...prefs },
+        livePreviews: false,
+        usageData,
+      });
+      // To Ready, as a person goes through setup. sent: the preferences it saved.
+      const through = (s) => {
+        const sent = [];
+        window.bloom.ui = (name, args) => sent.push([name, args]);
+        const root = markupRoot();
+        const flow = createOnboarding(root);
+        flow.receive(s);
+        mock.timers.tick(10);
+        root.send('click', { target: root.querySelector('button[data-act="continue"]') });
+        return { root, flow, sent };
+      };
+      const first = through(state(true));
+      assert.ok(first.root.innerHTML.includes(LINE), 'shown at the end of setup');
+      const saved = first.sent.filter(([name, args]) => name === 'set-pref' && args.key === 'usageNoticeShown');
+      assert.deepEqual(saved, [['set-pref', { key: 'usageNoticeShown', value: true }]], 'and remembered');
+      // The saved preference comes back: the line stays while this setup is open.
+      first.flow.receive(state(true, { usageNoticeShown: true }));
+      assert.ok(first.root.innerHTML.includes(LINE));
+      // Setup again later: not shown again.
+      const again = through(state(true, { usageNoticeShown: true }));
+      assert.ok(!again.root.innerHTML.includes(LINE));
+      assert.ok(again.root.querySelector('h1'), 'on Ready');
+      // A build that cannot send usage data never says it.
+      const none = through(state(false));
+      assert.ok(!none.root.innerHTML.includes(LINE));
+      assert.ok(!none.sent.some(([, args]) => args?.key === 'usageNoticeShown'));
+      // Share usage data switched off: nothing is sent, so the line would be untrue.
+      const off = through(state(true, { shareUsage: false }));
+      assert.ok(!off.root.innerHTML.includes(LINE));
+      assert.ok(!off.sent.some(([, args]) => args?.key === 'usageNoticeShown'));
+      const offBack = through(state(true, { shareUsage: false, onboardingComplete: true }));
+      assert.ok(offBack.sent.some(([name]) => name === 'onboarding-done'), 'and a returning person is not pulled through Ready for it');
+      // Someone who has done setup before skips Ready, unless the line is still to be shown.
+      const back = through(state(true, { onboardingComplete: true }));
+      assert.ok(back.root.innerHTML.includes(LINE));
+      const done = through(state(true, { onboardingComplete: true, usageNoticeShown: true }));
+      assert.ok(done.sent.some(([name]) => name === 'onboarding-done'));
+    } finally {
+      mock.timers.reset();
+    }
   }),
 );

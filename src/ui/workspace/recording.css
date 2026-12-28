@@ -57,7 +57,7 @@
   width: 100%;
   padding: 7px 9px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--r-5);
   background: none;
   font-size: var(--t-label);
   text-align: left;
@@ -140,7 +140,7 @@
   aspect-ratio: 16 / 9;
   border-radius: var(--r-10);
   overflow: hidden;
-  background: #101014;
+  background: var(--video-bg);
 }
 .player video {
   display: block;
@@ -183,7 +183,7 @@
   background: rgba(255, 255, 255, 0.16);
 }
 .player-bar button:focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--on-accent);
 }
 .player-bar .ic {
   width: 16px;
@@ -230,7 +230,7 @@
   display: flex;
   gap: 2px;
   height: 8px;
-  border-radius: 99px;
+  border-radius: var(--r-pill);
   overflow: hidden;
 }
 .tl-part {
@@ -410,7 +410,7 @@
 .lane {
   position: relative;
   height: 18px;
-  border-radius: 5px;
+  border-radius: var(--r-5);
   background: var(--fill);
   overflow: hidden;
 }
@@ -458,7 +458,7 @@
 }
 .mini.card i {
   inset: 42% 26%;
-  background: #fff;
+  background: var(--on-accent);
 }
 .mini.third i {
   left: 8%;
@@ -980,7 +980,7 @@
 }
 .crop-box {
   position: absolute;
-  border: 2px solid #fff;
+  border: 2px solid var(--on-accent);
   box-shadow: 0 0 0 100vmax rgba(10, 10, 14, 0.55);
   cursor: move;
   touch-action: none;
@@ -990,7 +990,7 @@
   width: 12px;
   height: 12px;
   border-radius: 2px;
-  background: #fff;
+  background: var(--on-accent);
 }
 .crop-handle.nw {
   left: -7px;
@@ -1042,7 +1042,7 @@
 }
 .hide-box {
   position: absolute;
-  border: 1.5px solid #fff;
+  border: 1.5px solid var(--on-accent);
   border-radius: 3px;
   backdrop-filter: blur(8px);
   background: rgba(200, 200, 210, 0.15);
@@ -1144,7 +1144,7 @@
 }
 /* A card: its heading says what it will do; its settings show when it is open. */
 .make-sec {
-  border-radius: 14px;
+  border-radius: var(--r-14);
   background: var(--paper);
   box-shadow:
     0 1px 2px rgba(20, 20, 30, 0.05),
@@ -1158,7 +1158,7 @@
   width: 100%;
   padding: 12px 14px;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--r-14);
   background: none;
   color: var(--ink);
   text-align: left;
@@ -1383,7 +1383,7 @@
   background: rgba(255, 255, 255, 0.12);
 }
 .focus-tools button.on {
-  background: #fff;
+  background: var(--on-accent);
   color: var(--always-dark);
 }
 .focus-tools svg {
@@ -1399,7 +1399,7 @@
   align-items: center;
   gap: 8px;
   padding: 0 8px 0 6px;
-  color: #e6e6ea;
+  color: var(--on-glass);
   font-size: var(--t-label);
 }
 .tool-hint kbd {
@@ -1745,7 +1745,7 @@
 }
 .mode-tabs .beta {
   padding: 1px 5px;
-  border-radius: 5px;
+  border-radius: var(--r-5);
   background: color-mix(in srgb, var(--brand) 14%, transparent);
   color: var(--ink);
   font-size: var(--t-caption);
@@ -1932,7 +1932,7 @@
   display: grid;
   gap: 6px;
   padding: 10px 10px 8px 12px;
-  border-radius: 14px;
+  border-radius: var(--r-14);
   background: var(--paper);
   box-shadow:
     0 0 0 1px var(--line2),
@@ -2103,7 +2103,7 @@
   display: grid;
   gap: 12px;
   padding: 14px;
-  border-radius: 14px;
+  border-radius: var(--r-14);
   background: var(--paper);
   box-shadow:
     0 0 0 1px var(--line),
@@ -2381,7 +2381,7 @@ body.resizing {
   place-items: center;
   width: 26px;
   height: 20px;
-  border-radius: 5px;
+  border-radius: var(--r-5);
   color: var(--mid);
 }
 .lane-head .ic {
@@ -2457,7 +2457,7 @@ body.resizing {
   width: 100%;
   padding: 7px 9px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--r-5);
   background: none;
   text-align: left;
   color: var(--ink);

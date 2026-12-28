@@ -12,7 +12,7 @@ Record.md keeps its data in the `Record.md` folder under the system application-
 
 | Path | Purpose |
 |---|---|
-| `prefs.json` | Saved preferences: appearance, recording defaults (quality, chime, controls in recordings, what happens when a recording finishes), the camera picture's settings, the speaker notes, AI Assist's last goal and where its tips show, notifications, open at login, setup completion, the version that ran last, Share usage data and its consent ID (`usageGeneration`, made again at each opt-out). AI Assist mode itself is not saved: it is off at each launch. Written as the sign-in is: whole, owner-only (0600), and never into a data folder replaced while Record.md runs |
+| `prefs.json` | Saved preferences: appearance, recording defaults (quality, chime, controls in recordings, what happens when a recording finishes), the camera picture's settings, the speaker notes, AI Assist's last goal and where its tips show, notifications, open at login, setup completion, the version that ran last, Share usage data and its consent ID (`usageGeneration`, made again at each opt-out), whether setup's line about usage data has been shown (`usageNoticeShown`). AI Assist mode itself is not saved: it is off at each launch. Written as the sign-in is: whole, owner-only (0600), and never into a data folder replaced while Record.md runs |
 | `analytics/` | Usage data, in a release build while Share usage data is on: `queue.json` (events not sent yet, at most 2,000 and 7 days) and `state.json` (the install's random ID, whether the first recording was ready, whether the last run ended cleanly). Owner-only. Deleted when Share usage data is turned off; see [Usage data](#usage-data) |
 | `updates/` | A downloaded update until it is in place, and how earlier installs went; see the [runbook](../runbook.md#publish-an-update) |
 | `videodb-prod/` | The local credential, operation receipts and cached library metadata; see [persistence](videodb-integration.md#persistence-and-errors) |
@@ -31,7 +31,7 @@ Every copy of Record.md, packaged or run from source, uses VideoDB's production 
 
 | Flag | Effect |
 |---|---|
-| `--toggle-recording`, `--mark-recording` | Linux desktop shortcut commands for starting or stopping capture and marking the current recording |
+| `--toggle-recording`, `--mark-recording`, `--toggle-panel` | Linux desktop shortcut commands for starting or stopping capture, marking the current recording, and opening or closing the tray panel (Linux sets no default key for the panel) |
 | `--light`, `--dark` | Force a theme for review |
 | `--skip-onboarding`, `--open-main`, `--open-preferences`, `--keep-open` | Start at a given surface, or stop the tray panel closing on blur, for review |
 | `--fresh` | Automated run: in-memory preferences, separate data folder, no activation |

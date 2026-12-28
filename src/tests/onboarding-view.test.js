@@ -93,3 +93,30 @@ test('Connect offers only Sign in with VideoDB', async () => {
   assert.match(step2, /data-act="change-account">Change account</);
   assert.doesNotMatch(words(step2), /key/i);
 });
+
+// Setup's Ready step as drawn on a platform: navigator.platform is read once, as the module loads.
+function readyOn(platform, s, flow = {}) {
+  const { execFileSync } = require('node:child_process');
+  const page = require('node:url').pathToFileURL(require('node:path').join(__dirname, '..', 'ui', 'onboarding', 'views.js')).href;
+  return execFileSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `Object.defineProperty(globalThis, 'navigator', { value: { platform: ${JSON.stringify(platform)} }, configurable: true });
+      const { ready } = await import(${JSON.stringify(page)});
+      process.stdout.write(ready(${JSON.stringify(s)}, ${JSON.stringify(flow)}));`,
+    ],
+    { encoding: 'utf8' },
+  );
+}
+
+test('setup’s Ready step shows the panel’s shortcut beside start or stop; on Linux, to add your own', () => {
+  const s = { loginSupported: false, prefs: {} };
+  const line = (platform) => /<span>Open the[^<]*<\/span>[\s\S]*?<\/div>/.exec(readyOn(platform, s))?.[0] || '';
+  assert.match(line('MacIntel'), /<span>Open the menu-bar panel<\/span><kbd>⌥⇧⌘R<\/kbd>/);
+  assert.match(line('Win32'), /<span>Open the panel<\/span><kbd>Ctrl\+Alt\+Shift\+R<\/kbd>/);
+  const linux = line('Linux x86_64');
+  assert.match(linux, /<span>Open the panel<\/span><span class="soft">Add a keyboard shortcut that runs record-md --toggle-panel<\/span>/);
+  assert.doesNotMatch(linux, /<kbd>/);
+});

@@ -4,6 +4,7 @@
 import { connect, permissions, ready } from './views.js';
 import { createPreviews } from './previews.js';
 import { watchStatus } from '../shared/announce.js';
+import { focusMark, findAgain } from '../shared/keep-focus.js';
 
 const CONNECTED_PAUSE_MS = 650; // long enough to read "Connected", short enough not to wait
 
@@ -19,6 +20,7 @@ export function createOnboarding(root) {
     micAskedAt: 0,
     micDenied: false,
     browser: false, // this window started Sign in with VideoDB
+    usageNotice: false, // Ready shows the line about usage data (noticeUsage)
   };
   let state = null;
   let shape = '';
@@ -29,11 +31,23 @@ export function createOnboarding(root) {
 
   function draw() {
     if (flow.step === 0) return connect(state, flow);
-    return flow.step === 1 ? permissions(state, flow) : ready(state);
+    return flow.step === 1 ? permissions(state, flow) : ready(state, flow);
+  }
+
+  // When usage data is sent (a build that can send it, with Share usage data not switched off),
+  // the Ready step says so once: it stays while this setup is open, and is remembered so it is
+  // not shown again.
+  const usageUnsaid = () =>
+    !!state?.usageData && state.prefs.shareUsage !== false && !state.prefs.usageNoticeShown;
+  function noticeUsage() {
+    if (flow.step !== 2 || flow.usageNotice || !usageUnsaid()) return;
+    flow.usageNotice = true;
+    window.bloom.ui('set-pref', { key: 'usageNoticeShown', value: true });
   }
 
   function render() {
     if (!state) return;
+    noticeUsage();
     const next = JSON.stringify([
       flow,
       state.account.status,
@@ -48,15 +62,35 @@ export function createOnboarding(root) {
       state.prefError,
     ]);
     if (next !== shape) {
+      const doc = root.ownerDocument || document;
+      const focused = root.contains(doc.activeElement) ? doc.activeElement : null;
+      const mark = focusMark(focused);
+      const step = drawnStep;
       root.innerHTML = draw();
+      keepFocus(focused, mark, step !== flow.step);
       sayStatus(root);
       shape = next;
+      drawnStep = flow.step;
     }
     const live = flow.step === 1 && state.livePreviews;
     previews.sync(root, {
       screen: live && state.permissions.screen,
       mic: live && state.permissions.mic,
     });
+  }
+
+  // Each step is drawn whole, so the keyboard is put back: on the same control (the Open at
+  // login switch, a button that is still there), or, on a new step or when the control has
+  // gone, on the step's heading, which takes the focus without becoming a Tab stop, as a new
+  // page's does in the main window (shared/landing.js). The first step drawn is left alone.
+  let drawnStep = null;
+  function keepFocus(focused, mark, newStep) {
+    if (!focused && !(newStep && drawnStep !== null)) return;
+    const again = newStep ? null : findAgain(root, mark);
+    const target = again || root.querySelector('h1');
+    if (!target) return;
+    if (target.tagName === 'H1' && !target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+    target.focus({ preventScroll: true });
   }
 
   function goTo(step) {
@@ -120,8 +154,9 @@ export function createOnboarding(root) {
       // Recording without a microphone is a choice, so the default follows it.
       if (!state.permissions.mic && state.prefs.defaultMic)
         window.bloom.ui('set-pref', { key: 'defaultMic', value: false });
-      // Someone who has been through setup before does not need the tour again.
-      if (state.prefs.onboardingComplete)
+      // Someone who has been through setup before does not need the tour again, unless the
+      // line about usage data has not been shown yet.
+      if (state.prefs.onboardingComplete && !usageUnsaid())
         return window.bloom.ui('onboarding-done');
       goTo(2);
     },

@@ -198,3 +198,11 @@ test('D11: the Agent box shows focus with the fields’ focus border', () => {
     assert.ok(near(ring, t('--paper'), measured, theme) >= 3, theme);
   }
 });
+
+test('D12: recording and error text on their own tints hold AA in light and dark', () => {
+  for (const [theme, rec, bad] of [['light', 5.09, 4.92], ['dark', 6.14, 5.75]]) {
+    const t = tokens(theme);
+    assert.ok(near(t('--rect'), t('--recbg'), rec, `${theme} --rect`) >= 4.5, theme);
+    assert.ok(near(t('--bad'), t('--badbg'), bad, `${theme} --bad`) >= 4.5, theme);
+  }
+});

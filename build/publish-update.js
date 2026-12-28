@@ -7,7 +7,7 @@ const { execFileSync } = require('node:child_process');
 const { verifiedPayload } = require('../src/main/updater');
 const { verifyDelivery } = require('./verify-mac-signature');
 const { outputRoot, buildFolder, unfit, digest } = require('./source-stamp.cjs');
-const { inventory, feeds, recordAttempt, refuseTestFolder, testMarker } = require('./release-files');
+const { inventory, feeds, feedFiles, recordAttempt, refuseTestFolder, testMarker } = require('./release-files');
 
 const ROOT = path.join(__dirname, '..');
 
@@ -34,15 +34,31 @@ function localBase(value) {
   return new URL(value).href.replace(/\/$/, '');
 }
 
-function writeFeed(folder, os, files, { version, key, test, publicKey }) {
+// Mac stepping stones from build/update-steps.json: [{ below, version, files: { arm64, x64 } }],
+// each file exactly as that version's own feed listed it (url, sha256, size). The version being
+// published is left out of its own feed. Absent or empty: no steps.
+function macSteps(root, version) {
+  const file = path.join(root, 'build', 'update-steps.json');
+  if (!fs.existsSync(file)) return [];
+  const steps = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (!Array.isArray(steps)) throw new Error('build/update-steps.json must hold a list of steps.');
+  return steps.filter(step => step?.version !== version);
+}
+
+// One signed payload per platform, written to each of its feed files (two on the Mac).
+function writeFeed(folder, os, files, { version, key, test, publicKey }, steps = []) {
   const platform = feeds[os];
-  const payload = JSON.stringify({ version, platform, releasedAt: new Date().toISOString(), files });
+  if (steps.length && os !== 'mac') throw new Error('Only the Mac feeds carry steps.');
+  const payload = JSON.stringify({
+    version, platform, releasedAt: new Date().toISOString(), files, ...(steps.length ? { steps } : {}),
+  });
   const signature = crypto.sign(null, Buffer.from(payload), key).toString('base64');
   const feed = { payload, signature };
   if (!verifiedPayload(feed, test ? publicKey : undefined, platform) ||
       (test && verifiedPayload(feed, undefined, platform)))
     throw new Error('Feed failed verification for the intended client.');
-  fs.writeFileSync(path.join(folder, 'latest-' + os + '.json'), JSON.stringify(feed, null, 2) + '\n');
+  for (const name of feedFiles[os])
+    fs.writeFileSync(path.join(folder, name), JSON.stringify(feed, null, 2) + '\n');
 }
 
 function prepare(release, {
@@ -55,6 +71,7 @@ function prepare(release, {
     release = { ...release, ...require('./test-identity').testIdentity(root) };
   }
   const plan = inventory(version);
+  const steps = test ? [] : macSteps(root, version);
   const dist = outputRoot(root, release);
   const output = path.join(dist, test ? 'test-feed' : 'release');
   if (!test) refuseTestFolder(output);
@@ -91,7 +108,7 @@ function prepare(release, {
     }
     // The branch may have advanced during the delivery checks.
     if (!test) checkAttemptSource(root, release, git);
-    for (const [os, files] of Object.entries(updates)) sign(folder, os, files, release);
+    for (const [os, files] of Object.entries(updates)) sign(folder, os, files, release, os === 'mac' ? steps : []);
     fs.writeFileSync(path.join(folder, 'latest-version.txt'), version + '\n');
     if (!test) recordAttempt(folder, release);
     fs.rmSync(output, { recursive: true, force: true });
@@ -106,4 +123,4 @@ if (require.main === module) {
   if (process.argv.length !== 2) throw new Error('Publish takes no test options. See build/test-feed.js.');
   prepare(preflight('publish'));
 }
-module.exports = { prepare };
+module.exports = { prepare, writeFeed, macSteps };

@@ -93,5 +93,10 @@
   "dependencies": {
     "hls.js": "^1.7.4",
     "videodb-capture": "file:vendor/videodb-0.4.3.tgz"
+  },
+  "overrides": {
+    "videodb-capture": {
+      "tar": "8.2.3"
+    }
   }
 }

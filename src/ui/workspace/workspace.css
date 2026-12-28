@@ -29,13 +29,13 @@
   height: 30px;
   padding: 0 11px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--r-8);
   background: var(--fill);
   color: var(--soft);
   font-size: var(--t-body);
   transition:
-    border-color 0.15s ease,
-    background 0.15s ease;
+    border-color var(--dur-fast) ease,
+    background var(--dur-fast) ease;
 }
 .bar-search:hover {
   border-color: var(--line2);
@@ -62,7 +62,7 @@
   gap: 6px;
   padding: 4px 9px;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--r-7);
   font-size: var(--t-caption);
 }
 .badge.rec {
@@ -114,7 +114,7 @@
   height: 32px;
   padding: 0 9px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--r-8);
   background: none;
   color: var(--ink2);
   font-size: var(--t-body);
@@ -133,7 +133,7 @@
   background: var(--paper);
   box-shadow:
     0 0 0 1px var(--line),
-    0 1px 2px rgba(20, 20, 30, 0.06);
+    var(--shadow-hair);
   color: var(--ink);
 }
 .place.on .ic {
@@ -251,7 +251,7 @@ main.page-empty {
   gap: 14px;
   padding: 10px 13px;
   border: 1px solid var(--warnline);
-  border-radius: 10px;
+  border-radius: var(--r-10);
   background: var(--warnbg);
   font-size: var(--t-label);
 }
@@ -266,7 +266,7 @@ dialog {
   max-height: 85vh;
   padding: 24px;
   border: 1px solid var(--line2);
-  border-radius: 12px;
+  border-radius: var(--r-12);
   background: var(--paper);
   color: var(--ink);
   box-shadow: 0 15px 60px #0003;
@@ -311,12 +311,12 @@ dialog .field {
   }
 }
 .app .btn.pri {
-  background: color-mix(in srgb, var(--brand) 78%, #000);
+  background: var(--action);
   border-color: transparent;
-  color: #fff;
+  color: var(--on-accent);
 }
 .app .btn.pri:hover {
-  background: color-mix(in srgb, var(--brand) 70%, #000);
+  background: var(--action-hover);
   opacity: 1;
 }
 
@@ -424,14 +424,14 @@ dialog .field {
   min-width: 0;
   padding: 14px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-10);
   background: var(--paper);
   color: var(--ink);
   text-align: left;
   transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease,
-    transform 0.15s ease;
+    border-color var(--dur-fast) ease,
+    box-shadow var(--dur-fast) ease,
+    transform var(--dur-fast) ease;
 }
 .collection-card:hover {
   border-color: var(--line2);
@@ -444,7 +444,7 @@ dialog .field {
   place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: 9px;
+  border-radius: var(--r-9);
   background: var(--fill);
   color: var(--soft);
 }

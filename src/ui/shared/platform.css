@@ -29,7 +29,7 @@
   background: var(--line2);
   background-clip: padding-box;
   border: 3px solid transparent;
-  border-radius: 10px;
+  border-radius: var(--r-10);
 }
 :root:not([data-os='mac']) ::-webkit-scrollbar-thumb:hover {
   background-color: var(--soft);

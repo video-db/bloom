@@ -2,8 +2,8 @@
    that moves: short, eased out, a slight settle on arrival; nothing moves with reduced
    motion. */
 :root {
-  --rb-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --rb-spring: cubic-bezier(0.3, 1.32, 0.5, 1);
+  --rb-ease: var(--ease-out);
+  --rb-spring: var(--ease-spring);
 }
 
 /* ---- the window: transparent, the bar draws its own surface ---- */
@@ -40,7 +40,7 @@ body.recorder #root {
      the main window's title bar. */
   transform: scale(var(--bar-scale, 1));
   padding: 7px 7px 7px 9px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   color: var(--ink);
   font-size: var(--t-body);
   user-select: none;
@@ -54,7 +54,7 @@ body.recorder #root {
   display: inline-flex;
   align-items: center;
   padding: 4px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: rgba(20, 20, 30, 0.06);
   box-shadow: inset 0 1px 2px rgba(20, 20, 30, 0.08);
 }
@@ -75,7 +75,7 @@ body.recorder #root {
   height: 36px;
   padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: none;
   color: var(--mid);
   overflow: hidden;
@@ -219,11 +219,11 @@ body.recorder #root {
   height: 40px;
   padding: 0 14px 0 12px;
   border: 0;
-  border-radius: 999px;
-  color: #fff;
+  border-radius: var(--r-pill);
+  color: var(--on-accent);
   font: var(--w-strong) var(--t-body) var(--font);
   white-space: nowrap;
-  background: linear-gradient(180deg, #d84006, #c23500);
+  background: linear-gradient(180deg, var(--rec-top), var(--rec-bottom-bar));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
   transition:
     transform 0.14s var(--rb-ease),
@@ -280,8 +280,8 @@ body.recorder #root {
   box-shadow: inset 0 0 0 1px var(--line2);
 }
 .rb-go.counting:disabled {
-  background: linear-gradient(180deg, #d84006, #c23500);
-  color: #fff;
+  background: linear-gradient(180deg, var(--rec-top), var(--rec-bottom-bar));
+  color: var(--on-accent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 /* Record carries Record.md's mark. Under the pointer the R folds into its own dot, and the
@@ -301,7 +301,7 @@ body.recorder #root {
   inset: 0;
   width: 100%;
   height: 100%;
-  fill: #fff;
+  fill: var(--on-accent);
   transform-origin: 91.5% 10.5%;
   transition:
     transform 0.34s var(--rb-spring),
@@ -344,7 +344,7 @@ body.recorder #root {
   width: 13px;
   height: 13px;
   margin: -6.5px 0 0 -6.5px;
-  background: #ff2d1a;
+  background: var(--rec-light);
   box-shadow: 0 0 0 2.5px #fff;
 }
 .rb-go.is-hover:not(:disabled) .rb-dot::after {
@@ -518,9 +518,9 @@ body.bar-region .rbar input {
   position: fixed;
   z-index: 20;
   padding: 4px 9px;
-  border-radius: 7px;
+  border-radius: var(--r-7);
   background: rgba(23, 23, 28, 0.92);
-  color: #fff;
+  color: var(--on-accent);
   font: var(--w-medium) var(--t-label) / 1.3 var(--font);
   white-space: nowrap;
   pointer-events: none;
@@ -540,7 +540,7 @@ body.bar-region .rbar input {
 @media (prefers-color-scheme: dark) {
   .rb-tooltip {
     background: rgba(250, 250, 252, 0.94);
-    color: #17171c;
+    color: var(--always-dark);
   }
 }
 
@@ -571,7 +571,7 @@ body.bar-region .rbar input {
 .rb-tip {
   margin: 0;
   padding: 5px 12px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   font-size: var(--t-label);
   color: var(--mid);
   text-align: center;
@@ -596,7 +596,7 @@ body.bar-region .rbar input {
   gap: 8px;
   width: 360px;
   padding: 6px 6px 6px 12px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--paper);
   box-shadow:
     0 0 0 1px var(--line),
@@ -626,7 +626,7 @@ body.bar-region .rbar input {
   border: 0;
   border-radius: 50%;
   background: var(--brand);
-  color: #fff;
+  color: var(--on-accent);
 }
 .rb-note-save .ic {
   width: 15px;
@@ -663,17 +663,17 @@ body.bar-region .rbar input {
   display: flex;
   width: 100%;
   padding: 3px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
 }
 .rbp-seg button {
   flex: 1;
   height: 28px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   font-size: var(--t-body);
   transition: color 0.18s ease;
 }
 .seg.rbp-seg > .glide {
-  border-radius: 999px;
+  border-radius: var(--r-pill);
 }
 .rbp-screens {
   display: grid;
@@ -756,7 +756,7 @@ body.bar-region .rbar input {
   height: 20px;
   border-radius: 50%;
   background: var(--brand);
-  color: #fff;
+  color: var(--on-accent);
   animation: rb-pop-in 0.22s var(--rb-spring) both;
 }
 .rbp-tick .ic {
@@ -789,7 +789,7 @@ body.bar-region .rbar input {
   background: none;
   color: var(--ink);
   text-align: left;
-  transition: background 0.15s ease;
+  transition: background var(--dur-fast) ease;
 }
 .rbp-window.is-hover {
   background: color-mix(in srgb, var(--ink) 6%, transparent);
@@ -819,7 +819,7 @@ body.bar-region .rbar input {
   display: grid;
   place-items: center;
   height: 40px;
-  border-radius: 7px;
+  border-radius: var(--r-7);
   overflow: hidden;
   background: var(--fill);
   color: var(--soft);
@@ -871,20 +871,20 @@ body.bar-region .rbar input {
   display: flex;
   gap: 2px;
   padding: 2px;
-  border-radius: 10px;
+  border-radius: var(--r-10);
   background: color-mix(in srgb, var(--ink) 5%, transparent);
 }
 .rbp-opts button {
   height: 26px;
   padding: 0 8px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--r-8);
   background: none;
   color: var(--mid);
   font-size: var(--t-label);
   transition:
-    background 0.15s ease,
-    color 0.15s ease;
+    background var(--dur-fast) ease,
+    color var(--dur-fast) ease;
 }
 .rbp-opts button.is-hover {
   color: var(--ink);
@@ -996,7 +996,7 @@ body.bar-region .rbar input {
   background: none;
   color: var(--ink);
   text-align: left;
-  transition: background 0.15s ease;
+  transition: background var(--dur-fast) ease;
 }
 .rbp-row.is-hover {
   background: color-mix(in srgb, var(--ink) 6%, transparent);

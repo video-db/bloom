@@ -39,13 +39,13 @@
 }
 .tgl {
   width: 36px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--line2);
   position: relative;
   flex: none;
   border: 0;
   padding: 0;
-  transition: background 0.15s;
+  transition: background var(--dur-fast);
   height: 24px;
 }
 .tgl::after {
@@ -56,7 +56,7 @@
   height: 17px;
   border-radius: 50%;
   background: #fff;
-  transition: transform 0.15s;
+  transition: transform var(--dur-fast);
   top: 3.5px;
 }
 .tgl.on {
@@ -110,7 +110,7 @@
   place-items: center;
   width: 32px;
   height: 32px;
-  border-radius: 9px;
+  border-radius: var(--r-9);
   background: var(--fill);
   color: var(--ink);
 }
@@ -125,7 +125,7 @@
   display: block;
   margin-top: 5px;
   padding: 5px 8px;
-  border-radius: 6px;
+  border-radius: var(--r-6);
   background: var(--fill);
   color: var(--ink2);
   font: var(--w-medium) var(--t-caption) / 1.3 var(--mono);

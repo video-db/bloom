@@ -22,7 +22,7 @@ body.coach #root {
   gap: 4px;
   padding: 11px 13px 10px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-12);
   background: var(--paper);
   box-shadow: 0 6px 22px rgba(20, 20, 30, 0.18);
 }
@@ -101,9 +101,9 @@ body.coach #root {
   gap: 6px;
   margin: 0;
   padding: 4px 10px;
-  border-radius: 8px;
+  border-radius: var(--r-8);
   background: rgba(22, 22, 26, 0.74);
-  color: #fff;
+  color: var(--on-accent);
   font-size: var(--t-label);
 }
 .coach-private .ic {

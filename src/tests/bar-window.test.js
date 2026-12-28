@@ -447,15 +447,17 @@ test('macOS and Linux: no input recovery (Windows only)', async () => {
 test('the bar page says at once what is under a pointer main reports, without waiting for it to move', async () => {
   const sent = [];
   const listeners = {};
+  const drawn = []; // hover or tooltip drawn: none without a move
   const element = (solid) => ({
-    classList: { add() {}, remove() {} },
-    closest: (selector) => (selector.includes('.rbar') && solid ? {} : null),
+    classList: { add: (name) => drawn.push(name), remove() {} },
+    closest: (selector) => (solid ? { classList: { add: (name) => drawn.push(name), remove() {} }, dataset: { tip: 'Record' }, closest: () => null } : null),
   });
   const under = { at: element(true) };
   const saved = { document: globalThis.document, window: globalThis.window };
   globalThis.document = {
     addEventListener: (name, fn) => (listeners[name] = fn),
     elementFromPoint: () => under.at,
+    createElement: () => drawn.push('tooltip'),
   };
   globalThis.window = { bloom: { ui: (name, args) => sent.push([name, args]) } };
   try {
@@ -470,6 +472,7 @@ test('the bar page says at once what is under a pointer main reports, without wa
     under.at = null; // outside the page
     pointer.at(-5, -5);
     assert.deepEqual(sent.at(-1), ['bar-pointer', { inside: false }]);
+    assert.deepEqual(drawn, [], 'no hover or tooltip until the pointer moves');
   } finally {
     globalThis.document = saved.document;
     globalThis.window = saved.window;

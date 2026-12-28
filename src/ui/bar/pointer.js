@@ -100,13 +100,12 @@ export function bindBarPointer(root, { dragStart = () => {}, dragEnd = () => {} 
   root.addEventListener('pointercancel', release);
 
   // Main says where the pointer is (x, y in the window) when it may have arrived unheard (on
-  // Windows after a remote reconnect, an unlock or the bar shown again): what is under it is said
-  // at once, so a click without a move lands where it is aimed.
+  // Windows after a remote reconnect, an unlock or the bar shown again): whether it is on the
+  // bar is said at once, so a click without a move lands where it is aimed. Hover and tooltips
+  // still wait for the pointer to move, so nothing on screen changes by itself.
   return {
     at(x, y) {
-      const target = document.elementFromPoint(x, y);
-      const inside = !!target?.closest?.(SOLID);
-      hoverTo(inside ? target.closest?.('button:not(:disabled)') || null : null);
+      const inside = !!document.elementFromPoint(x, y)?.closest?.(SOLID);
       over = inside;
       sentAt = Date.now();
       send('bar-pointer', { inside });

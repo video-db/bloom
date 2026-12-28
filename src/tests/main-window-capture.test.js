@@ -179,6 +179,24 @@ for (const platform of ['darwin', 'win32']) {
   });
 }
 
+test('a Stop the recorder did not confirm keeps them out until another Stop is', () => {
+  const { open, phase } = setup();
+  const shown = open();
+  phase('recording');
+  phase('stopping');
+  phase('stopped'); // "Capture may still be running. Try Stop again."
+  assert.deepEqual(both(shown), [true, true], 'stopped, capture maybe running');
+  phase('stopping');
+  phase('saving');
+  assert.deepEqual(both(shown), [false, false], 'saved');
+  // A Resume the recorder did not confirm: the same.
+  phase('paused');
+  phase('stopped');
+  assert.deepEqual(both(shown), [true, true]);
+  phase('idle');
+  assert.deepEqual(both(shown), [false, false]);
+});
+
 test('a count-in that is cancelled lets them in again', () => {
   const { windows, open } = setup();
   const shown = open();

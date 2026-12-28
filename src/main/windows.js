@@ -55,7 +55,8 @@ function createWindows({
   // left in, so screenshots and screen shares show them. Settings › Show the controls in
   // recordings lets them in throughout. macOS and Windows only (window-system.js): Linux
   // cannot keep a window out, so nothing is asked of it there.
-  const CAPTURING = ['starting', 'recording', 'paused', 'stopping'];
+  // `stopped`: a Stop or Resume the recorder did not confirm, so capture may still be running.
+  const CAPTURING = ['starting', 'recording', 'paused', 'stopping', 'stopped'];
   const capturing = (state) =>
     CAPTURING.includes(state.phase) || [...counting].some(alive);
   const applied = new WeakMap(); // what each window was last told, so it is told only changes

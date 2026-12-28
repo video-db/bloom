@@ -99,7 +99,7 @@ export function bindActions(
     render,
   });
   // A zoom's frame and a hidden part's box on the video, from the keyboard.
-  bindFocusKeys(root, { page, render });
+  bindFocusKeys(root, { page, render, now: playhead, duration });
   // A block taken off its lane: a zoom, a hidden part or the person's own cut.
   const removeSpan = (id) => {
     if (id.startsWith('cut')) {
@@ -304,6 +304,7 @@ export function bindActions(
       // Drawing needs a still picture.
       if (page.tool) pausePlayer();
       render(true);
+      if (page.tool) root.querySelector('[data-draw]')?.focus();
     }
     if (target.dataset.focusAdd === 'marks') {
       const record = openRecord();
@@ -605,8 +606,10 @@ export function bindActions(
         return;
       }
       chooser.close();
+      const tool = event.target?.closest?.('[data-draw]') && page.tool;
       page.tool = null;
       render(true);
+      if (tool) root.querySelector(`[data-focus-tool="${tool}"]`)?.focus();
     }
     if ((event.metaKey || event.ctrlKey) && event.key === ',') {
       event.preventDefault();

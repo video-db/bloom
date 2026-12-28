@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- In Make, choose Hide or Zoom and press Enter to place a box at the playhead, ready to move or resize with the keyboard.
 - In the main window’s title bar, Escape or a second press of Space cancels the countdown, even during the chime.
 - Settings ▸ Version says when Restart to update is waiting for work to finish: “restarts when current work finishes”, with the button off, instead of showing nothing until Record.md restarts by itself. If the update is found broken before the restart, it says “Couldn’t check”.
 - Screen readers say why Restart to update or Check for updates is held back in Settings ▸ Version, by reading the status beside it. Settings also stops saying a restart is waiting as soon as a recording starts, instead of up to a minute later.

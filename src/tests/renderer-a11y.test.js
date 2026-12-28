@@ -1484,3 +1484,49 @@ for (const cancel of ['Escape', 'Space', 'Space during chime']) {
     }
   }));
 }
+
+async function makePage(draw, record = { id: 'r', duration: 20 }) {
+  const { bindActions } = await import('../ui/actions.js');
+  const root = markupRoot();
+  const page = { look: {}, zooms: [], hides: [], manual: [], choices: {}, caption: {} };
+  const render = () => { root.innerHTML = draw(page); };
+  bindActions(root, {
+    state: () => ({ recordings: [record] }), activeId: () => record.id, page, render,
+  });
+  render();
+  const press = (selector) => {
+    const target = root.querySelector(selector);
+    target.focus();
+    root.send('click', { target });
+  };
+  return { root, page, press, render };
+}
+
+for (const tool of ['hide', 'zoom']) {
+  test('Enter places the first ' + tool + ' and focuses its frame', withDom(async () => {
+    const { focusTools, focusOverlay, selected } = await import('../ui/workspace/make-focus.js');
+    const { root, page, press } = await makePage((p) => focusOverlay(p) + focusTools(p));
+    press(`[data-focus-tool="${tool}"]`);
+    const area = root.querySelector('[data-draw]');
+    assert.equal(area.getAttribute('tabindex'), '0');
+    assert.equal(document.activeElement, area);
+    root.send('keydown', key(area, 'Enter'));
+    assert.equal(page.tool, null);
+    assert.equal(selected(page).from, 0);
+    assert.equal(selected(page).to, 5);
+    assert.equal(document.activeElement.dataset.drag, tool);
+    assert.equal(root.querySelector('[data-draw]'), null);
+  }));
+}
+
+test('drawing uses the current playhead and clips the default duration at the end', withDom(async () => {
+  const { bindFocusKeys } = await import('../ui/workspace/focus-keys.js');
+  const { focusOverlay } = await import('../ui/workspace/make-focus.js');
+  const root = markupRoot();
+  const page = { tool: 'hide', hides: [], zooms: [], look: {} };
+  const render = () => { root.innerHTML = focusOverlay(page); };
+  bindFocusKeys(root, { page, render, now: () => 17, duration: () => 20 });
+  render();
+  root.send('keydown', key(root.querySelector('[data-draw]'), 'Enter'));
+  assert.deepEqual(page.hides.map(({ from, to }) => [from, to]), [[17, 20]]);
+}));

@@ -227,6 +227,7 @@ function start() {
     tray,
     isQuitting: quitting,
     system: floatingSystem,
+    captureVisible: flags.flag('capture-visible'),
   });
   floating = createFloating({
     screen,

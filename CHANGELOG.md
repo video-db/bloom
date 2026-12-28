@@ -20,6 +20,8 @@
 - Better keyboard and screen-reader support in the main window, Make, the tray panel, the corner card, Settings and setup.
 - Record.md does less work while recording, sending and refreshing a large library: the recording's clock no longer resends the whole library to every window each second, library changes made together are saved once, AI Assist's readings no longer redraw the main window, and a recording waiting for a better connection is checked less often while offline. The saved library and VideoDB's SDK are loaded once the first window is under way.
 - On Windows and Linux, when Record.md cannot update itself, Settings no longer tells you to move it to Applications; it says it couldn’t check.
+- After opening a recording, going back or choosing from a menu, the keyboard is on the page’s heading, the recording you came from or the menu’s button, not lost.
+- Record.md no longer takes the keyboard from the app you are in when it opens a window you did not ask for: setup after a sign-in or permission is lost (during a recording, once it ends), and the recording opened after a Stop on waking from sleep.
 
 ## [3.1.0] - 2026-12-23
 

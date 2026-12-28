@@ -21,6 +21,7 @@ import { watchStatus } from './shared/announce.js';
 import { typedGoal } from './shared/typed-goal.js';
 import { shapeKey, readingsKey } from './shared/shape.js';
 import { readings as coachReadings } from './panel/practice.js';
+import { land, menuOf } from './shared/landing.js';
 
 // Which system draws the windows: Windows and Linux get small adjustments (shared/platform.css).
 const platform = globalThis.navigator?.platform || '';
@@ -46,7 +47,8 @@ let state = null,
   drawn = '', // the view the page was last drawn for
   activeId = null,
   browse = { filter: 'all', order: 'newest' }, // how Recordings is being looked at
-  tab = 'summary'; // the open recording's tab
+  tab = 'summary', // the open recording's tab
+  landing = null; // a view just gone to (go): { record } when it is back from that recording
 // The open recording's page: Watch or Make, what is playing, and the Make choices.
 const freshPage = () => ({
   mode: 'watch', // 'watch' | 'make'
@@ -146,6 +148,8 @@ function render(force = false) {
         el.scrollTop,
       ]),
     );
+    // A menu the keyboard was in: a choice in it may redraw the page with the menu closed.
+    const menu = menuOf(root, focused);
     const focusValue = focused?.value;
     const range =
       focused?.selectionStart !== undefined
@@ -196,6 +200,8 @@ function render(force = false) {
       [...root.querySelectorAll(focusLike[0])]
         .find((el) => sameAs(el) === focusLike[1])
         ?.focus({ preventScroll: true });
+    land(root, { landing, focused, menu });
+    landing = null;
     if (drawn === view)
       for (const el of root.querySelectorAll('[data-scroll]'))
         el.scrollTop = scrolls.get(el.dataset.scroll) || 0;
@@ -268,6 +274,8 @@ const route = () => {
 };
 
 function go(name) {
+  const from = route();
+  landing = from.place === 'recording' && from.id ? { record: from.id } : {};
   if (name === 'back') name = previous;
   if (name.startsWith('settings/')) {
     anchor = name.split('/')[1] || null;

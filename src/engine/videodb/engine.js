@@ -451,7 +451,9 @@ function createVideoDBEngine({
       if (!['recording', 'paused'].includes(state.phase)) return;
       const session = state.sessionId;
       const record = state.recordings.find((r) => r.sessionId === session);
-      if (record) ctx.update(record.id, { discardedAt: Date.now() });
+      // On disk at once: the mark exists only here, and without it the recording would come
+      // back after a crash and never be cleaned up.
+      if (record) ctx.update(record.id, { discardedAt: Date.now() }, { durable: true });
       await capture.commands.stop();
       if (
         state.sessionId === session &&

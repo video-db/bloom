@@ -123,7 +123,6 @@ test('discarded is kept across launches', async (t) => {
   const f = await setup(t, { cache });
   await f.command('start');
   await f.command('discardRecording');
-  f.engine.dispose(); // Record.md quits
   const [saved] = cache.load(f.scopeId);
   assert.ok(Number.isFinite(saved.discardedAt));
 });

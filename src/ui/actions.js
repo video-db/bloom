@@ -99,7 +99,7 @@ export function bindActions(
     render,
   });
   // A zoom's frame and a hidden part's box on the video, from the keyboard.
-  bindFocusKeys(root, { page, render });
+  bindFocusKeys(root, { page, render, now: playhead, duration });
   // A block taken off its lane: a zoom, a hidden part or the person's own cut.
   const removeSpan = (id) => {
     if (id.startsWith('cut')) {
@@ -194,8 +194,7 @@ export function bindActions(
     }
     if (target.dataset.switchWindow) {
       window.bloom.command('switchWindow', { id: target.dataset.switchWindow });
-      chooser.close();
-      render(true);
+      chooser.dismiss(root, render);
     }
     if (target.dataset.sourceTab) {
       chooser.show(target.dataset.sourceTab);
@@ -209,8 +208,7 @@ export function bindActions(
           key: target.dataset.pick,
           value: target.dataset.id,
         });
-      chooser.close();
-      render(true);
+      chooser.dismiss(root, render);
     }
     if (target.dataset.record) {
       // A search result opens its recording at the moment it found.
@@ -296,6 +294,8 @@ export function bindActions(
       }
       if (step === 'remove') page.look.crop = null;
       render(true);
+      if (step === 'start') root.querySelector('.crop-box')?.focus();
+      if (step === 'done') root.querySelector('[data-crop="start"]')?.focus();
     }
     // Focus: the tools, the list, and each zoom or hidden part's settings.
     if (target.dataset.focusTool) {
@@ -304,6 +304,7 @@ export function bindActions(
       // Drawing needs a still picture.
       if (page.tool) pausePlayer();
       render(true);
+      if (page.tool) root.querySelector('[data-draw]')?.focus();
     }
     if (target.dataset.focusAdd === 'marks') {
       const record = openRecord();
@@ -345,9 +346,11 @@ export function bindActions(
       const record = openRecord();
       const box = root.querySelector('[data-agent-input]');
       const request = (target.dataset.agentAsk ?? box?.value ?? '').trim();
-      if (record && request) {
+      if (record && record.agent?.status !== 'working' && request) {
         const at = playhead();
         page.agentDraft = '';
+        // A redraw restores a focused field's live value as well as the draft.
+        if (box) box.value = '';
         page.agentSkip = [];
         const earlier = record.agent?.status === 'ready' ? record.agent.request : '';
         window.bloom.command('askAgent', {
@@ -563,6 +566,7 @@ export function bindActions(
     }
   });
   document.addEventListener('keydown', (event) => {
+    if (root.querySelector('.rb-pop.ask')) return;
     // ⌘K opens the Agent in Make, with the cursor in its box. Make keeps its mode while
     // another page is shown (Settings and back), so the recording's page must be the one shown.
     if (
@@ -586,14 +590,15 @@ export function bindActions(
       !event.shiftKey &&
       !event.isComposing &&
       event.keyCode !== 229 &&
-      event.target?.dataset?.agentInput !== undefined
+      event.target?.dataset?.agentInput !== undefined &&
+      !event.target.readOnly
     ) {
       event.preventDefault();
       root.querySelector('[data-agent-send]')?.click();
     }
     // Tabs: the arrow keys, Home and End move between them (shared/tabs.js).
     if (tabKey(event)) return;
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' && !event.defaultPrevented) {
       // Esc closes an open menu and gives the keyboard back to its button; that needs no redraw.
       if (root.querySelector(MENUS)) {
         closeMenus(root, { refocus: true });
@@ -605,9 +610,11 @@ export function bindActions(
         if (closeOnEscape && !event.isComposing) window.bloom.ui('close-panel');
         return;
       }
-      chooser.close();
+      if (chooser.isOpen()) return chooser.dismiss(root, render);
+      const tool = event.target?.closest?.('[data-draw]') && page.tool;
       page.tool = null;
       render(true);
+      if (tool) root.querySelector(`[data-focus-tool="${tool}"]`)?.focus();
     }
     if ((event.metaKey || event.ctrlKey) && event.key === ',') {
       event.preventDefault();

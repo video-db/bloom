@@ -11,6 +11,7 @@ function element({ tag = 'div', attrs = {}, text = '', parent = null } = {}) {
     textContent: text,
     style: {},
     parent,
+    get parentElement() { return el.parent; },
     children: [],
     open: true,
     focused: 0,
@@ -43,6 +44,8 @@ function element({ tag = 'div', attrs = {}, text = '', parent = null } = {}) {
       );
     },
     classList: {
+      add: (name) => el.classList.toggle(name, true),
+      remove: (name) => el.classList.toggle(name, false),
       toggle: (name, on) => {
         const list = new Set((el.attrs.class || '').split(' ').filter(Boolean));
         if (on) list.add(name);
@@ -2020,6 +2023,358 @@ test('Agent tabpanel preserves 16 px margins on thread, composer and plan bar, a
   assert.equal(endTrim.attrs['aria-valuemax'], '20');
   assert.equal(endTrim.attrs['aria-valuenow'], '20');
 });
+
+// Redraw the dock as the workspace does, replacing the focused button on every tick.
+async function dockPage(s) {
+  const { createBarController } = await import('../ui/bar/controller.js');
+  const { recorderBar } = await import('../ui/bar/bar.js');
+  const { focusMark, findAgain } = await import('../ui/shared/keep-focus.js');
+  const root = markupRoot();
+  const render = () => {
+    const mark = focusMark(document.activeElement);
+    root.innerHTML = recorderBar(s, dock.options()) + '<main><button>Other</button></main>';
+    dock.drawn();
+    document.body.focus();
+    findAgain(root, mark)?.focus();
+  };
+  const dock = createBarController(root, { state: () => s, render, docked: true });
+  render();
+  return { root, render };
+}
+
+for (const cancel of ['Escape', 'Space', 'Space during chime']) {
+  test('docked count cancels with ' + cancel + ' and sends no start', withDom(async () => {
+    const { counting, endCount } = await import('../ui/bar/countdown.js');
+    const { root } = await dockPage(tray());
+    globalThis.cancelAnimationFrame = () => {};
+    document.querySelectorAll = () => [];
+    const commands = [];
+    window.bloom.command = (name) => commands.push(name);
+    mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+    try {
+      // Space activates only a focused, enabled button.
+      const space = () => {
+        const target = document.activeElement;
+        if (target.tagName === 'BUTTON' && !target.disabled) root.send('click', { target });
+      };
+      root.querySelector('[data-bar="start"]').focus();
+      space();
+      assert.equal(counting(), 3);
+      mock.timers.tick(301);
+      if (cancel === 'Escape') {
+        document.body.focus();
+        document.send('keydown', key(document.activeElement, 'Escape', { stopImmediatePropagation() {} }));
+      } else {
+        if (cancel.endsWith('chime')) {
+          mock.timers.tick(499);
+          mock.timers.tick(800);
+          mock.timers.tick(800);
+          assert.equal(counting(), -1);
+        }
+        space();
+      }
+      for (let i = 0; i < 5; i++) mock.timers.tick(800);
+      assert.deepEqual(commands, []);
+      assert.equal(counting(), 0);
+    } finally {
+      endCount();
+      delete globalThis.cancelAnimationFrame;
+      mock.timers.reset();
+    }
+  }));
+}
+
+async function makePage(draw, record = { id: 'r', duration: 20 }) {
+  const { bindActions } = await import('../ui/actions.js');
+  const root = markupRoot();
+  const page = { look: {}, zooms: [], hides: [], manual: [], choices: {}, caption: {} };
+  const render = () => { root.innerHTML = draw(page); };
+  bindActions(root, {
+    state: () => ({ recordings: [record] }), activeId: () => record.id, page, render,
+  });
+  render();
+  const press = (selector) => {
+    const target = root.querySelector(selector);
+    target.focus();
+    root.send('click', { target });
+  };
+  return { root, page, press, render };
+}
+
+for (const tool of ['hide', 'zoom']) {
+  test('Enter places the first ' + tool + ' and focuses its frame', withDom(async () => {
+    const { focusTools, focusOverlay, selected } = await import('../ui/workspace/make-focus.js');
+    const { root, page, press } = await makePage((p) => focusOverlay(p) + focusTools(p));
+    press(`[data-focus-tool="${tool}"]`);
+    const area = root.querySelector('[data-draw]');
+    assert.equal(area.getAttribute('tabindex'), '0');
+    assert.equal(document.activeElement, area);
+    root.send('keydown', key(area, 'Enter'));
+    assert.equal(page.tool, null);
+    assert.equal(selected(page).from, 0);
+    assert.equal(selected(page).to, 5);
+    assert.equal(document.activeElement.dataset.drag, tool);
+    assert.equal(root.querySelector('[data-draw]'), null);
+  }));
+}
+
+test('drawing uses the current playhead and clips the default duration at the end', withDom(async () => {
+  const { bindFocusKeys } = await import('../ui/workspace/focus-keys.js');
+  const { focusOverlay } = await import('../ui/workspace/make-focus.js');
+  const root = markupRoot();
+  const page = { tool: 'hide', hides: [], zooms: [], look: {} };
+  const render = () => { root.innerHTML = focusOverlay(page); };
+  bindFocusKeys(root, { page, render, now: () => 17, duration: () => 20 });
+  render();
+  root.send('keydown', key(root.querySelector('[data-draw]'), 'Enter'));
+  assert.deepEqual(page.hides.map(({ from, to }) => [from, to]), [[17, 20]]);
+}));
+
+test('Crop focuses its frame, adjusts each edge within bounds and returns after Done', withDom(async () => {
+  const { lookChoices, cropEditor } = await import('../ui/workspace/make-look.js');
+  const { root, page, press } = await makePage((p) => cropEditor(p) + lookChoices(p));
+  press('[data-crop="start"]');
+  const frame = root.querySelector('.crop-box');
+  assert.equal(frame.getAttribute('tabindex'), '0');
+  assert.equal(document.activeElement, frame);
+  const move = (name, shiftKey = false) => root.send('keydown', key(frame, name, { shiftKey }));
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    move('ArrowRight');
+    move('ArrowUp');
+    move('ArrowLeft', true);
+    move('ArrowDown', true);
+    assert.deepEqual(page.cropping, { left: 0.12, top: 0.08, right: 0.12, bottom: 0.08 });
+    for (let i = 0; i < 60; i++) {
+      move('ArrowRight');
+      move('ArrowUp', true);
+    }
+    assert.deepEqual(page.cropping, { left: 0.78, top: 0.08, right: 0.12, bottom: 0.82 });
+    press('[data-crop="done"]');
+    assert.equal(page.look.crop.left, 0.78);
+    assert.equal(document.activeElement.dataset.crop, 'start');
+  } finally {
+    mock.timers.reset();
+  }
+}));
+
+// Track actual writes, including any repeat after a redraw of the same status.
+async function spokenStatuses() {
+  const { watchStatus } = await import('../ui/shared/announce.js');
+  const watch = watchStatus();
+  const spoken = [];
+  Object.defineProperty(document.getElementById('announcer'), 'textContent', {
+    set(text) { if (text) spoken.push(text); },
+  });
+  const draw = (html) => {
+    const root = drawn(html);
+    const labels = [...html.matchAll(/<span [^>]*role="status"[^>]*>([^<]*)<\/span\s*>/g)];
+    root.querySelectorAll('span[role="status"]').forEach((el, i) => {
+      el.textContent = labels[i][1];
+    });
+    watch(root);
+    mock.timers.tick(100);
+  };
+  return { draw, spoken };
+}
+
+test('panel Pause and Resume keep focus and announce just the phase once', withDom(async () => {
+  const { panel } = await import('../ui/panel/panel.js');
+  const { focusMark, findAgain } = await import('../ui/shared/keep-focus.js');
+  const recording = panel(tray({ phase: 'recording' }));
+  const paused = panel(tray({ phase: 'paused' }));
+  const pause = drawn(recording).querySelector('[data-command="pause"]');
+  const resume = findAgain(drawn(paused), focusMark(pause));
+  assert.equal(resume?.dataset.command, 'resume');
+  assert.equal(findAgain(drawn(recording), focusMark(resume))?.dataset.command, 'pause');
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const { draw, spoken } = await spokenStatuses();
+    draw(recording);
+    draw(paused);
+    draw(paused);
+    draw(recording);
+    draw(panel(tray({ phase: 'recording', elapsed: 20 })));
+    assert.deepEqual(spoken, ['Paused', 'Recording']);
+  } finally {
+    mock.timers.reset();
+  }
+}));
+
+test('the panel returns from a display pick, Switch window and Escape', withDom(async () => {
+  const { panel } = await import('../ui/panel/panel.js');
+  const { chooser } = await import('../ui/panel/sources.js');
+  const s = tray();
+  const { root, press, render } = await makePage(() => panel(s));
+  try {
+    chooser.toggle('display');
+    render();
+    press('[data-pick="screen"]');
+    assert.equal(document.activeElement.dataset.chooser, 'display');
+    s.phase = 'recording';
+    s.sources.window = 'a';
+    s.windows.list = [{ id: 'a' }, { id: 'b' }];
+    for (const escape of [false, true]) {
+      chooser.toggle('switch');
+      render();
+      const row = '[data-switch-window="b"]';
+      if (escape) {
+        root.querySelector(row).focus();
+        document.send('keydown', key(document.activeElement, 'Escape'));
+      } else press(row);
+      assert.equal(document.activeElement.dataset.chooser, 'switch');
+      assert.equal(chooser.isOpen(), false);
+    }
+  } finally {
+    chooser.close();
+  }
+}));
+
+test('a docked pick returns focus unless it moved while the chooser folded', withDom(async () => {
+  const { chooser } = await import('../ui/panel/sources.js');
+  const { root, render } = await dockPage(tray());
+  globalThis.matchMedia = () => ({ matches: false });
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    for (const [name, move] of [['display', false], ['camera', false], ['display', true]]) {
+      chooser.toggle(name);
+      render();
+      const target = root.querySelector(name === 'display' ? '[data-pick]' : '[data-camera-off]');
+      target.focus();
+      root.send('click', { target, stopPropagation() {} });
+      if (move) root.querySelector('[data-chooser="menu"]').focus();
+      mock.timers.tick(550);
+      mock.timers.tick(170);
+      assert.equal(document.activeElement.dataset.chooser, move ? 'menu' : name);
+      assert.equal(chooser.isOpen(), false);
+    }
+  } finally {
+    chooser.close();
+    delete globalThis.matchMedia;
+    mock.timers.reset();
+  }
+}));
+
+test('the Agent composer stays usable from Send through Stop to the announced plan', withDom(async () => {
+  const { agentPanel, configOf } = await import('../ui/workspace/make-agent.js');
+  const { focusMark, findAgain } = await import('../ui/shared/keep-focus.js');
+  const record = { id: 'r', duration: 20 };
+  const drawPanel = (p) => agentPanel(record, p, { length: 20, from: 20, playheadText: '0:00' });
+  const { root, page, render } = await makePage(drawPanel, record);
+  const sent = [];
+  window.bloom.command = (name) => sent.push(name);
+  const input = root.querySelector('[data-agent-input]');
+  const send = root.querySelector('[data-agent-send]');
+  input.value = 'Trim';
+  input.focus();
+  send.click = () => root.send('click', { target: send });
+  document.send('keydown', key(input, 'Enter'));
+  assert.deepEqual(sent, ['askAgent']);
+  assert.equal(input.value, '');
+  record.agent = { status: 'working', request: 'Trim' };
+  render();
+  const busy = findAgain(root, focusMark(input));
+  assert.ok(busy.hasAttribute('readonly') && !busy.disabled);
+  const stop = findAgain(root, focusMark(send));
+  assert.ok(stop.hasAttribute('data-agent-close'));
+  busy.value = 'Again';
+  root.send('click', { target: send });
+  assert.deepEqual(sent, ['askAgent']);
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const { draw, spoken } = await spokenStatuses();
+    draw(root.innerHTML);
+    const plan = { ...configOf(record, page), notes: [], zooms: [], hides: [] };
+    plan.cut.stretches = [{ from: 1, to: 3 }];
+    record.agent = { status: 'ready', request: 'Trim', seconds: 2, plan };
+    render();
+    draw(root.innerHTML);
+    draw(root.innerHTML);
+    assert.deepEqual(spoken, ['1 of 1 change']);
+    assert.equal(findAgain(root, focusMark(stop)), root.querySelector('[data-agent-send]'));
+    assert.ok(!findAgain(root, focusMark(busy)).hasAttribute('readonly'));
+  } finally {
+    mock.timers.reset();
+  }
+}));
+
+test('docked recording confirmations contain Tab across redraws and return on Keep or Escape', withDom(async () => {
+  const { chooser } = await import('../ui/panel/sources.js');
+  const { root, render } = await dockPage(tray({ phase: 'recording' }));
+  globalThis.matchMedia = () => ({ matches: true });
+  try {
+    for (const name of ['discard', 'restart']) {
+      const opener = () => root.querySelector(`[data-chooser="${name}"]`);
+      opener().focus();
+      root.send('click', { target: opener(), stopPropagation() {} });
+      assert.equal(document.activeElement.dataset.confirm, 'keep');
+      render();
+      assert.equal(root.querySelector('[role="alertdialog"]').getAttribute('aria-modal'), 'true');
+      assert.ok(root.querySelector('main').inert);
+      assert.ok(root.querySelector('.rbar').inert);
+      root.send('keydown', key(document.activeElement, 'Tab', { shiftKey: true }));
+      assert.equal(document.activeElement.dataset.confirm, name);
+      root.send('keydown', key(document.activeElement, 'Tab'));
+      assert.equal(document.activeElement.dataset.confirm, 'keep');
+      if (name === 'discard') root.send('click', { target: document.activeElement });
+      else root.send('keydown', key(document.activeElement, 'Escape'));
+      assert.equal(document.activeElement, opener());
+      assert.ok(!root.querySelector('main').inert);
+    }
+    chooser.toggle('menu');
+    render();
+    assert.ok(!root.querySelector('main').inert);
+  } finally {
+    chooser.close();
+    delete globalThis.matchMedia;
+  }
+}));
+
+for (const kind of ['recording', 'collection']) {
+  test('Enter saves a ' + kind + ' rename but leaves deletion on Cancel', withDom(async () => {
+    const { confirmRecordingAction } = await import('../ui/workspace/dialogs.js');
+    const { bindCollectionActions } = await import('../ui/workspace/collection-actions.js');
+    const item = { id: 'r', title: 'Old', name: 'Old' };
+    const sent = [];
+    let collectionAction;
+    window.bloom.command = (...args) => sent.push(args);
+    window.bloom.onCollectionAction = (fn) => { collectionAction = fn; };
+    bindCollectionActions(rootWith(), { state: () => ({ collections: [item] }) });
+    document.querySelector = () => null;
+    const open = (action) => {
+      const modal = markupRoot();
+      document.createElement = () => modal;
+      modal.remove = modal.showModal = () => {};
+      modal.close = (value) => {
+        modal.returnValue = value;
+        modal.send('close', {});
+      };
+      const query = modal.querySelector;
+      modal.querySelector = (selector) => {
+        const el = query(selector);
+        if (el) {
+          el.select = () => {};
+          el.addEventListener = (type, fn) => { el[type] = fn; };
+        }
+        return el;
+      };
+      if (kind === 'recording') confirmRecordingAction(action, item);
+      else collectionAction({ action, id: item.id });
+      return modal;
+    };
+    // A form with one text field implicitly activates its first submit button.
+    const submitter = (modal) => modal.querySelectorAll('button')
+      .find((button) => button.attrs.type !== 'button').attrs.value;
+    assert.equal(submitter(open('delete')), 'cancel');
+    const rename = open('rename');
+    assert.equal(submitter(rename), 'confirm');
+    rename.querySelector('input').value = '  New  ';
+    rename.close(submitter(rename));
+    open('rename').querySelector('[value="cancel"]').click();
+    assert.deepEqual(sent, [[kind === 'recording' ? 'renameRecording' : 'renameCollection',
+      { id: 'r', text: 'New' }]]);
+  }));
+}
 
 async function versionRow(update, phase = 'idle') {
   const { settings } = await import('../ui/settings/settings.js');

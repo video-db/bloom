@@ -17,7 +17,7 @@ import { cameras } from './cameras.js';
 import { canStart } from '../panel/tray-states.js';
 import { PRESETS } from '../panel/practice.js';
 import { micName } from './level.js';
-import { counting, STARTING } from './countdown.js';
+import { counting, cancellable, STARTING } from './countdown.js';
 
 // The tick on a chosen camera, as on a chosen screen (shared/source-chooser.js).
 const tick = `<span class="rbp-tick" aria-hidden="true">${icon('check')}</span>`;
@@ -60,7 +60,7 @@ function first(s, live) {
     canStart(s) && (s.reselect || s.channels.displays.length > 1 || s.windows.supported);
   const open = chooser.current() === 'display';
   return /* HTML */ `<button
-    class="rb on first"
+    class="rb on first" data-focus="bar-display"
     ${several ? `data-chooser="display" aria-expanded="${open}" aria-controls="source-chooser"` : 'disabled'}
     aria-label="${s.reselect ? 'Choose what to record' : `Recording ${esc(name)}${several ? '. Choose what to record' : ''}`}"
     data-tip="${esc(win ? `Window: ${win.app}` : 'Screen')}"
@@ -356,7 +356,7 @@ const MARK = `<span class="rb-mark" aria-hidden="true"><svg viewBox="150 126 284
 
 // The one strong button: Record, its count-in, "Starting…", Stop with the running time, then
 // "Stopping…" until the recording is handed over.
-function go(s, { live, starting, stopping, ready }) {
+function go(s, { docked, live, starting, stopping, ready }) {
   if (live)
     return /* HTML */ `<button
       class="rb-go stop ${s.phase === 'paused' ? 'paused' : ''}"
@@ -368,7 +368,9 @@ function go(s, { live, starting, stopping, ready }) {
         >${clock(s.elapsed || 0)}</span
       >
     </button>`;
-  // The count is done or the recorder is opening, or it is finishing: nothing to press.
+  // The chime still leaves time to cancel, until Start is sent.
+  if (docked && starting && cancellable())
+    return '<button class="rb-go counting" data-bar="start" data-focus="record" aria-label="Starting… Press to cancel"><span>Starting…</span></button>';
   const waiting = starting ? 'Starting…' : stopping ? 'Stopping…' : '';
   if (waiting)
     return `<button class="rb-go counting" disabled aria-label="${waiting}"><span>${waiting}</span></button>`;
@@ -376,6 +378,7 @@ function go(s, { live, starting, stopping, ready }) {
   return /* HTML */ `<button
     class="rb-go ${n ? 'counting' : ''}"
     data-bar="start"
+    data-focus="record"
     aria-label="${n ? `Starting in ${n}. Press to cancel` : 'Record'}"
     data-tip="${n ? 'Cancel' : `Record ${keys.record}`}"
     ${ready || n ? '' : 'disabled'}
@@ -472,7 +475,7 @@ export function recorderBar(s, { below = false, said = '', note = null, notes: n
       label: 'More',
       tip: 'More',
       attrs: `data-chooser="menu" aria-expanded="${popped === 'menu'}"`,
-    })}${go(s, { live, starting, stopping, ready: ready && !blocked && !s.reselect })}
+    })}${go(s, { docked, live, starting, stopping, ready: ready && !blocked && !s.reselect })}
   </div>`;
   if (docked)
     return /* HTML */ `<div class="rb-dock nodrag" aria-label="Record.md">
@@ -488,16 +491,13 @@ export function recorderBar(s, { below = false, said = '', note = null, notes: n
 }
 
 // Folds the chooser away: after `wait` ms (a pick lights first), it shrinks out, then goes.
-// Clicking the display button again, a pick and a drag all close it this way. then: run once it
-// has gone (the keyboard given back to its button).
+// Clicking the display button again, a pick and a drag all close it this way.
 let folding = 0;
-export function foldChooser(root, render, wait = 0, then = () => {}) {
+export function foldChooser(root, render, wait = 0) {
   const pop = root.querySelector('.rb-pop');
   const close = () => {
     folding = 0;
-    chooser.close();
-    render(true);
-    then();
+    chooser.dismiss(root, render);
   };
   if (!pop || matchMedia('(prefers-reduced-motion: reduce)').matches) return close();
   if (folding) return;

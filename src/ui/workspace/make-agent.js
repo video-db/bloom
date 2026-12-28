@@ -464,7 +464,7 @@ function planView(r, page) {
         <div class="plan-head">
           ${mark}<span
             ><b>Plan</b
-            ><span class="caption"
+            ><span class="caption" role="status"
               >${rows.length ? `${kept.length} of ${rows.length} ${rows.length === 1 ? 'change' : 'changes'}` : 'No changes'}</span
             ></span
           >
@@ -503,7 +503,7 @@ const composer = (r, page, playheadText) => {
         maxlength="900"
         placeholder="${planning ? 'Change the plan…' : 'Ask VideoDB to change this recording…'}"
         aria-label="Ask VideoDB"
-        ${working ? 'disabled' : ''}
+        ${working ? 'readonly' : ''}
       >
 ${esc(page.agentDraft || '')}</textarea>
       <div class="composer-bar">
@@ -511,8 +511,8 @@ ${esc(page.agentDraft || '')}</textarea>
         <span class="grow"></span>
         ${
           working
-            ? `<button class="send stop" data-agent-close aria-label="Stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/></svg></button>`
-            : `<button class="send" data-agent-send aria-label="Send">${svg('send')}</button>`
+            ? `<button class="send stop" data-focus="agent-send" data-agent-close aria-label="Stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/></svg></button>`
+            : `<button class="send" data-focus="agent-send" data-agent-send aria-label="Send">${svg('send')}</button>`
         }
       </div>
     </div>

@@ -3,6 +3,14 @@
 ## Unreleased
 
 - Screen readers no longer re-announce the same AI Assist coach tip on pace updates, hear Search result counts and empty results, hear playback speed with its current rate, hear Turn into copy confirmations, and get linked AI Assist hints, option-only Make switch labels, stable bar microphone names, Make Edit/Agent tab panels, and sibling timeline sliders with one-second trim bounds.
+- Enter saves a new recording or collection name. Cancel still closes the dialog without saving.
+- In the title bar, Start over and Discard keep the keyboard inside the confirmation until you answer. Keep recording and Escape return focus to the original button.
+- The Agent keeps keyboard focus while Send changes to Stop and back. Screen readers announce the plan’s change count once.
+- Picking a source or pressing Escape in the panel or title bar returns focus to the button that opened the list.
+- The panel keeps focus on Pause and Resume. Screen readers announce the change once without reading the clock.
+- In Make ▸ Look, Crop puts the keyboard on the frame so you can adjust all four edges. Done returns you to the crop button.
+- In Make, choose Hide or Zoom and press Enter to place a box at the playhead, ready to move or resize with the keyboard.
+- In the main window’s title bar, Escape or a second press of Space cancels the countdown, even during the chime.
 - Restart to update waits for AI Assist feedback even when playback is ready first. Signing out while the live transcript closes prevents a new review request.
 - Returning to an account whose library could not be saved no longer lets an abandoned Turn into request block updates.
 - Large libraries refresh less often during uploads when the displayed percentage stays the same.

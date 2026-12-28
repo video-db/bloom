@@ -4,10 +4,11 @@
 
 | Version                 | Supported |
 | ----------------------- | --------- |
-| Record.md 3.0 and later | Yes       |
+| Record.md 3.1 and later | Yes       |
+| Record.md 3.0           | No        |
 | Bloom 2.4 and earlier   | No        |
 
-Bloom 2.4.1, Bloom's last version, offers to install Record.md; install Record.md to stay supported.
+To stay supported, uninstall Record.md 3.0 or Bloom and install the latest Record.md; see [Moving from Record.md 3.0](docs/guide.md#moving-from-recordmd-30).
 
 ## Reporting a Vulnerability
 

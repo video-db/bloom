@@ -281,7 +281,7 @@ test('no GET precedes matching the selected archive, approval and all attempt me
   await assert.rejects(check({ RECORD_MD_ATTEMPT: '2' }), /attempt or release/);
 });
 
-test('records the full set and reads back 16 files, four feeds and pointer in order', async t => {
+test('records the full set and reads back 16 files, three feeds and pointer in order', async t => {
   const { release, plan, events, fake, output } = rehearsal(t);
   prepare(release, fake);
   assert.deepEqual(events.slice(4), ['mac', 'win', 'linux']);
@@ -291,10 +291,10 @@ test('records the full set and reads back 16 files, four feeds and pointer in or
   assert.equal(record.attempt, 1);
   assert.equal(record.version, version);
   assert.match(record.utc, /Z$/);
-  assert.equal(Object.keys(record.files).length, 21);
-  assert.deepEqual(plan.feeds, ['latest-mac-v2.json', 'latest-mac.json', 'latest-win.json', 'latest-linux.json']);
+  assert.equal(Object.keys(record.files).length, 20);
+  assert.deepEqual(plan.feeds, ['latest-mac.json', 'latest-win.json', 'latest-linux.json']);
   for (const name of plan.feeds) assert.equal(record.files[name].signer, 'Ed25519 (bundled update key)');
-  assert.deepEqual(record.files['latest-mac-v2.json'].architecture, ['arm64', 'x64']);
+  assert.deepEqual(record.files['latest-mac.json'].architecture, ['arm64', 'x64']);
   assert.equal(record.files[plan.files[0]].signer, signer);
   assert.equal(record.files[plan.files[0]].architecture, 'arm64');
   assert.equal(record.files[plan.files[8]].signer, null);
@@ -310,12 +310,12 @@ test('records the full set and reads back 16 files, four feeds and pointer in or
     return new Response(fs.readFileSync(path.join(output, name)));
   };
   const local = { root: output, git: fake.git, get, verify: feed => feed, env: approval(release) };
-  for (const [through, count] of [['files', 16], ['feeds', 20], [undefined, 21]]) {
+  for (const [through, count] of [['files', 16], ['feeds', 19], [undefined, 20]]) {
     seen.length = 0;
     await verifyLive(version, through, local);
     assert.deepEqual(seen, names.slice(0, count));
   }
-  for (const index of [0, 1, 16, 17, 20]) {
+  for (const index of [0, 1, 16, 17, 19]) {
     seen.length = 0;
     await assert.rejects(verifyLive(version, undefined, { ...local, get: async (...args) => {
       const body = Buffer.from(await (await get(...args)).arrayBuffer());
@@ -333,7 +333,7 @@ test('records the full set and reads back 16 files, four feeds and pointer in or
 const { init, configureClient, testIdentity } = require('../../build/test-identity');
 const { verifiedPayload } = require('../main/updater');
 
-test('both Mac feeds hold one payload signed with the same key, with the committed steps', t => {
+test('the Mac feed holds the payload signed with the update key, with the committed steps', t => {
   const keys = crypto.generateKeyPairSync('ed25519'); // a test key only
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'feeds-'));
   t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
@@ -342,9 +342,8 @@ test('both Mac feeds hold one payload signed with the same key, with the committ
   const steps = [{ below: '3.0.3', version: '3.0.3', files: { arm64: entry('3.0.3', 'arm64'), x64: entry('3.0.3', 'x64') } }];
   const signing = { version: '3.1.0', key: keys.privateKey, test: true, publicKey: keys.publicKey };
   writeFeed(folder, 'mac', files, signing, steps);
-  const v2 = fs.readFileSync(path.join(folder, 'latest-mac-v2.json'), 'utf8');
-  assert.equal(fs.readFileSync(path.join(folder, 'latest-mac.json'), 'utf8'), v2);
-  const payload = verifiedPayload(JSON.parse(v2), keys.publicKey, 'darwin');
+  const mac = fs.readFileSync(path.join(folder, 'latest-mac.json'), 'utf8');
+  const payload = verifiedPayload(JSON.parse(mac), keys.publicKey, 'darwin');
   assert.deepEqual(payload.steps, steps);
   assert.deepEqual(payload.files, files);
   // Without steps the payload has none; Windows and Linux never carry them.
@@ -353,7 +352,7 @@ test('both Mac feeds hold one payload signed with the same key, with the committ
   const win = { x64: { ...entry('3.1.0', 'x64'), packageSha256: 'b'.repeat(64) } };
   assert.throws(() => writeFeed(folder, 'win', win, signing, steps), /Only the Mac/);
   writeFeed(folder, 'win', win, signing);
-  assert.deepEqual(fs.readdirSync(folder).sort(), ['latest-mac-v2.json', 'latest-mac.json', 'latest-win.json']);
+  assert.deepEqual(fs.readdirSync(folder).sort(), ['latest-mac.json', 'latest-win.json']);
   // A step the bridge would refuse is refused here, before any feed is written.
   const empty = fs.mkdtempSync(path.join(folder, 'bad-'));
   for (const bad of [[{ ...steps[0], below: '3.1.0', version: '3.1.0' }], [{ ...steps[0], files: { arm64: steps[0].files.arm64 } }]])

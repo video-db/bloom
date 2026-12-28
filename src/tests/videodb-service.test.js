@@ -373,12 +373,10 @@ test('local credentials persist across restart with private permissions and clea
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-credentials-'));
   try {
     const file = path.join(dir, 'account', 'credentials.json');
-    const legacyFile = path.join(dir, 'key.enc');
-    fs.writeFileSync(legacyFile, 'old-encrypted-bytes');
-    const store = createCredentialStore({ file, legacyFile });
-    assert.equal(store.read(), null, 'does not read the old encrypted file');
+    const store = createCredentialStore({ file });
+    assert.equal(store.read(), null);
     store.write('  synthetic-test-key  ');
-    const restarted = createCredentialStore({ file, legacyFile });
+    const restarted = createCredentialStore({ file });
     assert.equal(restarted.read(), 'synthetic-test-key');
     assert.equal(fs.statSync(file).mode & 0o777, 0o600);
     assert.equal(fs.statSync(path.dirname(file)).mode & 0o777, 0o700);
@@ -390,7 +388,7 @@ test('local credentials persist across restart with private permissions and clea
     );
     restarted.clear();
     assert.equal(store.read(), null);
-    assert.equal(fs.existsSync(legacyFile), false);
+    assert.equal(fs.existsSync(file), false);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -645,41 +643,24 @@ test('uncertain collection rename is not replayed until its result is confirmed'
   });
 });
 
-test('an account that recorded with Bloom keeps its collection: it is renamed for Record.md on sign-in', async () => {
+test("a Bloom Recordings collection is left as it is: Record.md uses its own collection", async () => {
   const renamed = [];
-  const earlier = { id: 'bloom-collection', name: 'Bloom Recordings' };
+  const created = [];
+  const bloom = { id: 'bloom-collection', name: 'Bloom Recordings' };
   const conn = {
-    getCollections: async () => [earlier, { id: 'other', name: 'Team archive' }],
-    updateCollection: async (id, name, description) => {
-      renamed.push([id, name, description]);
-      return { ...earlier, name };
+    getCollections: async () => [bloom, { id: 'other', name: 'Team archive' }],
+    updateCollection: async (...args) => renamed.push(args),
+    createCollection: async (name, description, isPublic) => {
+      created.push([name, description, isPublic]);
+      return { id: 'record-md-collection', name };
     },
   };
   const service = createVideoDBService({ connect: () => conn });
   const identity = await service.signIn('synthetic-test-key');
-  assert.equal(identity.collectionId, 'bloom-collection');
-  assert.deepEqual(renamed, [['bloom-collection', 'Record.md Recordings', 'Recordings created with Record.md']]);
-
-  // A rename that fails does not block sign-in; the collection is used as it is.
-  let offline = true;
-  const failing = createVideoDBService({
-    connect: () => ({
-      ...conn,
-      updateCollection: async (...args) => {
-        if (offline) throw new Error('offline');
-        return conn.updateCollection(...args);
-      },
-    }),
-  });
-  const first = await failing.signIn('synthetic-test-key');
-  assert.equal(first.collectionId, 'bloom-collection');
-  // Signing out leaves the rename for the next sign-in, in the same account scope, so the cached
-  // library and the recorder's owner for unsent recordings are the same.
-  failing.signOut();
-  offline = false;
-  const again = await failing.signIn('synthetic-test-key');
-  assert.deepEqual([again.collectionId, again.scopeId], ['bloom-collection', first.scopeId]);
-  assert.equal(renamed.length, 2);
+  assert.equal(identity.collectionId ?? null, null, 'not the Bloom collection');
+  assert.equal(await service.ensureCollection(), 'record-md-collection');
+  assert.deepEqual(renamed, []);
+  assert.deepEqual(created, [['Record.md Recordings', 'Recordings created with Record.md', false]]);
 });
 
 test('cancelled collection setup never mints a managed recording token', async () => {

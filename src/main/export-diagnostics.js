@@ -28,7 +28,7 @@ function sdkFacts() {
 }
 
 const FLAGS = [
-  'onboardingComplete', 'bloomChecked', 'floatingControl', 'startChime', 'controlsInRecording',
+  'onboardingComplete', 'floatingControl', 'startChime', 'controlsInRecording',
   'camMirror', 'openAtLogin', 'defaultMic', 'autoTranscribe', 'defaultSystemAudio', 'defaultCamera',
   'askPurpose', 'autoSilences', 'autoFiller', 'autoChapters', 'autoCaptions', 'notifyLinkReady',
   'notifyMeetingEnded',

@@ -27,6 +27,23 @@ test('preferences persist, reject invalid values, and do not claim a failed save
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+test("a 3.0 copy's preferences load; what only 3.0 kept is ignored and gone at the next save", () => {
+  const dir = fs.mkdtempSync(
+    path.join(require('node:os').tmpdir(), 'record-md-prefs-test-'),
+  );
+  try {
+    const file = path.join(dir, 'prefs.json');
+    fs.writeFileSync(file, JSON.stringify({ onboardingComplete: true, lastVersion: '3.0.1', bloomChecked: true, appearance: 'dark' }));
+    const p = createPrefs(file);
+    assert.equal(p.all().onboardingComplete, true);
+    assert.equal(p.all().appearance, 'dark');
+    assert.equal('bloomChecked' in p.all(), false);
+    assert(p.set('lastVersion', '3.1.0'));
+    assert.equal('bloomChecked' in JSON.parse(fs.readFileSync(file, 'utf8')), false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
 test('permission gate, next-session defaults, reversible trim and processing retry', async () => {
   const e = createSampleEngine();
   try {

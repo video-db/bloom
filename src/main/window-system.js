@@ -4,7 +4,7 @@
 // - clickThrough: a window can let clicks through where it draws nothing and still hear the
 //   pointer (setIgnoreMouseEvents with `forward`): macOS and Windows only.
 // - protectedFromCapture: setContentProtection keeps a window out of screen recordings (the
-//   floating windows, and the main window and the tray panel in windows.js). It does nothing
+//   floating windows, and while recording the main window and the tray panel in windows.js). It does nothing
 //   on Linux.
 // - placeable: the app may put a window where it likes and read the cursor's position. A
 //   Wayland compositor places windows itself and does not tell an app where the cursor is.

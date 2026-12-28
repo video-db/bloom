@@ -247,7 +247,8 @@ function recordingBusy(r) {
 // When an update can go in without anyone noticing. Nothing being recorded, written, sent,
 // made into a version or downloaded, no take joined, no feedback or AI request still coming;
 // and either no Record.md window open and a minute without use, or half an hour away from the
-// computer with a window left open. `busy` is work the engine's state does not show (a download).
+// computer with a window left open. `busy` is work the engine's state does not show (a download,
+// an AI Assist review still to come).
 function idle({ state, windowsOpen, systemIdleSeconds, busy = false }) {
   const quiet =
     !busy &&

@@ -583,6 +583,9 @@ function createVideoDBEngine({
     getState: () => structuredClone(state),
     // The signed-in VideoDB user, for main's usage data; never part of state (service.js).
     userId: () => (state.account.status === 'signed-in' ? service.userId?.() || null : null),
+    // Work a quit would lose that state does not show: an AI Assist take's paid review still to
+    // come (practice.js). The silent update waits for it.
+    working: () => !disposed && practice.owed(),
     notice(message) {
       ctx.set({ notice: message });
     },

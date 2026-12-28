@@ -276,6 +276,39 @@ test('lines missed while the internet was off come from the recording\'s transcr
   assert.equal(record().feedback.status, 'ready');
 });
 
+test('a take waiting for its recording\'s transcript holds back a silent update until its review is written, and no longer than the wait', async (t) => {
+  const x = liveFixture();
+  t.after(() => x.f.engine.dispose());
+  await x.begin('Talk practice in under five minutes');
+  await x.time.advance(8000);
+  x.say(SPEECH, 1, 7);
+  await x.time.advance(1000);
+  x.sockets[0].close(); // Wi-Fi off: a gap the recording's transcript must fill
+  await x.time.advance(29 * 1000);
+  x.say('back online now and the talk goes on to its ending', 32, 37);
+  await x.time.advance(3000);
+  await x.stop();
+  x.f.service.transcript = async () => ({ status: 'processing', text: '', words: [] });
+  x.f.recorder.finish(); // sent; VideoDB is still making its transcript
+  for (let i = 0; i < 10; i++) await flush();
+  await x.f.engine.whenIdle();
+  const away = { windowsOpen: false, systemIdleSeconds: 3600 };
+  const update = () =>
+    idle({ ...away, state: x.f.engine.getState(), busy: !!x.f.engine.working() });
+  assert.equal(x.f.engine.getState().recordings[0].feedback.status, 'ready', 'the rules\' feedback meanwhile');
+  assert.equal(idle({ ...away, state: x.f.engine.getState() }), true, 'state alone does not show the wait');
+  assert.equal(x.f.engine.working(), true);
+  assert.equal(update(), false, 'the paid review is still to come');
+  await x.time.advance(9 * 60 * 1000);
+  assert.equal(update(), false, 'still within the wait');
+  // The recording's transcript never came: the wait ends, the review is asked for with what was heard.
+  await x.time.advance(60 * 1000);
+  await x.f.engine.whenIdle();
+  assert.equal(x.reviews().length, 1);
+  assert.equal(x.f.engine.working(), false);
+  assert.equal(update(), true);
+});
+
 test('with nothing missed, the review is asked for at Stop as before', async (t) => {
   const x = liveFixture();
   t.after(() => x.f.engine.dispose());

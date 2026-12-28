@@ -490,7 +490,8 @@ function start() {
       getState: () => engine.getState(),
       windowsOpen: () => windows.anyVisible() || floating.camera.showing(),
       systemIdleSeconds: () => powerMonitor.getSystemIdleTime(),
-      inUse: () => ipc.downloading(),
+      // A download, or an AI Assist review still to come (in memory, so never past a restart).
+      inUse: () => ipc.downloading() || !!engine.working?.(),
       quit: () => app.quit(),
       fetchImpl: (url, options) => net.fetch(url, options),
       log: (message) => console.log(`[update] ${message}`),

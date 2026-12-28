@@ -60,6 +60,7 @@ function createPractice(ctx, {
   let take = null; // the practice take recording now, and what is known about it
   let savedGoal = ''; // the goal from preferences, used when none was written this session
   const waiting = new Map(); // recordId -> a finished take waiting for its recording's transcript
+  let reviewing = 0; // paid reviews being asked for now
 
   const coachState = (patch) => {
     if (!take) return;
@@ -293,6 +294,7 @@ function createPractice(ctx, {
     const scope = ctx.scope?.();
     const here = () => (!ctx.scope || ctx.scope() === scope) && !!ctx.find(recordId);
     let review = null;
+    reviewing += 1;
     try {
       if (heard >= 20 && !discarded(ctx.find(recordId))) {
         // A second request (one more try, or the basic model) goes only to the account the take
@@ -322,6 +324,7 @@ function createPractice(ctx, {
       // Another account's take is left to that account's library, which never keeps 'pending'
       // (cache.js, and settled() as an account comes back).
       if (here()) ctx.update(recordId, { feedback });
+      reviewing -= 1;
     }
   }
 
@@ -532,6 +535,10 @@ function createPractice(ctx, {
       await reviewed(t.recordId, done);
     },
     transcriptReady,
+    // A paid review still owed in this run: a finished take waiting for its recording's
+    // transcript (its feedback reads 'ready' with the rules' alone meanwhile), or one being asked
+    // for. In memory only, so a restart can never leave it set; each wait ends by FILL_WAIT_MS.
+    owed: () => waiting.size > 0 || reviewing > 0,
     commands: {
       setPractice({ on }) {
         if (!canStart(ctx.get())) return; // whenever a recording may start

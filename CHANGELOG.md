@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Clearer contrast and one consistent style for switches, fields and buttons.
 - Settings ▸ Account says what signing out keeps: “Connected to VideoDB. After you sign out, this account’s notes and versions stay on this Mac.” (“on this computer” on Windows and Linux).
 - A new shortcut, ⇧⌘Space on a Mac (Ctrl+Shift+Space on Windows and Linux), opens the menu-bar panel from anywhere, so the recorder's choices can be reached from the keyboard. Settings ▸ Shortcuts lists it.
 - If your library can't be saved as you change account, Record.md tries again and keeps your last changes instead of losing them, and says it couldn't save if trying again doesn't help.

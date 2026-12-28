@@ -201,6 +201,16 @@ strong {
 .setup-switch:checked::after {
   transform: translateX(14px);
 }
+/* In dark the white knob is 2.22:1 on the lighter --ok; a dark ring sets it off the track. */
+@media (prefers-color-scheme: dark) {
+  .tgl[aria-checked='true']::after,
+  .opt-row[aria-checked='true'] .switch::after,
+  .setup-switch:checked::after {
+    box-shadow:
+      0 0 0 1.5px var(--on-ok),
+      0 1px 2px rgba(0, 0, 0, 0.2);
+  }
+}
 /* A bordered group: settings rows, lists on a page. */
 .card {
   border: 1px solid var(--line);

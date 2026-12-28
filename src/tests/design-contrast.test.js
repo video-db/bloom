@@ -274,3 +274,19 @@ test('the processing bar’s fill holds 3:1 against its track in light and dark'
     assert.ok(near(t(fill), t(track), measured, theme) >= 3, theme);
   }
 });
+
+test('in dark, an on switch’s white knob has a dark ring that holds 3:1 against the green track', () => {
+  const css = read('shared/base.css');
+  const ring = rule(
+    css,
+    ".tgl[aria-checked='true']::after, .opt-row[aria-checked='true'] .switch::after, .setup-switch:checked::after",
+    '@media (prefers-color-scheme: dark)',
+  )['box-shadow'];
+  assert.match(ring, /^0 0 0 1\.5px var\(--on-ok\)/);
+  const t = tokens('dark');
+  near(WHITE, t('--ok'), 2.22, 'the knob alone');
+  assert.ok(near(t('--on-ok'), t('--ok'), 8.51, 'the ring') >= 3);
+  assert.ok(contrast(t('--on-ok'), WHITE) >= 3, 'and it sets off the knob too');
+  // Light keeps its knob as it was: 5.30:1 on --ok.
+  assert.ok(near(WHITE, tokens('light')('--ok'), 5.3, 'light') >= 3);
+});

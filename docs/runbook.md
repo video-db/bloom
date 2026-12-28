@@ -25,6 +25,8 @@ The recorder keeps a recording until VideoDB confirms it, then clears its copy; 
 
 Run `npm test` for the state, engine, recorder-adapter and service tests. They use controlled Electron objects and a fake SDK: no network requests, no capture. On macOS, eight updater cases run `codesign` on temporary ad hoc app fixtures. Use `RECORD_MD_TEST_NO_CODESIGN=1 npm test` where native signing is unavailable. Each skip reports its reason. Offline release gate tests always run with simulated signing tools. Native notification delivery still needs an installed platform check. The system's exits (a signal, Windows ending the session, shutdown, a long sleep) and the Windows recorder bar's input recovery are tested with stand-ins for Electron only; steps 8 and 9 under Verify are the native checks.
 
+Pull requests into `release/**` and `main` run these tests on GitHub (`.github/workflows/tests.yml`, macOS, Node 22.22.2), once in full and once for the updater with `RECORD_MD_TEST_NO_CODESIGN=1`; the private terms check is skipped there.
+
 The public text test checks tracked files, including its own source. To check private terms too, set `RECORD_MD_PRIVATE_TERMS_FILE` to a file outside the repository before running `npm test`. Use one case-insensitive JavaScript regular expression per line without delimiters. Blank lines are ignored. With the variable unset, only the local check is skipped.
 
 With Playwright available, run the Electron walkthroughs one at a time (the app enforces one instance), each with `light` and `dark`:

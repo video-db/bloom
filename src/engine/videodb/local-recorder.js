@@ -384,6 +384,17 @@ function createLocalRecorder({
 
   return {
     ownerName: owner,
+    // Restore unfinished practice session mappings for the active account before the
+    // recorder client initializes so retained live uploads can still refresh tokens
+    // and settle after sign-out or restart.
+    restore(records = []) {
+      for (const r of records) {
+        if (!r?.captureSessionId || !r.sessionId || r.videoId || r.status === 'ready')
+          continue;
+        rememberLive(r.captureSessionId, r.sessionId);
+        if (r.recordingId) rememberRecording(r.recordingId, r.sessionId);
+      }
+    },
     onEvent(listener) {
       events.on('event', listener);
       return () => events.off('event', listener);

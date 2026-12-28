@@ -8,8 +8,10 @@ const bool = { type: 'bool' };
 const oneOf = (...values) => ({ type: 'enum', values });
 const listOf = (...values) => ({ type: 'list', values });
 
-// The lists are the same, value for value, as the copy that brings these events into VideoDB's
-// own analytics, which drops anything it does not list. A value added here goes there first.
+// Every value here is one that the copy bringing these events into VideoDB's own analytics lists
+// for the same event and property, the start sources and share methods below included; that copy
+// lists a few more Record.md does not send yet, and drops any value it does not list. So a value
+// is added there before a release sends it here.
 
 // How long a recording ran, in bands, never to the second.
 const DURATION_BANDS = ['under_1m', '1_5m', '5_15m', '15_30m', '30_60m', 'over_60m'];

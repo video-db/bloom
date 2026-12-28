@@ -1,6 +1,6 @@
 // Settings in the main window: grouped cards of rows, each a name, a one-line hint and its
 // control. Only rows the running app can honour are shown.
-import { esc, keys, MAC } from '../shared/dom.js';
+import { esc, keys, MAC, panelKey } from '../shared/dom.js';
 import { icon } from '../shared/icons.js';
 
 // Linux has no login item Record.md can set, so the switch is not shown there.
@@ -108,7 +108,9 @@ const recording = (s) =>
       )}
       ${row(
         'Shortcuts',
-        `Start or stop <kbd>${keys.record}</kbd> · Add a note <kbd>${keys.mark}</kbd> · Open the tray <kbd>${keys.tray}</kbd>`,
+        `Start or stop <kbd>${keys.record}</kbd> · Add a note <kbd>${keys.mark}</kbd> · ${panelKey.name} ${
+          panelKey.key ? `<kbd>${panelKey.key}</kbd>` : `(${panelKey.hint})`
+        }`,
         '<span class="soft">Fixed for now</span>',
       )}
     </div>`;

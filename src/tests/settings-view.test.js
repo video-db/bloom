@@ -41,11 +41,17 @@ test('Settings lists the three global shortcuts, the tray panel’s with them', 
   const { keys, MAC } = await import('../ui/shared/dom.js');
   assert.equal(keys.tray, MAC ? '⌥⇧⌘R' : 'Ctrl+Alt+Shift+R');
   const html = settings(state());
-  assert.ok(
-    html.includes(
-      `Start or stop <kbd>${keys.record}</kbd> · Add a note <kbd>${keys.mark}</kbd> · Open the tray <kbd>${keys.tray}</kbd>`,
-    ),
-  );
+  assert.ok(html.includes(`Start or stop <kbd>${keys.record}</kbd> · Add a note <kbd>${keys.mark}</kbd> · Open the`));
+  assert.doesNotMatch(html, /Open the tray/);
+});
+
+test('Settings names the panel’s shortcut as each system has it; Linux, which sets none, says to add one', () => {
+  const line = (platform) => /Start or stop [\s\S]*?<\/small>/.exec(settingsOn(platform))[0];
+  assert.match(line('MacIntel'), /· Open the menu-bar panel <kbd>⌥⇧⌘R<\/kbd>/);
+  assert.match(line('Win32'), /· Open the panel <kbd>Ctrl\+Alt\+Shift\+R<\/kbd>/);
+  const linux = line('Linux x86_64');
+  assert.match(linux, /· Open the panel \(add your own in Keyboard settings\)/);
+  assert.doesNotMatch(linux, /Alt\+Shift\+R/, 'GNOME records the screen with that key');
 });
 
 // Settings as drawn on a platform: navigator.platform is read once, as the module loads.

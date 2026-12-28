@@ -364,7 +364,7 @@ test('AI Assist’s readings redraw only the tip card; the tray panel puts them 
     assert.notEqual(shapeKey(surface, tipped), shapeKey(surface, base), `${surface}: a tip is drawn`);
 });
 
-test('on Windows and Linux, an install that cannot update shows the usual failure, not the Mac’s advice', () => {
+test('on Windows and Linux, an install that cannot update says to reinstall, not the Mac’s advice', () => {
   const settings = path.join(__dirname, '..', 'ui', 'settings', 'settings.js');
   const hint = (platform) =>
     execFileSync(process.execPath, ['--input-type=module', '-e', `
@@ -377,6 +377,11 @@ test('on Windows and Linux, an install that cannot update shows the usual failur
   for (const platform of ['Win32', 'Linux x86_64']) {
     const page = hint(platform);
     assert.doesNotMatch(page, /Applications/, platform);
-    assert.match(page, /Record\.md 3\.1\.0 · Couldn’t check/, platform);
+    assert.match(
+      page,
+      /Record\.md 3\.1\.0 · Record\.md can’t update itself in this folder\. Reinstall it to get updates\./,
+      platform,
+    );
+    assert.doesNotMatch(page, /Couldn’t check/, platform);
   }
 });

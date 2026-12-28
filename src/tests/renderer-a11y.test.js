@@ -279,6 +279,38 @@ test(
   }),
 );
 
+test(
+  'in the tray panel, Esc with nothing open closes the panel; an open menu closes first',
+  withDom(async () => {
+    const { bindActions } = await import('../ui/actions.js');
+    const sent = [];
+    window.bloom.ui = (name) => sent.push(name);
+    const summary = element({ tag: 'summary' });
+    const menu = element({ tag: 'details', attrs: { class: 'record-menu' } }).append(summary);
+    menu.open = true;
+    const root = rootWith(menu);
+    const page = { tool: null, zooms: [], hides: [], manual: [], trim: null };
+    bindActions(root, {
+      state: () => null,
+      browse: {},
+      go() {},
+      setTab() {},
+      page,
+      activeId: () => null,
+      onRecording: () => false,
+      render() {},
+      closeOnEscape: true,
+    });
+    document.send('keydown', key(document.body, 'Escape'));
+    assert.equal(menu.open, false);
+    assert.deepEqual(sent, [], 'the menu, not the panel');
+    document.send('keydown', { ...key(document.body, 'Escape'), isComposing: true });
+    assert.deepEqual(sent, [], 'an input method keeps its Esc');
+    document.send('keydown', key(document.body, 'Escape'));
+    assert.deepEqual(sent, ['close-panel']);
+  }),
+);
+
 test('the menus are disclosures with pressed choices, not ARIA menus', async () => {
   const { recording } = await import('../ui/workspace/recording.js');
   const { recordings } = await import('../ui/workspace/recordings.js');

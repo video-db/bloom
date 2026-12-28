@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Clearer contrast and one consistent style for switches, fields and buttons.
+- Settings ▸ Account says what signing out keeps: “Connected to VideoDB. After you sign out, this account’s notes and versions stay on this Mac.” (“on this computer” on Windows and Linux).
+- A new shortcut, ⌥⇧⌘R on a Mac (Ctrl+Alt+Shift+R on Windows and Linux), opens and closes the menu-bar panel from anywhere, so the recorder's choices can be reached from the keyboard; Esc closes the panel too. Settings ▸ Shortcuts lists it.
 - Updating from Record.md 3.0 isn't supported. A 3.0 copy may still update itself to 3.1.0, within hours of its release; either way, uninstall it and install 3.1.0 fresh; see [Moving from Record.md 3.0](docs/guide.md#moving-from-recordmd-30).
 - If your library can't be saved as you change account, Record.md tries again and keeps your last changes instead of losing them, and says it couldn't save if trying again doesn't help.
 - Record.md's main window no longer appears in your display recordings on Mac and Windows. From the 3, 2, 1 count until Stop, it and the menu-bar panel are left out of the recording, and also of screenshots and other apps' screen sharing; between recordings they show as usual. Settings ▸ Show the controls in recordings keeps them in. Linux cannot leave a window out.
@@ -10,7 +13,7 @@
 - Export Diagnostics now removes file paths and free text from recorder logs.
 - On Windows, when Record.md restarts to install an update and the install fails, it opens again on the version you had instead of staying closed.
 - On Mac, Record.md prepares for the move to Apple-notarised builds, so later updates keep installing.
-- Make can hide a small part of the screen, down to 3% of the picture each way, from a box you draw or one the Agent suggests. A version Record.md cannot make now says so instead of doing nothing.
+- Make can hide a small part of the screen, down to 3% of the picture each way, from a box you draw or one the Agent suggests. A version Record.md cannot make now says so instead of doing nothing: “Record.md could not make this version with these choices. Change one and try again.”
 - Make video works for a version that only crops, frames, zooms or hides part of the screen.
 - The length Make shows is the made version's length, and a version made after re-recording from a point no longer shows marks from the replaced part on its timeline.
 - After re-recording from a point, Make says the take's transcript is being prepared, or that it could not be loaded, instead of offering to add the recording's transcript.
@@ -22,7 +25,7 @@
 - A recording that sleeps through 15 minutes or more is stopped once on waking, and saved like any other Stop.
 - Better keyboard and screen-reader support in the main window, Make, the tray panel, the corner card, Settings and setup.
 - Record.md does less work while recording, sending and refreshing a large library: the recording's clock no longer resends the whole library to every window each second, library changes made together are saved once, AI Assist's readings no longer redraw the main window, and a recording waiting for a better connection is checked less often while offline. The saved library and VideoDB's SDK are loaded once the first window is under way.
-- On Windows and Linux, when Record.md cannot update itself, Settings no longer tells you to move it to Applications; it says it couldn’t check.
+- On Windows and Linux, when Record.md cannot update itself, Settings no longer tells you to move it to Applications; it says “Record.md can’t update itself in this folder. Reinstall it to get updates.”
 - After opening a recording, going back or choosing from a menu, the keyboard is on the page’s heading, the recording you came from or the menu’s button, not lost.
 - Record.md no longer takes the keyboard from the app you are in when it opens a window you did not ask for: setup after a sign-in or permission is lost (during a recording, once it ends), and the recording opened after a Stop on waking from sleep.
 - Your settings, including speaker notes, are saved so only you can read them, and Record.md never saves into a data folder that was replaced or redirected while it was running.

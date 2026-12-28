@@ -297,11 +297,11 @@ dialog .field {
   margin-top: 24px;
 }
 
-/* ---- quiet focus and the single orange, as in the tray ---- */
+/* ---- quiet focus, as in the tray ---- */
 .app .field:focus {
   outline: none;
   box-shadow: none;
-  border-color: color-mix(in srgb, var(--ink) 26%, var(--line2));
+  border-color: color-mix(in srgb, var(--ink) 40%, var(--line2));
   background: color-mix(in srgb, var(--brand) 3%, var(--paper));
 }
 @media (forced-colors: active) {
@@ -309,15 +309,6 @@ dialog .field {
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }
-}
-.app .btn.pri {
-  background: var(--action);
-  border-color: transparent;
-  color: var(--on-accent);
-}
-.app .btn.pri:hover {
-  background: var(--action-hover);
-  opacity: 1;
 }
 
 /* ---- sidebar: the balance ---- */

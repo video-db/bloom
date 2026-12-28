@@ -127,11 +127,6 @@ body.card #root {
 .cc .btn {
   height: 32px;
 }
-.cc .btn.pri {
-  background: var(--action);
-  border-color: transparent;
-  color: var(--on-accent);
-}
 .cc .btn.done {
   background: var(--okbg);
   border-color: var(--okline);

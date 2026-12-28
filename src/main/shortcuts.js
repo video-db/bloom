@@ -1,5 +1,16 @@
 // Global shortcuts, and the start/stop toggle the record shortcut drives.
 const { globalShortcut } = require('electron');
+
+// Start or stop, add a note, and open or close the tray panel: the floating bar never takes
+// the keyboard, so the panel is how a keyboard reaches its controls. The panel's key is the
+// record key with Alt (⌥) added: free in the common apps, where Shift+Space is not (password
+// managers' quick access, Word's non-breaking space, Excel's select-all). The system tells the
+// two apart by their modifiers, so neither fires the other.
+const KEYS = {
+  record: 'CommandOrControl+Shift+R',
+  mark: 'CommandOrControl+Shift+M',
+  panel: 'CommandOrControl+Alt+Shift+R',
+};
 const { setupReady } = require('./access');
 const { canStart } = require('../engine');
 
@@ -47,15 +58,19 @@ function createShortcuts({ engine, windows, notifications, prefs }) {
   return {
     toggleCapture,
     register() {
-      if (!globalShortcut.register('CommandOrControl+Shift+R', toggleCapture))
+      if (!globalShortcut.register(KEYS.record, toggleCapture))
         console.warn(
           '[record] the record shortcut could not be registered (another app has it, or the desktop gives none, as GNOME on Wayland)',
         );
       // A note on this moment: written on the recorder bar when it is up, kept without words
       // otherwise.
-      globalShortcut.register('CommandOrControl+Shift+M', () => {
+      globalShortcut.register(KEYS.mark, () => {
         if (!windows.noteOnBar?.()) engine.command('mark');
       });
+      // The tray panel, opened and closed as a click on the tray icon does (setup first, if it
+      // is not done).
+      if (!globalShortcut.register(KEYS.panel, () => windows.togglePanel()))
+        console.warn('[record] the tray panel shortcut could not be registered');
     },
     unregister() {
       globalShortcut.unregisterAll();

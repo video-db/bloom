@@ -31,9 +31,9 @@
   --evbg: #fff0e9; /* selection tint */
   --brand: #ff4000; /* Record.md orange: the mark */
   --rec: #ff4000; /* capturing right now (graphics) */
-  --rect: #d43a00; /* capturing right now (text) */
+  --rect: #c03300; /* capturing right now (text) */
   --recbg: #fff0e9; /* capturing tint */
-  --bad: #d13438; /* not available */
+  --bad: #c42b2f; /* not available */
   --badbg: #fdecec; /* not available tint */
   --warn: #a35a00; /* not capturing when you might think you are */
   --warnbg: #fff3d6; /* warning tint */
@@ -41,6 +41,7 @@
   --ok: #1f7a52; /* done / applied */
   --okbg: #e4f5ec; /* done tint */
   --okline: #a9dcc0; /* done border */
+  --on-ok: #fff; /* text on --ok */
   /* Fixed: the same in light and dark, so the dark block below never sets them. Colours that
      must not flip with the theme, unlike --ink, --paper and --on. */
   --action: color-mix(in srgb, var(--brand) 78%, #000); /* the deep orange of primary actions */
@@ -48,11 +49,9 @@
   --on-accent: #fff; /* text and icons on orange, video or the dark glass */
   --always-dark: #17171c; /* dark tiles and frames in both themes */
   --video-scrim: rgba(0, 0, 0, 0.62); /* black over video */
-  --rec-top: #d84006; /* Record and Start: the gradient's top */
-  --rec-bottom-tray: #c93700; /* the tray's Start: the gradient's foot */
-  --rec-bottom-bar: #c23500; /* the bar's Record: the gradient's foot */
+  --rec-top: #d84006; /* Record: the gradient's top */
+  --rec-bottom: #c23500; /* Record: the gradient's foot */
   --rec-light: #ff2d1a; /* the light that shows a recording is on */
-  --vdb-slash: #ff5a1f; /* the slash in the VideoDB agent's mark */
   --lane-subtitle: #5b7fe0; /* Make's lanes */
   --lane-zoom: #f0a030;
   --lane-hide: #8a7ce0;
@@ -89,7 +88,7 @@
     --ink: #eeeef0; /* primary text and primary button */
     --ink2: #d5d5db; /* body text */
     --mid: #a3a3ae; /* secondary text */
-    --soft: #a0a0ad; /* tertiary text */
+    --soft: #8b8b97; /* tertiary text */
     --on: #111114; /* text on ink */
     --ev: #ff986b; /* selection, links, timestamps */
     --evbg: #3a2117; /* selection tint */
@@ -105,5 +104,6 @@
     --ok: #4cc38a; /* done / applied */
     --okbg: #12291f; /* done tint */
     --okline: #1f5a40; /* done border */
+    --on-ok: #111114; /* text on --ok */
   }
 }

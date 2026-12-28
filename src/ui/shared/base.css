@@ -86,14 +86,15 @@ strong {
 .btn:active {
   transform: translateY(0.5px);
 }
+/* The primary action, on every surface: the deep orange with white text (5.41:1). */
 .btn.pri {
-  background: var(--brand);
-  border-color: var(--brand);
-  color: #241006;
+  background: var(--action);
+  border-color: transparent;
+  color: var(--on-accent);
 }
 .btn.pri:hover {
-  opacity: 0.92;
-  background: var(--brand);
+  opacity: 1;
+  background: var(--action-hover);
 }
 .btn.quiet {
   border-color: var(--line);
@@ -140,10 +141,11 @@ strong {
   border-radius: 5px;
   padding: 3px 6px;
 }
+/* Fields and selects share one shape: 8px corners, the stronger border, 10px padding. */
 .field {
   width: 100%;
-  border: 1px solid var(--line);
-  border-radius: var(--r-9);
+  border: 1px solid var(--line2);
+  border-radius: var(--r-8);
   background: var(--paper);
   height: var(--control-height);
   padding: 0 10px;
@@ -157,13 +159,56 @@ strong {
 .field::placeholder {
   color: var(--soft);
 }
+/* One switch everywhere: Settings and AI Assist mode (.tgl), Make's options (.switch) and
+   setup (.setup-switch). The off track holds 3:1 against the surface; on is --ok. */
+.tgl,
+.switch,
+.setup-switch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--ink) 40%, var(--line2));
+  transition: background var(--dur-fast);
+}
+.tgl::after,
+.switch::after,
+.setup-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  transition: transform var(--dur-fast);
+}
+.tgl.on,
+.opt-row[aria-checked='true'] .switch,
+.setup-switch:checked {
+  background: var(--ok);
+}
+.tgl.on::after,
+.opt-row[aria-checked='true'] .switch::after,
+.setup-switch:checked::after {
+  transform: translateX(14px);
+}
 /* A bordered group: settings rows, lists on a page. */
 .card {
   border: 1px solid var(--line);
   border-radius: var(--r-12);
   background: var(--paper);
 }
-/* A choice among a few: one segment is on. */
+/* A choice among a few: one segment is on. Make's .seg-full and .mode-tabs take the same
+   shape: 9px outside, 7px segments, the chosen one on --paper with a hair shadow. The recorder
+   bar's pill (.rbp-seg) keeps its own. */
 .seg {
   display: inline-flex;
   flex: none;
@@ -175,7 +220,7 @@ strong {
 .seg button {
   border: 0;
   background: transparent;
-  border-radius: var(--r-6);
+  border-radius: var(--r-7);
   padding: 4px 11px;
   font-size: var(--t-label);
   font-weight: var(--w-medium);
@@ -184,7 +229,7 @@ strong {
 .seg button.on {
   background: var(--paper);
   color: var(--ink);
-  box-shadow: 0 1px 2px rgba(20, 20, 30, 0.14);
+  box-shadow: var(--shadow-hair);
 }
 .note {
   background: var(--fill);
@@ -319,11 +364,13 @@ select {
   color: var(--ink);
   background: var(--paper);
   border: 1px solid var(--line2);
-  border-radius: var(--r-7);
-  height: 32px;
-  padding: 0 7px;
+  border-radius: var(--r-8);
+  height: var(--control-height);
+  padding: 0 10px;
 }
-/* The one action the tray exists for. Deeper than the logo orange so the white label keeps 4.5:1. */
+/* The one action the tray exists for. Deeper than the logo orange so the white label keeps 4.5:1.
+   The recorder bar's Record treatment (bar.css .rb-go): its gradient and inner highlight, no
+   glow. Ready, the tray's Start is a primary button, so it draws flat --action instead. */
 .btn.capture-start,
 .btn.capture-start:hover {
   position: relative;
@@ -333,22 +380,20 @@ select {
   font-weight: var(--w-strong);
   letter-spacing: -0.01em;
   opacity: 1;
-  background: linear-gradient(180deg, var(--rec-top), var(--rec-bottom-tray));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    0 1px 2px rgba(110, 30, 0, 0.35),
-    0 6px 14px -7px rgba(255, 64, 0, 0.7);
+  background: linear-gradient(180deg, var(--rec-top), var(--rec-bottom));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
   transition:
     transform 0.12s ease,
-    box-shadow 0.12s ease,
     filter 0.12s ease;
 }
 .btn.capture-start:hover {
   filter: brightness(1.06);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 1px 2px rgba(110, 30, 0, 0.35),
-    0 9px 18px -7px rgba(255, 64, 0, 0.8);
+}
+.btn.pri.capture-start {
+  background: var(--action);
+}
+.btn.pri.capture-start:hover {
+  background: var(--action-hover);
 }
 .btn.capture-start:active {
   transform: translateY(0.5px) scale(0.995);

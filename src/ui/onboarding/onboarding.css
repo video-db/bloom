@@ -92,9 +92,10 @@
   background: var(--action-hover);
   opacity: 1;
 }
+/* Busy keeps the full orange so its words stay readable; the spinner shows the wait. */
 .setup .btn.pri.busy {
   opacity: 1;
-  background: color-mix(in srgb, var(--setup-action) 72%, var(--paper));
+  background: var(--setup-action);
 }
 .setup .btn.pri.done {
   opacity: 1;
@@ -102,7 +103,7 @@
 }
 .setup .btn.pri.done .setup-icon,
 .setup .btn.pri.done {
-  color: var(--on-accent);
+  color: var(--on-ok);
 }
 .setup-action {
   width: 100%;
@@ -277,8 +278,8 @@
   padding: 0 3px;
   border-radius: 3px;
   background: var(--ok);
-  color: var(--on-accent);
-  font-size: 8.5px; /* drawn on the thumbnail; outside the type scale */
+  color: var(--on-ok);
+  font-size: var(--t-caption);
   font-style: normal;
   font-weight: var(--w-strong);
 }
@@ -346,33 +347,6 @@
   padding: 12px 0;
   border-top: 1px solid var(--line);
   font-size: var(--t-body);
-}
-.setup-switch {
-  appearance: none;
-  position: relative;
-  width: 36px;
-  height: 21px;
-  margin: 0;
-  border-radius: var(--r-pill);
-  background: var(--line2);
-  transition: background var(--dur-fast);
-}
-.setup-switch::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 17px;
-  height: 17px;
-  border-radius: 50%;
-  background: #fff;
-  transition: transform var(--dur-fast);
-}
-.setup-switch:checked {
-  background: var(--ok);
-}
-.setup-switch:checked::after {
-  transform: translateX(15px);
 }
 /* ---- frame ---- */
 .setup-foot {

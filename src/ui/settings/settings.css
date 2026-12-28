@@ -37,34 +37,6 @@
   color: var(--soft);
   font-size: var(--t-label);
 }
-.tgl {
-  width: 36px;
-  border-radius: var(--r-pill);
-  background: var(--line2);
-  position: relative;
-  flex: none;
-  border: 0;
-  padding: 0;
-  transition: background var(--dur-fast);
-  height: 24px;
-}
-.tgl::after {
-  content: '';
-  position: absolute;
-  left: 2px;
-  width: 17px;
-  height: 17px;
-  border-radius: 50%;
-  background: #fff;
-  transition: transform var(--dur-fast);
-  top: 3.5px;
-}
-.tgl.on {
-  background: var(--ok);
-}
-.tgl.on::after {
-  transform: translateX(15px);
-}
 .settings-heading {
   display: flex;
   align-items: center;

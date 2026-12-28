@@ -445,7 +445,7 @@ button.capture-option:not(:disabled):hover {
 .panel .field:focus {
   outline: none;
   box-shadow: none;
-  border-color: color-mix(in srgb, var(--ink) 26%, var(--line2));
+  border-color: color-mix(in srgb, var(--ink) 40%, var(--line2));
   background: color-mix(in srgb, var(--brand) 3%, var(--paper));
 }
 @media (forced-colors: active) {
@@ -453,16 +453,6 @@ button.capture-option:not(:disabled):hover {
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }
-}
-/* One orange per state, in the Start button's deeper tone with white text. */
-.panel .btn.pri {
-  background: var(--action);
-  border-color: transparent;
-  color: var(--on-accent);
-}
-.panel .btn.pri:hover {
-  background: var(--action-hover);
-  opacity: 1;
 }
 .window-list {
   max-height: 232px;

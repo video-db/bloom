@@ -1253,32 +1253,6 @@
 .opt-row:disabled .opt-name {
   color: var(--soft);
 }
-.switch {
-  position: relative;
-  width: 32px;
-  height: 19px;
-  border-radius: var(--r-10);
-  background: var(--line2);
-  transition: background var(--dur-fast);
-}
-.switch::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-  transition: transform var(--dur-fast);
-}
-.opt-row[aria-checked="true"] .switch {
-  background: var(--action);
-}
-.opt-row[aria-checked="true"] .switch::after {
-  transform: translateX(13px);
-}
 .opt-row:disabled .switch {
   opacity: 0.5;
 }
@@ -1304,7 +1278,7 @@
   background: var(--paper);
   color: var(--ink);
   font-weight: var(--w-medium);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-hair);
 }
 .seg-full button:focus-visible {
   outline: 2px solid var(--ev);
@@ -1382,6 +1356,12 @@
   backdrop-filter: blur(8px);
   transition: opacity var(--dur-fast);
 }
+/* Captions at the top: the tools move to the bottom left, above the player bar, so the
+   preview keeps its true place and still matches the version. */
+.player:has(.cap-preview.top) .focus-tools {
+  top: auto;
+  bottom: 34px;
+}
 /* Shown again while the keyboard is on one of its buttons (a click leaves no :focus-visible). */
 .player.playing:not(:hover):not(:has(:focus-visible)) .focus-tools {
   opacity: 0;
@@ -1426,7 +1406,7 @@
   padding: 1px 5px;
   border: 1px solid rgba(255, 255, 255, 0.35);
   border-radius: var(--r-4);
-  font-size: 10px;
+  font-size: var(--t-caption);
 }
 /* Drawing: the picture takes a crosshair; the box shows what it will be. */
 .draw-area {
@@ -1639,7 +1619,7 @@
   top: 50%;
   left: 8px;
   transform: translateY(-50%);
-  font-size: 10.5px;
+  font-size: var(--t-caption);
   color: var(--soft);
   white-space: nowrap;
   pointer-events: none;
@@ -1715,10 +1695,10 @@
   background: color-mix(in srgb, var(--rec) 55%, var(--paper));
 }
 .lane i.take.new b {
-  font-size: 10.5px;
+  font-size: var(--t-caption);
   font-weight: var(--w-strong);
   font-style: normal;
-  color: var(--on-accent);
+  color: var(--ink);
 }
 /* ---- Make: the Agent (make-agent.js) ---- */
 .make-panel.agent-mode {
@@ -1730,7 +1710,7 @@
   gap: 2px;
   margin: 12px 16px 0;
   padding: 3px;
-  border-radius: var(--r-10);
+  border-radius: var(--r-9);
   background: var(--fill);
 }
 .mode-tabs button {
@@ -1741,7 +1721,7 @@
   gap: 6px;
   height: 30px;
   border: 0;
-  border-radius: var(--r-8);
+  border-radius: var(--r-7);
   background: none;
   font-size: var(--t-body);
   font-weight: var(--w-medium);
@@ -1750,7 +1730,7 @@
 .mode-tabs button.on {
   background: var(--paper);
   color: var(--ink);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-hair);
 }
 .mode-tabs svg {
   width: 14px;
@@ -1767,15 +1747,15 @@
   padding: 1px 5px;
   border-radius: 5px;
   background: color-mix(in srgb, var(--brand) 14%, transparent);
-  color: var(--ev);
-  font-size: 10px;
+  color: var(--ink);
+  font-size: var(--t-caption);
   font-weight: var(--w-strong);
   letter-spacing: 0.02em;
   line-height: 14px;
 }
 .mode-tabs kbd {
   margin: 0 6px 0 4px;
-  font: var(--w-medium) 10.5px var(--font);
+  font: var(--w-medium) var(--t-caption) var(--font);
   color: var(--soft);
 }
 .agent-thread {
@@ -1800,11 +1780,17 @@
 .amark.vdb {
   background: var(--always-dark);
 }
+/* The tile is dark in both themes; in dark a hairline ring keeps it off the dark surface. */
+@media (prefers-color-scheme: dark) {
+  .amark.vdb {
+    box-shadow: inset 0 0 0 1px var(--line2);
+  }
+}
 .amark.vdb i {
   width: 3px;
   height: 12px;
   border-radius: 2px;
-  background: var(--vdb-slash);
+  background: var(--brand);
   transform: skewX(-22deg);
 }
 .agent-empty {
@@ -1950,6 +1936,12 @@
   background: var(--paper);
   box-shadow:
     0 0 0 1px var(--line2),
+    var(--shadow-pop);
+}
+/* Typing in the box: its edge takes the fields' focus border (3:1). */
+.composer-box:focus-within {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--ink) 40%, var(--line2)),
     var(--shadow-pop);
 }
 .composer-box.busy {

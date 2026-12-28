@@ -97,7 +97,7 @@ const recording = (s) =>
       )}
       ${row(
         'Shortcuts',
-        `Start or stop <kbd>${keys.record}</kbd> · Add a note <kbd>${keys.mark}</kbd>`,
+        `Start or stop <kbd>${keys.record}</kbd> · Add a note <kbd>${keys.mark}</kbd> · Open the tray <kbd>${keys.tray}</kbd>`,
         '<span class="soft">Fixed for now</span>',
       )}
     </div>`;
@@ -226,7 +226,7 @@ function account(s) {
         'VideoDB account',
         busy
           ? `Connected. Sign out is available once the recording has ${recording && s.phase !== 'saving' ? 'stopped' : 'been processed'}.`
-          : 'Connected to VideoDB.',
+          : `Connected to VideoDB. After you sign out, this account’s notes and versions stay on ${MAC ? 'this Mac' : 'this computer'}.`,
         `<button class="btn sm" data-command="signOut" ${busy ? 'disabled' : ''}>Sign out</button>`,
       )}
     </div>`;
@@ -262,11 +262,10 @@ function version(s) {
       `<button class="btn sm pri" data-ui="install-update" ${recording || processing ? 'disabled' : ''}>Restart to update</button>`,
     ],
     failed: [`${current} · Couldn’t check`, check()],
-    // Moving the app is the Mac's remedy. Windows and Linux have no approved wording of
-    // their own for an install that cannot update, so they show the usual failure.
+    // Moving the app is the Mac's remedy; on Windows and Linux it is installing again.
     unavailable: MAC
       ? [`${current} · Move Record.md to Applications to update`, '']
-      : [`${current} · Couldn’t check`, ''],
+      : [`${current} · Record.md can’t update itself in this folder. Reinstall it to get updates.`, ''],
   }[u.state] || [current, check()];
   return row('Version', hint, control);
 }

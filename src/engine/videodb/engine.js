@@ -8,7 +8,7 @@ const { createAccess } = require('./access');
 const { createLibraryCommands } = require('./library-commands');
 const { createExploreCommands } = require('./explore-commands');
 const { createUnderstandCommands } = require('./understand-commands');
-const { createMakeCommands, NOT_MADE } = require('./make-commands');
+const { createMakeCommands, REFUSED } = require('./make-commands');
 const { createTakes } = require('./takes');
 const { createAgent } = require('./agent');
 const { createTurnInto } = require('./turn-into');
@@ -573,7 +573,7 @@ function createVideoDBEngine({
     if (name !== 'makeVersion' || typeof args?.id !== 'string') return;
     const record = ctx.find(args.id);
     if (record && record.making?.status !== 'working')
-      ctx.update(args.id, { making: { status: 'error', message: NOT_MADE } });
+      ctx.update(args.id, { making: { status: 'error', message: REFUSED } });
   }
   return {
     ready,

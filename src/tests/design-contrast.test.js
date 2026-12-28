@@ -1,0 +1,243 @@
+// Contrast, worked out from tokens.css and the stylesheets as they are: text holds WCAG AA
+// (4.5:1, 3:1 for large text), and the parts of a control that show its state hold 3:1, in
+// light and dark. Each figure is the one in the 3.1.0 design review.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { UI, read, declarations, rule, colour, over, contrast, tokens } = require('./helpers/css');
+
+const WHITE = colour('#fff');
+// A ratio as measured, to within how a half step of one channel rounds on screen.
+function near(a, b, expected, label = '') {
+  const got = contrast(a, b);
+  assert.ok(Math.abs(got - expected) <= 0.06, `${label} ${got.toFixed(2)}:1, measured ${expected}:1`);
+  return got;
+}
+
+test('the colour reader agrees with the measured figures', () => {
+  const t = tokens('light');
+  // White on the deep orange of primary actions, and on its hover.
+  near(WHITE, t('--action'), 5.41);
+  near(WHITE, t('--action-hover'), 6.43);
+  // A tint over another colour, as color-mix with transparent draws it.
+  const tint = over(t('color-mix(in srgb, var(--brand) 14%, transparent)'), t('--fill'));
+  near(t('--ink'), tint, 13.24);
+  assert.deepEqual(colour('rgba(0, 0, 0, 0.5)'), [0, 0, 0, 0.5]);
+  assert.deepEqual(colour('#fff'), [255, 255, 255, 1]);
+  assert.equal(contrast(colour('#000'), WHITE), 21);
+});
+
+test('D1: Make’s new-take label is ink at the caption size on its orange', () => {
+  const label = rule(read('workspace/recording.css'), '.lane i.take.new b');
+  const fill = rule(read('workspace/recording.css'), '.lane i.take.new').background;
+  assert.equal(label.color, 'var(--ink)');
+  assert.equal(label['font-size'], 'var(--t-caption)');
+  for (const [theme, measured] of [['light', 8.39], ['dark', 6.68]]) {
+    const t = tokens(theme);
+    assert.ok(near(t(label.color), t(fill), measured, theme) >= 4.5, theme);
+  }
+});
+
+test('D2: the VideoDB agent mark has a ring in dark, and its slash is the brand orange', () => {
+  const css = read('workspace/recording.css');
+  const ring = rule(css, '.amark.vdb', '@media (prefers-color-scheme: dark)')['box-shadow'];
+  assert.equal(ring, 'inset 0 0 0 1px var(--line2)');
+  assert.equal(rule(css, '.amark.vdb', '')['box-shadow'], undefined, 'no ring in light');
+  assert.equal(rule(css, '.amark.vdb i').background, 'var(--brand)');
+  const tile = (theme) => tokens(theme)(rule(css, '.amark.vdb').background);
+  // The ring outlines the tile against the dark surface (decorative, aria-hidden).
+  near(tokens('dark')('--line2'), tokens('dark')('--paper'), 1.66, 'ring');
+  for (const theme of ['light', 'dark'])
+    assert.ok(near(tokens(theme)('--brand'), tile(theme), 5.09, `${theme} slash`) >= 3, theme);
+});
+
+test('D3: setup’s Live badge and Connected use --on-ok on green, and the badge is 11px', () => {
+  const css = read('onboarding/onboarding.css');
+  const badge = rule(css, '.setup-preview em');
+  const done = rule(css, '.setup .btn.pri.done .setup-icon, .setup .btn.pri.done');
+  assert.equal(badge.color, 'var(--on-ok)');
+  assert.equal(badge['font-size'], 'var(--t-caption)');
+  assert.equal(done.color, 'var(--on-ok)');
+  for (const [theme, measured] of [['light', 5.3], ['dark', 8.51]]) {
+    const t = tokens(theme);
+    assert.ok(near(t('--on-ok'), t(badge.background), measured, theme) >= 4.5, theme);
+  }
+});
+
+test('D4: one Record gradient, the bar’s, with white text over 4.5:1 down its length', () => {
+  const gradient = 'linear-gradient(180deg, var(--rec-top), var(--rec-bottom))';
+  const highlight = 'inset 0 1px 0 rgba(255, 255, 255, 0.22)';
+  const tray = rule(read('shared/base.css'), '.btn.capture-start, .btn.capture-start:hover');
+  const bar = rule(read('bar/bar.css'), '.rb-go');
+  for (const drawn of [tray, bar]) {
+    assert.equal(drawn.background, gradient);
+    assert.equal(drawn['box-shadow'], highlight, 'the highlight only, no glow');
+  }
+  assert.equal(rule(read('shared/base.css'), '.btn.capture-start:hover')['box-shadow'], undefined);
+  const t = tokens('light');
+  near(WHITE, t('--rec-top'), 4.51, 'top');
+  near(WHITE, t('--rec-bottom'), 5.52, 'foot');
+  assert.ok(contrast(WHITE, t('--rec-top')) >= 4.5);
+  // Ready, the tray's Start stays the flat deep orange of every primary action.
+  assert.equal(rule(read('shared/base.css'), '.btn.pri.capture-start').background, 'var(--action)');
+  near(WHITE, t('--action'), 5.41, 'tray ready');
+});
+
+test('D5: with captions at the top, Make’s video tools sit at the bottom left', () => {
+  const moved = rule(read('workspace/recording.css'), '.player:has(.cap-preview.top) .focus-tools');
+  assert.deepEqual(moved, { top: 'auto', bottom: '34px' });
+});
+
+test('D6: no text under 11px but the drawn exceptions, and the Beta chip in ink', () => {
+  // Drawn inside an icon or a miniature (aria-hidden), outside the type scale on purpose.
+  const exempt = ['panel/panel.css | .display-number', 'workspace/recording.css | .cap-frame'];
+  const sheets = fs
+    .readdirSync(UI, { recursive: true })
+    .filter((f) => f.endsWith('.css'))
+    .map((f) => f.split(path.sep).join('/'));
+  for (const name of sheets)
+    for (const [where, prop, value] of declarations(read(name))) {
+      if (prop !== 'font-size' && prop !== 'font') continue;
+      const px = /(?:^|\s)(\d+(?:\.\d+)?)px/.exec(value);
+      if (!px || Number(px[1]) >= 11 || exempt.some((e) => `${name} | ${where}`.startsWith(e))) continue;
+      assert.fail(`${name} ${where} draws text at ${px[1]}px`);
+    }
+  const css = read('workspace/recording.css');
+  const beta = rule(css, '.mode-tabs .beta');
+  assert.equal(beta.color, 'var(--ink)');
+  for (const [theme, measured] of [['light', 13.24], ['dark', 11.73]]) {
+    const t = tokens(theme);
+    const chip = over(t(beta.background), t('--fill'));
+    assert.ok(near(t(beta.color), chip, measured, theme) >= 4.5, theme);
+  }
+});
+
+test('D7: fields and selects share one shape', () => {
+  const css = read('shared/base.css');
+  const shape = {
+    border: '1px solid var(--line2)',
+    'border-radius': 'var(--r-8)',
+    height: 'var(--control-height)',
+    padding: '0 10px',
+  };
+  for (const selector of ['.field', 'select']) {
+    const drawn = rule(css, selector);
+    for (const [prop, value] of Object.entries(shape)) assert.equal(drawn[prop], value, `${selector} ${prop}`);
+  }
+  const tray = rule(read('panel/panel.css'), '.panel .btn, .panel .field');
+  assert.equal(tray['border-radius'], 'var(--r-8)');
+  assert.equal(tray.padding, '0 10px');
+});
+
+test('D8: one switch in Settings, Make and setup, its off track over 3:1, on in green', () => {
+  const css = read('shared/base.css');
+  const track = rule(css, '.tgl, .switch, .setup-switch');
+  assert.equal(track.width, '36px');
+  assert.equal(track.height, '22px');
+  assert.equal(rule(css, ".tgl.on, .opt-row[aria-checked='true'] .switch, .setup-switch:checked").background, 'var(--ok)');
+  assert.equal(
+    rule(css, ".tgl.on::after, .opt-row[aria-checked='true'] .switch::after, .setup-switch:checked::after").transform,
+    'translateX(14px)',
+  );
+  for (const [theme, off, on] of [['light', 3.52, 5.3], ['dark', 4.81, 8.08]]) {
+    const t = tokens(theme);
+    assert.ok(near(t(track.background), t('--paper'), off, `${theme} off`) >= 3, theme);
+    assert.ok(near(t('--ok'), t('--paper'), on, `${theme} on`) >= 3, theme);
+  }
+  // Nowhere else draws a switch of its own.
+  for (const name of ['settings/settings.css', 'workspace/recording.css', 'onboarding/onboarding.css'])
+    for (const [where, prop] of declarations(read(name)))
+      if (/(^|[\s,])\.(tgl|switch|setup-switch)\b/.test(where))
+        assert.ok(where === '.opt-row:disabled .switch' && prop === 'opacity', `${name} ${where} ${prop}`);
+});
+
+test('D9: the window’s segmented controls share one shape; the bar’s pill keeps its own', () => {
+  const base = read('shared/base.css');
+  const make = read('workspace/recording.css');
+  const motion = read('shared/motion.css');
+  const outer = { '.seg': base, '.seg-full': make, '.mode-tabs': make };
+  for (const [box, css] of Object.entries(outer)) {
+    const drawn = rule(css, box);
+    assert.equal(drawn['border-radius'], 'var(--r-9)', box);
+    assert.equal(drawn.padding, '3px', box);
+    assert.equal(drawn.background, 'var(--fill)', box);
+    assert.equal(rule(css, `${box} button`)['border-radius'], 'var(--r-7)', box);
+    const on = rule(css, `${box} button.on`);
+    assert.equal(on.background, 'var(--paper)', box);
+    assert.equal(on['box-shadow'], 'var(--shadow-hair)', box);
+  }
+  const glide = rule(motion, '.seg > .glide, .mode-tabs > .glide');
+  assert.equal(glide['border-radius'], 'var(--r-7)');
+  assert.equal(glide['box-shadow'], 'var(--shadow-hair)');
+  const pill = rule(read('bar/bar.css'), '.seg.rbp-seg > .glide');
+  assert.equal(pill['border-radius'], 'var(--r-pill)');
+  assert.equal(pill['box-shadow'], '0 1px 2px rgba(20, 20, 30, 0.14)', 'the bar’s thumb as before');
+  // The labels are unchanged: --mid on --fill.
+  near(tokens('light')('--mid'), tokens('light')('--fill'), 5.84, 'light');
+  near(tokens('dark')('--mid'), tokens('dark')('--fill'), 6.26, 'dark');
+});
+
+test('D10: the quiet focus on fields holds 3:1 against the surface', () => {
+  const focus = 'color-mix(in srgb, var(--ink) 40%, var(--line2))';
+  assert.equal(rule(read('workspace/workspace.css'), '.app .field:focus')['border-color'], focus);
+  assert.equal(rule(read('panel/panel.css'), '.panel .field:focus')['border-color'], focus);
+  assert.equal(rule(read('workspace/search.css'), '.search-box:focus-within')['border-color'], focus);
+  for (const [theme, measured] of [['light', 3.52], ['dark', 4.81]]) {
+    const t = tokens(theme);
+    assert.ok(near(t(focus), t('--paper'), measured, theme) >= 3, theme);
+  }
+});
+
+test('D11: the Agent box shows focus with the fields’ focus border', () => {
+  const edge = rule(read('workspace/recording.css'), '.composer-box:focus-within')['box-shadow'];
+  assert.equal(edge, '0 0 0 1px color-mix(in srgb, var(--ink) 40%, var(--line2)), var(--shadow-pop)');
+  for (const [theme, measured] of [['light', 3.52], ['dark', 4.81]]) {
+    const t = tokens(theme);
+    const ring = t(/^0 0 0 1px (color-mix\(.*?\)\)),/.exec(edge)[1]);
+    assert.ok(near(ring, t('--paper'), measured, theme) >= 3, theme);
+  }
+});
+
+test('D12: recording and error text on their own tints hold AA in light and dark', () => {
+  for (const [theme, rec, bad] of [['light', 5.09, 4.92], ['dark', 6.14, 5.75]]) {
+    const t = tokens(theme);
+    assert.ok(near(t('--rect'), t('--recbg'), rec, `${theme} --rect`) >= 4.5, theme);
+    assert.ok(near(t('--bad'), t('--badbg'), bad, `${theme} --bad`) >= 4.5, theme);
+  }
+});
+
+test('D13: tertiary text reads dimmer than secondary, and holds AA, in both themes', () => {
+  for (const [theme, soft] of [['light', 5.49], ['dark', 5.31]]) {
+    const t = tokens(theme);
+    const mid = contrast(t('--mid'), t('--paper'));
+    assert.ok(near(t('--soft'), t('--paper'), soft, theme) < mid - 1, `${theme}: --soft below --mid`);
+    assert.ok(contrast(t('--soft'), t('--fill')) >= 4.5, `${theme} --soft on --fill`);
+  }
+});
+
+test('D15: setup’s Connecting… button keeps the full orange', () => {
+  const busy = rule(read('onboarding/onboarding.css'), '.setup .btn.pri.busy');
+  assert.equal(busy.background, 'var(--setup-action)');
+  assert.equal(rule(read('onboarding/onboarding.css'), '.setup')['--setup-action'], 'var(--action)');
+  for (const theme of ['light', 'dark']) near(WHITE, tokens(theme)('--action'), 5.41, theme);
+});
+
+test('A2: one primary button, the deep orange with white, written once', () => {
+  const base = read('shared/base.css');
+  assert.deepEqual(rule(base, '.btn.pri'), {
+    background: 'var(--action)',
+    'border-color': 'transparent',
+    color: 'var(--on-accent)',
+  });
+  assert.equal(rule(base, '.btn.pri:hover').background, 'var(--action-hover)');
+  assert.equal(rule(base, '.btn.pri:hover').opacity, '1');
+  for (const [name, scope] of [
+    ['panel/panel.css', '.panel'],
+    ['workspace/workspace.css', '.app'],
+    ['card/card.css', '.cc'],
+  ])
+    assert.deepEqual(rule(read(name), `${scope} .btn.pri`), {}, `${name} no longer overrides it`);
+  near(WHITE, tokens('light')('--action'), 5.41, 'Save');
+  near(WHITE, tokens('light')('--action-hover'), 6.43, 'hover');
+});

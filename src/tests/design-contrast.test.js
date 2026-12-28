@@ -384,6 +384,20 @@ test('D11: forced colors suppress glides and highlight selected controls includi
   }
 });
 
+test('D12 HC: swatches preserve sample chip and distinguish selection from focus in forced colors', () => {
+  const css = read('shared/platform.css');
+  const HC = '@media (forced-colors: active)';
+  const chip = rule(css, '.swatch-chip', HC);
+  assert.equal(chip['forced-color-adjust'], 'none');
+  assert.equal(chip.background, 'var(--swatch)');
+  const on = rule(css, '.swatch.on', HC);
+  assert.equal(on['border-color'], 'Highlight');
+  assert.equal(on.background, 'Highlight');
+  const focus = rule(css, '.swatch:focus-visible', HC);
+  assert.match(focus.outline, /CanvasText/);
+  assert.notEqual(on['border-color'], 'CanvasText');
+});
+
 test('D14: the Agent spinner stops under reduced motion', () => {
   const decls = declarations(read('workspace/recording.css'));
   let baseIdx = -1;

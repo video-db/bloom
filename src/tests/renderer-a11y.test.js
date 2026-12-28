@@ -1477,3 +1477,10 @@ test('forced colors suppress gliding highlights in motion()', () =>
     }
   }),
 );
+
+test('Make colour swatches render an inner sample chip inside each button', async () => {
+  const { swatches } = await import('../ui/workspace/make-controls.js');
+  const html = swatches('Highlight', 'highlight', { yellow: '#ffd400', blue: '#4d8dff' }, 'yellow');
+  assert.match(html, /class="swatch on"[^>]*><span class="swatch-chip" aria-hidden="true"><\/span><\/button>/);
+  assert.match(html, /class="swatch "[^>]*><span class="swatch-chip" aria-hidden="true"><\/span><\/button>/);
+});

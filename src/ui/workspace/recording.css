@@ -919,10 +919,18 @@
   gap: 6px;
 }
 .swatch {
+  display: grid;
+  place-items: center;
   width: 18px;
   height: 18px;
   padding: 0;
   border: 0;
+  border-radius: 50%;
+  background: none;
+}
+.swatch-chip {
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
   background: var(--swatch);
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);

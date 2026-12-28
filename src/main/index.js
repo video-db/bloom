@@ -492,6 +492,8 @@ function start() {
       systemIdleSeconds: () => powerMonitor.getSystemIdleTime(),
       // A download, or an AI Assist review still to come (in memory, so never past a restart).
       inUse: () => ipc.downloading() || !!engine.working?.(),
+      closing: lifecycle.closing,
+      flushLibraries: () => engine.flush({ notify: true }),
       quit: () => app.quit(),
       fetchImpl: (url, options) => net.fetch(url, options),
       log: (message) => console.log(`[update] ${message}`),

@@ -68,13 +68,13 @@ test('D3: setup’s Live badge and Connected use --on-ok on green, and the badge
 test('D4: one Record gradient, the bar’s, with white text over 4.5:1 down its length', () => {
   const gradient = 'linear-gradient(180deg, var(--rec-top), var(--rec-bottom))';
   const highlight = 'inset 0 1px 0 rgba(255, 255, 255, 0.22)';
-  const tray = rule(read('shared/base.css'), '.btn.capture-start, .btn.capture-start:hover');
+  const tray = rule(read('shared/base.css'), '.btn.capture-start');
   const bar = rule(read('bar/bar.css'), '.rb-go');
   for (const drawn of [tray, bar]) {
     assert.equal(drawn.background, gradient);
     assert.equal(drawn['box-shadow'], highlight, 'the highlight only, no glow');
   }
-  assert.equal(rule(read('shared/base.css'), '.btn.capture-start:hover')['box-shadow'], undefined);
+  assert.equal(rule(read('shared/base.css'), ".btn.capture-start:hover:where(:not(:disabled, [aria-disabled='true']))")['box-shadow'], undefined);
   const t = tokens('light');
   near(WHITE, t('--rec-top'), 4.51, 'top');
   near(WHITE, t('--rec-bottom'), 5.52, 'foot');
@@ -230,8 +230,8 @@ test('A2: one primary button, the deep orange with white, written once', () => {
     'border-color': 'transparent',
     color: 'var(--on-accent)',
   });
-  assert.equal(rule(base, '.btn.pri:hover').background, 'var(--action-hover)');
-  assert.equal(rule(base, '.btn.pri:hover').opacity, '1');
+  assert.equal(rule(base, ".btn.pri:hover:where(:not(:disabled, [aria-disabled='true']))").background, 'var(--action-hover)');
+  assert.equal(rule(base, ".btn.pri:hover:where(:not(:disabled, [aria-disabled='true']))").opacity, '1');
   for (const [name, scope] of [
     ['panel/panel.css', '.panel'],
     ['workspace/workspace.css', '.app'],
@@ -391,5 +391,20 @@ test('D24: camera size buttons meet 24x24 targets while keeping 8, 11 and 14px v
     const dot = rule(css, `.cam-sizes button[data-size='${size}']::before`);
     assert.equal(dot.width, px);
     assert.equal(dot.height, px);
+  }
+});
+
+test('disabled buttons keep a full-strength focus outline and ignore hover and press', () => {
+  const css = read('shared/base.css');
+  for (const [selector, property] of declarations(css)) {
+    if (/\.btn.*:(hover|active)/.test(selector))
+      assert.ok(selector.includes(":not(:disabled, [aria-disabled='true'])"), selector);
+    if (selector.includes('aria-disabled') && !selector.includes(':not('))
+      assert.notEqual(property, 'opacity', selector);
+  }
+  for (const selector of [".btn[aria-disabled='true']", ".btn.pri[aria-disabled='true']"]) {
+    const off = rule(css, selector);
+    assert.match(off.background, /45%, transparent/);
+    assert.match(off.color, /45%, transparent/);
   }
 });

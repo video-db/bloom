@@ -23,7 +23,7 @@ The recorder keeps a recording until VideoDB confirms it, then clears its copy; 
 
 ## Automated checks
 
-Run `npm test` for the state, engine, recorder-adapter and service tests. They use controlled Electron objects and a fake SDK: no network requests, no capture. On macOS, eight updater cases run `codesign` on temporary ad hoc app fixtures. Use `RECORD_MD_TEST_NO_CODESIGN=1 npm test` where native signing is unavailable. Each skip reports its reason. Offline release gate tests always run with simulated signing tools. Native notification delivery still needs an installed platform check.
+Run `npm test` for the state, engine, recorder-adapter and service tests. They use controlled Electron objects and a fake SDK: no network requests, no capture. On macOS, eight updater cases run `codesign` on temporary ad hoc app fixtures. Use `RECORD_MD_TEST_NO_CODESIGN=1 npm test` where native signing is unavailable. Each skip reports its reason. Offline release gate tests always run with simulated signing tools. Native notification delivery still needs an installed platform check. The system's exits (a signal, Windows ending the session, shutdown, a long sleep) and the Windows recorder bar's input recovery are tested with stand-ins for Electron only; steps 8 and 9 under Verify are the native checks.
 
 The public text test checks tracked files, including its own source. To check private terms too, set `RECORD_MD_PRIVATE_TERMS_FILE` to a file outside the repository before running `npm test`. Use one case-insensitive JavaScript regular expression per line without delimiters. Blank lines are ignored. With the variable unset, only the local check is skipped.
 
@@ -94,9 +94,11 @@ On the actual target platform, with a test account and a screen you are content 
 5. Turn the camera on from the tray: macOS asks once, then a round picture appears bottom left. Drag it (near an edge it settles against it), change its size and, from its ⋯ (which opens the bar's camera list), its shape and mirroring, record the display and confirm the picture is in the recording and the list is not; record a single window and confirm it is not.
 6. Open the main window: check that the video plays and keeps playing when you change tab, that the timeline's chapters, marks and playhead follow it and that clicking or dragging the timeline moves the video, then check playback speed and full screen, the copied link, the transcript for a sample with speech, rename, download and delete.
 7. Record a second time. Quit while it is still recording and confirm Record.md asks first; quit while it is being processed and confirm Record.md quits at once; reopen and confirm the recording becomes ready.
-8. Open a recording with speech, switch to Make, and make one version in each title style with an end card. Confirm each plays in Watch, that Original is one click away and that Copy link copies what is playing.
-9. Check both themes, native tooltips, both global shortcuts (start or stop, mark a moment) and notifications.
-10. Repeat in a packaged build on each supported Mac architecture.
+8. End it the way the system does, idle, recording, paused and processing, with a downloaded update waiting. Windows: sign out, restart and shut down; while recording Windows shows Record.md as holding up the sign-out until the recording is saved, Cancel there leaves Record.md open and usable, and after the end the next launch shows the recording, with no update installed and no relaunch. Linux (GNOME on X11 and on Wayland): log out, and `kill -TERM <pid>`; Record.md exits within about 5 seconds with code 0, no "closed unexpectedly" report and no password question, and leaves no `capture` process behind. Mac: sleep for 15 minutes or more during a recording and confirm it is stopped once and saved on waking; a short sleep leaves it recording. The log (`record.md.log`) says which exit it was.
+9. Windows only: with the floating recorder bar on screen, disconnect Remote Desktop and reconnect, lock and unlock, change the display scale, and hide and show the bar; each time put the pointer on the bar first and click without moving it. The click works on the bar and goes through to the app behind elsewhere.
+10. Open a recording with speech, switch to Make, and make one version in each title style with an end card. Confirm each plays in Watch, that Original is one click away and that Copy link copies what is playing.
+11. Check both themes, native tooltips, both global shortcuts (start or stop, mark a moment) and notifications.
+12. Repeat in a packaged build on each supported Mac architecture.
 
 Redact keys, tokens and recording URLs before sharing any diagnostic output.
 

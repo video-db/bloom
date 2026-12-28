@@ -41,6 +41,7 @@ function fakeElectron({ displays = [display(1, 0)], cursor = { x: 0, y: 0 } } = 
     }
     showInactive() {
       this.visible = true;
+      this.emit('show');
       // The page is ready at once in this stand-in.
     }
     hide() {
@@ -94,7 +95,8 @@ function fakeElectron({ displays = [display(1, 0)], cursor = { x: 0, y: 0 } } = 
       screen.getDisplayNearestPoint({ x: r.x + r.width / 2, y: r.y + r.height / 2 }),
     getCursorScreenPoint: () => ({ ...cursor }),
   };
-  return { electron: { BrowserWindow: Window, screen }, made, screen, cursor };
+  const powerMonitor = new EventEmitter();
+  return { electron: { BrowserWindow: Window, screen, powerMonitor }, made, screen, cursor, powerMonitor };
 }
 
 function fakeEngine(over = {}) {
@@ -140,6 +142,7 @@ function makeBar({ platform = 'darwin', env = {}, displays, engine = fakeEngine(
     hidePanel() {},
     openOnboarding() {},
     background: true,
+    wakeDelayMs: 0,
     system: windowSystem({ platform, env }),
     electron: fake.electron,
   });
@@ -370,4 +373,105 @@ test('out of the main window, the bar goes back where it was floating, not to th
   bar.closeBar();
   bar.showBar();
   assert.ok(centre().x > 1440);
+});
+
+test('Windows: the bar takes its clicks again after a reconnect, unlock, wake, display change or being shown again', async () => {
+  const { bar, win, fake, engine } = makeBar({ platform: 'win32' });
+  const pose = win.told('pose').at(-1);
+  const centre = { x: win.bounds.x + pose.x, y: win.bounds.y + pose.y };
+  // The pointer rests on the capsule and does not move.
+  fake.cursor.x = centre.x;
+  fake.cursor.y = centre.y;
+  const recovered = (why) => {
+    const [off, on] = win.ignore.slice(-2);
+    assert.deepEqual(off, [false, undefined], `${why}: forwarding off`);
+    assert.deepEqual(on, [false, { forward: true }], `${why}: and on again, taking the click on the capsule`);
+    assert.deepEqual(
+      win.told('pointer').at(-1),
+      { type: 'pointer', x: centre.x - win.bounds.x, y: centre.y - win.bounds.y },
+      `${why}: the page is told where the pointer is`,
+    );
+  };
+  // Shown, with the pointer elsewhere: forwarding applied afresh, clicks go through.
+  assert.deepEqual(win.ignore.slice(-2), [[false, undefined], [true, { forward: true }]]);
+  assert.equal(win.told('pointer').length, 1);
+  for (const event of ['unlock-screen', 'resume']) {
+    win.ignore.length = 0;
+    win.sent.length = 0;
+    fake.powerMonitor.emit(event);
+    assert.equal(win.ignore.length, 0, `${event}: a moment later, once the desktop is back`);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    recovered(event);
+  }
+  // A remote reconnect or a display change.
+  win.sent.length = 0;
+  bar.displaysChanged();
+  recovered('display change');
+  // Hidden and shown again.
+  bar.closeBar();
+  assert.equal(win.visible, false);
+  bar.showBar();
+  recovered('shown again');
+  // Off the capsule: clicks go through, still forwarded so the page hears the pointer arrive.
+  fake.cursor.x = centre.x + 300;
+  bar.displaysChanged();
+  assert.deepEqual(win.ignore.at(-1), [true, { forward: true }]);
+  // While recording the capsule is wider (Stop is to its right).
+  engine.set({ phase: 'recording' });
+  fake.cursor.x = centre.x + 366 / 2 + 100;
+  bar.displaysChanged();
+  assert.deepEqual(win.ignore.at(-1), [false, { forward: true }]);
+  // Hidden: nothing to recover.
+  bar.closeBar();
+  win.ignore.length = 0;
+  fake.powerMonitor.emit('unlock-screen');
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(win.ignore.length, 0);
+});
+
+test('macOS and Linux: no input recovery (Windows only)', async () => {
+  for (const [platform, env] of [['darwin', {}], ['linux', { XDG_SESSION_TYPE: 'x11' }]]) {
+    const { bar, win, fake } = makeBar({ platform, env });
+    const before = win.ignore.length;
+    fake.powerMonitor.emit('unlock-screen');
+    fake.powerMonitor.emit('resume');
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    bar.displaysChanged();
+    assert.equal(win.ignore.length, before, platform);
+    assert.equal(win.told('pointer').length, 0, platform);
+  }
+  assert.equal(windowSystem({ platform: 'win32' }).inputRecovery, true);
+  assert.equal(windowSystem({ platform: 'darwin' }).inputRecovery, false);
+});
+
+test('the bar page says at once what is under a pointer main reports, without waiting for it to move', async () => {
+  const sent = [];
+  const listeners = {};
+  const element = (solid) => ({
+    classList: { add() {}, remove() {} },
+    closest: (selector) => (selector.includes('.rbar') && solid ? {} : null),
+  });
+  const under = { at: element(true) };
+  const saved = { document: globalThis.document, window: globalThis.window };
+  globalThis.document = {
+    addEventListener: (name, fn) => (listeners[name] = fn),
+    elementFromPoint: () => under.at,
+  };
+  globalThis.window = { bloom: { ui: (name, args) => sent.push([name, args]) } };
+  try {
+    const { bindBarPointer } = await import('../ui/bar/pointer.js');
+    const root = { addEventListener() {} };
+    const pointer = bindBarPointer(root);
+    pointer.at(400, 440);
+    assert.deepEqual(sent.at(-1), ['bar-pointer', { inside: true }]);
+    under.at = element(false);
+    pointer.at(10, 10);
+    assert.deepEqual(sent.at(-1), ['bar-pointer', { inside: false }]);
+    under.at = null; // outside the page
+    pointer.at(-5, -5);
+    assert.deepEqual(sent.at(-1), ['bar-pointer', { inside: false }]);
+  } finally {
+    globalThis.document = saved.document;
+    globalThis.window = saved.window;
+  }
 });

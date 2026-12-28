@@ -3,7 +3,9 @@
 // light and dark. Each figure is the one in the 3.1.0 design review.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { read, rule, colour, over, contrast, tokens } = require('./helpers/css');
+const fs = require('node:fs');
+const path = require('node:path');
+const { UI, read, declarations, rule, colour, over, contrast, tokens } = require('./helpers/css');
 
 const WHITE = colour('#fff');
 // A ratio as measured, to within how a half step of one channel rounds on screen.
@@ -85,4 +87,28 @@ test('D4: one Record gradient, the bar’s, with white text over 4.5:1 down its 
 test('D5: with captions at the top, Make’s video tools sit at the bottom left', () => {
   const moved = rule(read('workspace/recording.css'), '.player:has(.cap-preview.top) .focus-tools');
   assert.deepEqual(moved, { top: 'auto', bottom: '34px' });
+});
+
+test('D6: no text under 11px but the drawn exceptions, and the Beta chip in ink', () => {
+  // Drawn inside an icon or a miniature (aria-hidden), outside the type scale on purpose.
+  const exempt = ['panel/panel.css | .display-number', 'workspace/recording.css | .cap-frame'];
+  const sheets = fs
+    .readdirSync(UI, { recursive: true })
+    .filter((f) => f.endsWith('.css'))
+    .map((f) => f.split(path.sep).join('/'));
+  for (const name of sheets)
+    for (const [where, prop, value] of declarations(read(name))) {
+      if (prop !== 'font-size' && prop !== 'font') continue;
+      const px = /(?:^|\s)(\d+(?:\.\d+)?)px/.exec(value);
+      if (!px || Number(px[1]) >= 11 || exempt.some((e) => `${name} | ${where}`.startsWith(e))) continue;
+      assert.fail(`${name} ${where} draws text at ${px[1]}px`);
+    }
+  const css = read('workspace/recording.css');
+  const beta = rule(css, '.mode-tabs .beta');
+  assert.equal(beta.color, 'var(--ink)');
+  for (const [theme, measured] of [['light', 13.24], ['dark', 11.73]]) {
+    const t = tokens(theme);
+    const chip = over(t(beta.background), t('--fill'));
+    assert.ok(near(t(beta.color), chip, measured, theme) >= 4.5, theme);
+  }
 });

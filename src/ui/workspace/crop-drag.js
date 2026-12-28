@@ -5,13 +5,17 @@
 import { selected, addDrawn, setAmount, amountFor } from './make-focus.js';
 import { holdRedraws, releaseRedraws } from '../shared/drag-hold.js';
 
-const MIN = 0.1; // the smallest box keeps a tenth of the picture each way
-const DRAWN = 0.03; // a smaller drag than this is a click, not a box
+const MIN = 0.1; // the smallest crop keeps a tenth of the picture each way
+// The smallest hidden part, each way: a smaller drag than this is a click, not a box. The
+// engine's focus.js refuses anything smaller and agrees; a test holds them together.
+export const MIN_HIDE = 0.03;
+const DRAWN = MIN_HIDE;
 const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
 const tidy = (n) => Math.round(n * 1000) / 1000; // finer than a pixel at any size
 
-// A box { top, right, bottom, left } moved or resized by dx, dy (parts of the area).
-function reshape(start, kind, dx, dy) {
+// A box { top, right, bottom, left } moved or resized by dx, dy (parts of the area), never
+// smaller than min each way.
+export function reshape(start, kind, dx, dy, min = MIN) {
   const box = { ...start };
   if (kind === 'move') {
     const w = 1 - start.left - start.right;
@@ -23,21 +27,26 @@ function reshape(start, kind, dx, dy) {
     return box;
   }
   if (kind.includes('w'))
-    box.left = clamp(start.left + dx, 0, 1 - start.right - MIN);
+    box.left = clamp(start.left + dx, 0, 1 - start.right - min);
   if (kind.includes('e'))
-    box.right = clamp(start.right - dx, 0, 1 - start.left - MIN);
+    box.right = clamp(start.right - dx, 0, 1 - start.left - min);
   if (kind.includes('n'))
-    box.top = clamp(start.top + dy, 0, 1 - start.bottom - MIN);
+    box.top = clamp(start.top + dy, 0, 1 - start.bottom - min);
   if (kind.includes('s'))
-    box.bottom = clamp(start.bottom - dy, 0, 1 - start.top - MIN);
+    box.bottom = clamp(start.bottom - dy, 0, 1 - start.top - min);
   return box;
 }
 const place = (el, box) => {
   for (const side of ['top', 'right', 'bottom', 'left'])
     el.style[side] = `${box[side] * 100}%`;
 };
-const kept = (obj) =>
+export const kept = (obj) =>
   Object.fromEntries(Object.entries(obj).map(([key, n]) => [key, tidy(n)]));
+// A box's sides, tidied down so the box never ends up smaller than reshape() left it.
+export const keptBox = (box) =>
+  Object.fromEntries(
+    Object.entries(box).map(([side, n]) => [side, Math.floor(n * 1000 + 1e-6) / 1000]),
+  );
 
 // now: where the original is playing; duration: the recording's length.
 export function bindCropDrag(root, { page, render, now, duration }) {
@@ -84,7 +93,7 @@ export function bindCropDrag(root, { page, render, now, duration }) {
           page.tool === 'zoom' ? `${amountFor(rect.w, rect.h)}× zoom` : 'Hidden';
       };
       finish = () => {
-        if (rect && rect.w > DRAWN && rect.h > DRAWN)
+        if (rect && rect.w >= DRAWN && rect.h >= DRAWN)
           addDrawn(page, kept(rect), now(), duration());
         else box.remove();
       };
@@ -131,12 +140,12 @@ export function bindCropDrag(root, { page, render, now, duration }) {
       let result = start;
       move = (e) => {
         const to = at(e);
-        result = reshape(start, kind, to.x - from.x, to.y - from.y);
+        result = reshape(start, kind, to.x - from.x, to.y - from.y, crop ? MIN : MIN_HIDE);
         place(frame, result);
       };
       finish = () => {
-        if (crop) page.cropping = kept(result);
-        else item.box = kept(result);
+        if (crop) page.cropping = keptBox(result);
+        else item.box = keptBox(result);
       };
     }
     const stop = () => {

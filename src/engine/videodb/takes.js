@@ -20,18 +20,41 @@ function createTakes(
   const transcribing = new Set(); // joined takes whose transcript is being waited for
 
   // The joined take's transcript, when VideoDB has it: what Make needs to cut and caption.
-  async function transcribe(id, videoId) {
+  // While it is awaited the take says so (transcriptStatus), and if it never comes, that too.
+  // again: VideoDB did not take the first request for it, so it is asked once more.
+  async function transcribe(id, videoId, { again = false } = {}) {
     if (transcribing.has(videoId)) return;
     transcribing.add(videoId);
     try {
+      if (again) await requestAgain(id, videoId);
       await waitForTranscript(id, videoId);
     } finally {
       transcribing.delete(videoId);
     }
   }
+  // Changes the joined take, if it is still the one with this video.
+  const updateTake = (id, videoId, change) => {
+    const take = ctx.find(id)?.take;
+    if (take?.videoId !== videoId) return null;
+    ctx.update(id, { take: { ...take, ...change } });
+    return take;
+  };
+  async function requestAgain(id, videoId) {
+    try {
+      await service.requestTranscript(videoId);
+      updateTake(id, videoId, { indexed: true });
+    } catch (error) {
+      console.warn(`[take] the joined take's transcript was not requested: ${safeError(error).code}`);
+    }
+  }
   async function waitForTranscript(id, videoId) {
+    if (!updateTake(id, videoId, { transcriptStatus: 'processing' })) return;
+    let last = null;
     for (let i = 0; i < TRANSCRIPT_TRIES; i++) {
-      const found = await service.transcript(videoId).catch(() => null);
+      const found = await service.transcript(videoId).catch((error) => {
+        last = error;
+        return null;
+      });
       if (found?.text?.trim()) {
         const take = ctx.find(id)?.take;
         if (take?.videoId !== videoId) return; // let go in the meantime
@@ -39,6 +62,7 @@ function createTakes(
           take: {
             ...take,
             transcript: found.text,
+            transcriptStatus: 'ready',
             paragraphs: paragraphs(found.words),
             quiet: quiet(found.words, take.duration),
           },
@@ -47,6 +71,10 @@ function createTakes(
       }
       await new Promise((done) => setTimeout(done, wait));
     }
+    console.warn(
+      `[take] no transcript for the joined take after ${TRANSCRIPT_TRIES} tries${last ? `: ${safeError(last).code}` : ''}`,
+    );
+    updateTake(id, videoId, { transcriptStatus: 'error' });
   }
 
   async function join(takeRecord) {
@@ -104,11 +132,15 @@ function createTakes(
       if (record?.takeOf && record.videoId) ctx.run(() => join(record));
     },
     // A recording is opened: a joined take whose transcript was still awaited when Record.md
-    // closed is waited for again.
+    // closed, or never came, is waited for again.
     onOpen(id) {
       const take = ctx.find(id)?.take;
       if (take?.status === 'ready' && take.videoId && !take.transcript)
-        ctx.run(() => transcribe(id, take.videoId));
+        ctx.run(() =>
+          transcribe(id, take.videoId, {
+            again: take.indexed === false && take.transcriptStatus === 'error',
+          }),
+        );
     },
     commands: {
       // Record again from a moment of a recording, with the sources chosen now.

@@ -4,14 +4,14 @@ import { esc, clock } from '../shared/dom.js';
 
 // A moment of the original as a moment of a version: the cuts before it are gone, a moment
 // inside a cut lands where the cut was, and an opening card (lead) comes first. The same
-// sum as the engine's make.js.
+// sum as the engine's make.js, to the hundredth; a test holds the two together.
 export function remap(at, cuts = [], lead = 0) {
   let gone = 0;
   for (const cut of cuts) {
     if (at <= cut.from) break;
     gone += Math.min(at, cut.to) - cut.from;
   }
-  return Math.max(0, at - gone) + lead;
+  return Math.round((Math.max(0, at - gone) + lead) * 100) / 100;
 }
 
 // The version being watched, or null for the original. Make always works on the original.
@@ -33,6 +33,10 @@ export function working(r) {
     streamUrl: take.streamUrl,
     playerUrl: take.playerUrl,
     transcript: take.transcript || '',
+    // The take's own transcript: still being prepared, or never came. Asking for one here
+    // would ask for the recording's, so the take's status is what Make shows.
+    transcriptStatus: take.transcript ? 'ready' : take.transcriptStatus || 'processing',
+    transcriptRequested: false,
     paragraphs: take.paragraphs || [],
     quiet: take.quiet || [],
     marks: before(r.marks),
@@ -58,16 +62,19 @@ export function playable(r, page) {
 }
 
 // The recording as the timeline should draw it while a version plays: the version's
-// length and chapters, and the person's marks where they now fall.
+// length and chapters, and the person's marks where they now fall. A version made from a
+// take (takeFrom) keeps only the marks before the take, as the engine's chapters do.
 export const timed = (r, version) =>
   version
     ? {
         duration: version.duration,
         summary: { chapters: version.chapters || [] },
-        marks: (r.marks || []).map((m) => ({
-          ...m,
-          at: remap(m.at, version.cuts, version.lead || 0),
-        })),
+        marks: (r.marks || [])
+          .filter((m) => !Number.isFinite(version.takeFrom) || m.at < version.takeFrom)
+          .map((m) => ({
+            ...m,
+            at: remap(m.at, version.cuts, version.lead || 0),
+          })),
       }
     : r;
 

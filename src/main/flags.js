@@ -15,7 +15,7 @@ const TEST_ONLY = [
   'fixture-browser',
   'skip-onboarding',
   'keep-open',
-  'capture-visible', // the main window and the tray panel in the system's screenshots (windows.js)
+  'capture-visible', // the main window and the tray panel in the system's screenshots while recording (windows.js)
 ];
 
 // On when passed as --name, or as RECORD_MD_NAME=1 in the environment.

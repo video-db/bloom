@@ -49,15 +49,28 @@ function createWindows({
     present(window);
     if (!background) window.focus();
   };
-  // The main window and the tray panel are kept out of recordings, screenshots and screen
-  // sharing, as the bar is: the bar's controls and speaker notes sit in the main window's
-  // title bar while it is open. Settings › Show the controls in recordings lets them in.
-  // macOS and Windows only (window-system.js): Linux cannot keep a window out, so nothing is
-  // asked of it there.
-  function protect(window) {
+  // While a recording is counting in or being made, the main window and the tray panel are
+  // kept out of recordings, screenshots and screen sharing: the bar's controls and speaker
+  // notes sit in the main window's title bar while it is open. Between recordings they are
+  // left in, so screenshots and screen shares show them. Settings › Show the controls in
+  // recordings lets them in throughout. macOS and Windows only (window-system.js): Linux
+  // cannot keep a window out, so nothing is asked of it there.
+  const CAPTURING = ['starting', 'recording', 'paused', 'stopping'];
+  const capturing = (state) =>
+    CAPTURING.includes(state.phase) || [...counting].some(alive);
+  const applied = new WeakMap(); // what each window was last told, so it is told only changes
+  function protect(window, state = engine.getState()) {
     if (!system.protectedFromCapture || !alive(window)) return;
-    window.setContentProtection(!captureVisible && !prefs.all().controlsInRecording);
+    const on = !captureVisible && !prefs.all().controlsInRecording && capturing(state);
+    if (applied.get(window) === on) return;
+    applied.set(window, on);
+    window.setContentProtection(on);
   }
+  const protectAll = (state) => {
+    protect(panel, state);
+    protect(mainWindow, state);
+  };
+  engine.onState((state) => protectAll(state));
   // A window left on another desktop would pull the person over to it when shown. Putting
   // it on every desktop for the moment it appears brings it to them instead.
   const summon = (window) => {
@@ -83,6 +96,7 @@ function createWindows({
     let reloads = 0;
     window.webContents.on('render-process-gone', (_event, details) => {
       counting.delete(window); // its count went with it
+      protectAll();
       if (details?.reason === 'clean-exit' || window.isDestroyed()) return;
       if (reloads++ < 3) window.webContents.reload();
     });
@@ -415,8 +429,7 @@ function createWindows({
     // Settings changed whether the controls may be in recordings.
     applyProtection() {
       barWindow.applyProtection();
-      protect(panel);
-      protect(mainWindow);
+      protectAll();
     },
     syncBar: barWindow.settle,
     barDisplaysChanged: barWindow.displaysChanged,
@@ -426,6 +439,7 @@ function createWindows({
     setCounting(window, on) {
       if (on && alive(window)) counting.add(window);
       else counting.delete(window);
+      protectAll(); // a count-in already keeps the windows out, before the recording starts
     },
     // The record shortcut during a count: the count stops. False when nothing is counting.
     cancelCount() {

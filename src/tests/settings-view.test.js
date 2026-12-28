@@ -34,6 +34,18 @@ test('what happens after Stop is a choice of three, the card until changed', asy
   assert.ok(html.indexOf('When a recording finishes') < html.indexOf('<b>Shortcuts</b>'));
 });
 
+test('Settings lists the three global shortcuts, the tray panel’s with them', async () => {
+  const { settings } = await import('../ui/settings/settings.js');
+  const { keys, MAC } = await import('../ui/shared/dom.js');
+  assert.equal(keys.tray, MAC ? '⇧⌘Space' : 'Ctrl+Shift+Space');
+  const html = settings(state());
+  assert.ok(
+    html.includes(
+      `Start or stop <kbd>${keys.record}</kbd> · Add a note <kbd>${keys.mark}</kbd> · Open the tray <kbd>${keys.tray}</kbd>`,
+    ),
+  );
+});
+
 test('Settings never says where things are kept', async () => {
   const { settings } = await import('../ui/settings/settings.js');
   const html = settings(state());

@@ -449,6 +449,27 @@ test('native panel Close hides the panel and latest main route waits for rendere
   }
 });
 
+test('a global shortcut opens the tray panel, beside start-or-stop and add a note', async () => {
+  const h = await mainHarness();
+  try {
+    const panelKey = 'CommandOrControl+Shift+Space';
+    assert.deepEqual(
+      [...h.shortcuts.keys()].sort(),
+      ['CommandOrControl+Shift+M', 'CommandOrControl+Shift+R', panelKey],
+    );
+    // Not a key the app's own menu uses.
+    const menu = require('node:fs').readFileSync(path.join(__dirname, '..', 'main', 'menu.js'), 'utf8');
+    assert.ok(!menu.includes("'CmdOrCtrl+Shift+Space'") && !menu.includes(`'${panelKey}'`));
+    const panel = h.windows[0];
+    panel.close();
+    assert.equal(panel.isVisible(), false);
+    h.shortcuts.get(panelKey)();
+    assert.equal(panel.isVisible(), true, 'the panel opens');
+  } finally {
+    h.dispose();
+  }
+});
+
 test('a window may ask only for what it needs; the floating control may only do what its buttons do', async () => {
   const f = await mainHarness();
   try {

@@ -1,5 +1,13 @@
 // Global shortcuts, and the start/stop toggle the record shortcut drives.
 const { globalShortcut } = require('electron');
+
+// Start or stop, add a note, and open the tray panel: the floating bar never takes the
+// keyboard, so the panel is how a keyboard reaches its controls between recordings.
+const KEYS = {
+  record: 'CommandOrControl+Shift+R',
+  mark: 'CommandOrControl+Shift+M',
+  panel: 'CommandOrControl+Shift+Space',
+};
 const { setupReady } = require('./access');
 const { canStart } = require('../engine');
 
@@ -47,15 +55,18 @@ function createShortcuts({ engine, windows, notifications, prefs }) {
   return {
     toggleCapture,
     register() {
-      if (!globalShortcut.register('CommandOrControl+Shift+R', toggleCapture))
+      if (!globalShortcut.register(KEYS.record, toggleCapture))
         console.warn(
           '[record] the record shortcut could not be registered (another app has it, or the desktop gives none, as GNOME on Wayland)',
         );
       // A note on this moment: written on the recorder bar when it is up, kept without words
       // otherwise.
-      globalShortcut.register('CommandOrControl+Shift+M', () => {
+      globalShortcut.register(KEYS.mark, () => {
         if (!windows.noteOnBar?.()) engine.command('mark');
       });
+      // The tray panel, as a click on the tray icon opens it (setup first, if it is not done).
+      if (!globalShortcut.register(KEYS.panel, () => windows.showPanel()))
+        console.warn('[record] the tray panel shortcut could not be registered');
     },
     unregister() {
       globalShortcut.unregisterAll();

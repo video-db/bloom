@@ -97,7 +97,7 @@ const recording = (s) =>
       )}
       ${row(
         'Shortcuts',
-        `Start or stop <kbd>${keys.record}</kbd> · Add a note <kbd>${keys.mark}</kbd>`,
+        `Start or stop <kbd>${keys.record}</kbd> · Add a note <kbd>${keys.mark}</kbd> · Open the tray <kbd>${keys.tray}</kbd>`,
         '<span class="soft">Fixed for now</span>',
       )}
     </div>`;

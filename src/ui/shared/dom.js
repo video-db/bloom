@@ -40,10 +40,11 @@ export const trayPlace = MAC
     ? 'taskbar'
     : 'top bar';
 export const keys = MAC
-  ? { record: '⇧⌘R', mark: '⇧⌘M', settings: '⌘,', agent: '⌘K' }
+  ? { record: '⇧⌘R', mark: '⇧⌘M', tray: '⇧⌘Space', settings: '⌘,', agent: '⌘K' }
   : {
       record: 'Ctrl+Shift+R',
       mark: 'Ctrl+Shift+M',
+      tray: 'Ctrl+Shift+Space',
       settings: 'Ctrl+,',
       agent: 'Ctrl+K',
     };

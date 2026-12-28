@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const { createFixture, flush } = require('./helpers/fixture');
 const { manualTime, socket } = require('./helpers/practice');
 const { watchSocket, storedLinesOf } = require('../engine/videodb/live');
+const answers = require('./helpers/videodb-answers');
 
 const SPEECH = 'so this is the part of the talk where we walk through what the product does for the team every day';
 
@@ -211,6 +212,55 @@ test('with nothing missed, the review is asked for at Stop as before', async (t)
   await x.stop();
   assert.equal(x.reviews().length, 1);
   assert.ok(!x.f.calls.some(([name]) => name === 'storedLines'), 'no gap: nothing more is read');
+});
+
+test('the review\'s second request goes to no account signed in meanwhile, and not for a take that is gone', async (t) => {
+  const settle = async (x) => {
+    for (let i = 0; i < 20; i++) await flush();
+    await x.time.advance(10);
+  };
+  const signOut = async (x) => {
+    x.f.engine.command('signOut');
+    await settle(x);
+    assert.equal(x.f.engine.getState().account.status, 'signed-out');
+  };
+  const remove = async (x) => {
+    x.f.engine.command('deleteRecording', { id: x.f.engine.getState().recordings[0].id });
+    await settle(x);
+    assert.equal(x.f.engine.getState().recordings.length, 0);
+  };
+  for (const [what, meanwhile, first] of [
+    ['signed out before one more try', signOut, answers.operationFailed],
+    ['signed out before the basic model is asked', signOut, answers.modelRefusedAtOnce],
+    ['the take deleted before one more try', remove, answers.operationFailed],
+  ]) {
+    const x = liveFixture();
+    try {
+      await x.begin();
+      await x.time.advance(8000);
+      x.say(SPEECH, 1, 7);
+      await x.time.advance(1000);
+      const asked = [];
+      let answer;
+      x.f.service.generateText = (prompt, options) => {
+        asked.push(options.model);
+        return asked.length === 1 ? new Promise((resolve, reject) => (answer = reject)) : Promise.resolve({ checks: [] });
+      };
+      x.f.engine.command('stop');
+      for (let i = 0; i < 40 && !asked.length; i++) await x.time.advance(1000);
+      assert.equal(asked.length, 1, `${what}: the review is asked for`);
+      // The recording is processed (sign-out waits for that), then the account or the take changes.
+      x.f.recorder.finish();
+      await settle(x);
+      await meanwhile(x);
+      answer(first());
+      await x.time.advance(10 * 1000);
+      await settle(x);
+      assert.equal(asked.length, 1, what);
+    } finally {
+      x.f.engine.dispose();
+    }
+  }
 });
 
 test('a connection that stops answering pings is noticed; one whose server never answers is never cut', async () => {

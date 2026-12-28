@@ -274,15 +274,21 @@ function createPractice(ctx, {
     const heard = done.segments.reduce((n, s) => n + coach.wordCount(s.text), 0);
     let review = null;
     if (heard >= 20 && !discarded(ctx.find(recordId))) {
+      // A second request (one more try, or the basic model) goes only to the account the take
+      // was made on, and only for a take still kept.
+      const scope = ctx.scope?.();
+      const wanted = () =>
+        (!ctx.scope || ctx.scope() === scope) && !!ctx.find(recordId) && !discarded(ctx.find(recordId));
       try {
         const { model, format } = coach.REVIEW_MODEL;
         const prompt = coach.reviewPrompt({ goal: done.goal, segments: done.segments, length: done.seconds, gaps: done.gaps });
         // A free plan may not use the larger model: the basic one then (ai-text.js).
         const written = await writeText(
           (name) => service.generateText(prompt, { model: name, json: format === 'json', timeoutMs: 120000 }),
-          { model, what: 'practice review', wait: sleep },
+          { model, what: 'practice review', wait: sleep, goOn: wanted },
         );
-        review = written && coach.parseReview(written.output);
+        if (!written) return; // signed out, another account, or thrown away meanwhile
+        review = coach.parseReview(written.output);
       } catch (error) {
         console.warn(`[practice] the review did not finish: ${safeError(error).code}`);
       }

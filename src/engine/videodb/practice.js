@@ -338,8 +338,7 @@ function createPractice(ctx, {
     waiting.delete(id);
     timers.clearTimeout(w.timer);
     // Signed out, or in as someone else: this take's words are not sent to that account.
-    if (ctx.scope && w.scope !== ctx.scope()) return;
-    if (!ctx.find(id)) return;
+    if (!inLibrary(id, w.scope)) return;
     await reviewed(id, w);
   }
 
@@ -554,9 +553,8 @@ function createPractice(ctx, {
       }
     },
     transcriptReady,
-    // A paid review still owed in this run: a finished take waiting for its recording's
-    // transcript (its feedback reads 'ready' with the rules' alone meanwhile), or one being asked
-    // for. In memory only, so a restart can never leave it set; each wait ends by FILL_WAIT_MS.
+    // Delivery can finish before the last live lines arrive. Hold the update from Stop
+    // through any transcript wait and the review, even while rules feedback reads 'ready'.
     owed: () => finishing > 0 || waiting.size > 0 || reviewing > 0,
     commands: {
       setPractice({ on }) {

@@ -79,17 +79,17 @@ function createTurnInto(ctx, service, { linkFor = () => '', retryMs, wait } = {}
         const mine = { scope: ctx.scope() };
         asked.set(key, mine);
         const stale = () => asked.get(key) !== mine || mine.scope !== ctx.scope();
-        setTurn(id, kind, { status: 'working' });
-        const paragraphs = record.paragraphs?.length
-          ? record.paragraphs
-          : [{ at: 0, text: record.transcript }];
-        const facts = {
-          title: String(record.title || 'Recording').replace(/\s+/g, ' ').trim(),
-          duration: record.duration || 0,
-          summary: record.summary || null,
-          link: linkFor(record) || '',
-        };
         try {
+          setTurn(id, kind, { status: 'working' });
+          const paragraphs = record.paragraphs?.length
+            ? record.paragraphs
+            : [{ at: 0, text: record.transcript }];
+          const facts = {
+            title: String(record.title || 'Recording').replace(/\s+/g, ' ').trim(),
+            duration: record.duration || 0,
+            summary: record.summary || null,
+            link: linkFor(record) || '',
+          };
           const text = prompt(kind, {
             ...facts,
             lines: paragraphs

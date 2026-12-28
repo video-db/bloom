@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Restart to update waits for AI Assist feedback even when playback is ready first. Signing out while the live transcript closes prevents a new review request.
+- Returning to an account whose library could not be saved no longer lets an abandoned Turn into request block updates.
+- Large libraries refresh less often during uploads when the displayed percentage stays the same.
+- Record.md resumes checking upload progress after a temporary recorder error.
 - Settings ▸ Version says when Restart to update is waiting for work to finish: “restarts when current work finishes”, with the button off, instead of showing nothing until Record.md restarts by itself. If the update is found broken before the restart, it says “Couldn’t check”.
 - Screen readers say why Restart to update or Check for updates is held back in Settings ▸ Version, by reading the status beside it. Settings also stops saying a restart is waiting as soon as a recording starts, instead of up to a minute later.
 - Clearer contrast and one consistent style for switches, fields and buttons.

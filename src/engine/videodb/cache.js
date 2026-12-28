@@ -41,7 +41,8 @@ const fields = [
   'turns', // Turn into: what has been written from the recording, by kind
 ];
 
-// Turn into's results that are written; one still being written would never finish after a restart.
+// Disk keeps completed results. A retained library can also have a live request
+// that will still write its answer when this account returns.
 const keptTurns = (turns, working) =>
   Object.fromEntries(
     Object.entries(turns || {}).filter(([kind, t]) =>

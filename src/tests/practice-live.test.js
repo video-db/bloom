@@ -309,6 +309,34 @@ for (const signOut of [false, true]) {
   });
 }
 
+test('each finishing take holds the update until its own transcript shutdown ends', async (t) => {
+  const x = liveFixture();
+  const { engine, recorder, service, command } = x.f;
+  t.after(() => engine.dispose());
+  await command('configure', { autoTranscribe: false });
+  await x.begin();
+  const first = deferred();
+  const second = deferred();
+  for (const shutdown of [first, second]) {
+    if (shutdown === second) await command('start');
+    service.stopTranscript = () => shutdown.promise;
+    await x.time.advance(8000);
+    x.say(SPEECH, 1, 7);
+    await x.time.advance(1000);
+    await command('stop');
+    recorder.finish();
+    await x.time.advance(10);
+  }
+  second.resolve();
+  await x.time.advance(20000);
+  assert.equal(x.reviews().length, 1);
+  assert.equal(engine.working(), true);
+  first.resolve();
+  await x.time.advance(20000);
+  assert.equal(x.reviews().length, 2);
+  assert.equal(engine.working(), false);
+});
+
 test('a take waiting for its recording\'s transcript holds back a silent update until its review is written, and no longer than the wait', async (t) => {
   const x = liveFixture();
   t.after(() => x.f.engine.dispose());

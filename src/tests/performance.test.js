@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { createFixture, flush } = require('./helpers/fixture');
+const { createFixture, deferred, flush } = require('./helpers/fixture');
 const { createRecordingCache } = require('../engine/videodb/cache');
 const { createVideoDBBoundary } = require('../engine/videodb');
 const { createAppState } = require('../main/state');
@@ -39,12 +39,8 @@ function countedCache(file = null) {
   return counted;
 }
 
-async function recording(t, { earlier = 0, ...options } = {}) {
+async function recording(t, options = {}) {
   const f = createFixture(options);
-  for (let i = 0; i < earlier; i++) {
-    const id = `video-${i}`;
-    f.remote.set(id, { id, title: 'Earlier', streamUrl: 'https://stream.example/earlier', transcript: 'Words '.repeat(1000) });
-  }
   t.after(() => f.engine.dispose());
   await f.command('signIn', { key: 'synthetic-key' });
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] });
@@ -210,7 +206,10 @@ test('an upload’s progress reaches the windows once a percent, not at every ev
 });
 
 test('polling a 101-record library sends full window state only for visible upload changes', async (t) => {
-  const f = await recording(t, { earlier: 100 });
+  const records = Array.from({ length: 100 }, (_, i) => ({
+    id: `video-${i}`, title: 'Earlier', streamUrl: 'https://stream.example/earlier', transcript: 'Words '.repeat(1000),
+  }));
+  const f = await recording(t, { records });
   await f.command('stop');
   assert.equal(f.engine.getState().recordings.length, 101);
   const windows = fakeWindows();
@@ -268,6 +267,29 @@ test('a rejected poll backs off up to a minute and resumes without recorder even
     assert.equal(calls, before + 1);
   }
   assert.equal(f.engine.getState().recordings[0].progress, 0.5);
+});
+
+test('a poll rejected after sign-out leaves the new scope alone', async (t) => {
+  const f = await recording(t);
+  await f.command('stop');
+  const pending = deferred();
+  let calls = 0;
+  f.recorder.recover = () => {
+    calls++;
+    return pending.promise;
+  };
+  t.mock.timers.tick(3000);
+  assert.equal(calls, 1);
+  f.recorder.finish();
+  await flush();
+  await f.command('signOut');
+  assert.equal(f.engine.getState().account.status, 'signed-out');
+  pending.reject(new Error('unavailable'));
+  await flush();
+  t.mock.timers.tick(60000);
+  await flush();
+  assert.equal(calls, 1);
+  assert.equal(f.engine.getState().problem, null);
 });
 
 test('quitting writes what was waiting: no change is lost', async (t) => {

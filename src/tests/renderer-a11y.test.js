@@ -1558,3 +1558,46 @@ test('Crop focuses its frame, adjusts each edge within bounds and returns after 
     mock.timers.reset();
   }
 }));
+
+// Track actual writes, including any repeat after a redraw of the same status.
+async function spokenStatuses() {
+  const { watchStatus } = await import('../ui/shared/announce.js');
+  const watch = watchStatus();
+  const spoken = [];
+  Object.defineProperty(document.getElementById('announcer'), 'textContent', {
+    set(text) { if (text) spoken.push(text); },
+  });
+  const draw = (html) => {
+    const root = drawn(html);
+    const labels = [...html.matchAll(/<span [^>]*role="status"[^>]*>([^<]*)<\/span>/g)];
+    root.querySelectorAll('span[role="status"]').forEach((el, i) => {
+      el.textContent = labels[i][1];
+    });
+    watch(root);
+    mock.timers.tick(100);
+  };
+  return { draw, spoken };
+}
+
+test('panel Pause and Resume keep focus and announce just the phase once', withDom(async () => {
+  const { panel } = await import('../ui/panel/panel.js');
+  const { focusMark, findAgain } = await import('../ui/shared/keep-focus.js');
+  const recording = panel(tray({ phase: 'recording' }));
+  const paused = panel(tray({ phase: 'paused' }));
+  const pause = drawn(recording).querySelector('[data-command="pause"]');
+  const resume = findAgain(drawn(paused), focusMark(pause));
+  assert.equal(resume?.dataset.command, 'resume');
+  assert.equal(findAgain(drawn(recording), focusMark(resume))?.dataset.command, 'pause');
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const { draw, spoken } = await spokenStatuses();
+    draw(recording);
+    draw(paused);
+    draw(paused);
+    draw(recording);
+    draw(panel(tray({ phase: 'recording', elapsed: 20 })));
+    assert.deepEqual(spoken, ['Paused', 'Recording']);
+  } finally {
+    mock.timers.reset();
+  }
+}));

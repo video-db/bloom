@@ -138,7 +138,7 @@ strong {
   font: var(--w-medium) var(--t-caption)/1 var(--mono);
   color: var(--ev);
   background: var(--evbg);
-  border-radius: 5px;
+  border-radius: var(--r-5);
   padding: 3px 6px;
 }
 /* Fields and selects share one shape: 8px corners, the stronger border, 10px padding. */
@@ -187,7 +187,7 @@ strong {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--on-accent);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
   transition: transform var(--dur-fast);
 }
@@ -247,7 +247,7 @@ strong {
 kbd {
   font: var(--w-medium) var(--t-caption)/1 var(--mono);
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: var(--r-5);
   padding: 2px 5px;
   color: var(--soft);
   background: var(--fill);

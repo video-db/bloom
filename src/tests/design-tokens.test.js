@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const { declarations, themes, resolve } = require('./helpers/css');
 
 const ROOT = path.join(__dirname, '..', '..');
 const UI = path.join(ROOT, 'src', 'ui');
@@ -48,63 +49,6 @@ const FIXED = {
 };
 const REMOVED = ['--on-line', '--s0', '--s1', '--s2', '--s3'];
 
-// A stylesheet as its declarations in order: [where (at-rules and selector), property, value].
-function declarations(css) {
-  const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
-  const out = [];
-  const stack = [];
-  let buf = '';
-  let depth = 0; // inside ( )
-  let quote = '';
-  const flush = () => {
-    const decl = buf.trim();
-    buf = '';
-    const colon = decl.indexOf(':');
-    if (!decl || colon < 0) return;
-    out.push([
-      stack.join(' » '),
-      decl.slice(0, colon).trim(),
-      decl.slice(colon + 1).trim().replace(/\s+/g, ' '),
-    ]);
-  };
-  for (const c of text) {
-    if (quote) {
-      if (c === quote) quote = '';
-      buf += c;
-    } else if (c === '"' || c === "'") {
-      quote = c;
-      buf += c;
-    } else if (c === '(') {
-      depth++;
-      buf += c;
-    } else if (c === ')') {
-      depth--;
-      buf += c;
-    } else if (depth === 0 && c === '{') {
-      stack.push(buf.trim().replace(/\s+/g, ' '));
-      buf = '';
-    } else if (depth === 0 && c === '}') {
-      flush();
-      stack.pop();
-    } else if (depth === 0 && c === ';') flush();
-    else buf += c;
-  }
-  return out;
-}
-
-const DARK = '@media (prefers-color-scheme: dark) » :root';
-// tokens.css as two maps of custom property to value: light, and dark over light.
-function themes(css) {
-  const light = {};
-  const dark = {};
-  for (const [where, prop, value] of declarations(css)) {
-    if (!prop.startsWith('--')) continue;
-    if (where === ':root') light[prop] = value;
-    else if (where === DARK) dark[prop] = value;
-  }
-  return { light, dark: { ...light, ...dark }, darkOnly: dark };
-}
-
 function cssFiles(dir = UI) {
   return fs
     .readdirSync(dir, { withFileTypes: true })
@@ -116,19 +60,6 @@ function cssFiles(dir = UI) {
     .sort();
 }
 const read = (file) => fs.readFileSync(file, 'utf8');
-
-// Every var(--name) put back as its value, until none is left that a map knows.
-function resolve(value, vars) {
-  let out = value;
-  for (let i = 0; i < 10; i++) {
-    const next = out.replace(/var\((--[\w-]+)\)/g, (whole, name) =>
-      name in vars ? vars[name] : whole,
-    );
-    if (next === out) return out;
-    out = next;
-  }
-  throw new Error(`tokens refer to each other in a loop: ${value}`);
-}
 
 // Every stylesheet's declarations with every token resolved for one theme. Custom properties
 // are resolved into the declarations that use them, so their own definitions drop out.

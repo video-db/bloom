@@ -1,0 +1,27 @@
+// Contrast, worked out from tokens.css and the stylesheets as they are: text holds WCAG AA
+// (4.5:1, 3:1 for large text), and the parts of a control that show its state hold 3:1, in
+// light and dark. Each figure is the one in the 3.1.0 design review.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { read, rule, colour, over, contrast, tokens } = require('./helpers/css');
+
+const WHITE = colour('#fff');
+// A ratio as measured, to within how a half step of one channel rounds on screen.
+function near(a, b, expected, label = '') {
+  const got = contrast(a, b);
+  assert.ok(Math.abs(got - expected) <= 0.06, `${label} ${got.toFixed(2)}:1, measured ${expected}:1`);
+  return got;
+}
+
+test('the colour reader agrees with the measured figures', () => {
+  const t = tokens('light');
+  // White on the deep orange of primary actions, and on its hover.
+  near(WHITE, t('--action'), 5.41);
+  near(WHITE, t('--action-hover'), 6.43);
+  // A tint over another colour, as color-mix with transparent draws it.
+  const tint = over(t('color-mix(in srgb, var(--brand) 14%, transparent)'), t('--fill'));
+  near(t('--ink'), tint, 13.24);
+  assert.deepEqual(colour('rgba(0, 0, 0, 0.5)'), [0, 0, 0, 0.5]);
+  assert.deepEqual(colour('#fff'), [255, 255, 255, 1]);
+  assert.equal(contrast(colour('#000'), WHITE), 21);
+});

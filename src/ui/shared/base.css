@@ -158,6 +158,47 @@ strong {
 .field::placeholder {
   color: var(--soft);
 }
+/* One switch everywhere: Settings and AI Assist mode (.tgl), Make's options (.switch) and
+   setup (.setup-switch). The off track holds 3:1 against the surface; on is --ok. */
+.tgl,
+.switch,
+.setup-switch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--ink) 40%, var(--line2));
+  transition: background var(--dur-fast);
+}
+.tgl::after,
+.switch::after,
+.setup-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  transition: transform var(--dur-fast);
+}
+.tgl.on,
+.opt-row[aria-checked='true'] .switch,
+.setup-switch:checked {
+  background: var(--ok);
+}
+.tgl.on::after,
+.opt-row[aria-checked='true'] .switch::after,
+.setup-switch:checked::after {
+  transform: translateX(14px);
+}
 /* A bordered group: settings rows, lists on a page. */
 .card {
   border: 1px solid var(--line);

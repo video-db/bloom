@@ -129,3 +129,25 @@ test('D7: fields and selects share one shape', () => {
   assert.equal(tray['border-radius'], 'var(--r-8)');
   assert.equal(tray.padding, '0 10px');
 });
+
+test('D8: one switch in Settings, Make and setup, its off track over 3:1, on in green', () => {
+  const css = read('shared/base.css');
+  const track = rule(css, '.tgl, .switch, .setup-switch');
+  assert.equal(track.width, '36px');
+  assert.equal(track.height, '22px');
+  assert.equal(rule(css, ".tgl.on, .opt-row[aria-checked='true'] .switch, .setup-switch:checked").background, 'var(--ok)');
+  assert.equal(
+    rule(css, ".tgl.on::after, .opt-row[aria-checked='true'] .switch::after, .setup-switch:checked::after").transform,
+    'translateX(14px)',
+  );
+  for (const [theme, off, on] of [['light', 3.52, 5.3], ['dark', 4.81, 8.08]]) {
+    const t = tokens(theme);
+    assert.ok(near(t(track.background), t('--paper'), off, `${theme} off`) >= 3, theme);
+    assert.ok(near(t('--ok'), t('--paper'), on, `${theme} on`) >= 3, theme);
+  }
+  // Nowhere else draws a switch of its own.
+  for (const name of ['settings/settings.css', 'workspace/recording.css', 'onboarding/onboarding.css'])
+    for (const [where, prop] of declarations(read(name)))
+      if (/(^|[\s,])\.(tgl|switch|setup-switch)\b/.test(where))
+        assert.ok(where === '.opt-row:disabled .switch' && prop === 'opacity', `${name} ${where} ${prop}`);
+});

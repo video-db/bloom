@@ -1253,32 +1253,6 @@
 .opt-row:disabled .opt-name {
   color: var(--soft);
 }
-.switch {
-  position: relative;
-  width: 32px;
-  height: 19px;
-  border-radius: var(--r-10);
-  background: var(--line2);
-  transition: background var(--dur-fast);
-}
-.switch::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-  transition: transform var(--dur-fast);
-}
-.opt-row[aria-checked="true"] .switch {
-  background: var(--action);
-}
-.opt-row[aria-checked="true"] .switch::after {
-  transform: translateX(13px);
-}
 .opt-row:disabled .switch {
   opacity: 0.5;
 }

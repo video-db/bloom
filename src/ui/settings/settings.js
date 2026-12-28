@@ -6,11 +6,14 @@ import { icon } from '../shared/icons.js';
 // Linux has no login item Record.md can set, so the switch is not shown there.
 const LINUX = /Linux/i.test(globalThis.navigator?.platform || '') && !MAC;
 
-const row = (name, hint, control) =>
-  /* HTML */ `<div class="srow">
-    <div><b>${name}</b>${hint ? `<small>${hint}</small>` : ''}</div>
+// A switch's hint is its description, so a screen reader reads it after the switch's name.
+const row = (name, hint, control) => {
+  const described = /aria-describedby="(hint-[\w-]+)"/.exec(control)?.[1];
+  return /* HTML */ `<div class="srow">
+    <div><b>${name}</b>${hint ? `<small${described ? ` id="${described}"` : ''}>${hint}</small>` : ''}</div>
     ${control}
   </div>`;
+};
 
 const toggle = (s, key, label) =>
   /* HTML */ `<button
@@ -19,6 +22,7 @@ const toggle = (s, key, label) =>
     data-value="${!s.prefs[key]}"
     aria-pressed="${!!s.prefs[key]}"
     aria-label="${label}"
+    aria-describedby="hint-${key}"
   ></button>`;
 
 const choice = (s, key, label, options) =>

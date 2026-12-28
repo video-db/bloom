@@ -3,11 +3,13 @@
 // (views.js); the engine owns the account, permissions and recorder.
 import { connect, permissions, ready } from './views.js';
 import { createPreviews } from './previews.js';
+import { watchStatus } from '../shared/announce.js';
 
 const CONNECTED_PAUSE_MS = 650; // long enough to read "Connected", short enough not to wait
 
 export function createOnboarding(root) {
   const previews = createPreviews();
+  const sayStatus = watchStatus(); // each step is drawn whole (shared/announce.js)
   const flow = {
     step: 0,
     attempted: false, // this window started a sign-in
@@ -47,6 +49,7 @@ export function createOnboarding(root) {
     ]);
     if (next !== shape) {
       root.innerHTML = draw();
+      sayStatus(root);
       shape = next;
     }
     const live = flow.step === 1 && state.livePreviews;
@@ -104,6 +107,7 @@ export function createOnboarding(root) {
       flow.micAsking = true;
       flow.micAskedAt = Date.now();
       window.bloom.command('setPermission', { key: 'mic', value: true });
+      watchMic();
       render();
     },
     'change-account'() {
@@ -142,12 +146,23 @@ export function createOnboarding(root) {
     window.bloom.command('checkPermission');
   });
   // The macOS microphone question does not always take focus away, so its answer may come
-  // with no focus change. Look once a second while the question is open.
-  setInterval(() => {
-    if (flow.step === 1 && flow.micAsking)
-      window.bloom.command('checkPermission');
-  }, 1000);
-  window.addEventListener('beforeunload', previews.stop);
+  // with no focus change. Look once a second while the question is open, and only then.
+  let micWatch = null;
+  const stopMicWatch = () => {
+    clearInterval(micWatch);
+    micWatch = null;
+  };
+  function watchMic() {
+    if (micWatch) return;
+    micWatch = setInterval(() => {
+      if (flow.step === 1 && flow.micAsking) window.bloom.command('checkPermission');
+      else stopMicWatch();
+    }, 1000);
+  }
+  window.addEventListener('beforeunload', () => {
+    previews.stop();
+    stopMicWatch();
+  });
 
   return {
     receive(next) {

@@ -15,7 +15,7 @@ function copyButton(c) {
 
 function status(c) {
   if (c.ready)
-    return '<span class="cc-status"><span class="dot"></span>Ready to play</span>';
+    return '<span class="cc-status" role="status"><span class="dot"></span>Ready to play</span>';
   const s = stage(c);
   return /* HTML */ `<span class="cc-status" role="status"
       ><span class="dot busy"></span>${esc(stageLine(c))}</span
@@ -39,7 +39,7 @@ export function cornerCard(state) {
       ><button class="btn" data-card="make" ${c.ready ? '' : 'disabled'}>Make</button>
       <details class="cc-more" data-keep="cc-more">
         <summary aria-label="More" title="More">${icon('more')}</summary>
-        <div class="cc-menu" role="menu">
+        <div class="cc-menu">
           <button class="destructive" data-card="delete" ${c.videoId ? '' : 'disabled'}>
             ${icon('trash')}Delete…
           </button>

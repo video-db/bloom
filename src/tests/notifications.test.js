@@ -91,3 +91,31 @@ test('missing screen permission is said plainly', () => {
   assert.doesNotMatch(shown[0].options.body, /preview|simulat/);
   notifications.dispose();
 });
+
+test('the reminder poll runs only while recording or paused, and reads no new copy of the state', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'] });
+  let reads = 0;
+  let state = real({ phase: 'idle', sessionId: null });
+  shown.length = 0;
+  // An engine that counts how often the whole state is read.
+  const counted = createNotifications({
+    engine: { getState: () => (reads++, state), command() {} },
+    prefs: { all: () => ({ nudgeMinutes: 45, notifyLinkReady: true }) },
+    windows: { outOfSight: () => true, showPanel() {}, openMain() {} },
+  });
+  counted.observe(state);
+  t.mock.timers.tick(60 * 1000);
+  assert.equal(reads, 0, 'idle: no poll');
+  // Paused for five minutes: the reminder still comes, from the state it was given.
+  state = real({ phase: 'paused', elapsed: 30 });
+  counted.observe(state);
+  t.mock.timers.tick(5 * 60 * 1000);
+  assert.equal(shown.at(-1)?.options.title, 'Still paused');
+  assert.equal(reads, 0, 'the poll reads the state it was given');
+  // Back to idle: the poll stops.
+  counted.observe(real({ phase: 'idle', sessionId: null }));
+  const before = shown.length;
+  t.mock.timers.tick(10 * 60 * 1000);
+  assert.equal(shown.length, before);
+  counted.dispose();
+});

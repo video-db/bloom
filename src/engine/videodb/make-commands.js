@@ -214,10 +214,15 @@ function createMakeCommands(ctx, service) {
         ? chaptersFor(take ? before(current, take.from) : current, made.cuts, lead)
         : [],
     };
-    ctx.update(id, {
-      versions: [...(current.versions || []), version],
-      making: { status: 'ready', version: version.id },
-    });
+    // On disk at once: a version is known only to this computer's library.
+    ctx.update(
+      id,
+      {
+        versions: [...(current.versions || []), version],
+        making: { status: 'ready', version: version.id },
+      },
+      { durable: true },
+    );
   }
   return {
     commands: {

@@ -91,7 +91,8 @@ function paceBar(pace, [lo, hi]) {
   >`;
 }
 
-function readings(c) {
+// Updated in place in the tray panel as they change (app.js).
+export function readings(c) {
   const r = c.readings || {};
   const range = paceRange(r.range);
   const pace = Number.isFinite(r.pace) ? r.pace : null;

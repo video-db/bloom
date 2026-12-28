@@ -111,7 +111,8 @@ function createCardWindow({
       },
     };
   }
-  const send = () => alive() && win.webContents.send('bloom:state', view());
+  // With the state at hand when there is one: reading it again copies the whole library.
+  const send = (state) => alive() && win.webContents.send('bloom:state', view(state));
 
   function hide() {
     timers.clearTimeout(readyTimer);
@@ -161,7 +162,7 @@ function createCardWindow({
       card.armed = false;
       void copy(card);
     }
-    send();
+    send(state);
   }
 
   return {

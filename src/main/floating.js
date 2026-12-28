@@ -137,7 +137,7 @@ function createFloating({
     send(channel, payload) {
       if (alive(coach)) coach.webContents.send(channel, payload);
       camera.send(channel, payload);
-      if (channel === 'bloom:state') card?.send();
+      if (channel === 'bloom:state') card?.send(payload);
     },
     dispose() {
       if (alive(coach)) coach.destroy();

@@ -7,6 +7,10 @@ const { ServiceError } = require('./errors');
 // A recording that could not be processed on the connection is tried again by itself:
 // after one, five and fifteen minutes, then every half hour, and at every launch.
 const RETRY_MINUTES = [1, 5, 15, 30];
+// The recorder is asked about recordings it is still sending every 3 s. While every one of them
+// waits for a better connection (offline), the wait between asks doubles, up to a minute.
+const POLL_MS = 3000;
+const OFFLINE_POLL_MS = 60 * 1000;
 // Stages this run knows more precisely than the recorder's list does.
 const KNOWN_STAGES = ['sending', 'registering', 'waiting-connection', 'playback'];
 
@@ -25,6 +29,8 @@ function createJobs(
   const completing = new Set();
   const later = new Map(); // record id -> { timer, attempt } for the next try
   let poll = null;
+  let pollAt = 0; // when the next ask is due
+  let pollEvery = POLL_MS;
   let disposed = false;
   let leaving = false; // Record.md is quitting or signing out: waits end, nothing has failed
 
@@ -191,11 +197,15 @@ function createJobs(
     if (!record) return;
     if (name === 'processing-complete') return complete(payload);
     if (name === 'recording-progress') {
+      const waited = record.jobStage === 'waiting-connection';
       ctx.update(record.id, {
         status: 'processing',
         jobStage: payload.progress >= 1 ? 'registering' : 'sending',
         progress: payload.progress,
       });
+      // Sending again after a wait for a better connection: the poll, slowed down while
+      // offline, asks every 3 s again from now.
+      if (waited) schedule();
       return;
     }
     if (name === 'local-recording-ready') {
@@ -219,26 +229,29 @@ function createJobs(
     )
       failed(record.sessionId);
   }
-  function schedule() {
-    if (poll || disposed) return;
+  const beingSent = (r) =>
+    !r.videoId && r.recordingId && r.status !== 'error' && !r.paused;
+  // Asked from outside (a recording is ready to send, or waited for): soon, whatever the wait
+  // was. `after`: the next ask of the poll itself.
+  function schedule(after = POLL_MS) {
+    if (disposed) return;
+    if (after === POLL_MS) pollEvery = POLL_MS;
+    if (poll) {
+      if (pollAt <= Date.now() + after) return;
+      clearTimeout(poll);
+    }
+    pollAt = Date.now() + after;
     poll = setTimeout(() => {
       poll = null;
       ctx.run(async () => {
         await recover(false);
-        if (
-          ctx
-            .get()
-            .recordings.some(
-              (r) =>
-                !r.videoId &&
-                r.recordingId &&
-                r.status !== 'error' &&
-                !r.paused,
-            )
-        )
-          schedule();
+        const sending = ctx.get().recordings.filter(beingSent);
+        if (!sending.length) return;
+        const offline = sending.every((r) => r.jobStage === 'waiting-connection');
+        pollEvery = offline ? Math.min(pollEvery * 2, OFFLINE_POLL_MS) : POLL_MS;
+        schedule(pollEvery);
       });
-    }, 3000);
+    }, after);
   }
   function wait(identity) {
     const key = identity.sessionId || identity.recordingId;

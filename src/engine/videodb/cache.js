@@ -47,10 +47,22 @@ const keptTurns = (turns) =>
     Object.entries(turns || {}).filter(([, t]) => t?.status === 'ready'),
   );
 
+// Whether a record's field is kept in library.json: a change to any other field (an upload's
+// progress, signed links) needs no write.
+const persisted = (key) => fields.includes(key);
+
+// The file is read when the library is first needed, not when Record.md starts.
 function createRecordingCache(file) {
   let scopes = {};
   let warning = null;
-  if (file && fs.existsSync(file)) {
+  let read = false;
+  // Scopes as parsed from the file and not yet handed out: nothing else holds them, so the
+  // first load needs no copy.
+  let fresh = new Set();
+  function readFile() {
+    if (read) return;
+    read = true;
+    if (!file || !fs.existsSync(file)) return;
     try {
       const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
       if (
@@ -75,6 +87,7 @@ function createRecordingCache(file) {
           throw new Error();
       }
       scopes = saved.scopes;
+      fresh = new Set(Object.keys(scopes));
     } catch {
       // Preserve local-only marks and metadata for inspection rather than overwriting corruption.
       fs.copyFileSync(file, `${file}.corrupt-${randomUUID()}`);
@@ -83,10 +96,15 @@ function createRecordingCache(file) {
     }
   }
   return {
-    warning,
+    get warning() {
+      readFile();
+      return warning;
+    },
     load(id) {
+      readFile();
+      const kept = fresh.delete(id) ? scopes[id] || [] : structuredClone(scopes[id] || []);
       // Versions and silences are kept only here, so they are checked as they are read.
-      return structuredClone(scopes[id] || []).map((record) => ({
+      return kept.map((record) => ({
         ...record,
         // A practice take whose feedback was not finished before Record.md closed never gets it.
         ...(record.practice && record.feedback?.status !== 'ready'
@@ -103,6 +121,7 @@ function createRecordingCache(file) {
     save(id, records) {
       if (!/^[a-f0-9]{64}$/.test(id))
         throw new ServiceError('storage', 'The account scope is unavailable.');
+      readFile();
       const projected = records.map((r) =>
         Object.fromEntries(
           fields
@@ -120,8 +139,9 @@ function createRecordingCache(file) {
         throw new ServiceError('storage', SAVE_FAILED);
       }
       scopes = next;
+      fresh.delete(id);
     },
   };
 }
 
-module.exports = { createRecordingCache, SAVE_FAILED };
+module.exports = { createRecordingCache, persisted, SAVE_FAILED };

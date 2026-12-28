@@ -16,6 +16,8 @@
 - On Windows, the recorder bar takes the first click again after a Remote Desktop reconnect, unlocking, waking, a display change or being shown again.
 - A recording that sleeps through 15 minutes or more is stopped once on waking, and saved like any other Stop.
 - Better keyboard and screen-reader support in the main window, Make, the tray panel, the corner card, Settings and setup.
+- Record.md does less work while recording, sending and refreshing a large library: the recording's clock no longer resends the whole library to every window each second, library changes made together are saved once, AI Assist's readings no longer redraw the main window, and a recording waiting for a better connection is checked less often while offline. The saved library and VideoDB's SDK are loaded once the first window is under way.
+- On Windows and Linux, when Record.md cannot update itself, Settings no longer tells you to move it to Applications; it says it couldn’t check.
 
 ## [3.1.0] - 2026-12-23
 

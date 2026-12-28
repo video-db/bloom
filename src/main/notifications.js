@@ -179,9 +179,13 @@ function createNotifications({ engine, prefs, windows, cardShows = () => false }
     });
   }
 
-  // Polled: a reminder can fall due with no engine change, as time passes or Record.md goes out of sight.
-  const reminderTimer = setInterval(() => {
-    nudge(engine.getState());
+  // Polled while recording or paused: a reminder can fall due with no engine change, as time
+  // passes or Record.md goes out of sight. It reads the last state it was given, never a new
+  // copy of the whole state.
+  let latest = null;
+  let reminderTimer = null;
+  function remind() {
+    nudge(latest);
     if (
       pausedAt !== null &&
       !pauseNotified &&
@@ -189,7 +193,7 @@ function createNotifications({ engine, prefs, windows, cardShows = () => false }
       windows.outOfSight()
     ) {
       pauseNotified = true;
-      sessionNotify('paused', engine.getState(), (s) => s.phase === 'paused', {
+      sessionNotify('paused', latest, (s) => s.phase === 'paused', {
         title: 'Still paused',
         body: 'Nothing is being captured.',
         actions: ['Resume', 'Stop'],
@@ -197,8 +201,18 @@ function createNotifications({ engine, prefs, windows, cardShows = () => false }
         onAction: (i) => engine.command(i === 0 ? 'resume' : 'stop'),
       });
     }
-  }, 1000);
-  reminderTimer.unref?.(); // a reminder poll never keeps the app (or a test) running
+  }
+  function poll(state) {
+    latest = state;
+    const due = ['recording', 'paused'].includes(state.phase);
+    if (due && !reminderTimer) {
+      reminderTimer = setInterval(remind, 1000);
+      reminderTimer.unref?.(); // a reminder poll never keeps the app (or a test) running
+    } else if (!due && reminderTimer) {
+      clearInterval(reminderTimer);
+      reminderTimer = null;
+    }
+  }
 
   return {
     // Called with every engine state change.
@@ -207,6 +221,7 @@ function createNotifications({ engine, prefs, windows, cardShows = () => false }
       nudge(state);
       lastPhase = state.phase;
       lastAsk = state.ask;
+      poll(state);
     },
     screenPermissionNeeded() {
       // Held on to: a notification nothing refers to can be cleared away with its buttons.
@@ -219,6 +234,7 @@ function createNotifications({ engine, prefs, windows, cardShows = () => false }
     },
     dispose() {
       clearInterval(reminderTimer);
+      reminderTimer = null;
       for (const item of sessionNotifications.values())
         item.notification?.close();
       resultNotification?.close();

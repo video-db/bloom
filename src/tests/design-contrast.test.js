@@ -206,3 +206,12 @@ test('D12: recording and error text on their own tints hold AA in light and dark
     assert.ok(near(t('--bad'), t('--badbg'), bad, `${theme} --bad`) >= 4.5, theme);
   }
 });
+
+test('D13: tertiary text reads dimmer than secondary, and holds AA, in both themes', () => {
+  for (const [theme, soft] of [['light', 5.49], ['dark', 5.31]]) {
+    const t = tokens(theme);
+    const mid = contrast(t('--mid'), t('--paper'));
+    assert.ok(near(t('--soft'), t('--paper'), soft, theme) < mid - 1, `${theme}: --soft below --mid`);
+    assert.ok(contrast(t('--soft'), t('--fill')) >= 4.5, `${theme} --soft on --fill`);
+  }
+});

@@ -32,6 +32,8 @@ async function build() {
         throw Error('RECORD_MD_TEST_VERSION must be x.y.z');
       pkg.version = process.env.RECORD_MD_TEST_VERSION;
     }
+    // A test build reads a test update feed (src/main/flags.js); a release build never carries this.
+    if (release.test) pkg.recordMdTestBuild = true;
     const name = `record.md-${pkg.version}-win-x64.exe`;
     pkg.build.win = {
       target: [{ target: 'nsis', arch: ['x64'] }],

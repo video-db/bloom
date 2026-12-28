@@ -15,6 +15,7 @@ const TEST_ONLY = [
   'fixture-browser',
   'skip-onboarding',
   'keep-open',
+  'capture-visible', // the main window and the tray panel in the system's screenshots (windows.js)
 ];
 
 // On when passed as --name, or as RECORD_MD_NAME=1 in the environment.
@@ -22,6 +23,23 @@ const flag = (name) =>
   !(app.isPackaged && TEST_ONLY.includes(name)) &&
   (process.argv.includes(`--${name}`) ||
     process.env[`RECORD_MD_${name.toUpperCase().replace(/-/g, '_')}`] === '1');
+
+// A test build carries this in its package.json (build/dist.js, build/linux.cjs, build/windows.cjs);
+// a release build never does.
+const TEST_BUILD_FIELD = 'recordMdTestBuild';
+const testBuild = () => {
+  try {
+    return require(path.join(ROOT, '..', 'package.json'))[TEST_BUILD_FIELD] === true;
+  } catch {
+    return false;
+  }
+};
+
+// One update feed to read instead of the platform's own, for testing an update: only a run from
+// source or a test build reads it (updater.js feedOverride), so nothing in a packaged release's
+// launch environment can hold it on an older version.
+const updateFeed = () =>
+  require('./updater').feedOverride({ packaged: app.isPackaged, testBuild: testBuild(), env: process.env });
 
 // Lets either theme be reviewed on any machine.
 const forcedTheme = () =>
@@ -50,6 +68,7 @@ module.exports = {
   UI,
   PRELOAD,
   flag,
+  updateFeed,
   automated,
   forcedTheme,
   separateUserData,

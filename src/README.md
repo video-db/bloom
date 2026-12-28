@@ -29,7 +29,7 @@ src/
     theme.js          forced or preferred theme, window backdrop colour
     state.js          state sent to every surface, preferences applied to the app
     tray.js           tray icon and title
-    windows.js        panel, workspace and onboarding windows
+    windows.js        panel, workspace and onboarding windows; the panel and workspace are kept out of recordings
     bar-window.js     the recorder bar's window: when it shows, where, dragging, click-through
     bar-place.js      where the bar's controls belong (docked, floating, hidden), worked out from facts, the one mover that takes it there, and its window's size on Linux
     window-system.js  what the system lets the floating windows do: let clicks through, be kept out of recordings, be placed (Linux, Wayland)
@@ -44,6 +44,7 @@ src/
     menu.js           application menu
     shortcuts.js      global shortcuts
     ipc.js            messages from renderers
+    command-roles.js  which engine commands each window may send
     collection-menu.js  the menu on a collection in the sidebar
     downloads.js      saving a recording to a file the person chooses
     screen-preview.js the still of the screen shown in setup

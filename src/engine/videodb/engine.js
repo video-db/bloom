@@ -22,6 +22,10 @@ const { validCommand } = require('./validate');
 // upload's progress, a refresh, the recorder's events) is one write. Quitting, signing out and
 // the steps a crash must not lose write at once.
 const SAVE_DELAY_MS = 250;
+// When the account changes and the account being left could not be written, it is tried again
+// this long after, then this long after that, and so on. Past the last, it waits for the next
+// write: any change, signing in or out, or quitting.
+const SWITCH_RETRY_MS = [250, 1000, 4000];
 
 // One owner for app state. SDK, disk and UI code never share mutable state objects.
 function createVideoDBEngine({
@@ -57,35 +61,60 @@ function createVideoDBEngine({
   // What the listeners were last given. A change of the recording's clock alone, once a second,
   // gives them a shallow copy of it instead of a copy of the whole state, library included.
   let emitted = null;
-  // The library waiting to be written: { scope, records }, the newest list for that account.
-  let unsaved = null;
+  // The libraries waiting to be written, by account: the newest list for each. Usually only the
+  // signed-in account's. One left by an account change whose write failed stays here, apart, until
+  // it is written: an account's list is only ever written to that account.
+  const unsaved = new Map();
   let saveTimer = null;
-  function writeLibrary() {
-    clearTimeout(saveTimer);
-    saveTimer = null;
-    if (!unsaved) return;
-    cache.save(unsaved.scope, unsaved.records);
-    unsaved = null;
+  let retryTimer = null;
+  // Writes every account's waiting library, or only other accounts'. Returns how many could not
+  // be written; they are kept.
+  function writeLibrary({ othersOnly = false } = {}) {
+    if (!othersOnly) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+    }
+    let failed = 0;
+    for (const [scope, records] of [...unsaved]) {
+      if (othersOnly && scope === scopeId) continue;
+      try {
+        cache.save(scope, records);
+        if (unsaved.get(scope) === records) unsaved.delete(scope);
+      } catch {
+        failed++;
+      }
+    }
+    return failed;
   }
+  // Another account's library is still waiting to be written.
+  const stranded = () => [...unsaved.keys()].some((scope) => scope !== scopeId);
   function saveLater() {
     saveTimer = null;
-    try {
-      writeLibrary();
-    } catch {
+    if (writeLibrary()) {
       // Kept, and written with the next change or at quit. Recording goes on.
       console.warn('[library] the library could not be written; it is tried again with the next change');
       ctx.set({ notice: SAVE_FAILED });
     }
   }
+  // After an account change whose write failed: the accounts left are tried again a few times,
+  // then left for the next write, with the usual notice. Nothing waiting is dropped. The signed-in
+  // account's own changes keep their usual write and notice.
+  function retryLeft(attempt = 0) {
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      if (disposed || !stranded() || !writeLibrary({ othersOnly: true })) return;
+      if (attempt + 1 < SWITCH_RETRY_MS.length) return retryLeft(attempt + 1);
+      console.warn('[library] the library of the account left could not be written; it is tried again with the next change');
+      ctx.set({ notice: SAVE_FAILED });
+    }, SWITCH_RETRY_MS[attempt]);
+    retryTimer.unref?.();
+  }
   // Quitting and signing out: whatever is waiting is written now. Never throws.
   function flushLibrary() {
-    try {
-      writeLibrary();
-      return true;
-    } catch {
-      console.warn('[library] the library could not be written');
-      return false;
-    }
+    if (!writeLibrary()) return true;
+    console.warn('[library] the library could not be written');
+    return false;
   }
   const ctx = {
     get: () => state,
@@ -108,10 +137,18 @@ function createVideoDBEngine({
       bus.emit('state', emitted);
     },
     switchScope(id) {
-      // The account being left keeps what was waiting to be written.
-      flushLibrary();
+      // The account being left keeps what was waiting to be written. A write that fails is kept,
+      // apart from the next account's, and tried again.
+      if (!flushLibrary()) retryLeft();
       scopeId = id;
-      const records = id ? cache.load(id) : [];
+      // An account whose last changes are still waiting gets them back, not the older file, and
+      // they are written as its own changes are.
+      const waiting = id && unsaved.has(id);
+      const records = waiting ? structuredClone(unsaved.get(id)) : id ? cache.load(id) : [];
+      if (waiting && !saveTimer) {
+        saveTimer = setTimeout(saveLater, saveDelayMs);
+        saveTimer.unref?.();
+      }
       ctx.set({
         recordings: records,
         recent: records.slice(0, 3),
@@ -133,19 +170,23 @@ function createVideoDBEngine({
       if (disposed || !scopeId) return;
       let notice;
       if (durable || persist) {
-        const before = unsaved;
-        unsaved = { scope: scopeId, records };
+        const before = unsaved.get(scopeId);
+        unsaved.set(scopeId, records);
         if (durable || !saveDelayMs) {
           try {
-            writeLibrary();
+            cache.save(scopeId, records);
+            if (unsaved.get(scopeId) === records) unsaved.delete(scopeId);
           } catch (error) {
             // A failed cache update cannot make a known non-start into a recording.
             if (!removingPlaceholder) {
-              unsaved = before;
+              if (before) unsaved.set(scopeId, before);
+              else unsaved.delete(scopeId);
               throw error;
             }
             notice = SAVE_FAILED;
           }
+          // Another account's library still waiting is tried again too; it keeps its own notice.
+          if (stranded()) writeLibrary({ othersOnly: true });
         } else if (!saveTimer) {
           saveTimer = setTimeout(saveLater, saveDelayMs);
           saveTimer.unref?.();
@@ -616,6 +657,7 @@ function createVideoDBEngine({
     flush: flushLibrary,
     dispose() {
       flushLibrary();
+      clearTimeout(retryTimer);
       disposed = true;
       access.dispose?.();
       unsubscribe();

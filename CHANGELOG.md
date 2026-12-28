@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Export Diagnostics now removes file paths and free text from recorder logs.
+- On Windows, when Record.md restarts to install an update and the install fails, it opens again on the version you had instead of staying closed.
+- On Mac, Record.md prepares for the move to Apple-notarised builds, so later updates keep installing.
 - Make can hide a small part of the screen, down to 3% of the picture each way, from a box you draw or one the Agent suggests. A version Record.md cannot make now says so instead of doing nothing.
 - Make video works for a version that only crops, frames, zooms or hides part of the screen.
 - The length Make shows is the made version's length, and a version made after re-recording from a point no longer shows marks from the replaced part on its timeline.

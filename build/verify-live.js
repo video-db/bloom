@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { checkAttemptSource, HOST } = require('./preflight');
-const { inventory, feeds, refuseTestFolder } = require('./release-files');
+const { inventory, feeds, feedFiles, refuseTestFolder } = require('./release-files');
 const { digest } = require('./source-stamp.cjs');
 const { verifiedPayload } = require('../src/main/updater');
 
@@ -49,17 +49,17 @@ async function verifyLive(version, through = 'pointer', {
         throw new Error('Invalid checksum: ' + name);
     }
   }
-  for (const [os, platform] of Object.entries(feeds)) {
-    const payload = verify(JSON.parse(read('latest-' + os + '.json')), undefined, platform);
+  for (const [os, platform] of Object.entries(feeds)) for (const feed of feedFiles[os]) {
+    const payload = verify(JSON.parse(read(feed)), undefined, platform);
     const packages = plan.packages.filter(p => p.os === os);
     if (payload?.version !== version || Object.keys(payload.files).length !== packages.length)
-      throw new Error('Invalid signed feed for ' + os);
+      throw new Error('Invalid signed feed: ' + feed);
     for (const { arch, installer, zip } of packages) {
       const entry = payload.files[arch];
       if (entry?.url !== HOST + '/' + zip || entry.size !== attempt.files[zip].size ||
           entry.sha256 !== attempt.files[zip].sha256 ||
           (os !== 'mac' && entry.packageSha256 !== attempt.files[installer].sha256))
-        throw new Error('Feed mismatch for ' + zip);
+        throw new Error('Feed mismatch for ' + zip + ' in ' + feed);
     }
   }
   if (read(plan.pointer) !== version + '\n') throw new Error('Wrong local version pointer.');

@@ -86,3 +86,35 @@ test('a link is given only for a ready recording, over https', () => {
     'https://p/v1',
   );
 });
+
+test('Open the recording takes the keyboard only for a Stop the person pressed, and never while closing', () => {
+  const prefs = createPrefs(null);
+  prefs.set('onboardingComplete', true);
+  prefs.set('whenFinished', 'open');
+  const opened = [];
+  let closing = false;
+  const after = createAfterStop({
+    prefs,
+    openRecording: (id, options) => opened.push([id, options]),
+    copyLink() {},
+    closing: () => closing,
+  });
+  const stop = (sessionId, id) => {
+    after.observe(at('recording', [record({ id, sessionId })], sessionId));
+    after.observe(at('stopping', [record({ id, sessionId })], sessionId));
+    after.observe(at('saving', [record({ id, sessionId })], sessionId));
+  };
+  stop('s1', 'r1');
+  // Stopped by Record.md on waking from a long sleep: opened without taking the keyboard.
+  after.stoppingUnasked('s2');
+  stop('s2', 'r2');
+  // The next Stop is the person's again.
+  stop('s3', 'r3');
+  closing = true;
+  stop('s4', 'r4');
+  assert.deepEqual(opened, [
+    ['r1', { quietly: false }],
+    ['r2', { quietly: true }],
+    ['r3', { quietly: false }],
+  ]);
+});

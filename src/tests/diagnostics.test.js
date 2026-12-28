@@ -253,3 +253,82 @@ test('a JWT, an mcp- key, an x-access-token header and the console sign-in answe
   for (const leak of [jwt, 'mcp-abcdefghijklmnop', 'consoletokenvalue123', 'console-access-1234', 'console-refresh-5678', 'vdb-key-abcdef', 'vdb-key-ghijkl'])
     assert(!out.includes(leak), leak);
 });
+
+test('the diagnostics zip names no device, window, collection, account or home folder in any field', (t) => {
+  const dir = temp(t);
+  const file = path.join(dir, 'report.zip');
+  const logDir = path.join(dir, 'logs');
+  const home = os.homedir();
+  // Synthetic names only, each with a marker the zip is searched for.
+  const email = ['synthetic.person-marker', 'example.com'].join('@');
+  const named = (what) => `Synthetic ${what} name-marker`;
+  const log = createLogger(path.join(logDir, 'record.md.log'));
+  log('info', 'record', { mic: named('mic'), display: named('display'), window: named('window'), user: email });
+  const prefs = createPrefs();
+  assert(prefs.set('lastDisplay', { id: 'display:1', name: named('display') }));
+  assert(prefs.set('camDevice', named('camera')));
+  writeDiagnostics(file, {
+    logDir,
+    version: '3.1.0',
+    prefs: prefs.all(),
+    state: {
+      // Each field the report keeps, given a name or a path instead of a state.
+      environment: named('workspace'),
+      account: { status: named('account'), method: email, label: named('account'), email },
+      recorder: { status: path.join(home, 'name-marker'), message: named('recorder') },
+      permissions: { screen: true, mic: named('mic'), [named('key')]: true },
+      phase: named('phase'),
+      sources: { screen: 'display:1', microphone: named('mic'), window: 'w-1' },
+      channels: {
+        displays: [{ id: 'display:1', name: named('display') }],
+        mics: [{ id: 'mic:1', name: named('mic') }],
+        systemAudio: [{ id: 'sys', name: named('speaker') }],
+      },
+      windows: { supported: true, list: [{ id: 'w-1', app: named('app'), title: named('window') }] },
+      collections: [{ id: 'c-1', name: named('collection') }],
+      browsing: { id: 'c-1', name: named('collection'), recordings: [] },
+      recordings: [
+        { id: 'local-1', title: named('title'), status: 'ready', jobStage: 'complete', duration: 3, createdAt: 0, videoId: 'm-1' },
+        { id: path.join(home, 'Movies', 'name-marker.mp4'), status: named('status'), jobStage: email, duration: 4 },
+      ],
+    },
+  });
+  const files = unzip(fs.readFileSync(file));
+  const report = JSON.parse(files['report.json']);
+  assert.equal(report.environment, null);
+  assert.deepEqual(report.account, { status: null, method: null });
+  assert.deepEqual(report.recorder, { status: null });
+  assert.deepEqual(report.permissions, { screen: true });
+  assert.equal(report.phase, null);
+  assert.deepEqual(report.recordings.map((r) => [r.id, r.status, r.stage]), [
+    ['local-1', 'ready', 'complete'],
+    [null, null, null],
+  ]);
+  for (const [name, bytes] of Object.entries(files)) {
+    const text = String(bytes);
+    assert.doesNotMatch(text, /marker|Synthetic|example\.com/i, name);
+    assert(!text.includes(home) && !text.includes(JSON.stringify(home).slice(1, -1)), name);
+  }
+});
+
+// Each [home, text, expected]: the forms a path takes in a log, whatever computer the tests run on.
+const USERS = 'Users';
+const HOMES = {
+  'Windows, plain': [`C:\\${USERS}\\Example`, `path C:\\${USERS}\\Example\\x`, 'path ~\\x'],
+  'Windows, in JSON': [`C:\\${USERS}\\Example`, JSON.stringify({ link: `C:\\${USERS}\\Example\\x.lnk` }), '{"link":"~\\\\x.lnk"}'],
+  'Windows, the folder alone in JSON': [`C:\\${USERS}\\Example`, JSON.stringify({ cwd: `C:\\${USERS}\\Example` }), '{"cwd":"~"}'],
+  'Windows, forward slashes': [`C:\\${USERS}\\Example`, `C:/${USERS}/Example/x`, '~/x'],
+  'Windows, a file link': [`C:\\${USERS}\\Example`, `at file:///C:/${USERS}/Example/x.js:1:2`, 'at file:///~/x.js:1:2'],
+  'Windows, another case': [`C:\\${USERS}\\Example`, `c:\\${USERS.toLowerCase()}\\EXAMPLE\\x`, '~\\x'],
+  'Windows, an accent': [`C:\\${USERS}\\Zoé`, JSON.stringify({ a: `C:\\${USERS}\\Zoé\\x`, c: `file:///C:/${USERS}/Zo%C3%A9/x` }), '{"a":"~\\\\x","c":"file:///~/x"}'],
+  'Windows, the short name': [`C:\\${USERS}\\Example Person`, JSON.stringify({ tmp: `C:\\${USERS}\\EXAMPL~1\\AppData` }), '{"tmp":"~\\\\AppData"}'],
+  'Windows, a longer name': [`C:\\${USERS}\\Ann`, JSON.stringify({ a: `C:\\${USERS}\\Ann\\x`, b: `C:\\${USERS}\\Anna\\x` }), `{"a":"~\\\\x","b":"C:\\\\${USERS}\\\\Anna\\\\x"}`],
+  'macOS, a longer name': [`/${USERS}/ann`, `/${USERS}/ann/x /${USERS}/anna/x '/${USERS}/ann'`, `~/x /${USERS}/anna/x '~'`],
+  'Linux, percent-encoded': ['/home/example', encodeURIComponent('/home/example/x'), '~%2Fx'],
+};
+for (const [name, [home, text, expected]] of Object.entries(HOMES))
+  test(`the home folder is ~ in a report: ${name}`, () => assert.equal(redact(text, home), expected));
+
+test('without a home folder nothing is taken for one', () => {
+  for (const none of ['', '/', null]) assert.equal(redact('/usr/lib and C:\\x', none), '/usr/lib and C:\\x');
+});

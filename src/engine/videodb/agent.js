@@ -4,6 +4,7 @@
 // the settings as they are now. Nothing is changed here: the window applies the plan.
 // Tried on VideoDB's development servers on 2 Dec 2026, with real recordings.
 const { safeError } = require('./errors');
+const { writeText } = require('./ai-text');
 const { MIN_HIDE } = require('./focus');
 
 const MODEL = 'pro'; // the basic model inverted a request on a 33-minute meeting
@@ -245,7 +246,7 @@ function checkCurrent(current, title) {
 function createAgent(
   ctx,
   service,
-  { now = () => Date.now(), poll = SCREEN_POLL } = {},
+  { now = () => Date.now(), poll = SCREEN_POLL, retryMs, wait } = {},
 ) {
   // Each recording's latest request; a later request or Stop on that recording makes an earlier
   // answer stale, while other recordings' requests carry on.
@@ -324,20 +325,23 @@ function createAgent(
             },
           });
           const settings = checkCurrent(current, record.title);
-          const raw = await service.generateText(
-            promptFor({
-              title: record.title,
-              duration,
-              lines: linesOf(found?.words || []),
-              screen,
-              current: settings,
-              request,
-              playhead,
-            }),
-            { model: MODEL, json: true, maxTokens: 4000, timeoutMs: TIMEOUT },
+          const text = promptFor({
+            title: record.title,
+            duration,
+            lines: linesOf(found?.words || []),
+            screen,
+            current: settings,
+            request,
+            playhead,
+          });
+          // No length limit: the larger model thinks before it writes, and a limit counts both
+          // (ai-text.js). A free plan gets the basic model's plan.
+          const written = await writeText(
+            (model) => service.generateText(text, { model, json: true, timeoutMs: TIMEOUT }),
+            { model: MODEL, what: 'agent plan', goOn: () => !stale(), retryMs, wait },
           );
-          if (stale()) return;
-          const plan = checkPlan(raw, duration, settings);
+          if (stale() || !written) return;
+          const plan = checkPlan(written.output, duration, settings);
           ctx.update(id, {
             agent: {
               status: 'ready',

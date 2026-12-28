@@ -6,6 +6,38 @@ const { plan, chaptersFor, CARD_SECONDS } = require('./make');
 
 const RECIPES = { walkthrough: 'Walkthrough', tidy: 'Just tidy' };
 const MAX_VERSIONS = 20;
+const NOT_MADE =
+  'The video could not be made. This recording is unchanged; try again.';
+
+// True when the choices change something: a cut, words, or a look or focus of its own. A
+// version that only crops, frames, zooms or hides a part is a version. Make's window asks
+// the same before it offers Make video (ui/workspace/make.js); a test holds them together.
+const SIDES = ['top', 'right', 'bottom', 'left'];
+function changesSomething({
+  silences,
+  manual = [],
+  trim,
+  subtitles,
+  title,
+  end,
+  frame,
+  crop,
+  zooms = [],
+  hides = [],
+}) {
+  return (
+    !!silences ||
+    manual.length > 0 ||
+    !!trim ||
+    !!subtitles ||
+    !!title ||
+    !!end ||
+    !!frame ||
+    (!!crop && SIDES.some((side) => crop[side] > 0)) ||
+    zooms.length > 0 ||
+    hides.length > 0
+  );
+}
 
 const before = (record, at) => ({
   ...record,
@@ -101,8 +133,20 @@ function createMakeCommands(ctx, service) {
     // The same goes for an end card.
     const closing = end ? endText.trim().slice(0, 80) : '';
     const lead = title && titleStyle === 'card' ? CARD_SECONDS : 0;
-    const cutsSomething = manual.length > 0 || !!trim;
-    if (!silences && !cutsSomething && !subtitles && !title && !closing)
+    if (
+      !changesSomething({
+        silences,
+        manual,
+        trim,
+        subtitles,
+        title,
+        end: !!closing,
+        frame,
+        crop,
+        zooms,
+        hides,
+      })
+    )
       return fail('Choose at least one change to make.');
     ctx.update(id, { making: { status: 'working' } });
     let result;
@@ -140,7 +184,7 @@ function createMakeCommands(ctx, service) {
             ? error.message
             : error?.uncertain || error?.code === 'timeout'
               ? 'VideoDB did not answer in time, so Record.md has no video to show. This recording is unchanged; try again.'
-              : 'The video could not be made. This recording is unchanged; try again.',
+              : NOT_MADE,
         );
       return;
     }
@@ -160,6 +204,8 @@ function createMakeCommands(ctx, service) {
       cuts: made.cuts,
       subtitles: !!subtitles,
       titled: !!title,
+      // Made from a joined take: where the take starts. Marks after it are not in the version.
+      ...(take ? { takeFrom: take.from } : {}),
       // From a take, only marks and chapters before it still hold.
       chapters: chapters
         ? chaptersFor(take ? before(current, take.from) : current, made.cuts, lead)
@@ -188,4 +234,4 @@ function createMakeCommands(ctx, service) {
   };
 }
 
-module.exports = { createMakeCommands };
+module.exports = { createMakeCommands, changesSomething, before, NOT_MADE };

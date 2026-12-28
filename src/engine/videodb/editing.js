@@ -2,7 +2,7 @@
 // joined in order, with subtitles made from what is said, a title in one of three styles
 // and an end card. The result is a stream in VideoDB; the recording itself is never
 // changed. Tracks added later are drawn above earlier ones: video, subtitles, titles.
-const { ServiceError, request } = require('./errors');
+const { ServiceError, request, safeError } = require('./errors');
 const { mediaUrl } = require('./library');
 
 const RENDER_DEADLINE_MS = 15 * 60 * 1000;
@@ -163,8 +163,19 @@ function createEditing({ account, assertCurrent, editor, ensureCollection }) {
       assertCurrent(scope);
       if (!made?.id)
         throw new ServiceError('invalid-response', 'VideoDB did not keep the joined take. Try again.');
-      await request(() => made.indexSpokenWords(), { timeoutMs: RENDER_DEADLINE_MS }).catch(() => {});
+      // The joined take is a recording of its own, so it needs its own transcript. If VideoDB
+      // does not take the request, the take still joins; Make waits for the transcript and says
+      // so if it never comes (takes.js), and opening the recording asks again.
+      const notIndexed = (code) => {
+        console.warn(`[take] the joined take's transcript was not requested: ${code}`);
+        return false;
+      };
+      const indexed = await request(() => made.indexSpokenWords(), { timeoutMs: RENDER_DEADLINE_MS }).then(
+        (result) => result?.success === true || notIndexed('not-accepted'),
+        (error) => notIndexed(safeError(error).code),
+      );
       return {
+        indexed,
         videoId: made.id,
         duration: Number(made.length) || before + after,
         streamUrl: mediaUrl(made.streamUrl),
@@ -401,4 +412,4 @@ function createEditing({ account, assertCurrent, editor, ensureCollection }) {
   };
 }
 
-module.exports = { createEditing };
+module.exports = { createEditing, TITLE_SECONDS, THIRD_SECONDS };

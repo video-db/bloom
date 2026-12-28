@@ -180,6 +180,9 @@ function storedVersions(list) {
       subtitles: !!v.subtitles,
       titled: !!v.titled,
       lead: Number.isFinite(v.lead) && v.lead > 0 ? v.lead : 0,
+      ...(Number.isFinite(v.takeFrom) && v.takeFrom >= 0
+        ? { takeFrom: v.takeFrom }
+        : {}),
       chapters: (Array.isArray(v.chapters) ? v.chapters : [])
         .filter(
           (c) =>

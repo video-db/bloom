@@ -17,10 +17,11 @@ import { toggle, seg, actions } from './make-controls.js';
 import { agentPanel, makeTabs, proposed, proposedBlocks } from './make-agent.js';
 import { divider } from './make-split.js';
 
-// How long each title shows; the engine's editing.js and make.js agree.
-const TITLE_SECONDS = 2.5; // over the first seconds
-const THIRD_SECONDS = 4; // a label in the corner
-const CARD_SECONDS = 3; // an opening or end card, which adds its own time
+// How long each title shows; the engine's editing.js and make.js agree, and a test holds
+// them together.
+export const TITLE_SECONDS = 2.5; // over the first seconds
+export const THIRD_SECONDS = 4; // a label in the corner
+export const CARD_SECONDS = 3; // an opening or end card, which adds its own time
 export const TITLE_STYLES = [
   ['over', 'Over video'],
   ['card', 'Opening card'],
@@ -57,15 +58,17 @@ export const trimmed = (r, page) => {
     ...(t.to < end ? [{ from: t.to, to: end, kind: 'trim' }] : []),
   ];
 };
+// To the hundredth, as the engine's make.js keeps times.
+const hundredth = (seconds) => Math.round(seconds * 100) / 100;
 export function cutsFor(r, page) {
   const on = chosen(r, page);
-  const keep = new Set(page.kept || []);
+  const keep = new Set((page.kept || []).map(hundredth));
   const all = [
     ...(on.silences
       ? silences(r).list.map((q) => ({ ...q, kind: 'silence' }))
       : []),
   ]
-    .map((q) => ({ ...q, kept: keep.has(q.from) }))
+    .map((q) => ({ ...q, kept: keep.has(hundredth(q.from)) }))
     // The person's own cuts, and what a trim leaves off the start and the end.
     .concat((page.manual || []).map((q) => ({ ...q, kind: 'manual' })))
     .concat(trimmed(r, page))
@@ -79,6 +82,43 @@ export function cutsFor(r, page) {
   }
   return { list, all, saves };
 }
+// How long the recording is once these cuts are made, worked out as the engine's make.js
+// plan() does, so the length Make shows is the version's: the recording's length down to
+// the hundredth, cuts held inside it, each kept stretch to the hundredth. A test holds the
+// two together.
+export function keptLength(r, cuts) {
+  const duration = Math.floor(Math.max(r.duration || 0, 0) * 100 + 1e-6) / 100;
+  const list = cuts
+    .map((q) => ({ from: Math.max(0, q.from), to: Math.min(duration, q.to) }))
+    .filter((q) => q.to > q.from)
+    .sort((a, b) => a.from - b.from);
+  let kept = 0;
+  let at = 0;
+  for (const q of list) {
+    if (q.from > at) kept += hundredth(q.from) - hundredth(at);
+    at = Math.max(at, q.to);
+  }
+  if (duration > at) kept += duration - hundredth(at);
+  return hundredth(kept);
+}
+
+// True when the choices change something, as the engine's make-commands.js asks before it
+// makes a version: a version that only crops, frames, zooms or hides a part is one too.
+const SIDES = ['top', 'right', 'bottom', 'left'];
+export const changesSomething = (on, page) =>
+  !!(
+    on.silences ||
+    (page.manual || []).length ||
+    page.trim ||
+    on.subtitles ||
+    on.title ||
+    on.end ||
+    page.look?.frame ||
+    SIDES.some((side) => page.look?.crop?.[side] > 0) ||
+    (page.zooms || []).length ||
+    (page.hides || []).length
+  );
+
 // Where to start: a recipe sets every choice; the person can change any of them after.
 // Tutorial and Social clip join when zooms and vertical versions are built.
 export const RECIPES = {
@@ -377,8 +417,7 @@ export function makePanel(r, page, signedIn) {
   // Cards add their own seconds before and after the recording.
   const opening = on.title && on.titleStyle === 'card';
   const added = (opening ? CARD_SECONDS : 0) + (on.end ? CARD_SECONDS : 0);
-  const length =
-    Math.max(0, (r.duration || 0) - cuts.saves) + added;
+  const length = keptLength(r, cuts.list) + added;
   const includes =
     opening && on.end
       ? ' · includes the opening and end cards'
@@ -389,13 +428,7 @@ export function makePanel(r, page, signedIn) {
           : '';
   const working = r.making?.status === 'working';
   const own = (page.manual || []).length;
-  const nothing =
-    !on.silences &&
-    !own &&
-    !page.trim &&
-    !on.subtitles &&
-    !on.title &&
-    !on.end;
+  const nothing = !changesSomething(on, page);
   const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   const cut =
     on.silences || own || page.trim

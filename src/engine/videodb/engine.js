@@ -8,7 +8,7 @@ const { createAccess } = require('./access');
 const { createLibraryCommands } = require('./library-commands');
 const { createExploreCommands } = require('./explore-commands');
 const { createUnderstandCommands } = require('./understand-commands');
-const { createMakeCommands } = require('./make-commands');
+const { createMakeCommands, NOT_MADE } = require('./make-commands');
 const { createTakes } = require('./takes');
 const { createAgent } = require('./agent');
 const { createTurnInto } = require('./turn-into');
@@ -435,6 +435,16 @@ function createVideoDBEngine({
     });
   });
   const ready = autoRestore ? ctx.run(access.bootstrap) : Promise.resolve();
+  // A command the window should never have sent is refused, never silently: it is logged by
+  // name only, and Make video says on its page that no video was made.
+  function refused(name, args) {
+    const known = typeof name === 'string' && /^[A-Za-z]{1,40}$/.test(name);
+    console.warn(`[engine] refused ${known ? name : 'an unknown command'}`);
+    if (name !== 'makeVersion' || typeof args?.id !== 'string') return;
+    const record = ctx.find(args.id);
+    if (record && record.making?.status !== 'working')
+      ctx.update(args.id, { making: { status: 'error', message: NOT_MADE } });
+  }
   return {
     ready,
     getState: () => structuredClone(state),
@@ -446,7 +456,11 @@ function createVideoDBEngine({
       return () => bus.off('state', listener);
     },
     command(name, args = {}) {
-      if (disposed || !validCommand(name, args)) return false;
+      if (disposed) return false;
+      if (!validCommand(name, args)) {
+        refused(name, args);
+        return false;
+      }
       const task = ctx.run(() => commands[name](args));
       commandsInFlight.add(task);
       task.finally(() => commandsInFlight.delete(task));

@@ -8,7 +8,7 @@ const { validCommand } = require('../engine/videodb/validate');
 const focus = require('../engine/videodb/focus');
 const { checkPlan, checkCurrent } = require('../engine/videodb/agent');
 const { plan, remap, chaptersFor, storedVersions, CARD_SECONDS } = require('../engine/videodb/make');
-const { changesSomething, before, NOT_MADE } = require('../engine/videodb/make-commands');
+const { changesSomething, before, REFUSED } = require('../engine/videodb/make-commands');
 const editing = require('../engine/videodb/editing');
 const model = require('../engine/videodb/model');
 const { createTakes } = require('../engine/videodb/takes');
@@ -140,7 +140,8 @@ test('a version the engine refuses says so on its page instead of nothing happen
   t.mock.method(console, 'warn', (line) => warned.push(line));
   await f.command('makeVersion', { ...hideArgs(boxOf(0.4, 0.2, 0.01, 0.01)), id });
   assert.equal(asked(f).length, 0, 'nothing is asked of VideoDB');
-  assert.deepEqual(f.record().making, { status: 'error', message: NOT_MADE });
+  assert.deepEqual(f.record().making, { status: 'error', message: REFUSED });
+  assert.equal(REFUSED, 'Record.md could not make this version with these choices. Change one and try again.');
   assert.ok(warned.some((line) => /refused makeVersion/.test(line)));
   // A version being made is left alone; an unknown name is logged without what it was.
   await f.command('nothing-like-this', {});

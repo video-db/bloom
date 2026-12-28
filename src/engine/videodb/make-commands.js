@@ -8,6 +8,9 @@ const RECIPES = { walkthrough: 'Walkthrough', tidy: 'Just tidy' };
 const MAX_VERSIONS = 20;
 const NOT_MADE =
   'The video could not be made. This recording is unchanged; try again.';
+// A request the engine refuses would be refused again as it is, so it asks for a change.
+const REFUSED =
+  'Record.md could not make this version with these choices. Change one and try again.';
 
 // True when the choices change something: a cut, words, or a look or focus of its own. A
 // version that only crops, frames, zooms or hides a part is a version. Make's window asks
@@ -242,4 +245,4 @@ function createMakeCommands(ctx, service) {
   };
 }
 
-module.exports = { createMakeCommands, changesSomething, before, NOT_MADE };
+module.exports = { createMakeCommands, changesSomething, before, NOT_MADE, REFUSED };

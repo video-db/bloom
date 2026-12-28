@@ -26,6 +26,9 @@
 - Your settings, including speaker notes, are saved so only you can read them, and Record.md never saves into a data folder that was replaced or redirected while it was running.
 - An update waits to install itself until a re-recorded take is joined, practice feedback is ready, an Agent plan, Turn into or summary is written, and a download is saved.
 - On Linux, the update helper that asks for your password checks Record.md’s signed update feed itself, so nothing else on the computer can use it to install a package of its own.
+- On a free VideoDB account, the Make agent's plan and the AI Assist review are written by VideoDB's basic model instead of failing.
+- Summaries, Turn into, the Make agent and the AI Assist review ask VideoDB once more when it could not write the text, and no longer come back empty or cut short. Turn into and the agent say when the account has no credit left.
+- AI Assist: when the live transcript drops, it starts again, and the feedback includes what was said while it was down. Tips no longer react to a silence that was only a lost connection, and live tips start when they come late instead of never.
 
 ## [3.1.0] - 2026-12-23
 

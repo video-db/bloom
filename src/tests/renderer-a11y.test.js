@@ -1455,3 +1455,31 @@ test('Version keeps the keyboard through downloading, ready, waiting and recordi
     assert.equal(row.button.getAttribute('aria-describedby'), row.hint.id);
   }
 }));
+
+test('Version announces the wait once, by focus description or by status', withDom(async () => {
+  const { watchStatus } = await import('../ui/shared/announce.js');
+  const { focusMark, findAgain } = await import('../ui/shared/keep-focus.js');
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const polite = document.getElementById('announcer');
+    for (const focused of [true, false]) {
+      const say = watchStatus();
+      const before = await versionRow({ state: 'ready' });
+      const after = await versionRow({ state: 'ready', waiting: true });
+      polite.textContent = '';
+      say(before.root);
+      const target = focused ? findAgain(after.root, focusMark(before.button)) : null;
+      if (target) target.focus();
+      else document.activeElement = document.body;
+      say(after.root);
+      mock.timers.tick(100);
+      if (focused) {
+        assert.equal(document.activeElement.getAttribute('aria-describedby'), after.hint.id);
+        assert.match(after.hint.textContent, /restarts when current work finishes/);
+        assert.equal(polite.textContent, '');
+      } else assert.equal(polite.textContent, after.hint.textContent);
+    }
+  } finally {
+    mock.timers.reset();
+  }
+}));

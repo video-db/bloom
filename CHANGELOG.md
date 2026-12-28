@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Settings avoids announcing the same update status twice when it describes the focused button.
 - Disabled update buttons keep a clear keyboard focus ring and no longer change colour or move when hovered or pressed.
 - Settings ▸ Version keeps keyboard focus as Check for updates becomes Restart to update and while a recording holds it back.
 - Record.md waits for unsaved library changes before restarting for an update and retries if a save fails.

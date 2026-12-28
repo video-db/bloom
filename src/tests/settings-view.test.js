@@ -115,7 +115,8 @@ test('Restart to update chosen while work is under way: the button is off and th
   // A recording since: the updater stops waiting; until it says so, the recording's hint wins.
   const recording = page({ state: 'ready', version: '3.1.1', waiting: true }, { phase: 'recording' });
   assert.equal(hint(recording)[2], 'Record.md 3.1.1 is ready · after this recording');
-  assert.match(button(recording), /\sdisabled/);
+  assert.match(button(recording), /aria-disabled="true"/);
+  assert.doesNotMatch(button(recording), /\sdisabled/);
   // The wait ends without a restart (the flag goes), or the update is found broken (failed).
   assert.equal(hint(page({ state: 'ready', version: '3.1.1' }))[2], 'Record.md 3.1.1 is ready');
   const failed = page({ state: 'failed' });

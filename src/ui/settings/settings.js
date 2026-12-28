@@ -263,9 +263,9 @@ function version(s) {
   const processing = s.pending.some((p) => p.status === 'processing');
   // A held-back button is described by the hint, so a screen reader landing on it says why.
   const described = 'aria-describedby="hint-update"';
-  // aria-disabled, not disabled: the button keeps the keyboard while it says "Checking…".
+  // Keep the same focus key as Check becomes Restart. Temporary holds use the click guard.
   const check = (label = 'Check for updates', disabled = false) =>
-    `<button class="btn sm" ${disabled ? `${described} ` : ''}data-ui="check-update" ${disabled ? 'aria-disabled="true"' : ''}>${label}</button>`;
+    `<button class="btn sm" data-focus="version-action" ${disabled ? `${described} ` : ''}data-ui="check-update" ${disabled ? 'aria-disabled="true"' : ''}>${label}</button>`;
   // Restart to update chosen while other work was under way: Record.md restarts once it ends,
   // so the button is off (still reached by the keyboard) and the hint says why.
   const waiting = u.waiting && !recording && !processing;
@@ -280,7 +280,7 @@ function version(s) {
         : waiting
           ? `${next} is ready · restarts when current work finishes`
           : `${next} is ready`,
-      `<button class="btn sm pri" ${described} data-ui="install-update" ${recording || processing ? 'disabled' : waiting ? 'aria-disabled="true"' : ''}>Restart to update</button>`,
+      `<button class="btn sm pri" data-focus="version-action" ${described} data-ui="install-update" ${recording || processing || waiting ? 'aria-disabled="true"' : ''}>Restart to update</button>`,
     ],
     failed: [`${current} · Couldn’t check`, check()],
     // Moving the app is the Mac's remedy; on Windows and Linux it is installing again.

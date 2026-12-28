@@ -17,7 +17,7 @@ const { execFile, spawn } = require('node:child_process');
 const { Readable } = require('node:stream');
 const { PUBLIC_KEY } = require('./update-key');
 const SIGNERS = require('./update-signers');
-const { canSignOut } = require('../engine');
+const { canSignOut, CAPTURING_PHASES } = require('../engine');
 
 const FEED_BASE = 'https://artifacts.videodb.io/record.md';
 const FEED_URL = `${FEED_BASE}/latest-mac.json`;
@@ -339,6 +339,8 @@ function createUpdater({
   systemIdleSeconds = () => 0,
   // Work outside the engine's state that an update waits for: a download, an AI Assist review.
   inUse = () => false,
+  closing = () => false,
+  flushLibraries = () => true,
   quit = () => {},
   fetchImpl = globalThis.fetch,
   arch = process.arch,
@@ -765,13 +767,31 @@ function createUpdater({
     }
   }
 
-  async function recheck() {
-    const app = await unpack(ready.dir, ready.payload, ready.file);
-    if (!app) {
-      ready = null;
-      show({ state: 'current', checkedAt: Date.now() });
+  function dropUpdate(next) {
+    ready = null;
+    quitAskedAt = 0;
+    relaunchAfter = false;
+    restartAsked = false;
+    show(next);
+  }
+
+  // Quit can arrive during the idle unpack. Share only that in-flight check: a later
+  // install must still verify the files on disk afresh.
+  let rechecking = null;
+  function recheck() {
+    if (!rechecking) {
+      rechecking = unpack(ready.dir, ready.payload, ready.file)
+        .then((app) => {
+          if (!app) dropUpdate({ state: 'current', checkedAt: Date.now() });
+          return app;
+        })
+        .catch((error) => {
+          dropUpdate({ state: 'failed' });
+          throw error;
+        })
+        .finally(() => { rechecking = null; });
     }
-    return app;
+    return rechecking;
   }
 
   // Swaps the update in once Record.md has exited, reopening it to the tray when asked. Runs
@@ -872,7 +892,7 @@ function createUpdater({
     } catch (error) {
       log(`update not installed: ${error.message}`);
       outcome('failure');
-      ready = null; // checked again from scratch at the next check
+      if (ready) dropUpdate({ state: 'failed' });
       installing = false;
       return false;
     }
@@ -884,7 +904,6 @@ function createUpdater({
   // as that work ends, without waiting for the person to step away.
   let quitAskedAt = 0;
   let restartAsked = false;
-  let restartAskedAt = 0;
   const readyShown = () => ({
     state: 'ready',
     version: ready.payload.version,
@@ -896,18 +915,20 @@ function createUpdater({
     restartAsked = on;
     if (ready && status.state === 'ready') show(readyShown());
   }
-  // A recording started since Restart to update was chosen, even one that began and ended
-  // between two idle checks (each record keeps when it was started): the restart waits for
-  // idle again, as any update does.
-  const recordedSince = (state, at) =>
-    (state?.recordings || []).some((r) => Number.isFinite(r.createdAt) && r.createdAt >= at);
-  // A recording since Restart to update was chosen lets the request go.
+  // The engine emits each capture phase synchronously, even for a short recording
+  // between polls. A refreshed library can also contain new entries, from other devices.
   function dropIfRecorded(state) {
-    if (restartAsked && (!notRecording(state) || recordedSince(state, restartAskedAt)))
-      waitToRestart(false);
+    if (restartAsked && CAPTURING_PHASES.includes(state?.phase)) waitToRestart(false);
+  }
+  function requestQuit() {
+    if (!flushLibraries()) return false;
+    quitAskedAt = Date.now();
+    relaunchAfter = true;
+    quit();
+    return true;
   }
   async function whenIdle() {
-    if (!ready || installing) return;
+    if (!ready || installing || rechecking || closing()) return;
     // Asked to quit a while ago and still running: the quit was called off. Start over,
     // and do not reopen Record.md at some later quit the person makes themselves.
     if (quitAskedAt && Date.now() - quitAskedAt >= 2 * 60 * 1000) {
@@ -924,36 +945,15 @@ function createUpdater({
         : idle({ state, windowsOpen: windowsOpen(), systemIdleSeconds: systemIdleSeconds(), busy: inUse() });
     };
     if (!now()) return;
-    quitAskedAt = Date.now();
-    relaunchAfter = true;
-    // The update is checked again before Record.md is asked to quit, so a bad one never
-    // costs a restart.
     try {
-      if (!(await recheck())) {
-        // Not this update after all: a restart asked for is not kept for a later one.
-        relaunchAfter = false;
-        quitAskedAt = 0;
-        restartAsked = false;
-        return;
-      }
+      if (!(await recheck())) return;
     } catch (error) {
       log(`update not installed: ${error.message}`);
-      ready = null;
-      relaunchAfter = false;
-      // A restart the person asked for says it did not happen; an idle one shows nothing.
-      if (restartAsked) show({ state: 'failed' });
-      restartAsked = false;
       return;
     }
-    // That check takes seconds on a Mac: a recording, Make or a download may have started
-    // meanwhile. Then nothing is quit, and the next idle moment tries again.
-    if (!ready || installing || !now()) {
-      relaunchAfter = false;
-      quitAskedAt = 0;
-      return;
-    }
-    // Still shown as waiting while Record.md quits; a quit called off clears it (above).
-    quit();
+    // Unpacking takes seconds. Ordinary Quit or new work can win in the meantime.
+    if (!ready || installing || closing() || quitAskedAt || !now()) return;
+    requestQuit();
   }
   let relaunchAfter = false; // set when Record.md quits for the update and should come back
 
@@ -988,20 +988,12 @@ function createUpdater({
     // version being made, a summary, a download, an AI Assist review), Record.md restarts once
     // it ends (whenIdle). True when Record.md is asked to quit now.
     installNow() {
-      if (!enabled || !ready || installing) return false;
-      // Already waiting: a second press keeps the first one's time, so a recording made
-      // between the two still lets the request go.
-      if (restartAsked) return false;
+      if (!enabled || !ready || installing || closing() || quitAskedAt || restartAsked) return false;
       const state = getState();
       if (!notRecording(state)) return false;
-      if (!quiet({ state, busy: inUse() })) {
-        restartAskedAt = Date.now();
-        waitToRestart(true);
-        return false;
-      }
-      relaunchAfter = true;
-      quit();
-      return true;
+      if (quiet({ state, busy: inUse() }) && requestQuit()) return true;
+      waitToRestart(true);
+      return false;
     },
     // Each change in the engine's state: a recording started while Restart to update waits
     // lets the request go at once, not at the next idle check up to a minute later, so

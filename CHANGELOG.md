@@ -3,6 +3,17 @@
 ## Unreleased
 
 - Screen readers no longer re-announce the same AI Assist coach tip on pace updates, hear Search result counts and empty results, hear playback speed with its current rate, hear Turn into copy confirmations, and get linked AI Assist hints, option-only Make switch labels, stable bar microphone names, Make Edit/Agent tab panels, and sibling timeline sliders with one-second trim bounds.
+- Restart to update waits for AI Assist feedback even when playback is ready first. Signing out while the live transcript closes prevents a new review request.
+- Returning to an account whose library could not be saved no longer lets an abandoned Turn into request block updates.
+- Large libraries refresh less often during uploads when the displayed percentage stays the same.
+- Record.md resumes checking upload progress after a temporary recorder error.
+- Settings avoids announcing the same update status twice when it describes the focused button.
+- Disabled update buttons keep a clear keyboard focus ring and no longer change colour or move when hovered or pressed.
+- Settings ▸ Version keeps keyboard focus as Check for updates becomes Restart to update and while a recording holds it back.
+- Record.md waits for unsaved library changes before restarting for an update and retries if a save fails.
+- Quitting while an update is being checked no longer risks reopening Record.md.
+- If the last background check of a downloaded update fails, Settings lets you check again.
+- Finding an older video during a library refresh no longer cancels Restart to update.
 - Settings ▸ Version says when Restart to update is waiting for work to finish: “restarts when current work finishes”, with the button off, instead of showing nothing until Record.md restarts by itself. If the update is found broken before the restart, it says “Couldn’t check”.
 - Screen readers say why Restart to update or Check for updates is held back in Settings ▸ Version, by reading the status beside it. Settings also stops saying a restart is waiting as soon as a recording starts, instead of up to a minute later.
 - Clearer contrast and one consistent style for switches, fields and buttons.

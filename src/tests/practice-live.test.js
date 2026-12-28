@@ -3,7 +3,7 @@
 // the coach says nothing about lines that did not come.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { createFixture, flush } = require('./helpers/fixture');
+const { createFixture, deferred, flush } = require('./helpers/fixture');
 const { manualTime, socket } = require('./helpers/practice');
 const { watchSocket, storedLinesOf } = require('../engine/videodb/live');
 const answers = require('./helpers/videodb-answers');
@@ -276,6 +276,39 @@ test('lines missed while the internet was off come from the recording\'s transcr
   assert.equal(record().feedback.status, 'ready');
 });
 
+for (const signOut of [false, true]) {
+  test(`fast delivery while transcript shutdown waits: ${signOut ? 'sign-out cancels review' : 'restart waits for feedback'}`, async (t) => {
+    const x = liveFixture();
+    const { engine, recorder, service, command } = x.f;
+    t.after(() => engine.dispose());
+    const shutdown = deferred();
+    service.stopTranscript = () => shutdown.promise;
+    await command('configure', { autoTranscribe: false });
+    await x.begin();
+    await x.time.advance(8000);
+    x.say(SPEECH, 1, 7);
+    await x.time.advance(1000);
+    await command('stop');
+    recorder.finish();
+    await x.time.advance(10);
+    const state = engine.getState();
+    const away = { windowsOpen: false, systemIdleSeconds: 3600 };
+    assert.equal(state.phase, 'finished');
+    assert.equal(idle({ ...away, state }), true);
+    if (signOut) {
+      await command('signOut');
+      assert.equal(engine.getState().account.status, 'signed-out');
+    } else {
+      assert.equal(idle({ ...away, state, busy: engine.working() }), false);
+    }
+    shutdown.resolve();
+    await x.time.advance(20000);
+    assert.equal(x.reviews().length, signOut ? 0 : 1);
+    assert.equal(engine.working(), false);
+    if (!signOut) assert.equal(engine.getState().recordings[0].feedback.status, 'ready');
+  });
+}
+
 test('a take waiting for its recording\'s transcript holds back a silent update until its review is written, and no longer than the wait', async (t) => {
   const x = liveFixture();
   t.after(() => x.f.engine.dispose());
@@ -404,13 +437,7 @@ test('the review\'s second request goes to no account signed in meanwhile, and n
   }
 });
 
-test('a review that ends part-way never leaves the take\'s feedback pending, and the account\'s waiting change brings it back settled', async (t) => {
-  const settle = async (x) => {
-    for (let i = 0; i < 20; i++) await flush();
-    await x.time.advance(10);
-  };
-  // The disk refuses the library as the account is left: its change waits in memory, feedback
-  // 'pending' and all.
+function failingCache(t) {
   const inner = createRecordingCache();
   const cache = {
     failures: 0,
@@ -429,6 +456,56 @@ test('a review that ends part-way never leaves the take\'s feedback pending, and
   const warn = console.warn;
   console.warn = () => {};
   t.after(() => (console.warn = warn));
+  return cache;
+}
+
+test('an unsaved library restores completed and still live turns, dropping a request that ended while signed out', async (t) => {
+  const cache = failingCache(t);
+  const f = createFixture({ cache });
+  t.after(() => f.engine.dispose());
+  await f.command('signIn', { key: 'synthetic-key' });
+  await f.command('start');
+  await f.command('stop');
+  f.recorder.finish();
+  await flush();
+  await f.engine.whenIdle();
+  const { id } = f.engine.getState().recordings[0];
+  await f.command('turnInto', { id, kind: 'bug' });
+  const turns = () => f.engine.getState().recordings[0].turns;
+  const ready = turns().bug;
+  assert.equal(ready.status, 'ready');
+  const abandoned = deferred();
+  const live = deferred();
+  f.service.generateText = () => abandoned.promise;
+  f.engine.command('turnInto', { id, kind: 'guide' });
+  f.service.generateText = () => live.promise;
+  f.engine.command('turnInto', { id, kind: 'pr' });
+  assert.equal(turns().guide.status, 'working');
+  cache.failures = Infinity;
+  f.engine.command('signOut');
+  await flush();
+  assert.equal(f.engine.getState().account.status, 'signed-out');
+  abandoned.resolve({ markdown: 'Too late' });
+  await flush();
+  f.engine.command('signIn', { key: 'synthetic-key' });
+  await flush();
+  assert.deepEqual(turns().bug, ready);
+  assert.equal(turns().pr.status, 'working');
+  assert.equal(turns().guide, undefined);
+  live.resolve({ markdown: 'Finished' });
+  await f.engine.whenIdle();
+  assert.equal(turns().pr.status, 'ready');
+  assert.equal(idle({ state: f.engine.getState(), windowsOpen: false, systemIdleSeconds: 3600 }), true);
+});
+
+test('a review that ends part-way never leaves the take\'s feedback pending, and the account\'s waiting change brings it back settled', async (t) => {
+  const settle = async (x) => {
+    for (let i = 0; i < 20; i++) await flush();
+    await x.time.advance(10);
+  };
+  // The disk refuses the library as the account is left: its change waits in memory, feedback
+  // 'pending' and all.
+  const cache = failingCache(t);
   const x = liveFixture({ cache });
   t.after(() => x.f.engine.dispose());
   await x.begin();

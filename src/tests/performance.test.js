@@ -39,8 +39,12 @@ function countedCache(file = null) {
   return counted;
 }
 
-async function recording(t, options = {}) {
+async function recording(t, { earlier = 0, ...options } = {}) {
   const f = createFixture(options);
+  for (let i = 0; i < earlier; i++) {
+    const id = `video-${i}`;
+    f.remote.set(id, { id, title: 'Earlier', streamUrl: 'https://stream.example/earlier', transcript: 'Words '.repeat(1000) });
+  }
   t.after(() => f.engine.dispose());
   await f.command('signIn', { key: 'synthetic-key' });
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] });
@@ -203,6 +207,67 @@ test('an upload’s progress reaches the windows once a percent, not at every ev
   await flush();
   assert.equal(sent, 2);
   assert.equal(f.engine.getState().recordings[0].jobStage, 'registering');
+});
+
+test('polling a 101-record library sends full window state only for visible upload changes', async (t) => {
+  const f = await recording(t, { earlier: 100 });
+  await f.command('stop');
+  assert.equal(f.engine.getState().recordings.length, 101);
+  const windows = fakeWindows();
+  appStateFor(f.engine, windows);
+  const poll = async (progress) => {
+    f.recorder.jobs[0].progress = progress;
+    t.mock.timers.tick(3000);
+    await flush();
+  };
+  await poll(0.1);
+  const first = windows.sent.state;
+  await poll(0.1);
+  await poll(0.104);
+  await poll(0.109);
+  assert.equal(windows.sent.state, first);
+  await poll(0.12);
+  assert.equal(windows.sent.state, first + 1);
+  assert.equal(f.engine.getState().recordings[0].progress, 0.12);
+  await poll(1);
+  assert.equal(f.engine.getState().recordings[0].jobStage, 'registering');
+  assert.equal(windows.sent.state, first + 2);
+});
+
+test('one rejected poll is followed by successful recovery without recorder events', async (t) => {
+  const f = await recording(t);
+  await f.command('stop');
+  const job = f.recorder.jobs[0];
+  f.recorder.recover = async () => {
+    f.recorder.recover = async () => [{ ...job, progress: 0.42 }];
+    throw new Error('unavailable');
+  };
+  t.mock.timers.tick(3000);
+  await flush();
+  t.mock.timers.tick(6000);
+  await flush();
+  assert.equal(f.engine.getState().recordings[0].progress, 0.42);
+});
+
+test('a rejected poll backs off up to a minute and resumes without recorder events', async (t) => {
+  const f = await recording(t);
+  await f.command('stop');
+  let calls = 0;
+  f.recorder.recover = async () => {
+    calls++;
+    if (calls <= 6) throw new Error('unavailable');
+    return [{ ...f.recorder.jobs[0], progress: 0.5 }];
+  };
+  for (const seconds of [3, 6, 12, 24, 48, 60, 60, 3]) {
+    const before = calls;
+    t.mock.timers.tick(seconds * 1000 - 1);
+    await flush();
+    assert.equal(calls, before);
+    t.mock.timers.tick(1);
+    await flush();
+    assert.equal(calls, before + 1);
+  }
+  assert.equal(f.engine.getState().recordings[0].progress, 0.5);
 });
 
 test('quitting writes what was waiting: no change is lost', async (t) => {

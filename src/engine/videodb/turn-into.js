@@ -69,16 +69,16 @@ function createTurnInto(ctx, service, { linkFor = () => '', retryMs, wait } = {}
     ctx.update(id, { turns: { ...turnsOf(id), [kind]: value } });
 
   return {
+    working: (scope, id, kind) => asked.get(`${id}:${kind}`)?.scope === scope,
     commands: {
       // Write (or write again) one kind for a recording that has a transcript.
       async turnInto({ id, kind }) {
         const record = ctx.find(id);
         if (!KINDS.includes(kind) || !record?.transcript || record.readOnly) return;
         const key = `${id}:${kind}`;
-        const mine = (asked.get(key) || 0) + 1;
+        const mine = { scope: ctx.scope() };
         asked.set(key, mine);
-        const scope = ctx.scope();
-        const stale = () => asked.get(key) !== mine || scope !== ctx.scope();
+        const stale = () => asked.get(key) !== mine || mine.scope !== ctx.scope();
         setTurn(id, kind, { status: 'working' });
         const paragraphs = record.paragraphs?.length
           ? record.paragraphs
@@ -122,6 +122,8 @@ function createTurnInto(ctx, service, { linkFor = () => '', retryMs, wait } = {}
                 ? 'VideoDB has no credit left for this.'
                 : 'VideoDB couldn’t write this.',
           });
+        } finally {
+          if (asked.get(key) === mine) asked.delete(key);
         }
       },
     },

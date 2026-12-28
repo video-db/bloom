@@ -8,7 +8,7 @@ const RETRY_MINUTES = [1, 5, 15, 30];
 // The recorder is asked about recordings it is still sending every 3 s. While every one of them
 // waits for a better connection (offline), the wait between asks doubles, up to a minute.
 const POLL_MS = 3000;
-const OFFLINE_POLL_MS = 60 * 1000;
+const MAX_POLL_MS = 60 * 1000;
 // Stages this run knows more precisely than the recorder's list does.
 const KNOWN_STAGES = ['sending', 'registering', 'waiting-connection', 'playback'];
 
@@ -190,28 +190,28 @@ function createJobs(
     });
     continueSetAside();
   }
+  // Both recorder events and polls report fractions. Only a new stage or whole percent
+  // changes what the windows show, and sending it copies the entire library.
+  function progressPatch(record, progress) {
+    const jobStage = progress >= 1 ? 'registering' : 'sending';
+    if (
+      record.status === 'processing' &&
+      record.jobStage === jobStage &&
+      Number.isFinite(record.progress) &&
+      Math.floor(record.progress * 100) === Math.floor(progress * 100)
+    )
+      return null;
+    return { jobStage, progress };
+  }
   async function event(name, payload) {
     const record = forJob(payload);
     if (!record) return;
     if (name === 'processing-complete') return complete(payload);
     if (name === 'recording-progress') {
       const waited = record.jobStage === 'waiting-connection';
-      const jobStage = payload.progress >= 1 ? 'registering' : 'sending';
-      // Windows show whole percents. A step within the one shown changes nothing they draw, and
-      // each change copies the whole state and sends it to every window: it is not passed on.
-      const shown = (p) => Math.floor(p * 100);
-      if (
-        record.status === 'processing' &&
-        record.jobStage === jobStage &&
-        Number.isFinite(record.progress) &&
-        shown(record.progress) === shown(payload.progress)
-      )
-        return;
-      ctx.update(record.id, {
-        status: 'processing',
-        jobStage,
-        progress: payload.progress,
-      });
+      const patch = progressPatch(record, payload.progress);
+      if (!patch) return;
+      ctx.update(record.id, { status: 'processing', ...patch });
       // Sending again after a wait for a better connection: the poll, slowed down while
       // offline, asks every 3 s again from now.
       if (waited) schedule();
@@ -243,22 +243,35 @@ function createJobs(
   // Asked from outside (a recording is ready to send, or waited for): soon, whatever the wait
   // was. `after`: the next ask of the poll itself.
   function schedule(after = POLL_MS) {
-    if (disposed) return;
+    if (disposed || leaving) return;
     if (after === POLL_MS) pollEvery = POLL_MS;
     if (poll) {
       if (pollAt <= Date.now() + after) return;
       clearTimeout(poll);
     }
+    const scope = ctx.scope();
+    const current = () => !disposed && !leaving && scope === ctx.scope();
     pollAt = Date.now() + after;
     poll = setTimeout(() => {
       poll = null;
+      if (!current()) return;
       ctx.run(async () => {
-        await recover(false);
-        const sending = ctx.get().recordings.filter(beingSent);
-        if (!sending.length) return;
-        const offline = sending.every((r) => r.jobStage === 'waiting-connection');
-        pollEvery = offline ? Math.min(pollEvery * 2, OFFLINE_POLL_MS) : POLL_MS;
-        schedule(pollEvery);
+        let recovered = false;
+        try {
+          await recover(false);
+          recovered = true;
+        } catch (error) {
+          if (current()) throw error;
+        } finally {
+          if (current()) {
+            const sending = ctx.get().recordings.filter(beingSent);
+            if (sending.length) {
+              const offline = sending.every((r) => r.jobStage === 'waiting-connection');
+              pollEvery = !recovered || offline ? Math.min(pollEvery * 2, MAX_POLL_MS) : POLL_MS;
+              schedule(pollEvery);
+            }
+          }
+        }
       });
     }, after);
   }
@@ -332,15 +345,13 @@ function createJobs(
       // The recorder lists a recording being sent, or waiting to be, as plain processing.
       // What this run already knows (how far the send has got, or that it waits for a
       // better connection) is kept, or the poll every few seconds would wipe it.
+      const measured = Number.isFinite(job.progress);
       const known =
         job.stage === 'processing' && KNOWN_STAGES.includes(record.jobStage);
       ctx.update(record.id, {
         recordingId: job.recordingId,
-        ...(known ? {} : { jobStage: job.stage }),
-        // While the recorder delivers, its progress wins over any stage saved before.
-        ...(Number.isFinite(job.progress)
-          ? { jobStage: 'sending', progress: job.progress }
-          : {}),
+        // A measured send wins over any stage saved before.
+        ...(measured ? progressPatch(record, job.progress) : known ? {} : { jobStage: job.stage }),
         ...(Number.isFinite(measuredDuration) && measuredDuration > 0
           ? { duration: measuredDuration }
           : {}),
@@ -348,7 +359,8 @@ function createJobs(
       });
       if (
         ctx.get().sessionId === record.sessionId &&
-        ctx.get().phase === 'saving'
+        ctx.get().phase === 'saving' &&
+        (ctx.get().upload?.stage !== job.stage || ctx.get().upload?.progress !== null)
       )
         ctx.set({ upload: { stage: job.stage, progress: null } });
       if (startWaits && job.stage !== 'failed' && job.stage !== 'recording')
@@ -431,6 +443,8 @@ function createJobs(
     // Record.md is about to stop the recorder: the waits that end are not failures.
     leave() {
       leaving = true;
+      clearTimeout(poll);
+      poll = null;
       for (const id of [...later.keys()]) settled(id);
     },
     stay() {

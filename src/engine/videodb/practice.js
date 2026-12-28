@@ -60,6 +60,7 @@ function createPractice(ctx, {
   let take = null; // the practice take recording now, and what is known about it
   let savedGoal = ''; // the goal from preferences, used when none was written this session
   const waiting = new Map(); // recordId -> a finished take waiting for its recording's transcript
+  let finishing = 0; // takes gathering their last lines before review or handoff
   let reviewing = 0; // paid reviews being asked for now
 
   const coachState = (patch) => {
@@ -285,21 +286,21 @@ function createPractice(ctx, {
   const feedbackOf = (done, review) =>
     coach.feedbackFrom({ goal: done.goal, segments: done.segments, durationSeconds: done.seconds, tips: done.tips, review });
 
+  const inLibrary = (id, scope) =>
+    ctx.scope() === scope && ctx.get().recordings.some((record) => record.id === id);
+
   // The paid review of a finished take, then its feedback. A discarded take gets the rules'
   // feedback only: the review is not asked for one the person threw away. However the review
   // ends, the take's feedback ends too, as the review's, the rules' or failed: feedback left
   // 'pending' would show as still coming and hold back silent updates until a restart.
   async function reviewed(recordId, done) {
     const heard = done.segments.reduce((n, s) => n + coach.wordCount(s.text), 0);
-    const scope = ctx.scope?.();
-    const here = () => (!ctx.scope || ctx.scope() === scope) && !!ctx.find(recordId);
+    const here = () => inLibrary(recordId, done.scope);
     let review = null;
     reviewing += 1;
     try {
-      if (heard >= 20 && !discarded(ctx.find(recordId))) {
-        // A second request (one more try, or the basic model) goes only to the account the take
-        // was made on, and only for a take still kept.
-        const wanted = () => here() && !discarded(ctx.find(recordId));
+      const wanted = () => here() && !discarded(ctx.find(recordId));
+      if (heard >= 20 && wanted()) {
         try {
           const { model, format } = coach.REVIEW_MODEL;
           const prompt = coach.reviewPrompt({ goal: done.goal, segments: done.segments, length: done.seconds, gaps: done.gaps });
@@ -462,6 +463,7 @@ function createPractice(ctx, {
       const goal = String(ctx.get().practice?.goal || '').trim();
       const t = {
         recordId,
+        scope: ctx.scope(),
         goal,
         captureSessionId: live.captureSessionId,
         collectionId: live.collectionId,
@@ -509,46 +511,53 @@ function createPractice(ctx, {
       // Finished once: a lost recording finishes it, and Stop afterwards must not again.
       if (!t || t.finishing) return;
       t.finishing = true;
-      timers.clearInterval(t.tick);
-      const seconds = Number.isFinite(durationSeconds) ? durationSeconds : elapsed();
-      await service.stopTranscript?.(t.stream);
-      await sleep(t.transcript ? FINAL_LINES_MS : 0);
-      const gap = openGap(t);
-      if (gap) gap.to = Math.max(gap.from, Math.min(seconds, elapsed()));
-      // What VideoDB stored for the gaps, for a few seconds at most.
-      const stored = t.gaps.filter((g) => !g.stored).map((g) => fillStored(t, g));
-      if (stored.length) await Promise.race([Promise.all(stored), sleep(STORED_WAIT_MS)]);
-      close(t);
-      // A newer take may have begun in these seconds (one can start while this one saves):
-      // the coach is that take's now, and stays.
-      if (take === t) {
-        take = null;
-        ctx.set({ coach: null });
+      finishing += 1;
+      try {
+        timers.clearInterval(t.tick);
+        const seconds = Number.isFinite(durationSeconds) ? durationSeconds : elapsed();
+        await service.stopTranscript?.(t.stream);
+        await sleep(t.transcript ? FINAL_LINES_MS : 0);
+        const gap = openGap(t);
+        if (gap) gap.to = Math.max(gap.from, Math.min(seconds, elapsed()));
+        // What VideoDB stored for the gaps, for a few seconds at most.
+        const stored = inLibrary(t.recordId, t.scope)
+          ? t.gaps.filter((g) => !g.stored).map((g) => fillStored(t, g))
+          : [];
+        if (stored.length) await Promise.race([Promise.all(stored), sleep(STORED_WAIT_MS)]);
+        close(t);
+        // A newer take may have begun in these seconds (one can start while this one saves):
+        // the coach is that take's now, and stays.
+        if (take === t) {
+          take = null;
+          ctx.set({ coach: null });
+        }
+        if (!inLibrary(t.recordId, t.scope)) return;
+        const holes = t.gaps.filter((g) => !g.stored && g.to > g.from);
+        const done = { scope: t.scope, goal: t.goal, segments: t.segments, seconds, tips: t.tips, gaps: t.gaps };
+        // Lines still missing: the recording's transcript has them. Until it comes the feedback is
+        // the rules' on what was heard, and the paid review waits for the whole take.
+        if (holes.length && willTranscribe() && !discarded(ctx.find(t.recordId))) {
+          const heard = t.segments.reduce((n, s) => n + coach.wordCount(s.text), 0);
+          ctx.update(t.recordId, {
+            feedback: heard ? feedbackOf(done, null) : { status: 'pending', goal: t.goal },
+          });
+          const timer = timers.setTimeout(() => finishWaiting(t.recordId), FILL_WAIT_MS);
+          waiting.set(t.recordId, { ...done, holes, paused: !!t.paused, timer });
+          // Already there (a short take, processed fast): filled at once.
+          if (ctx.find(t.recordId)?.transcript) await transcriptReady(t.recordId);
+          return;
+        }
+        ctx.update(t.recordId, { feedback: { status: 'pending', goal: t.goal } });
+        await reviewed(t.recordId, done);
+      } finally {
+        finishing -= 1;
       }
-      const holes = t.gaps.filter((g) => !g.stored && g.to > g.from);
-      const done = { goal: t.goal, segments: t.segments, seconds, tips: t.tips, gaps: t.gaps };
-      // Lines still missing: the recording's transcript has them. Until it comes the feedback is
-      // the rules' on what was heard, and the paid review waits for the whole take.
-      if (holes.length && willTranscribe() && !discarded(ctx.find(t.recordId))) {
-        const heard = t.segments.reduce((n, s) => n + coach.wordCount(s.text), 0);
-        ctx.update(t.recordId, {
-          feedback: heard ? feedbackOf(done, null) : { status: 'pending', goal: t.goal },
-        });
-        const scope = ctx.scope?.();
-        const timer = timers.setTimeout(() => finishWaiting(t.recordId), FILL_WAIT_MS);
-        waiting.set(t.recordId, { ...done, holes, paused: !!t.paused, scope, timer });
-        // Already there (a short take, processed fast): filled at once.
-        if (ctx.find(t.recordId)?.transcript) await transcriptReady(t.recordId);
-        return;
-      }
-      ctx.update(t.recordId, { feedback: { status: 'pending', goal: t.goal } });
-      await reviewed(t.recordId, done);
     },
     transcriptReady,
     // A paid review still owed in this run: a finished take waiting for its recording's
     // transcript (its feedback reads 'ready' with the rules' alone meanwhile), or one being asked
     // for. In memory only, so a restart can never leave it set; each wait ends by FILL_WAIT_MS.
-    owed: () => waiting.size > 0 || reviewing > 0,
+    owed: () => finishing > 0 || waiting.size > 0 || reviewing > 0,
     commands: {
       setPractice({ on }) {
         if (!canStart(ctx.get())) return; // whenever a recording may start

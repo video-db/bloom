@@ -145,7 +145,11 @@ function createVideoDBEngine({
       // they are written as its own changes are. Feedback still being made comes back settled,
       // as the file would give it: a review that goes on writes over it as it ends.
       const waiting = id && unsaved.has(id);
-      const records = waiting ? structuredClone(unsaved.get(id)).map(settled) : id ? cache.load(id) : [];
+      const records = waiting
+        ? structuredClone(unsaved.get(id)).map((record) =>
+            settled(record, (kind) => turns.working(id, record.id, kind)),
+          )
+        : id ? cache.load(id) : [];
       if (waiting && !saveTimer) {
         saveTimer = setTimeout(saveLater, saveDelayMs);
         saveTimer.unref?.();
@@ -375,12 +379,13 @@ function createVideoDBEngine({
   }
 
   const takes = createTakes(ctx, service, { start });
+  const turns = createTurnInto(ctx, service, {
+    linkFor: (r) => (r.status === 'ready' ? mediaUrl(r.playerUrl) : null),
+  });
   const commands = {
     ...takes.commands,
     ...createAgent(ctx, service).commands,
-    ...createTurnInto(ctx, service, {
-      linkFor: (r) => (r.status === 'ready' ? mediaUrl(r.playerUrl) : null),
-    }).commands,
+    ...turns.commands,
     ...access.commands,
     ...library.commands,
     refresh: library.refresh,

@@ -49,15 +49,22 @@ export function watchStatus() {
   let said = null;
   return (root) => {
     const now = { polite: [], assertive: [] };
+    let described = null;
     for (const el of root.querySelectorAll('[role="status"], [role="alert"], [data-alert]')) {
       el.setAttribute('aria-live', 'off'); // said from the regions above instead
       if (el.closest('[hidden], [aria-hidden="true"]')) continue;
       const text = words(el);
+      // Settings restores focus before this pass. Count the Version hint as said
+      // when it already describes the focused button, even after focus moves away.
+      if (el.id === 'hint-update' && document.activeElement?.getAttribute('aria-describedby') === el.id)
+        described = text;
       if (text) now[assertive(el) ? 'assertive' : 'polite'].push(text);
     }
     if (said)
       for (const kind of ['polite', 'assertive']) {
-        const fresh = now[kind].filter((text) => !said[kind].includes(text));
+        const fresh = now[kind].filter(
+          (text) => !said[kind].includes(text) && !(kind === 'polite' && text === described),
+        );
         if (fresh.length) announce(fresh.join('. '), kind);
       }
     said = now;

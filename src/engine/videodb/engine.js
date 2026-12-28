@@ -111,9 +111,10 @@ function createVideoDBEngine({
     retryTimer.unref?.();
   }
   // Quitting and signing out: whatever is waiting is written now. Never throws.
-  function flushLibrary() {
+  function flushLibrary({ notify = false } = {}) {
     if (!writeLibrary()) return true;
     console.warn('[library] the library could not be written');
+    if (notify && state.notice !== SAVE_FAILED) ctx.set({ notice: SAVE_FAILED });
     return false;
   }
   const ctx = {

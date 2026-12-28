@@ -10,6 +10,7 @@ let before = ''; // the problem showing when the start was sent: not this start'
 let begunAt = 0; // when the count began (Date.now())
 
 export const counting = () => count;
+export const cancellable = () => !!count && !sent;
 const problemKey = (problem) => (problem ? JSON.stringify(problem) : '');
 
 // onTick: redraw. chime: play the chime, returning how long it sounds (0 for none).
@@ -63,7 +64,7 @@ export function sawProblem(problem, onTick = () => {}) {
 // notWithin: a press this soon (ms) after the count began is the same press as the one that
 // began it (the second click of a double-click): it is taken, and the count goes on.
 export function cancelCount(onTick, { notWithin = 0 } = {}) {
-  if (!count || sent) return false;
+  if (!cancellable()) return false;
   if (Date.now() - begunAt < notWithin) return true;
   endCount(onTick);
   return true;

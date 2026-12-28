@@ -63,10 +63,12 @@ function confirmCollectionAction(action, collection, go) {
         : `<p>Delete “${esc(collection.name)}” and all media in it from VideoDB? This cannot be undone.</p>`
     }
     <div class="dialog-actions">
-      <button class="btn" value="cancel" formnovalidate ${rename ? '' : 'autofocus'}>Cancel</button>
+      <button class="btn" value="cancel" ${rename ? 'type="button"' : 'formnovalidate autofocus'}>Cancel</button>
       <button class="btn ${rename ? 'pri' : 'danger'}" value="confirm">${rename ? 'Save' : 'Delete collection'}</button>
     </div>
   </form>`;
+  if (rename)
+    modal.querySelector('[value="cancel"]').addEventListener('click', () => modal.close('cancel'));
   modal.querySelector('form').addEventListener('submit', (event) => {
     if (event.submitter?.value !== 'confirm' || !rename) return;
     const input = modal.querySelector('input');

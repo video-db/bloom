@@ -29,8 +29,9 @@ const PREFS = {
     'speakerNotes',
   ],
   bar: ['speakerNotes'],
-  // Setup's switch, and the microphone default when setup goes on without one.
-  onboarding: ['openAtLogin', 'defaultMic'],
+  // Setup's switch, the microphone default when setup goes on without one, and that the Ready
+  // step's one line about usage data has been shown (onboarding/index.js).
+  onboarding: ['openAtLogin', 'defaultMic', 'usageNoticeShown'],
 };
 
 const ALL = ['main', 'bar', 'panel', 'onboarding', 'camera', 'coach', 'card'];

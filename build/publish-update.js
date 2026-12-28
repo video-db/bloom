@@ -46,10 +46,10 @@ function macSteps(root, version) {
   return steps.filter(step => step?.version !== version);
 }
 
-// One signed payload per platform, written to each of its feed files (two on the Mac).
+// One signed payload per platform, written to its feed file.
 function writeFeed(folder, os, files, { version, key, test, publicKey }, steps = []) {
   const platform = feeds[os];
-  if (steps.length && os !== 'mac') throw new Error('Only the Mac feeds carry steps.');
+  if (steps.length && os !== 'mac') throw new Error('Only the Mac feed carries steps.');
   const payload = JSON.stringify({
     version, platform, releasedAt: new Date().toISOString(), files, ...(steps.length ? { steps } : {}),
   });

@@ -1,5 +1,5 @@
 // The bridge to Apple signing: which signers a Mac update may have, signed stepping stones, the
-// second Mac feed, and a Windows install that fails without leaving Record.md closed. Feeds are
+// feed each system reads, and a Windows install that fails without leaving Record.md closed. Feeds are
 // signed for real with a key made here; codesign and the Windows waiter are stand-ins, so nothing
 // is signed, installed or opened.
 const test = require('node:test');
@@ -19,7 +19,6 @@ const {
   windowsOutcome,
   WIN_INSTALL_SCRIPT,
   FEED_URL,
-  MAC_FEED_V2_URL,
   LINUX_FEED_URL,
   WIN_FEED_URL,
   feedOverride,
@@ -27,10 +26,12 @@ const {
 const SIGNERS = require('../main/update-signers');
 
 const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519'); // a test key only
-const sign = (payload, key = privateKey) => {
+const signAsIs = (payload, key = privateKey) => {
   const text = JSON.stringify(payload);
   return { payload: text, signature: crypto.sign(null, Buffer.from(text), key).toString('base64') };
 };
+// Every feed names its platform; the Mac's unless the payload says otherwise.
+const sign = (payload, key) => signAsIs({ platform: 'darwin', ...payload }, key);
 const sha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 const file = (extra) => ({ url: 'https://artifacts.example/r.zip', sha256: 'a'.repeat(64), size: 10, ...extra });
 const both = (extra) => ({ arm64: file(extra), x64: file(extra) });
@@ -276,7 +277,7 @@ test('Mac: the signer is checked again at install, and a change in between leave
 });
 
 test('steps in a signed Mac feed are believed only when well formed', () => {
-  const good = { version: '3.1.0', files: both(), steps: [{ below: '3.0.3', version: '3.0.3', files: both() }] };
+  const good = { version: '3.1.0', platform: 'darwin', files: both(), steps: [{ below: '3.0.3', version: '3.0.3', files: both() }] };
   assert.deepEqual(verifiedPayload(sign(good), publicKey), good);
   // Changed after signing: the signature covers the steps.
   const tampered = sign(good);
@@ -363,7 +364,7 @@ test('Mac: a step that failed twice is tried again a day later; any other versio
   }
 });
 
-// Feeds: which addresses are read, in what order, and when the second Mac feed falls back.
+// Feeds: which address each system reads.
 function placeableRoot(t, platform) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-feeds-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -410,45 +411,66 @@ async function feedsRead(t, routes, { platform = 'darwin', ...extra } = {}) {
   return { asked: fetchImpl.asked, state: updater.shown().state, logs };
 }
 
-test('Mac: the second feed is read first, and latest-mac.json only when it is not published; other feeds are unchanged', async (t) => {
-  assert.equal(MAC_FEED_V2_URL, 'https://artifacts.videodb.io/record.md/latest-mac-v2.json');
+test('each system reads its one feed, and an unpublished or bad feed fails the check without reading another', async (t) => {
   assert.equal(FEED_URL, 'https://artifacts.videodb.io/record.md/latest-mac.json');
-  const accessDenied = '<?xml version="1.0" encoding="UTF-8"?>\n<Error><Code>AccessDenied</Code><Message>Access Denied</Message></Error>';
-  const missing = '<?xml version="1.0" encoding="UTF-8"?>\n<Error><Code>NoSuchKey</Code></Error>';
-  const v2 = await feedsRead(t, { [MAC_FEED_V2_URL]: current('darwin'), [FEED_URL]: new Error('not read') });
-  assert.deepEqual(v2, { asked: [MAC_FEED_V2_URL], state: 'current', logs: [] });
-  for (const absent of [
-    new Response(null, { status: 404 }),
-    new Response(accessDenied, { status: 403 }), // what the artifacts host answers for a missing file
-    new Response(missing, { status: 403 }),
-  ]) {
-    const read = await feedsRead(t, { [MAC_FEED_V2_URL]: absent, [FEED_URL]: current('darwin') });
-    assert.deepEqual(read.asked, [MAC_FEED_V2_URL, FEED_URL]);
-    assert.equal(read.state, 'current');
-    assert.match(read.logs[0], /latest-mac-v2\.json is not published/);
-  }
-  // Anything else fails the check, and latest-mac.json is not read in its place.
+  const mac = await feedsRead(t, { [FEED_URL]: current('darwin') });
+  assert.deepEqual(mac, { asked: [FEED_URL], state: 'current', logs: [] });
+  // Nothing falls back to another feed, even one that is published beside it.
   const other = crypto.generateKeyPairSync('ed25519').privateKey;
+  const accessDenied = '<?xml version="1.0" encoding="UTF-8"?>\n<Error><Code>AccessDenied</Code><Message>Access Denied</Message></Error>';
   for (const [why, answer] of [
+    ['not published', new Response(null, { status: 404 })],
+    ['the 403 the artifacts host answers for a missing file', new Response(accessDenied, { status: 403 })],
     ['a bad signature', sign({ version: '3.1.0', files: { x64: file() } }, other)],
     ['a server error', new Response('', { status: 500 })],
-    ['a 403 that is not a missing file', new Response('<html>Forbidden</html>', { status: 403 })],
     ['a network error', new TypeError('fetch failed')],
     ['not JSON', 'not json'],
   ]) {
-    const read = await feedsRead(t, { [MAC_FEED_V2_URL]: answer, [FEED_URL]: current('darwin') });
-    assert.deepEqual(read.asked, [MAC_FEED_V2_URL], why);
+    const read = await feedsRead(t, { [FEED_URL]: answer, [FEED_URL.replace('latest-mac.json', 'latest-mac-v2.json')]: current('darwin') });
+    assert.deepEqual(read.asked, [FEED_URL], why);
     assert.equal(read.state, 'failed', why);
   }
-  // Neither published: failed.
-  assert.equal((await feedsRead(t, {})).state, 'failed');
-  // Unchanged: a feed set for testing is the only one read, and Windows and Linux read their own.
+  // A feed set for testing is the only one read, and Windows and Linux read their own.
   const local = 'http://127.0.0.1:9/latest-mac.json';
   assert.deepEqual((await feedsRead(t, { [local]: current('darwin') }, { feedUrl: local })).asked, [local]);
   const absent = await feedsRead(t, {}, { feedUrl: local });
   assert.deepEqual(absent, { asked: [local], state: 'failed', logs: absent.logs });
   assert.deepEqual((await feedsRead(t, { [WIN_FEED_URL]: current('win32') }, { platform: 'win32' })).asked, [WIN_FEED_URL]);
   assert.deepEqual((await feedsRead(t, { [LINUX_FEED_URL]: current('linux') }, { platform: 'linux' })).asked, [LINUX_FEED_URL]);
+});
+
+test('what an earlier copy left in the updates folder is ignored: older folders go uncounted, the check carries on', async (t) => {
+  for (const saved of [JSON.stringify({ '3.0.1': 2, '3.1.0': 2, '3.1.1': 1, lastFailedAt: { '3.0.1': 1, '3.1.1': 2 } }), '[]', 'null', '7', 'not json']) {
+    const where = placeableRoot(t, 'linux');
+    const updates = where.updatesDir;
+    // A 3.0 copy's update folders: one that failed to go in, one half tried, a stray file and a folder of another kind.
+    fs.mkdirSync(path.join(updates, '3.0.1', 'unpacked', 'Record.md.app'), { recursive: true });
+    fs.writeFileSync(path.join(updates, '3.0.1', 'result'), 'failed-1\n');
+    fs.mkdirSync(path.join(updates, '3.1.0'));
+    fs.writeFileSync(path.join(updates, '3.1.0', 'attempt'), '3.1.0');
+    fs.writeFileSync(path.join(updates, '3.1.0', 'update.zip'), 'old');
+    fs.writeFileSync(path.join(updates, '3.0.0'), 'not a folder');
+    fs.mkdirSync(path.join(updates, 'other'));
+    fs.writeFileSync(path.join(updates, 'failures.json'), saved);
+    const logs = [];
+    const updater = createUpdater({
+      version: '3.1.0',
+      platform: 'linux',
+      arch: 'x64',
+      getState: () => ({ phase: 'idle' }),
+      publicKey,
+      fetchImpl: fakeFetch({ [LINUX_FEED_URL]: current('linux') }),
+      log: (line) => logs.push(line),
+      ...where,
+    });
+    updater.tidy();
+    assert.deepEqual(fs.readdirSync(updates).sort(), ['failures.json', 'other'], saved);
+    const counts = JSON.parse(fs.readFileSync(path.join(updates, 'failures.json'), 'utf8'));
+    assert.deepEqual(counts, saved.startsWith('{') ? { '3.1.1': 1, lastFailedAt: { '3.1.1': 2 } } : {}, saved);
+    assert.deepEqual(logs, [], saved);
+    await updater.checkNow();
+    assert.equal(updater.shown().state, 'current', saved);
+  }
 });
 
 test('a packaged release ignores RECORD_MD_UPDATE_FEED; a run from source and a test build read it', async (t) => {
@@ -463,8 +485,8 @@ test('a packaged release ignores RECORD_MD_UPDATE_FEED; a run from source and a 
   const saved = process.env.RECORD_MD_UPDATE_FEED;
   process.env.RECORD_MD_UPDATE_FEED = local;
   try {
-    const read = await feedsRead(t, { [MAC_FEED_V2_URL]: current('darwin'), [local]: current('darwin') });
-    assert.deepEqual(read.asked, [MAC_FEED_V2_URL]);
+    const read = await feedsRead(t, { [FEED_URL]: current('darwin'), [local]: current('darwin') });
+    assert.deepEqual(read.asked, [FEED_URL]);
   } finally {
     if (saved === undefined) delete process.env.RECORD_MD_UPDATE_FEED;
     else process.env.RECORD_MD_UPDATE_FEED = saved;

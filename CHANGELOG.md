@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Updating from Record.md 3.0 isn't supported. A 3.0 copy may still update itself to 3.1.0, within hours of its release; either way, uninstall it and install 3.1.0 fresh; see [Moving from Record.md 3.0](docs/guide.md#moving-from-recordmd-30).
 - If your library can't be saved as you change account, Record.md tries again and keeps your last changes instead of losing them, and says it couldn't save if trying again doesn't help.
 - Record.md's main window no longer appears in your display recordings on Mac and Windows. From the 3, 2, 1 count until Stop, it and the menu-bar panel are left out of the recording, and also of screenshots and other apps' screen sharing; between recordings they show as usual. Settings ▸ Show the controls in recordings keeps them in. Linux cannot leave a window out.
 - Record.md's main window no longer appears in your display recordings on Mac and Windows. Like the recorder bar, it and the menu-bar panel are also left out of screenshots and other apps' screen sharing unless Settings ▸ Show the controls in recordings is on. Linux cannot leave a window out.
@@ -14,7 +15,7 @@
 - The length Make shows is the made version's length, and a version made after re-recording from a point no longer shows marks from the replaced part on its timeline.
 - After re-recording from a point, Make says the take's transcript is being prepared, or that it could not be loaded, instead of offering to add the recording's transcript.
 - Your notes and versions no longer disappear when VideoDB's list of recordings comes back empty or incomplete. A recording leaves Record.md only once VideoDB confirms it is gone.
-- On the Mac, cleaning up after Bloom now moves Bloom's files to the Trash instead of deleting them, and takes only Bloom's own files from its data folder. Anything else is left, and so is the folder.
+- Record.md no longer carries anything over from Bloom. On the Mac it no longer removes what Bloom left (its permission entries, its app in the Trash and its folders), and signing in no longer renames a "Bloom Recordings" collection: it stays as it is under Collections, and Record.md records into its own "Record.md Recordings".
 - Signing out of, restarting or shutting down Windows during a recording stops it and closes Record.md without asking or installing an update; the recording is saved, or finished the next time you open Record.md.
 - On Linux, logging out or a SIGTERM saves a recording and closes Record.md within seconds, without asking or installing an update.
 - On Windows, the recorder bar takes the first click again after a Remote Desktop reconnect, unlocking, waking, a display change or being shown again.

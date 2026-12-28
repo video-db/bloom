@@ -20,9 +20,6 @@ const SIGNERS = require('./update-signers');
 
 const FEED_BASE = 'https://artifacts.videodb.io/record.md';
 const FEED_URL = `${FEED_BASE}/latest-mac.json`;
-// The Mac feed a copy from this release on reads first. latest-mac.json stays for copies that
-// read only it, and can be held on the release that moves the Mac to Apple signing.
-const MAC_FEED_V2_URL = `${FEED_BASE}/latest-mac-v2.json`;
 const LINUX_FEED_URL = `${FEED_BASE}/latest-linux.json`;
 const WIN_FEED_URL = `${FEED_BASE}/latest-win.json`;
 // Beside Record.md.exe when the per-user installer put Record.md there (not a copy run from elsewhere).
@@ -193,8 +190,8 @@ function goodSteps(steps, top) {
 }
 
 // The feed's payload, only when Record.md's key signed it and it says what an update must.
-// A feed for another platform is refused; the Mac feed predates the field, so it may leave it out.
-// Only the Mac's may carry steps.
+// A feed for another platform, or one that does not name its platform, is refused. Only the Mac's
+// may carry steps.
 function verifiedPayload(feed, publicKey = PUBLIC_KEY, platform = 'darwin') {
   if (typeof feed?.payload !== 'string' || typeof feed?.signature !== 'string')
     return null;
@@ -210,7 +207,7 @@ function verifiedPayload(feed, publicKey = PUBLIC_KEY, platform = 'darwin') {
     const files = payload?.files;
     if (!VERSION.test(payload?.version) || !files || typeof files !== 'object')
       return null;
-    if ((payload.platform ?? (platform === 'darwin' ? 'darwin' : null)) !== platform)
+    if (payload.platform !== platform)
       return null;
     for (const file of Object.values(files))
       if (!goodFile(file, platform)) return null;
@@ -336,7 +333,7 @@ function createUpdater({
   fetchImpl = globalThis.fetch,
   arch = process.arch,
   platform = process.platform,
-  // One feed, for testing a release (feedOverride); without it the platform's own (two on the Mac).
+  // One feed, for testing a release (feedOverride); without it the platform's own.
   feedUrl = undefined,
   execPath = process.execPath, // Linux: what opens Record.md again after an update
   pkexecPath = '/usr/bin/pkexec',
@@ -359,13 +356,7 @@ function createUpdater({
 }) {
   const LINUX = platform === 'linux';
   const WIN = platform === 'win32';
-  const feeds = feedUrl
-    ? [feedUrl]
-    : LINUX
-      ? [LINUX_FEED_URL]
-      : WIN
-        ? [WIN_FEED_URL]
-        : [MAC_FEED_V2_URL, FEED_URL];
+  const feedAt = feedUrl || (LINUX ? LINUX_FEED_URL : WIN ? WIN_FEED_URL : FEED_URL);
   const trust = { ...signers, bundleId };
   // The file the feed names is a zip on every system: VideoDB's artifacts publisher takes only
   // zips as update packages. On Windows it holds the installer, on Linux the package.
@@ -386,7 +377,8 @@ function createUpdater({
   const failuresFile = path.join(updatesDir, 'failures.json');
   const failures = () => {
     try {
-      return JSON.parse(fs.readFileSync(failuresFile, 'utf8')) || {};
+      const saved = JSON.parse(fs.readFileSync(failuresFile, 'utf8'));
+      return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
     } catch {
       return {};
     }
@@ -449,10 +441,22 @@ function createUpdater({
         log(`update tidy ${name}: ${error.code || error.message}`);
       }
     }
+    // Counts for this version or older ones no longer matter: only a newer version is offered.
+    for (const name of Object.keys(counts))
+      if (VERSION.test(name) && !newer(name, version)) delete counts[name];
+    if (counts.lastFailedAt && typeof counts.lastFailedAt === 'object')
+      for (const name of Object.keys(counts.lastFailedAt))
+        if (VERSION.test(name) && !newer(name, version)) delete counts.lastFailedAt[name];
     fs.writeFileSync(failuresFile, JSON.stringify(counts));
   }
   // What an earlier install of one version did, and whether its folder is still needed.
   function tidyOne(name, dir, counts) {
+    // Older than this copy: left by an earlier version, or by one this copy was installed over by
+    // hand. It says nothing about the updates to come, so it goes without being read or counted.
+    if (newer(version, name)) {
+      fs.rmSync(dir, { recursive: true, force: true });
+      return;
+    }
     let result = '';
     try {
       result = fs.readFileSync(path.join(dir, 'result'), 'utf8').trim();
@@ -696,30 +700,12 @@ function createUpdater({
       if (manual || outcome.state !== 'failed') show(outcome);
     });
   }
-  // A feed that is not published: a 404, or the 403 AccessDenied the artifacts host answers for
-  // a file it does not have.
-  async function notPublished(response) {
-    if (response.status === 404) return true;
-    if (response.status !== 403) return false;
-    const text = await response.text().catch(() => '');
-    return /<Code>(?:NoSuchKey|AccessDenied)<\/Code>/.test(text.slice(0, 4096));
-  }
-  // The first feed that is published. Only a feed that is not there moves on to the next one: a
-  // network error, another answer or a bad signature fails the check.
-  let fellBack = false;
   async function readFeed() {
-    for (const [i, url] of feeds.entries()) {
-      const response = await fetchImpl(url, {
-        signal: AbortSignal.timeout(30 * 1000),
-      });
-      if (i < feeds.length - 1 && (await notPublished(response))) {
-        if (!fellBack) log(`update feed ${path.basename(new URL(url).pathname)} is not published, reading the next one`);
-        fellBack = true;
-        continue;
-      }
-      if (!response.ok) throw new Error(`feed answered ${response.status}`);
-      return response.json();
-    }
+    const response = await fetchImpl(feedAt, {
+      signal: AbortSignal.timeout(30 * 1000),
+    });
+    if (!response.ok) throw new Error(`feed answered ${response.status}`);
+    return response.json();
   }
   async function lookForUpdate() {
     try {
@@ -981,7 +967,6 @@ module.exports = {
   WIN_INSTALL_SCRIPT,
   WIN_REOPEN_SECONDS,
   FEED_URL,
-  MAC_FEED_V2_URL,
   LINUX_FEED_URL,
   WIN_FEED_URL,
 };

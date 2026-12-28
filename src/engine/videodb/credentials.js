@@ -30,7 +30,7 @@ function parse(saved) {
   throw new Error('unreadable');
 }
 
-function createCredentialStore({ file, legacyFile }) {
+function createCredentialStore({ file }) {
   const save = (record, message) => {
     try {
       atomicWrite(file, JSON.stringify(record));
@@ -72,8 +72,7 @@ function createCredentialStore({ file, legacyFile }) {
     },
     clear() {
       try {
-        for (const target of [file, legacyFile].filter(Boolean))
-          fs.rmSync(target, { force: true });
+        fs.rmSync(file, { force: true });
       } catch {
         throw new ServiceError(
           'credential-storage',

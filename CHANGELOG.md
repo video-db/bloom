@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- If your library can't be saved as you change account, Record.md tries again and keeps your last changes instead of losing them, and says it couldn't save if trying again doesn't help.
 - Record.md's main window no longer appears in your display recordings on Mac and Windows. Like the recorder bar, it and the menu-bar panel are also left out of screenshots and other apps' screen sharing unless Settings ▸ Show the controls in recordings is on. Linux cannot leave a window out.
 - Export Diagnostics now removes file paths and free text from recorder logs.
 - On Windows, when Record.md restarts to install an update and the install fails, it opens again on the version you had instead of staying closed.

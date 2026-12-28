@@ -9,6 +9,7 @@ const { createFixture, flush } = require('./helpers/fixture');
 const { createRecordingCache } = require('../engine/videodb/cache');
 const { createLibraryCommands } = require('../engine/videodb/library-commands');
 const { ServiceError } = require('../engine/videodb/errors');
+const { SAVE_FAILED } = require('../engine/videodb/cache');
 
 const SCOPE = 'a'.repeat(64);
 const OTHER = 'b'.repeat(64);
@@ -302,4 +303,106 @@ test('a check by id keeps a record when an uncertain rename is unsettled, and st
   await library.checked();
   assert.deepEqual(asked, ['v1', 'v2'], 'no check after the account changed');
   assert.deepEqual(state.recordings.map((r) => r.id), ['v1', 'v2', 'v3']);
+});
+
+// An account change whose write fails: library.json fails as many times as `failures` says.
+function failingCache(t, scopes) {
+  const store = tempCache(t, scopes);
+  const cache = {
+    failures: 0,
+    get warning() {
+      return store.cache.warning;
+    },
+    load: (id) => store.cache.load(id),
+    save(id, records) {
+      if (cache.failures > 0) {
+        cache.failures--;
+        throw new ServiceError('storage', 'The library could not be saved.');
+      }
+      return store.cache.save(id, records);
+    },
+  };
+  const warn = console.warn;
+  console.warn = () => {};
+  t.after(() => (console.warn = warn));
+  return { ...store, cache };
+}
+// A recording made on this computer and not yet sent: renaming it is a change kept only here.
+const local = (id) => ({ ...held(id), videoId: undefined });
+const titles = (records) => Object.fromEntries((records || []).map((r) => [r.id, r.title]));
+const shownTitle = (f, id) => f.engine.getState().recordings.find((r) => r.id === id)?.title;
+
+test('an account change whose write fails tries again, and the account’s last change is kept on its own', async (t) => {
+  const store = failingCache(t, { [SCOPE]: [local('mine')], [OTHER]: [local('theirs')] });
+  const f = createFixture({ cache: store.cache });
+  t.after(() => f.engine.dispose());
+  await f.command('signIn', { key: 'synthetic-key' });
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  await f.command('renameRecording', { id: 'mine', text: 'Named by the first account' });
+  store.cache.failures = 2; // the write as the account changes, and the first try again
+  await f.command('signOut');
+  assert.equal(store.saved()[SCOPE][0].title, 'Recording mine', 'not written yet');
+  t.mock.timers.tick(250);
+  assert.equal(store.saved()[SCOPE][0].title, 'Recording mine', 'the first try again fails too');
+  t.mock.timers.tick(1000);
+  assert.deepEqual(titles(store.saved()[SCOPE]), { mine: 'Named by the first account' });
+  assert.equal(f.engine.getState().notice, '', 'written in the end, so nothing to say');
+  f.service.signIn = async () => ({ scopeId: OTHER });
+  await f.command('signIn', { key: 'synthetic-key' });
+  await f.command('renameRecording', { id: 'theirs', text: 'Named by the second account' });
+  t.mock.timers.tick(250);
+  assert.deepEqual(titles(store.saved()[SCOPE]), { mine: 'Named by the first account' });
+  assert.deepEqual(titles(store.saved()[OTHER]), { theirs: 'Named by the second account' });
+});
+
+test('an account change whose write keeps failing says so, keeps the change apart from the next account’s, and writes it later', async (t) => {
+  const store = failingCache(t, { [SCOPE]: [local('mine')], [OTHER]: [local('theirs')] });
+  const f = createFixture({ cache: store.cache });
+  t.after(() => f.engine.dispose());
+  await f.command('signIn', { key: 'synthetic-key' });
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  await f.command('renameRecording', { id: 'mine', text: 'Named by the first account' });
+  store.cache.failures = Infinity;
+  await f.command('signOut');
+  for (const ms of [250, 1000, 4000]) t.mock.timers.tick(ms);
+  assert.equal(f.engine.getState().notice, SAVE_FAILED, 'the usual notice, once trying again has not helped');
+  // Another account signs in and changes its own library while the disk still fails.
+  f.service.signIn = async () => ({ scopeId: OTHER });
+  await f.command('signIn', { key: 'synthetic-key' });
+  assert.deepEqual(f.engine.getState().recordings.map((r) => r.id), ['theirs'], 'nothing of the first account is shown');
+  await f.command('renameRecording', { id: 'theirs', text: 'Named by the second account' });
+  t.mock.timers.tick(250);
+  assert.equal(f.engine.getState().notice, SAVE_FAILED);
+  assert.deepEqual(titles(store.saved()[SCOPE]), { mine: 'Recording mine' }, 'nothing written yet');
+  // The first account comes back before anything could be written: its change is still there.
+  await f.command('signOut');
+  f.service.signIn = async () => ({ scopeId: SCOPE });
+  await f.command('signIn', { key: 'synthetic-key' });
+  assert.equal(shownTitle(f, 'mine'), 'Named by the first account');
+  assert.equal(shownTitle(f, 'theirs'), undefined);
+  // The disk works again: the next write writes each account's library to that account.
+  store.cache.failures = 0;
+  await f.command('renameRecording', { id: 'mine', text: 'Named again' });
+  t.mock.timers.tick(250);
+  assert.deepEqual(titles(store.saved()[SCOPE]), { mine: 'Named again' });
+  assert.deepEqual(titles(store.saved()[OTHER]), { theirs: 'Named by the second account' });
+});
+
+test('a recording started by the next account also writes the last account’s waiting change', async (t) => {
+  const store = failingCache(t, { [SCOPE]: [local('mine')], [OTHER]: [] });
+  const f = createFixture({ cache: store.cache });
+  t.after(() => f.engine.dispose());
+  await f.command('signIn', { key: 'synthetic-key' });
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  await f.command('renameRecording', { id: 'mine', text: 'Named by the first account' });
+  store.cache.failures = 5; // the account change, its three tries again, and the next sign-in
+  await f.command('signOut');
+  for (const ms of [250, 1000, 4000]) t.mock.timers.tick(ms);
+  f.service.signIn = async () => ({ scopeId: OTHER });
+  await f.command('signIn', { key: 'synthetic-key' });
+  assert.deepEqual(titles(store.saved()[SCOPE]), { mine: 'Recording mine' }, 'not written yet');
+  await f.command('start'); // written at once, before the recorder starts
+  assert.deepEqual(titles(store.saved()[SCOPE]), { mine: 'Named by the first account' });
+  assert.equal(store.saved()[OTHER].length, 1);
+  assert.ok(!store.saved()[OTHER].some((r) => r.id === 'mine'));
 });

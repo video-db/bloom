@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Record.md 3.1.0 doesn't support updating older copies: uninstall Record.md 3.0 and install 3.1.0 fresh; see [Moving from Record.md 3.0](docs/guide.md#moving-from-recordmd-30).
+- If your library can't be saved as you change account, Record.md tries again and keeps your last changes instead of losing them, and says it couldn't save if trying again doesn't help.
 - Record.md's main window no longer appears in your display recordings on Mac and Windows. Like the recorder bar, it and the menu-bar panel are also left out of screenshots and other apps' screen sharing unless Settings ▸ Show the controls in recordings is on. Linux cannot leave a window out.
 - Export Diagnostics now removes file paths and free text from recorder logs.
 - On Windows, when Record.md restarts to install an update and the install fails, it opens again on the version you had instead of staying closed.
@@ -20,6 +21,8 @@
 - Better keyboard and screen-reader support in the main window, Make, the tray panel, the corner card, Settings and setup.
 - Record.md does less work while recording, sending and refreshing a large library: the recording's clock no longer resends the whole library to every window each second, library changes made together are saved once, AI Assist's readings no longer redraw the main window, and a recording waiting for a better connection is checked less often while offline. The saved library and VideoDB's SDK are loaded once the first window is under way.
 - On Windows and Linux, when Record.md cannot update itself, Settings no longer tells you to move it to Applications; it says it couldn’t check.
+- An update waits to install itself until a re-recorded take is joined, practice feedback is ready, an Agent plan, Turn into or summary is written, and a download is saved.
+- On Linux, the update helper that asks for your password checks Record.md’s signed update feed itself, so nothing else on the computer can use it to install a package of its own.
 
 ## [3.1.0] - 2026-12-23
 

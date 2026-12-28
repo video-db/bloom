@@ -64,16 +64,17 @@ exit 0
 `;
 
 // Linux, ported from Call.md 2.0: once Record.md has exited, pkexec runs the package's helper as root
-// (the system asks for the password); Record.md opens again when asked, the new version or, when the
+// (the system asks for the password) with the package and the signed feed it came from; the helper
+// checks the feed's signature itself. Record.md opens again when asked, the new version or, when the
 // install did not happen, the old one.
 const LINUX_INSTALL_SCRIPT = `#!/bin/sh
-PID="$1"; PKEXEC="$2"; HELPER="$3"; DEB="$4"; VERSION="$5"; SHA="$6"; APP="$7"; RELAUNCH="$8"; RESULT="$9"
+PID="$1"; PKEXEC="$2"; HELPER="$3"; DEB="$4"; FEED="$5"; APP="$6"; RELAUNCH="$7"; RESULT="$8"
 i=0
 while kill -0 "$PID" 2>/dev/null; do
   sleep 0.5; i=$((i + 1))
   if [ "$i" -gt 600 ]; then echo "timeout" > "$RESULT"; exit 1; fi
 done
-"$PKEXEC" "$HELPER" "$DEB" "$VERSION" "$SHA"
+"$PKEXEC" "$HELPER" "$DEB" "$FEED"
 code=$?
 case "$code" in
   0) echo "installed" > "$RESULT" ;;
@@ -221,14 +222,38 @@ function verifiedPayload(feed, publicKey = PUBLIC_KEY, platform = 'darwin') {
   }
 }
 
-// When an update can go in without anyone noticing. Nothing being recorded, written, sent
-// or made into a version; and either no Record.md window open and a minute without use, or
-// half an hour away from the Mac with a window left open.
-function idle({ state, windowsOpen, systemIdleSeconds }) {
+// RECORD_MD_UPDATE_FEED: one feed for testing an update, read only by a run from source or a test
+// build. A packaged release ignores it: its signature check would still hold, but a feed served
+// from elsewhere could keep that copy on an older signed version.
+function feedOverride({ packaged, testBuild, env = {} }) {
+  if (packaged && !testBuild) return undefined;
+  return env.RECORD_MD_UPDATE_FEED || undefined;
+}
+
+// Work on a recording that a quit would cut off, and that would not finish after the relaunch:
+// a version being made, a take being joined to it, a practice take's feedback, the Make agent's
+// plan, a Turn into or a summary being written.
+function recordingBusy(r) {
+  return (
+    r?.making?.status === 'working' ||
+    r?.take?.status === 'joining' ||
+    r?.feedback?.status === 'pending' ||
+    r?.agent?.status === 'working' ||
+    r?.summaryStatus === 'working' ||
+    Object.values(r?.turns || {}).some((t) => t?.status === 'working')
+  );
+}
+
+// When an update can go in without anyone noticing. Nothing being recorded, written, sent,
+// made into a version or downloaded, no take joined, no feedback or AI request still coming;
+// and either no Record.md window open and a minute without use, or half an hour away from the
+// computer with a window left open. `busy` is work the engine's state does not show (a download).
+function idle({ state, windowsOpen, systemIdleSeconds, busy = false }) {
   const quiet =
+    !busy &&
     ['idle', 'finished', 'processing-error'].includes(state?.phase) &&
     !(state.pending || []).some((p) => p.status === 'processing') &&
-    !(state.recordings || []).some((r) => r.making?.status === 'working');
+    ![...(state.recordings || []), ...(state.browsing?.recordings || [])].some(recordingBusy);
   if (!quiet) return false;
   return windowsOpen ? systemIdleSeconds >= 30 * 60 : systemIdleSeconds >= 60;
 }
@@ -303,12 +328,13 @@ function createUpdater({
   getState,
   windowsOpen = () => false,
   systemIdleSeconds = () => 0,
+  inUse = () => false, // work outside the engine's state that an update waits for: a download
   quit = () => {},
   fetchImpl = globalThis.fetch,
   arch = process.arch,
   platform = process.platform,
-  // One feed, for testing a release; without it the platform's own.
-  feedUrl = process.env.RECORD_MD_UPDATE_FEED || undefined,
+  // One feed, for testing a release (feedOverride); without it the platform's own.
+  feedUrl = undefined,
   execPath = process.execPath, // Linux: what opens Record.md again after an update
   pkexecPath = '/usr/bin/pkexec',
   macVersion = () => run('/usr/bin/sw_vers', ['-productVersion']),
@@ -638,8 +664,8 @@ function createUpdater({
   }
 
   // Downloads one version, unless its checked zip is already here, and checks it. Leaves
-  // `ready` set when it may go in.
-  async function stage(payload, file) {
+  // `ready` set when it may go in. `feed` is the signed feed it came from, for Linux's root helper.
+  async function stage(payload, file, feed) {
     const dir = path.join(updatesDir, payload.version);
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     const zip = path.join(dir, updateFile);
@@ -654,7 +680,7 @@ function createUpdater({
       app = await unpack(dir, payload, file);
     }
     if (!app) return null;
-    ready = { payload, file, dir, app };
+    ready = { payload, file, dir, app, feed };
     if (WIN || LINUX) log(`update ${payload.version} is ready`);
     return ready;
   }
@@ -684,7 +710,8 @@ function createUpdater({
   async function lookForUpdate() {
     try {
       if (!placeable()) return { state: 'unavailable' };
-      const signed = verifiedPayload(await readFeed(), publicKey, platform);
+      const feed = await readFeed();
+      const signed = verifiedPayload(feed, publicKey, platform);
       if (!signed) throw new Error('the feed is not signed by Record.md');
       const { payload, step } = target(signed, version);
       const current = { state: 'current', checkedAt: now() };
@@ -703,7 +730,8 @@ function createUpdater({
         await installedRequirement();
       }
       show({ state: 'downloading', version: payload.version });
-      if (!(await stage(payload, file))) return current;
+      if (!(await stage(payload, file, { payload: feed.payload, signature: feed.signature })))
+        return current;
       return { state: 'ready', version: payload.version };
     } catch (error) {
       // Tried again at the next check. A refused signer is not a failed install.
@@ -775,6 +803,10 @@ function createUpdater({
       });
       fs.rmSync(path.join(ready.dir, 'result'), { force: true });
       if (LINUX) {
+        // The signed feed itself, not a hash taken from it: the root helper checks the signature
+        // with its own copy of the key, so nothing that runs as the person can choose what it trusts.
+        const feed = path.join(ready.dir, 'feed.json');
+        fs.writeFileSync(feed, JSON.stringify(ready.feed), { mode: 0o600 });
         const child = spawnImpl(
           '/bin/sh',
           [
@@ -783,10 +815,7 @@ function createUpdater({
             pkexecPath,
             path.join(appPath, LINUX_HELPER),
             app,
-            ready.payload.version,
-            // The package's SHA-256 from the signed feed, so the root helper checks the file
-            // against what was signed, not against a hash taken of a file the person can write.
-            ready.file.packageSha256,
+            feed,
             execPath,
             relaunch ? '1' : '0',
             path.join(ready.dir, 'result'),
@@ -840,6 +869,7 @@ function createUpdater({
         state: getState(),
         windowsOpen: windowsOpen(),
         systemIdleSeconds: systemIdleSeconds(),
+        busy: inUse(),
       })
     ) {
       quitAskedAt = Date.now();
@@ -927,6 +957,7 @@ module.exports = {
   verifiedPayload,
   newer,
   idle,
+  feedOverride,
   updateRequirement,
   developerIdRequirement,
   windowsOutcome,

@@ -22,7 +22,7 @@ A recording's media is the recorder's: it keeps it until VideoDB confirms the re
 
 ## Environment and flags
 
-The packaged macOS app reads its update feed from `https://artifacts.videodb.io/record.md/latest-mac.json` (see [Publish an update](../runbook.md#publish-an-update)); `RECORD_MD_UPDATE_FEED` points it at one feed elsewhere, for testing a release. The feed must match the key bundled with that copy. Windows and Linux rehearsal builds can use a separate test identity.
+The packaged macOS app reads its update feed from `https://artifacts.videodb.io/record.md/latest-mac.json` (see [Publish an update](../runbook.md#publish-an-update)); `RECORD_MD_UPDATE_FEED` points it at one feed elsewhere, for testing a release; only a test build (`RECORD_MD_TEST_BUILD=1`, which marks the packaged `package.json` with `recordMdTestBuild`) or a run from source reads it, and a packaged release ignores it. The feed must match the key bundled with that copy. Windows and Linux rehearsal builds can use a separate test identity.
 
 The Linux package reads `https://artifacts.videodb.io/record.md/latest-linux.json` and the Windows app `https://artifacts.videodb.io/record.md/latest-win.json`, both signed with the same release key. Only a packaged copy outside automated runs checks for updates. It updates itself only where it can replace itself: on Windows, the folder the per-user installer made, with `Uninstall Record.md.exe` beside the app; on Linux, `/opt/Record.md` with the package's root-owned update helper and `pkexec`; on the Mac, see the [runbook](../runbook.md#publish-an-update). Elsewhere Settings › General offers no Check for updates. See the [Linux and Windows build and update instructions](../runbook.md#build-and-install-locally).
 

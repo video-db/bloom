@@ -21,6 +21,7 @@ const {
   FEED_URL,
   LINUX_FEED_URL,
   WIN_FEED_URL,
+  feedOverride,
 } = require('../main/updater');
 const SIGNERS = require('../main/update-signers');
 
@@ -393,26 +394,19 @@ const current = (platform) =>
 async function feedsRead(t, routes, { platform = 'darwin', ...extra } = {}) {
   const fetchImpl = fakeFetch(routes);
   const logs = [];
-  const saved = process.env.RECORD_MD_UPDATE_FEED;
-  if (extra.env !== undefined) process.env.RECORD_MD_UPDATE_FEED = extra.env;
-  else delete process.env.RECORD_MD_UPDATE_FEED;
-  try {
-    const updater = createUpdater({
-      version: '3.1.0',
-      platform,
-      arch: 'x64',
-      getState: () => ({ phase: 'idle' }),
-      publicKey,
-      fetchImpl,
-      log: (line) => logs.push(line),
-      ...placeableRoot(t, platform),
-    });
-    await updater.checkNow();
-    return { asked: fetchImpl.asked, state: updater.shown().state, logs };
-  } finally {
-    if (saved === undefined) delete process.env.RECORD_MD_UPDATE_FEED;
-    else process.env.RECORD_MD_UPDATE_FEED = saved;
-  }
+  const updater = createUpdater({
+    version: '3.1.0',
+    platform,
+    arch: 'x64',
+    getState: () => ({ phase: 'idle' }),
+    publicKey,
+    fetchImpl,
+    log: (line) => logs.push(line),
+    feedUrl: extra.feedUrl,
+    ...placeableRoot(t, platform),
+  });
+  await updater.checkNow();
+  return { asked: fetchImpl.asked, state: updater.shown().state, logs };
 }
 
 test('each system reads its one feed, and an unpublished or bad feed fails the check without reading another', async (t) => {
@@ -436,8 +430,8 @@ test('each system reads its one feed, and an unpublished or bad feed fails the c
   }
   // A feed set for testing is the only one read, and Windows and Linux read their own.
   const local = 'http://127.0.0.1:9/latest-mac.json';
-  assert.deepEqual((await feedsRead(t, { [local]: current('darwin') }, { env: local })).asked, [local]);
-  const absent = await feedsRead(t, {}, { env: local });
+  assert.deepEqual((await feedsRead(t, { [local]: current('darwin') }, { feedUrl: local })).asked, [local]);
+  const absent = await feedsRead(t, {}, { feedUrl: local });
   assert.deepEqual(absent, { asked: [local], state: 'failed', logs: absent.logs });
   assert.deepEqual((await feedsRead(t, { [WIN_FEED_URL]: current('win32') }, { platform: 'win32' })).asked, [WIN_FEED_URL]);
   assert.deepEqual((await feedsRead(t, { [LINUX_FEED_URL]: current('linux') }, { platform: 'linux' })).asked, [LINUX_FEED_URL]);
@@ -475,6 +469,35 @@ test('what an earlier copy left in the updates folder is ignored: older folders 
     await updater.checkNow();
     assert.equal(updater.shown().state, 'current', saved);
   }
+});
+
+test('a packaged release ignores RECORD_MD_UPDATE_FEED; a run from source and a test build read it', async (t) => {
+  const local = 'http://127.0.0.1:9/latest-mac.json';
+  const env = { RECORD_MD_UPDATE_FEED: local };
+  assert.equal(feedOverride({ packaged: true, testBuild: false, env }), undefined);
+  assert.equal(feedOverride({ packaged: false, testBuild: false, env }), local);
+  assert.equal(feedOverride({ packaged: true, testBuild: true, env }), local);
+  assert.equal(feedOverride({ packaged: true, testBuild: true, env: {} }), undefined);
+  assert.equal(feedOverride({ packaged: false, testBuild: false, env: { RECORD_MD_UPDATE_FEED: '' } }), undefined);
+  // The updater no longer reads the variable itself: only what it is given.
+  const saved = process.env.RECORD_MD_UPDATE_FEED;
+  process.env.RECORD_MD_UPDATE_FEED = local;
+  try {
+    const read = await feedsRead(t, { [FEED_URL]: current('darwin'), [local]: current('darwin') });
+    assert.deepEqual(read.asked, [FEED_URL]);
+  } finally {
+    if (saved === undefined) delete process.env.RECORD_MD_UPDATE_FEED;
+    else process.env.RECORD_MD_UPDATE_FEED = saved;
+  }
+  // Only test builds are stamped, and the app reads that stamp (src/main/flags.js).
+  const root = path.join(__dirname, '..', '..');
+  const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+  assert.equal(require(path.join(root, 'package.json')).recordMdTestBuild, undefined, 'the checkout is not a test build');
+  assert.match(read('build/dist.js'), /release\.test \? \['--config\.extraMetadata\.recordMdTestBuild=true'\] : \[\]/);
+  for (const file of ['build/linux.cjs', 'build/windows.cjs'])
+    assert.match(read(file), /if \(release\.test\) pkg\.recordMdTestBuild = true;/, file);
+  assert.match(read('src/main/flags.js'), /TEST_BUILD_FIELD = 'recordMdTestBuild'/);
+  assert.match(read('src/main/index.js'), /feedUrl: flags\.updateFeed\(\)/);
 });
 
 // Windows: the waiter around the silent installer.

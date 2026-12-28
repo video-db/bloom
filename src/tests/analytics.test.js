@@ -1,4 +1,4 @@
-// Usage data: the catalogue, the sender, the account key, when it is off, and the events worked
+// Usage data: the catalogue, the sender, the wire shape, when it is off, and the events worked
 // out from the engine. No network: the proxy is a stand-in that records what it was sent.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -17,11 +17,10 @@ const build = require('../../build/analytics-config');
 
 // Test values made at runtime: no key-shaped literal in the repository.
 const KEY = crypto.randomBytes(16).toString('hex');
-const SALT = crypto.randomBytes(32).toString('hex');
 const URL_ = ['https:', '', 'proxy.example.test', 'amp'].join('/');
 const USER = `u-${crypto.randomBytes(6).toString('hex')}`;
 const GEN = crypto.randomUUID();
-const ON = { on: true, why: 'release', apiKey: KEY, serverUrl: URL_, salt: SALT, team: new Set() };
+const ON = { on: true, why: 'release', apiKey: KEY, serverUrl: URL_ };
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-usage-'));
 
@@ -60,7 +59,7 @@ test('the catalogue refuses events and properties it does not list', () => {
   assert.equal(catalogue.cleanEvent('__proto__', {}), null);
   assert.deepEqual(catalogue.cleanEvent('share', { method: 'copy_link', url: 'https://x.test/a', title: 'Q3' }), { method: 'copy_link' });
   const { a, p } = sender();
-  a.identify('a'.repeat(64));
+  a.identify(USER);
   assert.equal(a.track('recording_renamed', { title: 'Board meeting' }), false);
   assert.equal(a.track('share', { method: 'copy_link', note: 'secret' }), true);
   return a.flush().then(() => {
@@ -76,14 +75,13 @@ test('every value is checked against its list: outside it becomes other, or is l
   assert.deepEqual(clean('recording_start_failed', { reason: 'Your card was declined' }), { reason: 'other' });
   assert.deepEqual(clean('ask_ai', { app: 'gemini' }), {}); // no 'other' in its list: left out
   assert.deepEqual(clean('recording_started', { mic: 'yes', camera: true, mode: 'window' }), { camera: true, mode: 'window' });
-  assert.deepEqual(clean('make_version', { kinds: ['zoom', 'title', 'zoom', '/etc/passwd', 42], result: 'ready' }), {
+  assert.deepEqual(clean('make_version', { kinds: ['zoom', 'title', 'zoom', '/etc/passwd', 42], result: 'success' }), {
     kinds: ['title', 'zoom'],
-    result: 'ready',
+    result: 'success',
   });
-  assert.deepEqual(catalogue.cleanSupers({ version: '3.1.0 (Mac of Jo)', os: 'macos', os_version: 'Darwin 23', arch: 'arm64', plan: 'gold', team: 'no' }), {
-    os: 'macos',
-    arch: 'arm64',
-  });
+  // Only the plan is a property of every event; the rest are Amplitude's own fields.
+  assert.deepEqual(catalogue.cleanSupers({ version: '3.1.0', os: 'macos', arch: 'arm64', plan: 'gold', team: true }), {});
+  assert.deepEqual(catalogue.cleanSupers({ plan: 'free', team: true }), { plan: 'free' });
   // Each list in the catalogue is one of a few fixed words, never free text.
   for (const [name, props] of Object.entries(catalogue.EVENTS)) {
     assert.match(name, /^[a-z_]{3,40}$/);
@@ -101,7 +99,7 @@ test('no personal data gets through: emails, paths, titles, links and device nam
     'https://console.videodb.io/player?v=1', "Jo's MacBook Pro", 'u-1234567890', 'transcript: hello there',
   ];
   const { a, p } = sender();
-  a.identify(crypto.randomBytes(32).toString('hex'), { plan: 'free', team: true });
+  a.identify(USER, { plan: 'free' });
   const rng = (() => {
     let seed = 7;
     return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -119,52 +117,60 @@ test('no personal data gets through: emails, paths, titles, links and device nam
   const wire = JSON.stringify(p.sent);
   for (const w of words) assert(!wire.includes(w), `sent: ${w}`);
   assert(!/@|\\\\|\/Users|https?:\/\/(?!proxy)|MacBook/.test(wire.replace(URL_, '')), 'a pattern of personal data');
+  // The user ID goes only where Amplitude keeps the user.
+  assert(!JSON.stringify(p.events().map((e) => e.event_properties)).includes('u-'));
   // Every string sent is the key, a fixed word, an ID Record.md made, or a version.
   for (const e of p.events())
     for (const v of Object.values(e.event_properties))
       for (const one of [].concat(v)) if (typeof one === 'string') assert.match(one, /^[a-z0-9_.]{1,20}$/);
 });
 
-test('signed out, only the install and the opening are sent', async () => {
+test('signed out, only the install, the opening and sign-ins are sent, in the shape the copy takes', async () => {
   const { a, p } = sender();
-  for (const name of ['app_installed', 'app_opened', 'recording_started', 'sign_in', 'update', 'error']) a.track(name, {});
-  a.identify('b'.repeat(64), { team: true });
+  for (const name of ['app_installed', 'app_opened', 'recording_started', 'update', 'error']) a.track(name, {});
+  a.track('sign_in', { result: 'failure', reason: 'network' });
+  a.identify(USER);
+  a.track('sign_in', { result: 'success' });
   a.track('recording_started', { source: 'bar' });
   a.identify(null);
   a.track('share', { method: 'copy_link' });
   await a.flush();
-  assert.deepEqual(p.events().map((e) => e.event_type), ['app_installed', 'app_opened', 'recording_started']);
-  const [installed, , started] = p.events();
+  assert.deepEqual(p.events().map((e) => e.event_type), ['app_installed', 'app_opened', 'sign_in', 'sign_in', 'recording_started']);
+  const [installed, , failed, signedIn, started] = p.events();
   assert.equal(installed.user_id, undefined);
-  assert.equal(installed.event_properties.team, undefined);
-  assert.equal(started.user_id, 'b'.repeat(64));
-  assert.equal(started.event_properties.team, true);
-  // On every event: the version, the system, its version and the processor.
+  assert.deepEqual(installed.event_properties, {});
+  assert.equal(failed.user_id, undefined);
+  assert.equal(signedIn.user_id, undefined, 'a sign-in never carries the user');
+  assert.deepEqual(signedIn.event_properties, { result: 'success' });
+  assert.equal(started.user_id, USER, "the VideoDB user ID, as Call.md's events carry it");
+  assert.deepEqual(started.event_properties, { source: 'bar', plan: 'unknown' });
   for (const e of p.events()) {
-    assert.equal(e.event_properties.version, '3.1.0');
-    assert.equal(e.event_properties.os, 'macos');
-    assert.equal(e.event_properties.os_version, '14.5');
-    assert.equal(e.event_properties.arch, 'arm64');
+    assert.equal(e.library, 'record-md-desktop/3.1.0');
+    assert.equal(e.app_version, '3.1.0');
+    assert.equal(e.platform, 'Desktop');
+    assert.equal(e.os_name, 'macos');
+    assert.equal(e.os_version, '14.5');
+    assert.equal(e.device_model, 'arm64');
+    assert.match(e.device_id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    assert.match(e.insert_id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    assert(e.session_id >= 1e12 && e.session_id < 1e13, 'a launch in milliseconds');
   }
-  // A queue file changed by hand cannot send an account's event without its key.
-  assert.equal(sendable({ ...started, user_id: 'u-real-user' }), null);
+  // A queue file changed by hand cannot send an account's event without a VideoDB user, nor
+  // put an email where the user goes; a pre-release version is not sent at all.
+  assert.equal(sendable({ ...started, user_id: 'someone@example.com' }), null);
+  assert.equal(sendable({ ...started, app_version: '3.1.0-beta.1' }), null);
+  // Plan names are the copy's: free, pro, or unknown.
+  a.identify(USER, { plan: 'paid' });
+  a.track('recording_deleted');
+  a.identify(USER, { plan: 'free' });
+  a.track('recording_deleted');
+  await a.flush();
+  assert.deepEqual(p.events().slice(-2).map((e) => e.event_properties.plan), ['unknown', 'free']);
 });
 
-test('the account key is HMAC-SHA256 of the VideoDB user with the salt: stable, salted, never the ID', () => {
-  const key = config.accountKey(USER, SALT);
-  assert.equal(key, crypto.createHmac('sha256', SALT).update(USER).digest('hex'));
-  assert.equal(config.accountKey(USER, SALT), key, 'stable');
-  assert.notEqual(config.accountKey(USER, crypto.randomBytes(32).toString('hex')), key, 'salted');
-  assert.notEqual(config.accountKey(`${USER}x`, SALT), key);
-  assert(!key.includes(USER.slice(2)));
-  assert.equal(config.accountKey('someone@example.com', SALT), null);
-  assert.equal(config.accountKey(USER, 'short'), null, 'no key without a real salt');
-  assert.equal(config.accountKey(USER, undefined), null);
-});
-
-test('off unless a packaged release build has its key, address and salt, and never in tests or CI', () => {
+test('off unless a packaged release build has its key and address, and never in tests or CI', () => {
   const file = (data) => () => JSON.stringify(data);
-  const full = { api_key: KEY, server_url: URL_, salt: SALT };
+  const full = { api_key: KEY, server_url: URL_ };
   const at = { resourcesPath: '/app/resources', env: {} };
   assert.equal(config.resolveConfig({ ...at, packaged: true, read: file(full) }).on, true);
   assert.equal(config.resolveConfig({ ...at, packaged: false, read: file(full) }).why, 'development');
@@ -173,12 +179,11 @@ test('off unless a packaged release build has its key, address and salt, and nev
   assert.equal(config.resolveConfig({ ...at, packaged: true, env: { CI: 'true' }, read: file(full) }).on, false);
   assert.equal(config.resolveConfig({ ...at, packaged: true, env: { RECORD_MD_ANALYTICS: '0' }, read: file(full) }).on, false);
   assert.equal(config.resolveConfig({ ...at, packaged: true, read: () => { throw new Error('ENOENT'); } }).on, false);
-  for (const missing of ['api_key', 'server_url', 'salt']) {
+  for (const missing of ['api_key', 'server_url']) {
     const { [missing]: _, ...rest } = full;
     assert.equal(config.resolveConfig({ ...at, packaged: true, read: file(rest) }).on, false, missing);
   }
   assert.equal(config.resolveConfig({ ...at, packaged: true, read: file({ ...full, server_url: 'http://proxy.example.test/amp' }) }).on, false);
-  assert.equal(config.resolveConfig({ ...at, packaged: true, read: file({ ...full, salt: 'short' }) }).on, false);
   // Without a configured build the sender does nothing and writes nothing.
   const dir = tmp();
   const off = createAnalytics({ config: { on: false }, dataDir: dir, generation: () => GEN, post: async () => assert.fail('sent') });
@@ -188,7 +193,7 @@ test('off unless a packaged release build has its key, address and salt, and nev
 });
 
 test('a test build and a plain pack never get the settings; a release build gets them owner-only', () => {
-  const env = { RECORD_MD_ANALYTICS_KEY: KEY, RECORD_MD_ANALYTICS_URL: URL_, RECORD_MD_ANALYTICS_SALT: SALT, RECORD_MD_ANALYTICS_TEAM: `${USER}, u-${'c'.repeat(8)}` };
+  const env = { RECORD_MD_ANALYTICS_KEY: KEY, RECORD_MD_ANALYTICS_URL: URL_ };
   const testBuild = build.stageAnalytics({ test: true }, env);
   assert.deepEqual(testBuild.env, {});
   assert.match(testBuild.line, /off \(test build/);
@@ -197,16 +202,13 @@ test('a test build and a plain pack never get the settings; a release build gets
   try {
     const staged = release.env[build.STAGED];
     if (process.platform !== 'win32') assert.equal(fs.statSync(staged).mode & 0o077, 0);
-    const saved = JSON.parse(fs.readFileSync(staged, 'utf8'));
-    assert.deepEqual(saved.team, [config.accountKey(USER, SALT), config.accountKey(`u-${'c'.repeat(8)}`, SALT)]);
-    assert(!fs.readFileSync(staged, 'utf8').includes(USER), 'team accounts only as keys');
-    assert.doesNotMatch(release.line, new RegExp(`${KEY}|${SALT}`));
+    assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(staged, 'utf8'))), ['api_key', 'server_url'], 'no salt, no accounts');
+    assert.doesNotMatch(release.line, new RegExp(KEY));
     // afterPack: beside the app for a release build, and nothing (an old file removed) without.
     const resources = tmp();
     assert.equal(build.placeAnalytics(resources, release.env), true);
     const placed = config.parseConfig(fs.readFileSync(path.join(resources, 'analytics.json'), 'utf8'));
-    assert.equal(placed.apiKey, KEY);
-    assert.equal(placed.team.has(config.accountKey(USER, SALT)), true);
+    assert.deepEqual(placed, { apiKey: KEY, serverUrl: URL_ });
     assert.equal(build.placeAnalytics(resources, {}), false);
     assert.equal(fs.existsSync(path.join(resources, 'analytics.json')), false);
   } finally {
@@ -215,19 +217,18 @@ test('a test build and a plain pack never get the settings; a release build gets
   // A partial or malformed set stops the build, and its message never holds a value.
   for (const broken of [
     { RECORD_MD_ANALYTICS_KEY: KEY },
+    { RECORD_MD_ANALYTICS_URL: URL_ },
     { ...env, RECORD_MD_ANALYTICS_URL: 'http://proxy.example.test' },
-    { ...env, RECORD_MD_ANALYTICS_SALT: 'short' },
-    { ...env, RECORD_MD_ANALYTICS_TEAM: 'someone@example.com' },
-    { RECORD_MD_ANALYTICS_TEAM: USER },
+    { ...env, RECORD_MD_ANALYTICS_KEY: 'not a key' },
   ])
-    assert.throws(() => build.analyticsSettings(broken), (e) => !e.message.includes(KEY) && !e.message.includes('someone@'));
+    assert.throws(() => build.analyticsSettings(broken), (e) => !e.message.includes(KEY) && !e.message.includes(URL_));
 });
 
 test('events wait on disk owner-only, go in batches, back off, and keep within their limits', async () => {
   let clock = 1_000_000;
   const failing = proxy({ status: 503 });
   const { a, dataDir } = sender({ proxy: failing, now: () => clock });
-  a.identify('d'.repeat(64));
+  a.identify(USER);
   for (let i = 0; i < MAX_QUEUE + 25; i++) a.track('recording_deleted');
   assert.equal(a.pending(), MAX_QUEUE, 'the oldest go first');
   await a.flush();
@@ -249,7 +250,7 @@ test('events wait on disk owner-only, go in batches, back off, and keep within t
   assert.deepEqual(ok.sent.map((s) => s.events.length), [500, 500, 500, 500]);
   assert.equal(ok.sent[0].api_key, KEY);
   assert.equal(ok.sent[0].url, URL_);
-  next.a.identify('d'.repeat(64));
+  next.a.identify(USER);
   next.a.track('recording_deleted');
   clock += 8 * 86_400_000;
   const later = proxy();
@@ -300,20 +301,19 @@ test('Share usage data off stops at once and deletes the queue and the install I
   assert.notEqual(JSON.parse(fs.readFileSync(state, 'utf8')).device_id, first);
 });
 
-test('the account is the salted key with its team mark, and launch events wait for the sign-in', async () => {
+test('launch events that need the account wait for the sign-in, and carry the VideoDB user', async () => {
   const p = proxy();
   const dir = tmp();
   const prefs = createPrefs(null);
   let user = null;
-  const team = new Set([config.accountKey(USER, SALT)]);
-  const usage = createUsageData({ prefs, dataDir: dir, version: '3.1.0', config: { ...ON, team }, post: p.post, getEngine: () => ({ userId: () => user }) });
+  const usage = createUsageData({ prefs, dataDir: dir, version: '3.1.0', config: ON, post: p.post, getEngine: () => ({ userId: () => user }) });
   // Updated from 3.0.1, and the last run did not end cleanly.
   fs.mkdirSync(path.join(dir, 'analytics'), { recursive: true });
   usage.launch({ onboardingComplete: true, lastVersion: '3.0.1' });
   usage.saveAtExit();
   const s = JSON.parse(fs.readFileSync(path.join(dir, 'analytics', 'state.json'), 'utf8'));
   fs.writeFileSync(path.join(dir, 'analytics', 'state.json'), JSON.stringify({ ...s, running: true }));
-  const again = createUsageData({ prefs, dataDir: dir, version: '3.1.0', config: { ...ON, team }, post: p.post, getEngine: () => ({ userId: () => user }) });
+  const again = createUsageData({ prefs, dataDir: dir, version: '3.1.0', config: ON, post: p.post, getEngine: () => ({ userId: () => user }) });
   again.launch({ onboardingComplete: true, lastVersion: '3.0.1' });
   again.observe({ account: { status: 'checking' }, phase: 'idle', recordings: [] });
   user = USER;
@@ -323,10 +323,16 @@ test('the account is the salted key with its team mark, and launch events wait f
   const sent = p.events();
   assert.deepEqual(sent.map((e) => e.event_type), ['app_opened', 'app_opened', 'update', 'error']);
   assert.equal(sent[1].user_id, undefined);
-  assert.equal(sent[2].user_id, config.accountKey(USER, SALT));
-  assert.equal(sent[2].event_properties.team, true);
-  assert.deepEqual(sent[3].event_properties, { ...sent[3].event_properties, area: 'main', code: 'unclean_exit' });
-  assert(!JSON.stringify(p.sent).includes(USER), 'the user ID itself is never sent');
+  assert.equal(sent[2].user_id, USER);
+  assert.deepEqual(sent[2].event_properties, { result: 'installed', plan: 'unknown' });
+  assert.deepEqual(sent[3].event_properties, { area: 'app', code: 'crash', plan: 'unknown' });
+  // A plan limit marks this account free from then on, also after a restart.
+  again.command('start', {}, 'bar');
+  again.observe({ account: { status: 'signed-in' }, phase: 'idle', recordings: [], problem: { kind: 'unavailable', message: 'm', reason: 'plan-limit' } });
+  again.share('copy_link');
+  await again.flushAtQuit();
+  assert.deepEqual(p.events().slice(-2).map((e) => [e.event_type, e.event_properties.plan]), [['recording_start_failed', 'free'], ['share', 'free']]);
+  assert(!fs.readFileSync(path.join(dir, 'analytics', 'state.json'), 'utf8').includes(USER), 'the plan is kept by a hash');
 });
 
 // The engine's states for the events below, as small as they can be.
@@ -352,7 +358,7 @@ test('a recording started says where from and with what, never what is recorded'
   ev.observe(idle({ phase: 'starting' }));
   ev.observe(idle({ phase: 'recording', sources: { mic: true, systemAudio: true, camera: true, window: 'window:42' }, purpose: 'Board meeting' }));
   assert.deepEqual(seen, [['recording_started', { source: 'panel', mode: 'window', mic: true, system_audio: true, camera: true, ai_assist: false }]]);
-  for (const [origin, source] of [['bar', 'bar'], ['main', 'bar'], [null, 'shortcut'], ['onboarding', 'setup']]) {
+  for (const [origin, source] of [['bar', 'bar'], ['main', 'bar'], [null, 'shortcut'], ['onboarding', 'onboarding']]) {
     const o = observer();
     o.ev.command('start', {}, origin);
     o.ev.observe(idle({ phase: 'recording' }));
@@ -425,16 +431,16 @@ test('a stop says how long in a band and why; ready, the first recording, failur
   ev.observe(recording());
   ev.command('stop', {}, 'bar');
   ev.observe(idle({ phase: 'stopping', elapsed: 125 }));
-  assert.deepEqual(seen.pop(), ['recording_stopped', { duration_band: '1m_5m', reason: 'user' }]);
+  assert.deepEqual(seen.pop(), ['recording_stopped', { duration_band: '1_5m', reason: 'user' }]);
   ev.observe(recording({ elapsed: 5 }));
   ev.command('discardRecording', {}, 'bar');
   ev.observe(idle({ phase: 'saving' }));
-  assert.deepEqual(seen.splice(0), [['recording_discarded', {}], ['recording_stopped', { duration_band: 'under_10s', reason: 'discard' }]]);
+  assert.deepEqual(seen.splice(0), [['recording_discarded', {}], ['recording_stopped', { duration_band: 'under_1m', reason: 'user' }]]);
   ev.observe(recording({ elapsed: 4000 }));
   ev.sleptLong();
   ev.command('stop');
   ev.observe(idle({ phase: 'saving' }));
-  assert.deepEqual(seen.pop()[1], { duration_band: 'over_60m', reason: 'sleep' });
+  assert.deepEqual(seen.pop()[1], { duration_band: 'over_60m', reason: 'slept' });
   ev.observe(recording());
   closing = true;
   ev.observe(idle({ phase: 'saving' }));
@@ -442,10 +448,10 @@ test('a stop says how long in a band and why; ready, the first recording, failur
   closing = false;
   ev.observe(recording());
   ev.observe(idle({ phase: 'stopped', problem: { kind: 'recorder-exited', message: 'm' } }));
-  assert.deepEqual(seen.splice(0).map(([n, p]) => [n, p.reason || p.code]), [['recording_stopped', 'failed'], ['error', 'exited']]);
+  assert.deepEqual(seen.splice(0), [['recording_stopped', { duration_band: '1_5m', reason: 'failed' }], ['error', { area: 'capture', code: 'crash' }]]);
   ev.observe(recording());
   ev.observe(idle({ phase: 'saving' }));
-  assert.equal(seen.pop()[1].reason, 'recorder', 'ended by the recorder itself');
+  assert.equal(seen.pop()[1].reason, 'other', 'ended by the recorder itself');
 
   // Ready: once a recording becomes ready, and the first of all once only.
   const rec = (status, over = {}) => ({ id: 'r1', title: 'Secret plans', status, duration: 42, jobStage: 'sending', ...over });
@@ -453,11 +459,7 @@ test('a stop says how long in a band and why; ready, the first recording, failur
   ev.observe(idle({ recordings: [rec('ready', { videoId: 'v1' })] }));
   ev.observe(idle({ recordings: [rec('processing', { id: 'r2' })] }));
   ev.observe(idle({ recordings: [rec('ready', { id: 'r2', videoId: 'v2' })] }));
-  assert.deepEqual(seen.splice(0), [
-    ['recording_ready', { duration_band: '10s_1m' }],
-    ['first_recording', {}],
-    ['recording_ready', { duration_band: '10s_1m' }],
-  ]);
+  assert.deepEqual(seen.splice(0), [['recording_ready', {}], ['first_recording', {}], ['recording_ready', {}]]);
   ev.observe(idle({ recordings: [rec('processing', { id: 'r3' })] }));
   ev.observe(idle({ recordings: [rec('error', { id: 'r3', jobStage: 'failed' })] }));
   assert.deepEqual(seen.pop(), ['recording_failed', { reason: 'upload' }]);
@@ -469,11 +471,11 @@ test('a stop says how long in a band and why; ready, the first recording, failur
   ev.observe(idle({ recordings: [{ ...ready, making: { status: 'working' }, agent: { status: 'working' }, turns: { pr: { status: 'working' } } }] }));
   ev.observe(idle({ recordings: [{ ...ready, making: { status: 'ready' }, agent: { status: 'error' }, turns: { pr: { status: 'ready', markdown: 'Secret' } } }] }));
   assert.deepEqual(seen.splice(0), [
-    ['make_version', { kinds: ['silences', 'captions', 'zoom'], result: 'ready' }],
-    ['agent_plan', { result: 'failed' }],
-    ['turn_into', { kind: 'pr', result: 'ready' }],
+    ['make_version', { kinds: ['silences', 'captions', 'zoom'], result: 'success' }],
+    ['agent_plan', { result: 'failure' }],
+    ['turn_into', { kind: 'pr', result: 'success' }],
   ]);
-  assert.deepEqual(makeKinds({ crop: { top: 0.1 }, end: true, manual: [{}], trim: { from: 0, to: 1 } }), ['end_card', 'crop', 'trim', 'cut']);
+  assert.deepEqual(makeKinds({ crop: { top: 0.1 }, end: true, manual: [{}], trim: { from: 0, to: 1 } }), ['cut', 'trim', 'end_card', 'look']);
   ev.command('deleteRecording', { id: 'r1' }, 'main');
   assert.deepEqual(names().slice(-1), ['recording_deleted']);
 });

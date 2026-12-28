@@ -1,18 +1,13 @@
 // Whether usage data is sent at all, and with what. Off unless every one of these holds: the app
-// is packaged, it is not a test build (flags.js testBuild) nor an automated or CI run, RECORD_MD_ANALYTICS is not 0, and the release
-// build wrote analytics.json beside the app (build/analytics-config.js) with the project key, the
-// proxy's address and the salt. A test build never has that file, nor does a run from source.
-// The values come from the release Mac's environment at build time and are never in the
-// repository.
-const crypto = require('node:crypto');
+// is packaged, it is not a test build (flags.js testBuild) nor an automated or CI run,
+// RECORD_MD_ANALYTICS is not 0, and the release build wrote analytics.json beside the app (build/analytics-config.js) with the project key and
+// the proxy's address. A test build never has that file, nor does a run from source. The values
+// come from the release Mac's environment at build time and are never in the repository.
 const fs = require('node:fs');
 const path = require('node:path');
 
 const FILE = 'analytics.json';
 const KEY_PATTERN = /^[A-Za-z0-9]{20,64}$/; // an Amplitude project (ingestion) key
-const SALT_MIN = 32; // characters of salt, at least
-const ACCOUNT_KEY = /^[0-9a-f]{64}$/;
-const VIDEODB_USER = /^u-[A-Za-z0-9-]{3,64}$/;
 
 // An https address with no name, password, query or fragment, or null.
 function validServerUrl(value) {
@@ -26,17 +21,7 @@ function validServerUrl(value) {
   }
 }
 
-const validSalt = (salt) => typeof salt === 'string' && salt.length >= SALT_MIN && salt.length <= 256;
-
-// The account key sent instead of the VideoDB user: HMAC-SHA256 of the user ID with the build's
-// salt, in hex. The same user and salt always give the same key; without the salt it cannot be
-// turned back into the user. null for anything but a VideoDB user ID (u-…).
-function accountKey(userId, salt) {
-  if (typeof userId !== 'string' || !VIDEODB_USER.test(userId) || !validSalt(salt)) return null;
-  return crypto.createHmac('sha256', salt).update(userId).digest('hex');
-}
-
-// The file's contents checked field by field: { apiKey, serverUrl, salt, team } or null.
+// The file's contents checked field by field: { apiKey, serverUrl } or null.
 function parseConfig(text) {
   let data;
   try {
@@ -47,13 +32,11 @@ function parseConfig(text) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
   const apiKey = typeof data.api_key === 'string' && KEY_PATTERN.test(data.api_key) ? data.api_key : null;
   const serverUrl = validServerUrl(data.server_url);
-  const salt = validSalt(data.salt) ? data.salt : null;
-  if (!apiKey || !serverUrl || !salt) return null;
-  const team = Array.isArray(data.team) ? data.team.filter((k) => typeof k === 'string' && ACCOUNT_KEY.test(k)) : [];
-  return { apiKey, serverUrl, salt, team: new Set(team) };
+  if (!apiKey || !serverUrl) return null;
+  return { apiKey, serverUrl };
 }
 
-// { on, why, apiKey, serverUrl, salt, team }.
+// { on, why, apiKey, serverUrl }.
 function resolveConfig({
   packaged = false,
   testBuild = false, // the test build's own mark in package.json (flags.js)
@@ -62,7 +45,7 @@ function resolveConfig({
   resourcesPath = process.resourcesPath,
   read = (file) => fs.readFileSync(file, 'utf8'),
 } = {}) {
-  const off = (why) => ({ on: false, why, apiKey: null, serverUrl: null, salt: null, team: new Set() });
+  const off = (why) => ({ on: false, why, apiKey: null, serverUrl: null });
   if (!packaged) return off('development');
   if (testBuild) return off('test build');
   if (automated) return off('automated run');
@@ -80,14 +63,4 @@ function resolveConfig({
   return { on: true, why: 'release', ...config };
 }
 
-module.exports = {
-  FILE,
-  KEY_PATTERN,
-  SALT_MIN,
-  VIDEODB_USER,
-  accountKey,
-  parseConfig,
-  resolveConfig,
-  validServerUrl,
-  validSalt,
-};
+module.exports = { FILE, KEY_PATTERN, parseConfig, resolveConfig, validServerUrl };

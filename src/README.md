@@ -64,9 +64,9 @@ src/
     diagnostics.js    the Export Diagnostics zip: a readable report and the redacted logs
     diagnostic-logs.js  selects the log fields safe to include in the zip
     export-diagnostics.js  Help ▸ Export Diagnostics…: where to save the zip, writing it, showing it
-    usage-data.js     usage data as the rest of main calls it: the account key, consent, launch events
+    usage-data.js     usage data as the rest of main calls it: the account, consent, launch events
     analytics-catalogue.js  every usage event and value that may be sent, and the checks
-    analytics-config.js     whether this build sends usage data (analytics.json beside the app), the account key
+    analytics-config.js     whether this build sends usage data (analytics.json beside the app)
     analytics-events.js     which usage events happen, from commands and engine state
     analytics.js      the sender: the queue in the data folder, batches, backoff, the last send at quit
   engine/

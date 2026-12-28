@@ -356,8 +356,8 @@ function createUpdater({
   spawnImpl = spawn,
   now = Date.now,
   log = () => {},
-  // How a check or an install went, for usage data: 'ready', 'check_failed', 'install_started'
-  // or 'install_failed'. A background check's failure counts too, though Settings shows none.
+  // How a check or an install went, for usage data: 'available' (downloading), 'ready' or
+  // 'failure'. A background check's failure counts too, though Settings shows none.
   onOutcome = () => {},
 }) {
   const LINUX = platform === 'linux';
@@ -485,7 +485,7 @@ function createUpdater({
       // A wait that ran out, or a password prompt the person cancelled (Linux), is not a
       // failed install: the update is offered again at the next quit.
       if (!['timeout', 'cancelled'].includes(result)) {
-        outcome('install_failed');
+        outcome('failure');
         counts[name] = (counts[name] || 0) + 1;
         counts.lastFailedAt = { ...counts.lastFailedAt, [name]: now() };
       }
@@ -755,6 +755,7 @@ function createUpdater({
         await installedRequirement();
       }
       show({ state: 'downloading', version: payload.version });
+      outcome('available');
       if (!(await stage(payload, file, { payload: feed.payload, signature: feed.signature })))
         return current;
       outcome('ready');
@@ -762,7 +763,7 @@ function createUpdater({
     } catch (error) {
       // Tried again at the next check. A refused signer is not a failed install.
       log(`update ${error.refused ? 'refused' : 'check'}: ${error.message}`);
-      if (!error.refused) outcome('check_failed');
+      if (!error.refused) outcome('failure');
       return { state: 'failed' };
     }
   }
@@ -822,7 +823,6 @@ function createUpdater({
         child.on('error', (error) => log(`installer: ${error.message}`));
         child.unref();
         log(`installing update ${ready.payload.version}`);
-        outcome('install_started');
         return true;
       }
       const script = path.join(ready.dir, 'install.sh');
@@ -853,7 +853,6 @@ function createUpdater({
         child.on('error', (error) => log(`install script: ${error.message}`));
         child.unref();
         log(`installing update ${ready.payload.version}`);
-        outcome('install_started');
         return true;
       }
       const child = spawnImpl(
@@ -872,11 +871,10 @@ function createUpdater({
       child.on('error', (error) => log(`install script: ${error.message}`));
       child.unref();
       log(`installing update ${ready.payload.version}`);
-      outcome('install_started');
       return true;
     } catch (error) {
       log(`update not installed: ${error.message}`);
-      outcome('install_failed');
+      outcome('failure');
       ready = null; // checked again from scratch at the next check
       installing = false;
       return false;

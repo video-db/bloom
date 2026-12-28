@@ -421,7 +421,11 @@ function start() {
   const afterStop = createAfterStop({
     prefs,
     openRecording: (id) => windows.openMain(`recording/${id}`),
-    copyLink: (id) => copyRecordingLink({ engine, clipboard }, id),
+    copyLink: (id) =>
+      copyRecordingLink({ engine, clipboard }, id).then((copied) => {
+        if (copied) usage.share('auto_copy');
+        return copied;
+      }),
     card: floating.card,
   });
   engine.onState((state) => afterStop.observe(state));
@@ -464,8 +468,8 @@ function start() {
     },
   });
   // A window or helper process that went away, by Electron's reason only.
-  app.on('render-process-gone', (_event, _contents, details) => usage.rendererGone(details?.reason));
-  app.on('child-process-gone', (_event, details) => usage.childGone(details?.type, details?.reason));
+  app.on('render-process-gone', (_event, _contents, details) => usage.processGone(details?.reason));
+  app.on('child-process-gone', (_event, details) => usage.processGone(details?.reason));
   shortcuts.register();
   // A newer Record.md is downloaded in the background and goes in only when Record.md is not in
   // use, or when the person next quits. Never from source or in automated runs.

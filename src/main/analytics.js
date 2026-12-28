@@ -8,7 +8,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { EVENTS, SIGNED_OUT_EVENTS, cleanEvent, cleanSupers } = require('./analytics-catalogue');
+const { EVENTS, SIGNED_OUT_EVENTS, VERSION, OS_VERSION, cleanEvent, cleanSupers } = require('./analytics-catalogue');
 
 const MAX_QUEUE = 2000; // events kept while they cannot be sent; the oldest go first
 const MAX_AGE_MS = 7 * 86_400_000;
@@ -21,41 +21,45 @@ const REQUEST_TIMEOUT_MS = 15_000; // a request with no answer by then is aborte
 const SAVE_AFTER_MS = 1000; // queue writes are gathered for this long
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const ACCOUNT_KEY = /^[0-9a-f]{64}$/;
+const VIDEODB_USER = /^u-[A-Za-z0-9-]{3,64}$/; // the only user ID sent; never an email
 const OS_NAMES = ['macos', 'windows', 'linux', 'other'];
+const ARCHES = ['arm64', 'x64', 'ia32'];
+const LIBRARY = 'record-md-desktop'; // with the version, how VideoDB's copy knows Record.md's events
 const osName = (platform) => ({ darwin: 'macos', win32: 'windows', linux: 'linux' })[platform] || 'other';
+const cleanUserId = (id) => (typeof id === 'string' && VIDEODB_USER.test(id) ? id : null);
 
 // An event as it is sent, rebuilt field by field from one that was queued (in memory or read
 // back from queue.json), its properties through the catalogue again: null when anything is
-// wrong with it. A queue file changed by hand can only send what the catalogue allows.
+// wrong with it. A queue file changed by hand can only send what the catalogue allows. The
+// shape is the one VideoDB's copy takes: library record-md-desktop/<version>, platform
+// Desktop, a known os_name, UUIDs, a release version.
 function sendable(e) {
   if (!e || typeof e !== 'object' || typeof e.device_id !== 'string' || !UUID.test(e.device_id)) return null;
   if (!Number.isFinite(e.time) || !Number.isFinite(e.session_id) || typeof e.insert_id !== 'string' || !UUID.test(e.insert_id))
     return null;
   if (typeof e.event_type !== 'string' || !Object.hasOwn(EVENTS, e.event_type)) return null;
-  const signedIn = typeof e.user_id === 'string' && ACCOUNT_KEY.test(e.user_id);
-  if (!signedIn && !SIGNED_OUT_EVENTS.has(e.event_type)) return null;
+  if (typeof e.app_version !== 'string' || !VERSION.test(e.app_version)) return null;
+  // A sign-in never carries the user: it counts the way in, signed in or not.
+  const userId = e.event_type === 'sign_in' ? null : cleanUserId(e.user_id);
+  if (!userId && !SIGNED_OUT_EVENTS.has(e.event_type)) return null;
   const props = e.event_properties && typeof e.event_properties === 'object' ? e.event_properties : {};
-  const supers = cleanSupers(props);
-  // The plan and the team mark belong to an account.
-  if (!signedIn) {
-    delete supers.team;
-    delete supers.plan;
-  }
-  const out = {
+  // The plan belongs to an account.
+  const supers = userId ? cleanSupers(props) : {};
+  return {
     device_id: e.device_id,
-    ...(signedIn ? { user_id: e.user_id } : {}),
+    ...(userId ? { user_id: userId } : {}),
     session_id: Math.round(e.session_id),
     time: Math.round(e.time),
     insert_id: e.insert_id,
     event_type: e.event_type,
     platform: 'Desktop',
     os_name: OS_NAMES.includes(e.os_name) ? e.os_name : 'other',
-    ...(supers.os_version ? { os_version: supers.os_version } : {}),
-    ...(supers.version ? { app_version: supers.version } : {}),
+    ...(typeof e.os_version === 'string' && OS_VERSION.test(e.os_version) ? { os_version: e.os_version } : {}),
+    ...(ARCHES.includes(e.device_model) ? { device_model: e.device_model } : {}),
+    app_version: e.app_version,
+    library: `${LIBRARY}/${e.app_version}`,
     event_properties: cleanEvent(e.event_type, props, supers),
   };
-  return out;
 }
 
 // Whether a reply is Amplitude's acceptance of `count` events: a JSON object with code 200 (or
@@ -154,8 +158,8 @@ function createAnalytics({
 
   let state = null;
   let queue = null;
-  let account = null; // the account key once signed in (analytics-config.js accountKey)
-  let context = {}; // { plan, team } for the account
+  let account = null; // the VideoDB user ID once signed in
+  let plan = 'unknown'; // the account's plan, once VideoDB has said
   let sendTimer = null;
   let saveTimer = null;
   let stateTimer = null;
@@ -246,7 +250,7 @@ function createAnalytics({
     scheduleSend(q.length >= SEND_AT ? 0 : SEND_EVERY_MS);
   };
 
-  // Queues one event from the catalogue. Signed out, only app_installed and app_opened go.
+  // Queues one event from the catalogue. Signed out, only SIGNED_OUT_EVENTS go.
   function track(name, props = {}) {
     if (!on()) return false;
     if (typeof name !== 'string' || !Object.hasOwn(EVENTS, name)) {
@@ -254,13 +258,6 @@ function createAnalytics({
       return false;
     }
     if (!account && !SIGNED_OUT_EVENTS.has(name)) return false;
-    const supers = {
-      version,
-      os: osName(platform),
-      ...(osVersion ? { os_version: osVersion } : {}),
-      arch,
-      ...(account ? context : {}),
-    };
     const s = loadState();
     const event = sendable({
       device_id: s.device_id,
@@ -270,17 +267,20 @@ function createAnalytics({
       insert_id: crypto.randomUUID(),
       event_type: name,
       os_name: osName(platform),
-      event_properties: { ...cleanSupers(supers), ...cleanEvent(name, props) },
+      ...(osVersion ? { os_version: osVersion } : {}),
+      device_model: arch,
+      app_version: version,
+      event_properties: { ...cleanEvent(name, props), ...(account ? cleanSupers({ plan }) : {}) },
     });
     if (!event) return false;
     enqueue({ ...event, g: s.g });
     return true;
   }
 
-  // Signed in (the account key, with its plan and team mark) or out (null).
-  function identify(key, { plan, team } = {}) {
-    account = typeof key === 'string' && ACCOUNT_KEY.test(key) ? key : null;
-    context = account ? { ...(plan ? { plan } : {}), team: !!team } : {};
+  // Signed in (the VideoDB user ID, and its plan when known) or out (null).
+  function identify(id, { plan: known } = {}) {
+    account = cleanUserId(id);
+    plan = account && ['free', 'pro'].includes(known) ? known : 'unknown';
     return !!account;
   }
 

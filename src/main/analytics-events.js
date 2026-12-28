@@ -10,7 +10,7 @@ const START_WAIT_MS = 30_000;
 
 // Where a start came from: the window that sent it, or none for the shortcut (and its command
 // line). The main window sends Record only from the recorder bar docked in it.
-const SOURCES = { bar: 'bar', main: 'bar', panel: 'panel', onboarding: 'setup' };
+const SOURCES = { bar: 'bar', main: 'bar', panel: 'panel', onboarding: 'onboarding' };
 const sourceOf = (origin) => (origin ? SOURCES[origin] || 'other' : 'shortcut');
 
 // A problem as one comparable value: states are copies, so the same problem is a new object.
@@ -32,14 +32,13 @@ const SIGN_IN_REASONS = {
   cancelled: 'cancelled',
   network: 'network',
   offline: 'network',
+  unavailable: 'network',
   timeout: 'timeout',
   rejected: 'refused',
   unsafe: 'refused',
   unfinished: 'refused',
   'invalid-client': 'refused',
   authentication: 'refused',
-  unavailable: 'unavailable',
-  'sign-in-unavailable': 'unavailable',
 };
 const signInReason = (kind) => SIGN_IN_REASONS[kind] || 'other';
 
@@ -50,8 +49,7 @@ function failReason(before = {}, after = {}) {
   if (['sending', 'registering', 'waiting-connection'].includes(before.jobStage)) return 'upload';
   if (['recording', 'finalizing'].includes(before.jobStage)) return 'capture';
   if (before.jobStage === 'processing' || before.jobStage === 'complete') return 'processing';
-  if (after.jobStage === 'failed') return 'lost';
-  return 'other';
+  return 'other'; // gone from the recorder's list, or a stage it did not say
 }
 
 // What a version made in Make changes, from the command's switches and edits (validate.js).
@@ -62,8 +60,7 @@ function makeKinds(args = {}) {
     title: args.title === true,
     chapters: args.chapters === true,
     end_card: args.end === true,
-    crop: !!args.crop,
-    frame: args.frame === true,
+    look: !!args.crop || args.frame === true, // Make's Look: the crop and the frame
     zoom: Array.isArray(args.zooms) && args.zooms.length > 0,
     hide: Array.isArray(args.hides) && args.hides.length > 0,
     trim: !!args.trim,
@@ -73,7 +70,7 @@ function makeKinds(args = {}) {
 }
 
 const settled = (status) => status === 'ready' || status === 'error';
-const result = (status) => (status === 'ready' ? 'ready' : 'failed');
+const result = (status) => (status === 'ready' ? 'success' : 'failure');
 
 // track: the sender's. remember: what is kept between launches (firsts). closing(): Record.md
 // is quitting or the system is ending it. onPlan(plan): VideoDB has said which plan this is.
@@ -86,7 +83,7 @@ function createUsageEvents({
 } = {}) {
   let last = null;
   let start = null; // { source, at, began, problem } from Record to its outcome
-  let stopCause = null; // what the next Stop is: 'user', 'discard', 'sleep'
+  let stopCause = null; // what the next Stop is: 'user' or 'slept'
   let signIn = null; // { failed } from Sign in to its outcome
   const kinds = new Map(); // recording id -> what the version being made changes
 
@@ -106,7 +103,7 @@ function createUsageEvents({
     }
     if (name === 'stop' && !stopCause) stopCause = 'user';
     if (name === 'discardRecording' && LIVE.includes(state.phase)) {
-      stopCause = 'discard';
+      stopCause = 'user'; // recording_discarded says it was thrown away
       track('recording_discarded');
     }
     if (name === 'deleteRecording') track('recording_deleted');
@@ -116,7 +113,7 @@ function createUsageEvents({
 
   // A long sleep is about to stop the recording (lifecycle.js watchSleep).
   function sleptLong() {
-    stopCause = 'sleep';
+    stopCause = 'slept';
   }
 
   function started(state) {
@@ -139,8 +136,8 @@ function createUsageEvents({
     // A refusal still showing from before is not counted again until it changes.
     if (problem && problem !== start.problem && ['idle', 'stopped', 'finished', 'processing-error'].includes(state.phase)) {
       const reason = startFailure(state);
+      if (reason === 'plan_limit') onPlan('free'); // so this event says so too
       track('recording_start_failed', { reason });
-      if (reason === 'plan_limit') onPlan('free');
       start = null;
       return;
     }
@@ -156,7 +153,7 @@ function createUsageEvents({
         ? 'failed'
         : closing()
           ? 'quit'
-          : stopCause || 'recorder';
+          : stopCause || 'other'; // the recorder ended it by itself
     track('recording_stopped', { duration_band: durationBand(prev.elapsed), reason });
     stopCause = null;
   }
@@ -185,7 +182,7 @@ function createUsageEvents({
       if (!p) continue;
       const hidden = Number.isFinite(r.discardedAt);
       if (p.status !== 'ready' && r.status === 'ready' && r.videoId && !hidden) {
-        track('recording_ready', { duration_band: durationBand(r.duration) });
+        track('recording_ready');
         if (!remember().first_ready) {
           remember({ first_ready: true });
           track('first_recording');
@@ -202,7 +199,7 @@ function createUsageEvents({
         kinds.delete(r.id);
       }
       if (p.agent?.status === 'working' && settled(r.agent?.status))
-        track('agent_plan', { result: result(r.agent.status) });
+        track('agent_plan', { result: r.agent.status === 'ready' ? 'ready' : 'failure' });
       for (const [kind, turn] of Object.entries(r.turns || {}))
         if (p.turns?.[kind]?.status === 'working' && settled(turn?.status))
           track('turn_into', { kind, result: result(turn.status) });
@@ -219,20 +216,14 @@ function createUsageEvents({
     watchStop(prev, state);
     watchRecords(prev, state);
     if (state.problem?.kind === 'recorder-exited' && prev.problem?.kind !== 'recorder-exited')
-      track('error', { area: 'recorder', code: 'exited' });
+      track('error', { area: 'capture', code: 'crash' });
   }
 
   return { command, observe, sleptLong };
 }
 
-// Electron's reason for a renderer or helper process that went away, as an error event, or null
-// for one that ended cleanly.
-function processGone(area, reason) {
-  if (!reason || reason === 'clean-exit') return null;
-  return { area, code: String(reason).replace(/-/g, '_') };
-}
+// Whether Electron's reason for a window or helper process that went away is a crash: anything
+// but a clean exit.
+const processGone = (reason) => !!reason && reason !== 'clean-exit';
 
-const CHILD_AREAS = { GPU: 'gpu', Utility: 'utility' };
-const childArea = (type) => CHILD_AREAS[type] || 'other';
-
-module.exports = { createUsageEvents, makeKinds, startFailure, processGone, childArea };
+module.exports = { createUsageEvents, makeKinds, startFailure, processGone };

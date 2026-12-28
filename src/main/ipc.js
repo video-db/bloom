@@ -291,7 +291,7 @@ function registerIpc({
           { engine, clipboard },
           args.id || engine.getState().result?.id,
           args.version,
-        ).then((copied) => copied && usage.share('copy_link'));
+        ).then((copied) => copied && usage.share(typeof args.version === 'string' ? 'version_link' : 'copy_link'));
     }
     if (
       name === 'download' &&

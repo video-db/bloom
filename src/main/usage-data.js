@@ -1,13 +1,13 @@
 // Usage data as the rest of main sees it: one object that is safe to call from anywhere and does
 // nothing in a build that cannot send (analytics-config.js) or once Share usage data is off.
 // It joins the sender (analytics.js), the events worked out from commands and state
-// (analytics-events.js) and the account: events carry a salted key of the VideoDB user, never
-// the user ID, with whether the account is one of VideoDB's team (a list of keys made at build
-// time) and, once VideoDB has said, its plan.
+// (analytics-events.js) and the account: events carry the VideoDB user ID (u-…) as Amplitude's
+// user, as Call.md's do, and its plan once VideoDB has said. VideoDB's copy of the events keys
+// the ID with a salt and marks the team's accounts; it never copies the ID itself.
 const crypto = require('node:crypto');
 const { createAnalytics, analyticsPost } = require('./analytics');
-const { resolveConfig, accountKey } = require('./analytics-config');
-const { createUsageEvents, processGone, childArea } = require('./analytics-events');
+const { resolveConfig } = require('./analytics-config');
+const { createUsageEvents, processGone } = require('./analytics-events');
 
 const LAUNCH_MS = 60_000; // how long after launch a saved sign-in has to be confirmed
 
@@ -53,11 +53,12 @@ function createUsageData({
   });
   // A copy that was turned off before (or whose data folder was copied) keeps nothing.
   if (!sharing()) analytics.setConsent(false);
-  let account = null;
-  let keyed = { user: null, key: null }; // the last user keyed, so a state change costs no hash
+  let account = null; // the signed-in VideoDB user
+  // Which account VideoDB said is on the Free plan, kept in state.json as a hash of its ID.
+  const mark = (id) => crypto.createHash('sha256').update(String(id)).digest('hex');
   // Events of the first moments after launch that need an account (an update that went in or
   // failed, the last run's end): sent once the saved sign-in is confirmed, dropped if it is not
-  // within LAUNCH_MS. Signed out, only app_installed and app_opened go.
+  // within LAUNCH_MS. Signed out, only app_installed, app_opened and sign_in go.
   const afterSignIn = [];
   const trackAccount = (name, props) => {
     if (account || clock() - launchedAt > LAUNCH_MS) return analytics.track(name, props);
@@ -74,8 +75,7 @@ function createUsageData({
   };
   const identify = () =>
     analytics.identify(account, {
-      team: !!account && config.team?.has(account),
-      plan: account && analytics.remember().free_account === account ? 'free' : undefined,
+      plan: account && analytics.remember().free_account === mark(account) ? 'free' : undefined,
     });
   const events = createUsageEvents({
     track: analytics.track,
@@ -83,7 +83,7 @@ function createUsageData({
     closing,
     onPlan: (plan) => {
       if (plan !== 'free' || !account) return;
-      analytics.remember({ free_account: account });
+      analytics.remember({ free_account: mark(account) });
       identify();
     },
   });
@@ -93,10 +93,8 @@ function createUsageData({
     say(() => {
       const signedIn = state?.account?.status === 'signed-in';
       const user = signedIn ? getEngine()?.userId?.() || null : null;
-      if (user !== keyed.user) keyed = { user, key: accountKey(user, config.salt) };
-      const key = keyed.key;
-      if (key !== account) {
-        account = key;
+      if (user !== account) {
+        account = user;
         identify();
         if (account && clock() - launchedAt <= LAUNCH_MS)
           for (const [name, props] of afterSignIn.splice(0)) analytics.track(name, props);
@@ -115,13 +113,9 @@ function createUsageData({
     share: (method) => say(() => analytics.track('share', { method })),
     askAI: (app) => say(() => analytics.track('ask_ai', { app })),
     update: (result) => say(() => trackAccount('update', { result })),
-    rendererGone: (reason) => say(() => {
-      const e = processGone('renderer', reason);
-      if (e) trackAccount('error', e);
-    }),
-    childGone: (type, reason) => say(() => {
-      const e = processGone(childArea(type), reason);
-      if (e) trackAccount('error', e);
+    // A window or helper process that went away, other than cleanly.
+    processGone: (reason) => say(() => {
+      if (processGone(reason)) trackAccount('error', { area: 'app', code: 'crash' });
     }),
     // At launch: the first launch of all, an update that went in, the previous run that did not
     // end cleanly, then this opening. before: prefs.json as this run found it.
@@ -133,7 +127,7 @@ function createUsageData({
         if (seen.fresh && !usedBefore) analytics.track('app_installed');
         analytics.track('app_opened');
         if (before.lastVersion && before.lastVersion !== version) trackAccount('update', { result: 'installed' });
-        if (seen.running) trackAccount('error', { area: 'main', code: 'unclean_exit' });
+        if (seen.running) trackAccount('error', { area: 'app', code: 'crash' }); // the last run did not end cleanly
         analytics.remember({ running: true });
       });
     },

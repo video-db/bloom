@@ -140,10 +140,11 @@ strong {
   border-radius: 5px;
   padding: 3px 6px;
 }
+/* Fields and selects share one shape: 8px corners, the stronger border, 10px padding. */
 .field {
   width: 100%;
-  border: 1px solid var(--line);
-  border-radius: var(--r-9);
+  border: 1px solid var(--line2);
+  border-radius: var(--r-8);
   background: var(--paper);
   height: var(--control-height);
   padding: 0 10px;
@@ -319,9 +320,9 @@ select {
   color: var(--ink);
   background: var(--paper);
   border: 1px solid var(--line2);
-  border-radius: var(--r-7);
-  height: 32px;
-  padding: 0 7px;
+  border-radius: var(--r-8);
+  height: var(--control-height);
+  padding: 0 10px;
 }
 /* The one action the tray exists for. Deeper than the logo orange so the white label keeps 4.5:1.
    The recorder bar's Record treatment (bar.css .rb-go): its gradient and inner highlight, no

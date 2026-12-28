@@ -112,3 +112,20 @@ test('D6: no text under 11px but the drawn exceptions, and the Beta chip in ink'
     assert.ok(near(t(beta.color), chip, measured, theme) >= 4.5, theme);
   }
 });
+
+test('D7: fields and selects share one shape', () => {
+  const css = read('shared/base.css');
+  const shape = {
+    border: '1px solid var(--line2)',
+    'border-radius': 'var(--r-8)',
+    height: 'var(--control-height)',
+    padding: '0 10px',
+  };
+  for (const selector of ['.field', 'select']) {
+    const drawn = rule(css, selector);
+    for (const [prop, value] of Object.entries(shape)) assert.equal(drawn[prop], value, `${selector} ${prop}`);
+  }
+  const tray = rule(read('panel/panel.css'), '.panel .btn, .panel .field');
+  assert.equal(tray['border-radius'], 'var(--r-8)');
+  assert.equal(tray.padding, '0 10px');
+});

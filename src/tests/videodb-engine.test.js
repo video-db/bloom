@@ -1025,9 +1025,16 @@ test('the progress and the wait for a better connection survive the background p
   const f = await setup(t);
   // The poll every 3 s, on fake timers: a real wait of 3.3 s is slow and, on a busy machine, close.
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.now() });
+  // Counted, so the test fails if the poll never looks: then nothing could be overwritten.
+  let looked = 0;
+  f.recorder.recover = async () => (looked++, f.recorder.jobs);
   await f.command('start');
   await f.command('stop');
   const sessionId = f.engine.getState().sessionId;
+  // The recorder lists it as plain processing, with a length only the poll brings in.
+  f.recorder.jobs = f.recorder.jobs.map((j) =>
+    j.sessionId === sessionId ? { ...j, metadata: { duration_seconds: 41 } } : j,
+  );
   f.recorder.emit('recording-progress', {
     sessionId,
     recordingId: `job-${sessionId}`,
@@ -1038,16 +1045,21 @@ test('the progress and the wait for a better connection survive the background p
   const off = f.engine.onState((s) => shown.push(s.recordings[0].jobStage));
   t.after(off);
   // The engine re-reads the recorder's list every 3 s while a recording is unfinished.
+  let before = looked;
   await passes(t, 3300);
   await f.engine.whenIdle();
+  assert.ok(looked > before, 'the poll looked');
+  assert.equal(f.engine.getState().recordings[0].duration, 41, 'the poll read this recording');
   assert.equal(f.engine.getState().recordings[0].jobStage, 'sending');
   assert.equal(f.engine.getState().recordings[0].progress, 0.43);
   assert.equal(shown.includes('processing'), false, 'never flipped back');
 
   f.recorder.emit('recording-relay-failed', { sessionId, permanent: false });
   await flush();
+  before = looked;
   await passes(t, 3300);
   await f.engine.whenIdle();
+  assert.ok(looked > before, 'the poll looked again');
   assert.equal(
     f.engine.getState().recordings[0].jobStage,
     'waiting-connection',
@@ -1101,14 +1113,30 @@ test('while the recorder retries a delivery itself, Record.md only shows it wait
   const f = await setup(t, { retryDelay: () => 5 });
   // The poll every 3 s, on fake timers: a real wait of 3.3 s is slow and, on a busy machine, close.
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.now() });
+  // Counted, so the test fails if the poll never looks: then nothing could send it again.
+  let looked = 0;
+  f.recorder.recover = async () => (looked++, f.recorder.jobs);
   await f.command('start');
   await f.command('stop');
   const sessionId = f.engine.getState().sessionId;
+  // The recorder lists it as plain processing, with a length only the poll brings in.
+  f.recorder.jobs = f.recorder.jobs.map((j) =>
+    j.sessionId === sessionId ? { ...j, metadata: { duration_seconds: 41 } } : j,
+  );
   f.recorder.emit('recording-relay-failed', { sessionId, permanent: false, retrying: true });
   await flush();
   assert.equal(f.engine.getState().recordings[0].jobStage, 'waiting-connection');
-  await passes(t, 30);
+  // Past both Record.md's own next try (5 ms here) and the background poll.
+  const before = looked;
+  await passes(t, 3300);
   await f.engine.whenIdle();
+  assert.ok(looked > before, 'the poll looked');
+  assert.equal(f.engine.getState().recordings[0].duration, 41, 'the poll read this recording');
+  assert.equal(
+    f.engine.getState().recordings[0].jobStage,
+    'waiting-connection',
+    'still shown waiting after the poll',
+  );
   assert.equal(
     f.calls.some(([name]) => name === 'relay'),
     false,

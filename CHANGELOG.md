@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Settings ▸ Version says when Restart to update is waiting for work to finish: “restarts when current work finishes”, with the button off, instead of showing nothing until Record.md restarts by itself. If the update is found broken before the restart, it says “Couldn’t check”.
+- Screen readers say why Restart to update or Check for updates is held back in Settings ▸ Version, by reading the status beside it. Settings also stops saying a restart is waiting as soon as a recording starts, instead of up to a minute later.
 - Clearer contrast and one consistent style for switches, fields and buttons.
 - Settings ▸ Account says what signing out keeps: “Connected to VideoDB. After you sign out, this account’s notes and versions stay on this Mac.” (“on this computer” on Windows and Linux).
 - A new shortcut, ⌥⇧⌘R on a Mac (Ctrl+Alt+Shift+R on Windows), opens and closes the menu-bar panel from anywhere, with the keyboard on its first control, so the recorder's choices can be reached from the keyboard; Esc closes the panel too. Settings ▸ Shortcuts lists it. On Linux, where GNOME records the screen with Ctrl+Alt+Shift+R, Record.md sets no key for the panel: add your own in the system's keyboard settings with the command `record-md --toggle-panel`.

@@ -901,6 +901,11 @@ function createUpdater({
   // idle again, as any update does.
   const recordedSince = (state, at) =>
     (state?.recordings || []).some((r) => Number.isFinite(r.createdAt) && r.createdAt >= at);
+  // A recording since Restart to update was chosen lets the request go.
+  function dropIfRecorded(state) {
+    if (restartAsked && (!notRecording(state) || recordedSince(state, restartAskedAt)))
+      waitToRestart(false);
+  }
   async function whenIdle() {
     if (!ready || installing) return;
     // Asked to quit a while ago and still running: the quit was called off. Start over,
@@ -913,8 +918,7 @@ function createUpdater({
     if (quitAskedAt) return;
     const now = () => {
       const state = getState();
-      if (restartAsked && (!notRecording(state) || recordedSince(state, restartAskedAt)))
-        waitToRestart(false);
+      dropIfRecorded(state);
       return restartAsked
         ? quiet({ state, busy: inUse() })
         : idle({ state, windowsOpen: windowsOpen(), systemIdleSeconds: systemIdleSeconds(), busy: inUse() });
@@ -985,6 +989,9 @@ function createUpdater({
     // it ends (whenIdle). True when Record.md is asked to quit now.
     installNow() {
       if (!enabled || !ready || installing) return false;
+      // Already waiting: a second press keeps the first one's time, so a recording made
+      // between the two still lets the request go.
+      if (restartAsked) return false;
       const state = getState();
       if (!notRecording(state)) return false;
       if (!quiet({ state, busy: inUse() })) {
@@ -995,6 +1002,15 @@ function createUpdater({
       relaunchAfter = true;
       quit();
       return true;
+    },
+    // Each change in the engine's state: a recording started while Restart to update waits
+    // lets the request go at once, not at the next idle check up to a minute later, so
+    // Settings stops saying it waits. Only that: the restart itself stays with the idle
+    // check, as a state change also comes while the person quits, and a restart asked from
+    // here then would reopen Record.md after it.
+    observe(state) {
+      if (!enabled || !ready || installing || quitAskedAt) return;
+      dropIfRecorded(state);
     },
     // What Settings shows.
     shown: () => status,

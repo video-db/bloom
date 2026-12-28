@@ -32,6 +32,7 @@ function createWindows({
   const counting = new Set();
   const ready = (state = engine.getState()) => setupReady(state, prefs.all());
   let hadAccess = ready();
+  let setupOwed = false; // access was lost during a recording: setup opens once it is over
   let mainReady = false,
     pendingMainView = null,
     onboardingSession = null;
@@ -80,6 +81,14 @@ function createWindows({
     window.setVisibleOnAllWorkspaces(true, quietly);
     reveal(window);
     window.setVisibleOnAllWorkspaces(false, quietly);
+  };
+  // A window that appears for a change the person did not make (a recording stopped on waking,
+  // a sign-in or permission lost) comes on screen without taking the keyboard from what they are
+  // doing, in another app. One already showing is left where it is. While they are in Record.md
+  // (Sign Out in Settings) it comes forward as usual.
+  const showQuietly = (window) => {
+    if (BrowserWindow.getFocusedWindow()) return summon(window);
+    if (!window.isVisible()) window.showInactive();
   };
 
   function load(window, surface, options = {}) {
@@ -291,14 +300,15 @@ function createWindows({
     pendingMainView = null;
   }
 
-  function openMain(view) {
+  function openMain(view, { quietly = false } = {}) {
     if (!ready()) {
-      openOnboarding();
+      openOnboarding({ quietly });
       return;
     }
     if (typeof view === 'string') pendingMainView = view;
+    const show = quietly ? showQuietly : summon;
     if (alive(mainWindow)) {
-      summon(mainWindow);
+      show(mainWindow);
       deliverPendingView();
       return;
     }
@@ -322,7 +332,7 @@ function createWindows({
     });
     load(window, 'workspace', { hash: view || 'home' });
     whenReady(window, () => {
-      if (alive(window) && ready()) summon(window);
+      if (alive(window) && ready()) show(window);
     });
     // Native close is asynchronous; a new request must not target the window being closed.
     const release = () => {
@@ -344,7 +354,7 @@ function createWindows({
   }
 
   // ---- onboarding: first run, and replay from the Help menu -------------------------------
-  function openOnboarding() {
+  function openOnboarding({ quietly = false } = {}) {
     if (
       (engine.getState().sample || prefs.all().onboardingComplete) &&
       captureActive(engine.getState())
@@ -352,8 +362,9 @@ function createWindows({
       showPanel();
       return;
     }
+    const show = quietly ? showQuietly : summon;
     if (alive(onboarding)) {
-      summon(onboarding);
+      show(onboarding);
       return;
     }
     onboardingSession = null;
@@ -369,7 +380,7 @@ function createWindows({
       webPreferences,
     });
     load(onboarding, 'onboarding');
-    whenReady(onboarding, () => summon(onboarding));
+    whenReady(onboarding, () => show(onboarding));
     // Closing onboarding ends only the capture it started itself.
     onboarding.on('closed', () => {
       onboarding = null;
@@ -411,6 +422,9 @@ function createWindows({
     !(alive(onboarding) && onboarding.isFocused());
 
   return {
+    // Access lost (signed out elsewhere, a permission taken back): setup comes on screen without
+    // taking the keyboard. During a recording the bar stays to stop it, and setup waits until
+    // the recording is over.
     syncAccess(state) {
       const allowed = ready(state);
       if (hadAccess && !allowed) {
@@ -418,7 +432,12 @@ function createWindows({
         if (alive(mainWindow)) mainWindow.close();
         hidePanel();
         barWindow.settle();
-        openOnboarding();
+        setupOwed = true;
+      }
+      if (allowed) setupOwed = false;
+      else if (setupOwed && !captureActive(state)) {
+        setupOwed = false;
+        openOnboarding({ quietly: true });
       }
       hadAccess = allowed;
     },

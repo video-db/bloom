@@ -1,6 +1,7 @@
 // What VideoDB can say about a recording from its transcript: a summary, key points and
 // action items, each tied to the moment it comes from, and the chapters it falls into.
 const { ServiceError } = require('./errors');
+const { writeText } = require('./ai-text');
 
 const MAX_INPUT = 24000; // characters of transcript sent; longer recordings are cut here
 const MAX_POINTS = 6;
@@ -20,7 +21,7 @@ Rules: at most ${MAX_POINTS} key points and ${MAX_POINTS} action items; "at" is 
 Transcript:
 ${lines}`;
 
-function createUnderstand({ account, read }) {
+function createUnderstand({ account, read, retryMs, wait }) {
   return {
     // paragraphs: [{ at, text }] -> { text, keyPoints: [{ text, at }], actionItems: [...] }
     async summarise(paragraphs) {
@@ -40,10 +41,19 @@ function createUnderstand({ account, read }) {
         .join('\n')
         .slice(0, MAX_INPUT);
       const longest = Math.max(...paragraphs.map((p) => p.at));
-      const result = await read(scope, () =>
-        scope.collection.generateText(prompt(lines), 'basic', 'json'),
+      // An answer that came empty, or VideoDB's word that a second try may work, is asked for
+      // once more (ai-text.js); a refusal of this account is said by its own kind.
+      const written = await writeText(
+        async (model) => {
+          const result = await read(scope, () =>
+            scope.collection.generateText(prompt(lines), model, 'json'),
+          );
+          return result && typeof result === 'object' && 'output' in result ? result.output : null;
+        },
+        // A second try for another account fails in read(), which checks the account first.
+        { model: 'basic', what: 'summary', retryMs, wait },
       );
-      const output = result?.output;
+      const output = written?.output;
       if (
         !output ||
         typeof output.summary !== 'string' ||

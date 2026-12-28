@@ -276,10 +276,15 @@ function createVideoDBEngine({
       // a problem with a recording that is fine. The transcript shows when VideoDB has it.
       if (autoTranscribe)
         ctx.run(() =>
-          commands.requestTranscript({ id }).catch((error) => {
-            const safe = safeError(error);
-            console.warn(`[transcript] the automatic request did not finish: ${safe.code}`);
-          }),
+          commands
+            .requestTranscript({ id })
+            .catch((error) => {
+              const safe = safeError(error);
+              console.warn(`[transcript] the automatic request did not finish: ${safe.code}`);
+            })
+            // A practice take whose live transcript missed lines fills them in from this one.
+            .then(() => practice.transcriptReady(id))
+            .catch((error) => console.warn(`[practice] the missed lines were not filled: ${safeError(error).code}`)),
         );
     },
   });
@@ -308,7 +313,12 @@ function createVideoDBEngine({
     beforeLibrary,
     ...(busyRetryMs ? { busyRetryMs } : {}),
   });
-  const practice = createPractice(ctx, { service, recorder, ...practiceOptions });
+  const practice = createPractice(ctx, {
+    service,
+    recorder,
+    willTranscribe: () => autoTranscribe,
+    ...practiceOptions,
+  });
   const capture = createCapture(ctx, {
     service,
     recorder,

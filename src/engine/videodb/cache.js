@@ -40,10 +40,13 @@ const fields = [
   'turns', // Turn into: what has been written from the recording, by kind
 ];
 
-// Turn into's results that are written; one still being written would never finish after a restart.
-const keptTurns = (turns) =>
+// Disk keeps completed results. A retained library can also have a live request
+// that will still write its answer when this account returns.
+const keptTurns = (turns, working) =>
   Object.fromEntries(
-    Object.entries(turns || {}).filter(([, t]) => t?.status === 'ready'),
+    Object.entries(turns || {}).filter(([kind, t]) =>
+      t?.status === 'ready' || (t?.status === 'working' && working?.(kind)),
+    ),
   );
 
 // Whether a record's field is kept in library.json: a change to any other field (an upload's
@@ -51,10 +54,12 @@ const keptTurns = (turns) =>
 const persisted = (key) => fields.includes(key);
 // A practice take whose feedback was not finished in this run of its account's library never
 // gets it: after a restart, or as an account comes back while the review it waited for has ended.
-const settled = (record) =>
-  record.practice && record.feedback?.status !== 'ready'
-    ? { ...record, feedback: { status: 'failed', goal: record.practice.goal || '' } }
-    : record;
+function settled(record, working) {
+  const restored = record.turns ? { ...record, turns: keptTurns(record.turns, working) } : record;
+  return record.practice && record.feedback?.status !== 'ready'
+    ? { ...restored, feedback: { status: 'failed', goal: record.practice.goal || '' } }
+    : restored;
+}
 
 // The file is read when the library is first needed, not when Record.md starts.
 function createRecordingCache(file) {

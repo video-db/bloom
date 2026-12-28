@@ -205,7 +205,9 @@ strong {
   border-radius: var(--r-12);
   background: var(--paper);
 }
-/* A choice among a few: one segment is on. */
+/* A choice among a few: one segment is on. Make's .seg-full and .mode-tabs take the same
+   shape: 9px outside, 7px segments, the chosen one on --paper with a hair shadow. The recorder
+   bar's pill (.rbp-seg) keeps its own. */
 .seg {
   display: inline-flex;
   flex: none;
@@ -217,7 +219,7 @@ strong {
 .seg button {
   border: 0;
   background: transparent;
-  border-radius: var(--r-6);
+  border-radius: var(--r-7);
   padding: 4px 11px;
   font-size: var(--t-label);
   font-weight: var(--w-medium);
@@ -226,7 +228,7 @@ strong {
 .seg button.on {
   background: var(--paper);
   color: var(--ink);
-  box-shadow: 0 1px 2px rgba(20, 20, 30, 0.14);
+  box-shadow: var(--shadow-hair);
 }
 .note {
   background: var(--fill);

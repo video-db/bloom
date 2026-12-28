@@ -151,3 +151,29 @@ test('D8: one switch in Settings, Make and setup, its off track over 3:1, on in 
       if (/(^|[\s,])\.(tgl|switch|setup-switch)\b/.test(where))
         assert.ok(where === '.opt-row:disabled .switch' && prop === 'opacity', `${name} ${where} ${prop}`);
 });
+
+test('D9: the window’s segmented controls share one shape; the bar’s pill keeps its own', () => {
+  const base = read('shared/base.css');
+  const make = read('workspace/recording.css');
+  const motion = read('shared/motion.css');
+  const outer = { '.seg': base, '.seg-full': make, '.mode-tabs': make };
+  for (const [box, css] of Object.entries(outer)) {
+    const drawn = rule(css, box);
+    assert.equal(drawn['border-radius'], 'var(--r-9)', box);
+    assert.equal(drawn.padding, '3px', box);
+    assert.equal(drawn.background, 'var(--fill)', box);
+    assert.equal(rule(css, `${box} button`)['border-radius'], 'var(--r-7)', box);
+    const on = rule(css, `${box} button.on`);
+    assert.equal(on.background, 'var(--paper)', box);
+    assert.equal(on['box-shadow'], 'var(--shadow-hair)', box);
+  }
+  const glide = rule(motion, '.seg > .glide, .mode-tabs > .glide');
+  assert.equal(glide['border-radius'], 'var(--r-7)');
+  assert.equal(glide['box-shadow'], 'var(--shadow-hair)');
+  const pill = rule(read('bar/bar.css'), '.seg.rbp-seg > .glide');
+  assert.equal(pill['border-radius'], 'var(--r-pill)');
+  assert.equal(pill['box-shadow'], '0 1px 2px rgba(20, 20, 30, 0.14)', 'the bar’s thumb as before');
+  // The labels are unchanged: --mid on --fill.
+  near(tokens('light')('--mid'), tokens('light')('--fill'), 5.84, 'light');
+  near(tokens('dark')('--mid'), tokens('dark')('--fill'), 6.26, 'dark');
+});

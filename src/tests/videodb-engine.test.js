@@ -1084,7 +1084,8 @@ test('a Record.md reopened while the recorder delivers shows the progress at onc
 });
 
 test('quitting during delivery is not a failure, and the recorder’s progress wins on reopen', async (t) => {
-  const f = await setup(t, { retryDelay: () => 60 * 60 * 1000 });
+  const cache = createRecordingCache();
+  const f = await setup(t, { cache });
   // The poll every 3 s, on fake timers: a real wait of 3.3 s is slow and, on a busy machine, close.
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.now() });
   await f.command('start');
@@ -1096,17 +1097,23 @@ test('quitting during delivery is not a failure, and the recorder’s progress w
   assert.notEqual(record.jobStage, 'waiting-connection');
   assert.notEqual(record.status, 'error');
 
+  // The old engine no longer polls after shutdown. Reopen its library with the same jobs.
+  const reopened = createFixture({ cache, retryDelay: () => 60 * 60 * 1000 });
+  t.after(() => reopened.engine.dispose());
+  reopened.recorder.jobs = f.recorder.jobs;
+  await reopened.command('signIn', { key: 'synthetic-key' });
+  assert.equal(reopened.engine.getState().recordings[0].id, record.id);
   // A stage saved earlier gives way to the recorder's progress at the next look.
-  f.recorder.emit('recording-relay-failed', { sessionId, permanent: false });
+  reopened.recorder.emit('recording-relay-failed', { sessionId, permanent: false });
   await flush();
-  assert.equal(f.engine.getState().recordings[0].jobStage, 'waiting-connection');
-  f.recorder.jobs = f.recorder.jobs.map((j) =>
+  assert.equal(reopened.engine.getState().recordings[0].jobStage, 'waiting-connection');
+  reopened.recorder.jobs = reopened.recorder.jobs.map((j) =>
     j.sessionId === sessionId ? { ...j, progress: 0.3 } : j,
   );
   await passes(t, 3300);
-  await f.engine.whenIdle();
-  assert.equal(f.engine.getState().recordings[0].jobStage, 'sending');
-  assert.equal(f.engine.getState().recordings[0].progress, 0.3);
+  await reopened.engine.whenIdle();
+  assert.equal(reopened.engine.getState().recordings[0].jobStage, 'sending');
+  assert.equal(reopened.engine.getState().recordings[0].progress, 0.3);
 });
 
 test('while the recorder retries a delivery itself, Record.md only shows it waiting', async (t) => {

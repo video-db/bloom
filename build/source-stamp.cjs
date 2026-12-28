@@ -25,10 +25,11 @@ function digest(file) {
   return createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 }
 
-function writeStamp(file, { root, test, testKeyId, branch, sha, attempt }) {
+// fuses: the Electron fuses a Windows or Linux build's executable reported (build/fuses.js).
+function writeStamp(file, { root, test, testKeyId, branch, sha, attempt, fuses }) {
   fs.writeFileSync(
     `${file}.build.json`,
-    `${JSON.stringify({ source: fingerprint(root), test: !!test, testKeyId, branch, sha, attempt, sha256: digest(file) }, null, 2)}\n`,
+    `${JSON.stringify({ source: fingerprint(root), test: !!test, testKeyId, branch, sha, attempt, fuses, sha256: digest(file) }, null, 2)}\n`,
   );
 }
 

@@ -7,6 +7,10 @@
 - On Mac, Record.md prepares for the move to Apple-notarised builds, so later updates keep installing.
 - Your notes and versions no longer disappear when VideoDB's list of recordings comes back empty or incomplete. A recording leaves Record.md only once VideoDB confirms it is gone.
 - On the Mac, cleaning up after Bloom now moves Bloom's files to the Trash instead of deleting them, and takes only Bloom's own files from its data folder. Anything else is left, and so is the folder.
+- Signing out of, restarting or shutting down Windows during a recording stops it and closes Record.md without asking or installing an update; the recording is saved, or finished the next time you open Record.md.
+- On Linux, logging out or a SIGTERM saves a recording and closes Record.md within seconds, without asking or installing an update.
+- On Windows, the recorder bar takes the first click again after a Remote Desktop reconnect, unlocking, waking, a display change or being shown again.
+- A recording that sleeps through 15 minutes or more is stopped once on waking, and saved like any other Stop.
 
 ## [3.1.0] - 2026-12-23
 

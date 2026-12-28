@@ -68,7 +68,9 @@ async function build() {
         throw Error(`The Windows capture program has no ${file}`);
 
     run(path.join(dir, 'node_modules/.bin/electron-builder'), ['--win', 'nsis', '--x64', '--publish', 'never']);
-    const output = require('./source-stamp.cjs').stageBuild(root, { ...release, version: pkg.version }, 'win', folder => {
+    // The installer is compressed, so its stamp records the fuses the packed executable reports.
+    const fuses = await require('./fuses').readFuses(path.join(dir, 'dist/win-unpacked/Record.md.exe'), 'windows');
+    const output = require('./source-stamp.cjs').stageBuild(root, { ...release, version: pkg.version, fuses }, 'win', folder => {
       fs.copyFileSync(path.join(dir, 'dist', name), path.join(folder, name));
       return [name];
     });

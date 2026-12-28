@@ -46,12 +46,13 @@ function createBarWindow({
   focusMain = () => {},
   handoff = () => {},
   background = false, // an automated run: nothing takes the keyboard from the person at it
+  wakeDelayMs = 1000, // after a wake or an unlock, how long before the bar's input is applied again
   // What the system allows (window-system.js), and Electron's window and screen: given by
   // tests, which run without Electron.
   system = windowSystem({ platform: process.platform, env: process.env }),
   electron = require('electron'),
 }) {
-  const { BrowserWindow, screen } = electron;
+  const { BrowserWindow, screen, powerMonitor } = electron;
   const GLIDE_MS = glideMs(system.platform);
   let bar; // the window
   let loading = false; // its page is not ready to be shown yet
@@ -116,6 +117,8 @@ function createBarWindow({
       revived = false;
       redrawAfterReload();
     });
+    // Shown again, its pointer forwarding may not have come back with it (Windows).
+    bar.on('show', () => recoverInput());
     bar.on('close', (event) => {
       if (isQuitting()) return;
       event.preventDefault();
@@ -442,6 +445,33 @@ function createBarWindow({
     if (alive(bar) && system.clickThrough) bar.setIgnoreMouseEvents(!inside, { forward: true });
   }
 
+  // Windows: after a remote desktop reconnect, an unlock, a wake, a display change or the bar
+  // being shown again, the system can stop forwarding the pointer to a window that lets clicks
+  // through, and stop letting it take them: the page then never hears the pointer arrive, and a
+  // click on the bar goes to the app behind it. Applying the same value again changes nothing,
+  // so forwarding is turned off and on again (Electron hooks the mouse afresh), the window takes
+  // clicks if the pointer is on the capsule now, and the page is told where the pointer is, to
+  // say exactly what is under it (ui/bar/pointer.js) without waiting for it to move.
+  function recoverInput() {
+    if (!system.inputRecovery || !system.clickThrough || !barShowing() || !at()) return;
+    const cursor = screen.getCursorScreenPoint();
+    const [left, top] = bar.getPosition();
+    const live = recording(engine.getState()) ? GROWTH : 0;
+    const capsule = {
+      x: at().x - CAPSULE.width / 2,
+      y: at().y - CAPSULE.height / 2,
+      width: CAPSULE.width + live,
+      height: CAPSULE.height,
+    };
+    bar.setIgnoreMouseEvents(false);
+    bar.setIgnoreMouseEvents(!inside(cursor, capsule), { forward: true });
+    tell({ type: 'pointer', x: cursor.x - left, y: cursor.y - top });
+  }
+  // Wake and unlock come before the desktop is drawn again: a moment later.
+  if (system.inputRecovery && powerMonitor)
+    for (const event of ['unlock-screen', 'resume'])
+      powerMonitor.on(event, () => setTimeout(recoverInput, wakeDelayMs));
+
   // Dragged from the page: { start }, then { move } as the pointer moves, then { end }. The
   // bar follows the system's cursor from where it was when the drag began. (An automated run
   // cannot move the system's cursor, so it may say how far instead: { move, dx, dy }.)
@@ -476,13 +506,17 @@ function createBarWindow({
   // back to its place on the display that will be recorded; one still on a display is kept
   // within it, as its work area may have changed. Either way the window and the page are told
   // where it is again.
+  // A remote desktop reconnect changes the displays too: the input is applied again after.
   function displaysChanged() {
     if (place !== 'floating' || !barShowing() || !at() || glide.moving()) return;
     dragFrom = null;
     const centre = { x: whole(at().x), y: whole(at().y) };
-    if (!screen.getAllDisplays().some((d) => inside(centre, d.bounds))) return glide.set(homePose());
-    const area = screen.getDisplayNearestPoint(centre).workArea;
-    glide.set({ ...at(), ...onDisplay(at(), area) });
+    if (!screen.getAllDisplays().some((d) => inside(centre, d.bounds))) glide.set(homePose());
+    else {
+      const area = screen.getDisplayNearestPoint(centre).workArea;
+      glide.set({ ...at(), ...onDisplay(at(), area) });
+    }
+    recoverInput();
   }
 
   // Add a note: the moment is kept now and the bar's field takes the keyboard to write it.
@@ -518,6 +552,7 @@ function createBarWindow({
     place: () => place,
     barShowing,
     barPointer,
+    recoverInput,
     dragBar,
     noteOnBar,
     keyboard,

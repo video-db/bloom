@@ -73,7 +73,9 @@ async function build() {
     await installRecorder(new RecorderInstaller(), native);
     run(path.join(dir, 'node_modules/.bin/electron-builder'), ['--linux', 'deb', '--x64', '--publish', 'never']);
     const artifact = 'record.md-' + pkg.version + '-linux-x64.deb';
-    const output = require('./source-stamp.cjs').stageBuild(root, { ...release, version: pkg.version }, 'linux', folder => {
+    // The package is compressed, so its stamp records the fuses the packed executable reports.
+    const fuses = await require('./fuses').readFuses(path.join(dir, 'dist/linux-unpacked', pkg.name), 'linux');
+    const output = require('./source-stamp.cjs').stageBuild(root, { ...release, version: pkg.version, fuses }, 'linux', folder => {
       fs.copyFileSync(path.join(dir, 'dist', artifact), path.join(folder, artifact));
       return [artifact];
     });

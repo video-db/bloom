@@ -144,6 +144,14 @@ function registerIpc({
     // Each window sends only what its own controls do, and sets only its own preferences
     // (ui-roles.js).
     if (!mayAsk(role, name, args)) return;
+    if (name === 'reduced-motion') {
+      if (typeof args.value === 'boolean') {
+        windows.setReducedMotion(args.value);
+        tray.setReducedMotion(args.value);
+        tray.paint(engine.getState());
+      }
+      return;
+    }
     if (
       name === 'collection-menu' &&
       role === 'main' &&
@@ -184,8 +192,8 @@ function registerIpc({
       if (name === 'card' && typeof args.action === 'string') floating.card?.act(args.action);
       return;
     }
-    // The tip card sends nothing that acts (reduced-motion is its to say).
-    if (role === 'coach' && name !== 'reduced-motion') return;
+    // The tip card sends nothing else.
+    if (role === 'coach') return;
     if (name === 'bar-drag' && role === 'bar') windows.dragBar(args);
     if (name === 'bar-keyboard' && role === 'bar') windows.keyboard(!!args.on);
     if (name === 'dock-slot' && role === 'main') windows.setDockSlot(args);
@@ -238,11 +246,6 @@ function registerIpc({
       Number.isFinite(args.height)
     )
       windows.resizePanel(args.height);
-    if (name === 'reduced-motion' && typeof args.value === 'boolean') {
-      windows.setReducedMotion(args.value);
-      tray.setReducedMotion(!!args.value);
-      tray.paint(engine.getState());
-    }
     if (name === 'open-preferences') {
       windows.hidePanel();
       windows.hideBar();

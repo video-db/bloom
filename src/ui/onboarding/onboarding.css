@@ -102,7 +102,7 @@
 }
 .setup .btn.pri.done .setup-icon,
 .setup .btn.pri.done {
-  color: var(--on-accent);
+  color: var(--on-ok);
 }
 .setup-action {
   width: 100%;
@@ -277,8 +277,8 @@
   padding: 0 3px;
   border-radius: 3px;
   background: var(--ok);
-  color: var(--on-accent);
-  font-size: 8.5px; /* drawn on the thumbnail; outside the type scale */
+  color: var(--on-ok);
+  font-size: var(--t-caption);
   font-style: normal;
   font-weight: var(--w-strong);
 }

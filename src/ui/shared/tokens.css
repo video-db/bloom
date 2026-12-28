@@ -41,6 +41,7 @@
   --ok: #1f7a52; /* done / applied */
   --okbg: #e4f5ec; /* done tint */
   --okline: #a9dcc0; /* done border */
+  --on-ok: #fff; /* text on --ok */
   /* Fixed: the same in light and dark, so the dark block below never sets them. Colours that
      must not flip with the theme, unlike --ink, --paper and --on. */
   --action: color-mix(in srgb, var(--brand) 78%, #000); /* the deep orange of primary actions */
@@ -104,5 +105,6 @@
     --ok: #4cc38a; /* done / applied */
     --okbg: #12291f; /* done tint */
     --okline: #1f5a40; /* done border */
+    --on-ok: #111114; /* text on --ok */
   }
 }

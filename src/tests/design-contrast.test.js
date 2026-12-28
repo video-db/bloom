@@ -49,3 +49,16 @@ test('D2: the VideoDB agent mark has a ring in dark, and its slash is the brand 
   for (const theme of ['light', 'dark'])
     assert.ok(near(tokens(theme)('--brand'), tile(theme), 5.09, `${theme} slash`) >= 3, theme);
 });
+
+test('D3: setup’s Live badge and Connected use --on-ok on green, and the badge is 11px', () => {
+  const css = read('onboarding/onboarding.css');
+  const badge = rule(css, '.setup-preview em');
+  const done = rule(css, '.setup .btn.pri.done .setup-icon, .setup .btn.pri.done');
+  assert.equal(badge.color, 'var(--on-ok)');
+  assert.equal(badge['font-size'], 'var(--t-caption)');
+  assert.equal(done.color, 'var(--on-ok)');
+  for (const [theme, measured] of [['light', 5.3], ['dark', 8.51]]) {
+    const t = tokens(theme);
+    assert.ok(near(t('--on-ok'), t(badge.background), measured, theme) >= 4.5, theme);
+  }
+});

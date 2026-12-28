@@ -7,12 +7,16 @@ const { createFixture, flush } = require('./helpers/fixture');
 const { manualTime, socket } = require('./helpers/practice');
 const { watchSocket, storedLinesOf } = require('../engine/videodb/live');
 const answers = require('./helpers/videodb-answers');
+const { createRecordingCache } = require('../engine/videodb/cache');
+const { ServiceError } = require('../engine/videodb/errors');
+const { idle } = require('../main/updater');
 
 const SPEECH = 'so this is the part of the talk where we walk through what the product does for the team every day';
 
-function liveFixture({ micAfter = 0, hidden = false } = {}) {
+function liveFixture({ micAfter = 0, hidden = false, cache } = {}) {
   const time = manualTime();
   const f = createFixture({
+    ...(cache ? { cache } : {}),
     practiceOptions: { clock: time.clock, timers: time.timers },
     ...(hidden ? { tipsHidden: () => true } : {}),
   });
@@ -272,6 +276,73 @@ test('lines missed while the internet was off come from the recording\'s transcr
   assert.equal(record().feedback.status, 'ready');
 });
 
+test('a take waiting for its recording\'s transcript holds back a silent update until its review is written, and no longer than the wait', async (t) => {
+  const x = liveFixture();
+  t.after(() => x.f.engine.dispose());
+  await x.begin('Talk practice in under five minutes');
+  await x.time.advance(8000);
+  x.say(SPEECH, 1, 7);
+  await x.time.advance(1000);
+  x.sockets[0].close(); // Wi-Fi off: a gap the recording's transcript must fill
+  await x.time.advance(29 * 1000);
+  x.say('back online now and the talk goes on to its ending', 32, 37);
+  await x.time.advance(3000);
+  await x.stop();
+  x.f.service.transcript = async () => ({ status: 'processing', text: '', words: [] });
+  x.f.recorder.finish(); // sent; VideoDB is still making its transcript
+  for (let i = 0; i < 10; i++) await flush();
+  await x.f.engine.whenIdle();
+  const away = { windowsOpen: false, systemIdleSeconds: 3600 };
+  const update = () =>
+    idle({ ...away, state: x.f.engine.getState(), busy: !!x.f.engine.working() });
+  assert.equal(x.f.engine.getState().recordings[0].feedback.status, 'ready', 'the rules\' feedback meanwhile');
+  assert.equal(idle({ ...away, state: x.f.engine.getState() }), true, 'state alone does not show the wait');
+  assert.equal(x.f.engine.working(), true);
+  assert.equal(update(), false, 'the paid review is still to come');
+  await x.time.advance(9 * 60 * 1000);
+  assert.equal(update(), false, 'still within the wait');
+  // The recording's transcript never came: the wait ends, the review is asked for with what was heard.
+  await x.time.advance(60 * 1000);
+  await x.f.engine.whenIdle();
+  assert.equal(x.reviews().length, 1);
+  assert.equal(x.f.engine.working(), false);
+  assert.equal(update(), true);
+});
+
+test('a take whose recording\'s transcript is being read still holds back a silent update', async (t) => {
+  const x = liveFixture();
+  t.after(() => x.f.engine.dispose());
+  await x.begin('Talk practice in under five minutes');
+  await x.time.advance(8000);
+  x.say(SPEECH, 1, 7);
+  await x.time.advance(1000);
+  x.sockets[0].close(); // Wi-Fi off: a gap the recording's transcript must fill
+  await x.time.advance(29 * 1000);
+  x.say('back online now and the talk goes on to its ending', 32, 37);
+  await x.time.advance(3000);
+  await x.stop();
+  // The library reads the finished transcript; AI Assist's own read of it is slow to answer.
+  const words = SPEECH.split(' ').map((word, i) => ({ word, start: 1 + i * 0.3, end: 1.25 + i * 0.3 }));
+  let reads = 0;
+  let answer;
+  x.f.service.transcript = () => {
+    reads += 1;
+    const found = { status: 'ready', text: SPEECH, words };
+    return reads === 1 ? Promise.resolve(found) : new Promise((resolve) => (answer = () => resolve(found)));
+  };
+  x.f.recorder.finish();
+  for (let i = 0; i < 10; i++) await flush();
+  assert.equal(reads, 2, 'AI Assist is reading the transcript');
+  assert.equal(x.reviews().length, 0);
+  assert.equal(x.f.engine.working(), true, 'out of the wait, not yet in the review: still owed');
+  answer();
+  for (let i = 0; i < 10; i++) await flush();
+  await x.f.engine.whenIdle();
+  await x.time.advance(10);
+  assert.equal(x.reviews().length, 1);
+  assert.equal(x.f.engine.working(), false);
+});
+
 test('with nothing missed, the review is asked for at Stop as before', async (t) => {
   const x = liveFixture();
   t.after(() => x.f.engine.dispose());
@@ -331,6 +402,65 @@ test('the review\'s second request goes to no account signed in meanwhile, and n
       x.f.engine.dispose();
     }
   }
+});
+
+test('a review that ends part-way never leaves the take\'s feedback pending, and the account\'s waiting change brings it back settled', async (t) => {
+  const settle = async (x) => {
+    for (let i = 0; i < 20; i++) await flush();
+    await x.time.advance(10);
+  };
+  // The disk refuses the library as the account is left: its change waits in memory, feedback
+  // 'pending' and all.
+  const inner = createRecordingCache();
+  const cache = {
+    failures: 0,
+    get warning() {
+      return inner.warning;
+    },
+    load: (id) => inner.load(id),
+    save(id, records) {
+      if (cache.failures > 0) {
+        cache.failures--;
+        throw new ServiceError('storage', 'The library could not be saved.');
+      }
+      return inner.save(id, records);
+    },
+  };
+  const warn = console.warn;
+  console.warn = () => {};
+  t.after(() => (console.warn = warn));
+  const x = liveFixture({ cache });
+  t.after(() => x.f.engine.dispose());
+  await x.begin();
+  await x.time.advance(8000);
+  x.say(SPEECH, 1, 7);
+  await x.time.advance(1000);
+  const asked = [];
+  let answer;
+  x.f.service.generateText = (prompt, options) => {
+    asked.push(options.model);
+    return asked.length === 1 ? new Promise((resolve, reject) => (answer = reject)) : Promise.resolve({ checks: [] });
+  };
+  x.f.engine.command('stop');
+  for (let i = 0; i < 40 && !asked.length; i++) await x.time.advance(1000);
+  assert.equal(asked.length, 1, 'the review is asked for');
+  assert.equal(x.f.engine.getState().recordings[0].feedback.status, 'pending');
+  x.f.recorder.finish();
+  await settle(x);
+  cache.failures = Infinity;
+  x.f.engine.command('signOut');
+  await settle(x);
+  assert.equal(x.f.engine.getState().account.status, 'signed-out');
+  // VideoDB asks for one more try; by then nobody is signed in, so none goes.
+  answer(answers.operationFailed());
+  await x.time.advance(10 * 1000);
+  await settle(x);
+  assert.equal(asked.length, 1);
+  await x.f.command('signIn', { key: 'synthetic-key' });
+  await settle(x);
+  const state = x.f.engine.getState();
+  assert.equal(state.recordings[0].feedback.status, 'failed', 'not shown as still coming');
+  assert.equal(idle({ state, windowsOpen: false, systemIdleSeconds: 3600 }), true, 'a silent update is not held back');
 });
 
 test('a connection that stops answering pings is noticed; one whose server never answers is never cut', async () => {

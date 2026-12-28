@@ -23,11 +23,6 @@ const DEFAULTS = {
   autoTranscribe: true, // transcribe a new recording once it has been processed
   defaultSystemAudio: false,
   defaultCamera: false,
-  askPurpose: true,
-  autoSilences: true,
-  autoFiller: true,
-  autoChapters: true,
-  autoCaptions: true,
   notifyLinkReady: true,
   notifyMeetingEnded: true,
   nudgeMinutes: 45, // 0 turns the long-recording reminder off

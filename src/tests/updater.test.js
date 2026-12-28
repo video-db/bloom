@@ -591,6 +591,96 @@ signedAppTest('Check for updates says how it went, and Restart to update install
   t.after(() => fs.rmSync(path.join(s.root, 'updates'), { recursive: true, force: true }));
 });
 
+signedAppTest('a recording started while the update is checked again before the idle quit stops the quit', async (t) => {
+  const s = await setup(t);
+  let quits = 0;
+  const idleState = { phase: 'idle', pending: [], recordings: [] };
+  let state = idleState;
+  let startDuringCheck = false;
+  const codesign = releaseSigned(TEST_ID);
+  const updater = make(s, {
+    quit: () => quits++,
+    getState: () => state,
+    systemIdleSeconds: () => 120,
+    // The check before the quit takes seconds: a recording starts from the shortcut meanwhile.
+    codesign: (args) => {
+      if (startDuringCheck) state = { ...idleState, phase: 'recording' };
+      return codesign(args);
+    },
+  });
+  await updater.check();
+  startDuringCheck = true;
+  await updater.whenIdle();
+  assert.equal(quits, 0, 'not quit during the recording');
+  assert.equal(updater.hasUpdate(), true, 'still ready for the next idle moment');
+  startDuringCheck = false;
+  await updater.whenIdle();
+  assert.equal(quits, 0, 'still recording');
+  state = idleState;
+  await updater.whenIdle();
+  assert.equal(quits, 1, 'asked to quit once idle again');
+});
+
+signedAppTest('Restart to update waits for work a quit would cut off, then restarts without waiting for idle', async (t) => {
+  const s = await setup(t);
+  let quits = 0;
+  const making = { phase: 'idle', pending: [], recordings: [{ id: 'r', making: { status: 'working' } }] };
+  const done = { phase: 'idle', pending: [], recordings: [{ id: 'r', making: { status: 'ready' } }] };
+  let state = making;
+  let downloading = false;
+  const updater = make(s, {
+    quit: () => quits++,
+    getState: () => state,
+    inUse: () => downloading,
+    // The person is at the computer with Settings open.
+    windowsOpen: () => true,
+    systemIdleSeconds: () => 0,
+  });
+  await updater.checkNow();
+  assert.equal(updater.shown().state, 'ready');
+  assert.equal(updater.installNow(), false, 'a version is being made');
+  assert.equal(quits, 0);
+  await updater.whenIdle();
+  assert.equal(quits, 0, 'still being made');
+  assert.equal(updater.shown().state, 'ready', 'Settings shows what it did');
+  state = done;
+  await updater.whenIdle();
+  assert.equal(quits, 1, 'restarts once the version is made');
+  // A download, the same way; and a recording started meanwhile lets the request go.
+  const again = make(s, {
+    quit: () => quits++,
+    getState: () => state,
+    inUse: () => downloading,
+    windowsOpen: () => true,
+    systemIdleSeconds: () => 0,
+  });
+  await again.check();
+  downloading = true;
+  assert.equal(again.installNow(), false, 'a download is being saved');
+  state = { ...done, phase: 'recording' };
+  downloading = false;
+  await again.whenIdle();
+  state = done;
+  await again.whenIdle();
+  assert.equal(quits, 1, 'a recording since: it waits for idle as any update does');
+  // A short recording that starts and is processed between two idle checks lets it go too.
+  const third = make(s, {
+    quit: () => quits++,
+    getState: () => state,
+    windowsOpen: () => true,
+    systemIdleSeconds: () => 0,
+  });
+  await third.check();
+  state = making;
+  assert.equal(third.installNow(), false);
+  await third.whenIdle();
+  assert.equal(quits, 1, 'still being made');
+  // Neither check saw it record: the version is made, and a new recording is already ready.
+  state = { ...done, recordings: [...done.recordings, { id: 'r2', status: 'ready', createdAt: Date.now() + 1 }] };
+  await third.whenIdle();
+  assert.equal(quits, 1, 'a recording since the restart was asked for: no restart after it');
+});
+
 signedAppTest('Check for updates reports up to date, a failed check, and a Record.md that cannot update itself', async (t) => {
   const s = await setup(t);
   const current = make(s, { version: '2.3.11' });

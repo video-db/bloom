@@ -1,7 +1,5 @@
 const { randomUUID } = require('node:crypto');
-const { newRecord, unfinished, discarded } = require('./model');
-
-const CAPTURING = ['starting', 'recording', 'paused', 'stopping', 'stopped'];
+const { newRecord, unfinished, discarded, CAPTURING_PHASES: CAPTURING } = require('./model');
 const { ServiceError } = require('./errors');
 
 // A recording that could not be processed on the connection is tried again by itself:
@@ -198,9 +196,20 @@ function createJobs(
     if (name === 'processing-complete') return complete(payload);
     if (name === 'recording-progress') {
       const waited = record.jobStage === 'waiting-connection';
+      const jobStage = payload.progress >= 1 ? 'registering' : 'sending';
+      // Windows show whole percents. A step within the one shown changes nothing they draw, and
+      // each change copies the whole state and sends it to every window: it is not passed on.
+      const shown = (p) => Math.floor(p * 100);
+      if (
+        record.status === 'processing' &&
+        record.jobStage === jobStage &&
+        Number.isFinite(record.progress) &&
+        shown(record.progress) === shown(payload.progress)
+      )
+        return;
       ctx.update(record.id, {
         status: 'processing',
-        jobStage: payload.progress >= 1 ? 'registering' : 'sending',
+        jobStage,
         progress: payload.progress,
       });
       // Sending again after a wait for a better connection: the poll, slowed down while

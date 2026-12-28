@@ -8,6 +8,8 @@
 //   dispose()                          stops every timer the engine started
 //   userId()              -> string|null  the signed-in VideoDB user, for main's usage data
 //                                       only; never in state
+//   working()             -> boolean  work a quit would lose that state does not show (an AI
+//                                       Assist review still to come); in memory only
 //
 // The commands are listed, with their arguments, in videodb/validate.js; a name not there is
 // refused. The sample engine (sample/, tests and design only, not packaged) implements a subset.
@@ -55,7 +57,7 @@ function createEngine(options = {}) {
 }
 
 // Rules main also needs, from the engine's own code, so the two never disagree.
-const { canStart, canSignOut } = require('./videodb/model');
+const { canStart, canSignOut, IDLE_PHASES, LIVE_PHASES, CAPTURING_PHASES } = require('./videodb/model');
 const { mediaUrl } = require('./videodb/library');
 
-module.exports = { createEngine, canStart, canSignOut, mediaUrl };
+module.exports = { createEngine, canStart, canSignOut, mediaUrl, IDLE_PHASES, LIVE_PHASES, CAPTURING_PHASES };

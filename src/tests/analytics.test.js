@@ -10,7 +10,7 @@ const path = require('node:path');
 const catalogue = require('../main/analytics-catalogue');
 const { createAnalytics, sendable, amplitudeAccepted, MAX_QUEUE } = require('../main/analytics');
 const config = require('../main/analytics-config');
-const { createUsageEvents, makeKinds } = require('../main/analytics-events');
+const { createUsageEvents, makeKinds, processGone } = require('../main/analytics-events');
 const { createUsageData } = require('../main/usage-data');
 const { createPrefs } = require('../main/prefs');
 const build = require('../../build/analytics-config');
@@ -512,6 +512,27 @@ test('a stop says how long in a band and why; ready, the first recording, failur
   out.ev.command('deleteRecording', { id: 'r1' }, 'main');
   out.ev.observe(idle({ account: { status: 'signed-out' }, recordings: [] }));
   assert.deepEqual(out.names(), []);
+});
+
+test('a discard with nothing recording, a hidden recording\'s results and a clean process exit say nothing', () => {
+  const { ev, names } = observer();
+  ev.observe(idle());
+  ev.command('discardRecording', {}, 'bar'); // nothing being recorded: nothing thrown away
+  // A recording discarded from the bar is still sent and processed, hidden: neither its being
+  // ready nor its failing is a result the person sees.
+  const hidden = (status, over) => ({ id: 'r9', status, discardedAt: 1, ...over });
+  ev.observe(idle({ recordings: [hidden('processing')] }));
+  ev.observe(idle({ recordings: [hidden('ready', { videoId: 'v9' })] }));
+  ev.observe(idle({ recordings: [hidden('processing', { id: 'r8' })] }));
+  ev.observe(idle({ recordings: [hidden('error', { id: 'r8', jobStage: 'failed' })] }));
+  // The Agent or a Turn into on a recording in a collection being browsed settles there too.
+  const browsed = (agent, turn) => idle({ browsing: { recordings: [{ id: 'b1', agent: { status: agent }, turns: { guide: { status: turn } } }] } });
+  ev.observe(browsed('working', 'working'));
+  ev.observe(browsed('ready', 'error'));
+  assert.deepEqual(names(), ['agent_plan', 'turn_into']);
+  assert.equal(processGone('clean-exit'), false);
+  assert.equal(processGone(undefined), false);
+  for (const reason of ['crashed', 'oom', 'killed', 'abnormal-exit']) assert.equal(processGone(reason), true, reason);
 });
 
 test('a sign-in says how it ended, by a reason from its list', () => {

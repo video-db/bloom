@@ -6,6 +6,7 @@ const { runInNewContext } = require('node:vm');
 const { copyRecordingLink } = require('../main/share');
 const { validCommand } = require('../engine/videodb/validate');
 const { SENDS } = require('../main/command-roles');
+const { ASKS, PREFS, mayAsk } = require('../main/ui-roles');
 const { coachView } = require('../main/floating');
 
 // Run the actual preload with only the sandbox's Electron import and a fake IPC pair.
@@ -17,13 +18,18 @@ function bridge(role) {
   const ipcRenderer = new EventEmitter();
   ipcRenderer.invoke = async (name, ...args) => handlers.get(name)({ sender }, ...args);
   ipcRenderer.send = (name, ...args) => ipcMain.emit(name, { sender }, ...args);
-  const writes = [], opened = [], commands = [], heights = [];
+  const writes = [], opened = [], commands = [], heights = [], acts = [];
   const clipboard = {
     writeText: async (text) => { writes.push(text); },
   };
   let api;
   const electron = {
     ipcMain, ipcRenderer, clipboard,
+    app: { quit: () => acts.push('quit'), isPackaged: false },
+    dialog: {
+      showSaveDialog: async () => (acts.push('download'), { canceled: true }),
+      showMessageBox: async () => ({}),
+    },
     contextBridge: { exposeInMainWorld: (key, value) => {
       assert.equal(key, 'bloom');
       api = value;
@@ -42,7 +48,7 @@ function bridge(role) {
   runInNewContext(readFileSync(file, 'utf8'), {
     module: mod, require: (name) => name === 'electron' ? load(name) : local(name),
   });
-  const state = { recordings: [{
+  const state = { account: { status: 'signed-in' }, permissions: { screen: true, mic: true }, sources: { mic: true }, recordings: [{
     id: 'r', status: 'ready', videoId: 'v',
     turns: { guide: { status: 'ready', markdown: 'guide text' } },
   }] };
@@ -50,17 +56,26 @@ function bridge(role) {
     windows: {
       roleOf: (window) => window && !['camera', 'coach', 'card'].includes(role) ? role : null,
       resizePanel: (height) => heights.push(height),
+      syncBar() {},
+      applyProtection() {},
+      showBar() {},
+      closeOnboarding: () => acts.push('onboarding-done'),
     },
     engine: {
       getState: () => state,
       command: (name, args) => { if (validCommand(name, args)) commands.push(name); },
     },
-    appState: { withPrefs: () => 'full' },
+    appState: { withPrefs: () => 'full', setPrefError() {}, applyPrefs() {}, broadcast() {}, setHint() {} },
+    prefs: {
+      set: (key) => (key === 'onboardingComplete' || acts.push(`set-pref:${key}`), true),
+      all: () => ({ openAtLogin: true }),
+    },
+    usage: { share() {}, askAI() {}, consentChanged() {} },
     floating: { roleOf: (window) => window && role, camera: { state: () => 'camera' }, card: { view: () => 'card' }, coachView: () => 'coach' },
     screenPreview: { capture: async () => 'screen' },
     sourcePreviews: { capture: async () => 'sources' },
   });
-  return { api, ipcRenderer, clipboard, writes, opened, commands, heights, dispose: () => { role = null; } };
+  return { api, ipcRenderer, clipboard, writes, opened, commands, heights, acts, dispose: () => { role = null; } };
 }
 
 test('the preload routes requests by live window role and strips event objects', async () => {
@@ -155,6 +170,118 @@ test('a window cannot send a command its controls do not have', () => {
     const { api, commands } = bridge(role);
     for (const [name, args] of destructive) api.command(name, args);
     assert.deepEqual(commands, destructive.map(([name]) => name).filter((name) => names.includes(name)), role);
+  }
+});
+
+// Every window message (bloom:ui) a renderer file sends: data-ui="name", window.bloom.ui('name'),
+// the bar pointer's send('name'), and the corner card's data-card buttons (sent by actions.js).
+// The copy actions go to bloom:copy, which is main's alone.
+function asksBy(files) {
+  const names = new Set();
+  for (const file of files) {
+    const text = readFileSync(require.resolve(`../ui/${file}`), 'utf8');
+    for (const pattern of [/data-ui="([a-z-]+)"/g, /bloom\.ui\(\s*'([a-z-]+)'/g, /\bsend\(\s*'([a-z-]+)'/g])
+      for (const match of text.matchAll(pattern)) names.add(match[1]);
+    if (/data-card=/.test(text)) names.add('card');
+  }
+  for (const name of ['copy-command', 'copy-turn', 'ask-ai']) names.delete(name);
+  return names;
+}
+// Every preference a renderer file sets: data-pref="key", Settings' toggle(s, 'key') and
+// choice(s, 'key'), and set-pref with a written key.
+function prefsBy(files) {
+  const keys = new Set();
+  for (const file of files) {
+    const text = readFileSync(require.resolve(`../ui/${file}`), 'utf8');
+    for (const pattern of [
+      /data-pref="([A-Za-z]+)"/g,
+      /\b(?:toggle|choice)\(s, '([A-Za-z]+)'/g,
+      /'set-pref', \{ key: '([A-Za-z]+)'/g,
+    ])
+      for (const match of text.matchAll(pattern)) keys.add(match[1]);
+  }
+  return keys;
+}
+const filesIn = (folder) =>
+  require('node:fs')
+    .readdirSync(require('node:path').join(__dirname, '..', 'ui', folder))
+    .filter((name) => name.endsWith('.js'))
+    .map((name) => `${folder}/${name}`);
+// What each window draws. The main window draws the recorder bar docked in its title bar
+// (bar.js); the bar's own window moves itself (controller.js, pointer.js).
+const UI_SURFACES = {
+  main: [...filesIn('workspace'), ...filesIn('settings'), 'bar/bar.js'],
+  bar: [...filesIn('bar'), 'panel/sources.js', 'panel/tray-states.js'],
+  panel: filesIn('panel'),
+  onboarding: filesIn('onboarding'),
+  camera: filesIn('camera'),
+  card: filesIn('card'),
+  coach: filesIn('control'),
+};
+// Sent from the files every window runs (app.js, actions.js), and who acts on them.
+const SHARED_ASKS = {
+  'reduced-motion': ['main', 'bar', 'panel', 'onboarding', 'camera', 'coach', 'card'],
+  'main-ready': ['main'], // every window says it; only the main window's is used
+  'open-preferences': ['main', 'bar', 'panel', 'onboarding'], // ⌘,
+  'close-panel': ['panel'], // Esc
+  'panel-height': ['panel'],
+  'dock-slot': ['main'],
+};
+// What the docked bar in the main window sends from the bar's controller.
+const DOCKED = ['bar-note', 'bar-count', 'camera-set', 'camera-pick'];
+
+test('each window may send only the window messages and preferences its own controls send', () => {
+  const controller = asksBy(['bar/controller.js']);
+  for (const name of DOCKED) assert.ok(controller.has(name), `the bar sends ${name}`);
+  assert.ok(prefsBy(['bar/controller.js']).has('speakerNotes'));
+  for (const [role, files] of Object.entries(UI_SURFACES)) {
+    const keys = prefsBy(files);
+    if (role === 'main') keys.add('speakerNotes'); // the docked bar's notes
+    const sent = asksBy(files);
+    if (keys.size) sent.add('set-pref');
+    // What it sends, it may send...
+    for (const name of sent) assert.ok(mayAsk(role, name, { key: [...keys][0] }), `${role} sends ${name}`);
+    for (const key of keys) assert.ok(mayAsk(role, 'set-pref', { key }), `${role} sets ${key}`);
+    // ...and nothing it does not.
+    assert.deepEqual([...keys].sort(), [...(PREFS[role] || [])].sort(), `${role}'s preferences`);
+    for (const [name, roles] of Object.entries(ASKS))
+      if (roles.includes(role))
+        assert.ok(
+          sent.has(name) || SHARED_ASKS[name]?.includes(role) || (role === 'main' && DOCKED.includes(name)),
+          `${role} never sends ${name}`,
+        );
+  }
+  for (const [name, roles] of Object.entries(SHARED_ASKS)) assert.deepEqual(ASKS[name], roles, name);
+  // Main keeps these for itself: setup's end, the version, the consent's ID, where windows were left.
+  for (const role of Object.keys(UI_SURFACES))
+    for (const key of ['onboardingComplete', 'lastVersion', 'usageGeneration', 'barAt', 'camAt', 'lastDisplay', 'practiceGoal'])
+      assert.equal(mayAsk(role, 'set-pref', { key }), false, `${role} sets ${key}`);
+});
+
+test('a window cannot set another window\'s preferences, finish setup, download or quit', () => {
+  const tries = [
+    ['set-pref', { key: 'shareUsage', value: true }],
+    ['set-pref', { key: 'onboardingComplete', value: true }],
+    ['set-pref', { key: 'openAtLogin', value: false }],
+    ['set-pref', { key: 'controlsInRecording', value: true }],
+    ['set-pref', { key: 'speakerNotes', value: 'notes' }],
+    ['download', { id: 'r' }],
+    ['onboarding-done', {}],
+    ['quit', {}],
+  ];
+  const acted = {
+    main: ['set-pref:shareUsage', 'set-pref:openAtLogin', 'set-pref:controlsInRecording', 'set-pref:speakerNotes', 'download', 'quit'],
+    bar: ['set-pref:speakerNotes', 'quit'],
+    panel: ['quit'],
+    onboarding: ['set-pref:openAtLogin', 'onboarding-done'],
+    camera: [],
+    coach: [],
+    card: [],
+  };
+  for (const [role, expected] of Object.entries(acted)) {
+    const { api, acts } = bridge(role);
+    for (const [name, args] of tries) api.ui(name, args);
+    assert.deepEqual(acts, expected, role);
   }
 });
 

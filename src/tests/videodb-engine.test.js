@@ -1015,8 +1015,16 @@ test('a send the connection lets down waits for a better one and is tried again 
   assert.equal(f.engine.getState().recordings[0].status, 'ready');
 });
 
+// Time passes on fake timers, and what it set off settles.
+async function passes(t, ms) {
+  t.mock.timers.tick(ms);
+  for (let i = 0; i < 5; i++) await flush();
+}
+
 test('the progress and the wait for a better connection survive the background poll', async (t) => {
   const f = await setup(t);
+  // The poll every 3 s, on fake timers: a real wait of 3.3 s is slow and, on a busy machine, close.
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.now() });
   await f.command('start');
   await f.command('stop');
   const sessionId = f.engine.getState().sessionId;
@@ -1030,7 +1038,7 @@ test('the progress and the wait for a better connection survive the background p
   const off = f.engine.onState((s) => shown.push(s.recordings[0].jobStage));
   t.after(off);
   // The engine re-reads the recorder's list every 3 s while a recording is unfinished.
-  await new Promise((resolve) => setTimeout(resolve, 3300));
+  await passes(t, 3300);
   await f.engine.whenIdle();
   assert.equal(f.engine.getState().recordings[0].jobStage, 'sending');
   assert.equal(f.engine.getState().recordings[0].progress, 0.43);
@@ -1038,7 +1046,7 @@ test('the progress and the wait for a better connection survive the background p
 
   f.recorder.emit('recording-relay-failed', { sessionId, permanent: false });
   await flush();
-  await new Promise((resolve) => setTimeout(resolve, 3300));
+  await passes(t, 3300);
   await f.engine.whenIdle();
   assert.equal(
     f.engine.getState().recordings[0].jobStage,
@@ -1048,13 +1056,15 @@ test('the progress and the wait for a better connection survive the background p
 
 test('a Record.md reopened while the recorder delivers shows the progress at once', async (t) => {
   const f = await setup(t);
+  // The poll every 3 s, on fake timers: a real wait of 3.3 s is slow and, on a busy machine, close.
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.now() });
   await f.command('start');
   await f.command('stop');
   const sessionId = f.engine.getState().sessionId;
   f.recorder.jobs = f.recorder.jobs.map((j) =>
     j.sessionId === sessionId ? { ...j, progress: 0.61 } : j,
   );
-  await new Promise((resolve) => setTimeout(resolve, 3300)); // the background poll
+  await passes(t, 3300); // the background poll
   await f.engine.whenIdle();
   const record = f.engine.getState().recordings[0];
   assert.equal(record.jobStage, 'sending');
@@ -1063,6 +1073,8 @@ test('a Record.md reopened while the recorder delivers shows the progress at onc
 
 test('quitting during delivery is not a failure, and the recorder’s progress wins on reopen', async (t) => {
   const f = await setup(t, { retryDelay: () => 60 * 60 * 1000 });
+  // The poll every 3 s, on fake timers: a real wait of 3.3 s is slow and, on a busy machine, close.
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.now() });
   await f.command('start');
   await f.command('stop');
   const sessionId = f.engine.getState().sessionId;
@@ -1079,7 +1091,7 @@ test('quitting during delivery is not a failure, and the recorder’s progress w
   f.recorder.jobs = f.recorder.jobs.map((j) =>
     j.sessionId === sessionId ? { ...j, progress: 0.3 } : j,
   );
-  await new Promise((resolve) => setTimeout(resolve, 3300));
+  await passes(t, 3300);
   await f.engine.whenIdle();
   assert.equal(f.engine.getState().recordings[0].jobStage, 'sending');
   assert.equal(f.engine.getState().recordings[0].progress, 0.3);
@@ -1087,13 +1099,15 @@ test('quitting during delivery is not a failure, and the recorder’s progress w
 
 test('while the recorder retries a delivery itself, Record.md only shows it waiting', async (t) => {
   const f = await setup(t, { retryDelay: () => 5 });
+  // The poll every 3 s, on fake timers: a real wait of 3.3 s is slow and, on a busy machine, close.
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.now() });
   await f.command('start');
   await f.command('stop');
   const sessionId = f.engine.getState().sessionId;
   f.recorder.emit('recording-relay-failed', { sessionId, permanent: false, retrying: true });
   await flush();
   assert.equal(f.engine.getState().recordings[0].jobStage, 'waiting-connection');
-  await new Promise((resolve) => setTimeout(resolve, 30));
+  await passes(t, 30);
   await f.engine.whenIdle();
   assert.equal(
     f.calls.some(([name]) => name === 'relay'),

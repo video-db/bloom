@@ -60,6 +60,7 @@ function createPractice(ctx, {
   let take = null; // the practice take recording now, and what is known about it
   let savedGoal = ''; // the goal from preferences, used when none was written this session
   const waiting = new Map(); // recordId -> a finished take waiting for its recording's transcript
+  let reviewing = 0; // paid reviews being asked for now
 
   const coachState = (patch) => {
     if (!take) return;
@@ -285,31 +286,49 @@ function createPractice(ctx, {
     coach.feedbackFrom({ goal: done.goal, segments: done.segments, durationSeconds: done.seconds, tips: done.tips, review });
 
   // The paid review of a finished take, then its feedback. A discarded take gets the rules'
-  // feedback only: the review is not asked for one the person threw away.
+  // feedback only: the review is not asked for one the person threw away. However the review
+  // ends, the take's feedback ends too, as the review's, the rules' or failed: feedback left
+  // 'pending' would show as still coming and hold back silent updates until a restart.
   async function reviewed(recordId, done) {
     const heard = done.segments.reduce((n, s) => n + coach.wordCount(s.text), 0);
+    const scope = ctx.scope?.();
+    const here = () => (!ctx.scope || ctx.scope() === scope) && !!ctx.find(recordId);
     let review = null;
-    if (heard >= 20 && !discarded(ctx.find(recordId))) {
-      // A second request (one more try, or the basic model) goes only to the account the take
-      // was made on, and only for a take still kept.
-      const scope = ctx.scope?.();
-      const wanted = () =>
-        (!ctx.scope || ctx.scope() === scope) && !!ctx.find(recordId) && !discarded(ctx.find(recordId));
+    reviewing += 1;
+    try {
+      if (heard >= 20 && !discarded(ctx.find(recordId))) {
+        // A second request (one more try, or the basic model) goes only to the account the take
+        // was made on, and only for a take still kept.
+        const wanted = () => here() && !discarded(ctx.find(recordId));
+        try {
+          const { model, format } = coach.REVIEW_MODEL;
+          const prompt = coach.reviewPrompt({ goal: done.goal, segments: done.segments, length: done.seconds, gaps: done.gaps });
+          // A free plan may not use the larger model: the basic one then (ai-text.js).
+          const written = await writeText(
+            (name) => service.generateText(prompt, { model: name, json: format === 'json', timeoutMs: 120000 }),
+            { model, what: 'practice review', wait: sleep, goOn: wanted },
+          );
+          // Null: signed out, another account, or thrown away meanwhile. The rules' feedback.
+          if (written) review = coach.parseReview(written.output);
+        } catch (error) {
+          console.warn(`[practice] the review did not finish: ${safeError(error).code}`);
+        }
+      }
+    } finally {
+      let feedback = { status: 'failed', goal: done.goal };
       try {
-        const { model, format } = coach.REVIEW_MODEL;
-        const prompt = coach.reviewPrompt({ goal: done.goal, segments: done.segments, length: done.seconds, gaps: done.gaps });
-        // A free plan may not use the larger model: the basic one then (ai-text.js).
-        const written = await writeText(
-          (name) => service.generateText(prompt, { model: name, json: format === 'json', timeoutMs: 120000 }),
-          { model, what: 'practice review', wait: sleep, goOn: wanted },
-        );
-        if (!written) return; // signed out, another account, or thrown away meanwhile
-        review = coach.parseReview(written.output);
+        if (heard) feedback = feedbackOf(done, review);
       } catch (error) {
-        console.warn(`[practice] the review did not finish: ${safeError(error).code}`);
+        console.warn(`[practice] the feedback was not made: ${safeError(error).code}`);
+      }
+      // Another account's take is left to that account's library, which never keeps 'pending'
+      // (cache.js, and settled() as an account comes back).
+      try {
+        if (here()) ctx.update(recordId, { feedback });
+      } finally {
+        reviewing -= 1; // also when the write throws: a count left up would hold back updates
       }
     }
-    ctx.update(recordId, { feedback: heard ? feedbackOf(done, review) : { status: 'failed', goal: done.goal } });
   }
 
   // A take that waited for its recording's transcript gets its review now, with what it has.
@@ -337,14 +356,21 @@ function createPractice(ctx, {
     }
     waiting.delete(id);
     timers.clearTimeout(w.timer);
+    // Out of the wait, not yet in the review: reading the transcript (up to the service's
+    // timeout) counts as the review, so owed() holds a silent update back meanwhile.
+    reviewing += 1;
     try {
-      const found = await service.transcript(record.videoId, record.collectionId);
-      const added = addLines(w.segments, linesFromWords(w.segments, found?.words, w.holes, { paused: w.paused }), w.holes);
-      console.log(`[practice] ${added} missed lines filled from the recording's transcript`);
-    } catch (error) {
-      console.warn(`[practice] the recording's transcript was not read: ${safeError(error).code}`);
+      try {
+        const found = await service.transcript(record.videoId, record.collectionId);
+        const added = addLines(w.segments, linesFromWords(w.segments, found?.words, w.holes, { paused: w.paused }), w.holes);
+        console.log(`[practice] ${added} missed lines filled from the recording's transcript`);
+      } catch (error) {
+        console.warn(`[practice] the recording's transcript was not read: ${safeError(error).code}`);
+      }
+      await finishWaiting(id, w);
+    } finally {
+      reviewing -= 1;
     }
-    await finishWaiting(id, w);
   }
 
   function show(t, tip) {
@@ -519,6 +545,10 @@ function createPractice(ctx, {
       await reviewed(t.recordId, done);
     },
     transcriptReady,
+    // A paid review still owed in this run: a finished take waiting for its recording's
+    // transcript (its feedback reads 'ready' with the rules' alone meanwhile), or one being asked
+    // for. In memory only, so a restart can never leave it set; each wait ends by FILL_WAIT_MS.
+    owed: () => waiting.size > 0 || reviewing > 0,
     commands: {
       setPractice({ on }) {
         if (!canStart(ctx.get())) return; // whenever a recording may start

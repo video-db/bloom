@@ -29,7 +29,7 @@ src/
     theme.js          forced or preferred theme, window backdrop colour
     state.js          state sent to every surface, preferences applied to the app
     tray.js           tray icon and title
-    windows.js        panel, workspace and onboarding windows; the panel and workspace are kept out of recordings
+    windows.js        panel, workspace and onboarding windows; the panel and workspace are kept out of recordings while one is made
     bar-window.js     the recorder bar's window: when it shows, where, dragging, click-through
     bar-place.js      where the bar's controls belong (docked, floating, hidden), worked out from facts, the one mover that takes it there, and its window's size on Linux
     window-system.js  what the system lets the floating windows do: let clicks through, be kept out of recordings, be placed (Linux, Wayland)
@@ -86,7 +86,8 @@ src/
                       note at the foot of a window (toast.js), AI Assist pieces used in more than one
                       window (practice.js), and the Windows and Linux adjustments, Windows High
                       Contrast included (platform.css); what screen readers are told (announce.js),
-                      the pop-up menus (menus.js), tabs from the keyboard (tabs.js), markup that
+                      the pop-up menus (menus.js), where the keyboard lands after a menu choice or a
+                      change of view (landing.js), tabs from the keyboard (tabs.js), markup that
                       escapes its values (html`` in dom.js), a held key drawn once it stops
                       (settle.js), the goal typed without a redraw (typed-goal.js), and what a
                       window's drawing depends on, so it is not redrawn for less (shape.js)

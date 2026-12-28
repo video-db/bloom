@@ -420,19 +420,26 @@ function start() {
   // After Stop: Settings › When a recording finishes.
   const afterStop = createAfterStop({
     prefs,
-    openRecording: (id) => windows.openMain(`recording/${id}`),
+    openRecording: (id, options) => windows.openMain(`recording/${id}`, options),
     copyLink: (id) =>
       copyRecordingLink({ engine, clipboard }, id).then((copied) => {
         if (copied) usage.share('auto_copy');
         return copied;
       }),
     card: floating.card,
+    closing: () => lifecycle.closing(),
   });
   engine.onState((state) => afterStop.observe(state));
   const keepAwake = createKeepAwake({ blocker: powerSaveBlocker });
   engine.onState((state) => keepAwake.observe(state));
   // A long sleep during a recording stops and saves it on waking (lifecycle.js).
-  watchSleep({ powerMonitor, getEngine: () => engine, log, onLongSleep: () => usage.sleptLong() });
+  watchSleep({
+    powerMonitor,
+    getEngine: () => engine,
+    log,
+    stoppingUnasked: (sessionId) => afterStop.stoppingUnasked(sessionId),
+    onLongSleep: () => usage.sleptLong(),
+  });
   // macOS and Linux: the system is shutting down. Saved and ended as for a signal.
   if (process.platform !== 'win32') powerMonitor.on('shutdown', (event) => lifecycle.systemShutdown(event));
   appState.broadcast(engine.getState());

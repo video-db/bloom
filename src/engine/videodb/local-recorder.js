@@ -409,7 +409,7 @@ function createLocalRecorder({
       } catch (error) {
         const safe = safeError(error);
         // Another app holds the recorder: kept as such, so its warning goes once it is free.
-        throw refused(safe.message, safe.code === 'recorder-busy' ? safe.code : undefined, safe.reason);
+        throw refused(safe.message, safe.code === 'recorder-busy' ? safe.code : undefined, refusalReason(safe));
       }
       let refusal = null; // the recorder answered, and the answer was no
       let started;

@@ -391,6 +391,29 @@ test('sleep: a long sleep during a recording stops it once on waking; a short on
   }
 });
 
+test('sleep: the Stop on waking is said to be Record.md’s own before it is sent', () => {
+  let clock = 0;
+  const engine = fakeEngine({ phase: 'recording' });
+  const powerMonitor = new EventEmitter();
+  const order = [];
+  const command = engine.command;
+  engine.command = (name, ...rest) => {
+    order.push(name);
+    return command(name, ...rest);
+  };
+  watchSleep({
+    powerMonitor,
+    getEngine: () => engine,
+    now: () => clock,
+    longSleepMs: 1000,
+    stoppingUnasked: (sessionId) => order.push(`unasked ${sessionId}`),
+  });
+  powerMonitor.emit('suspend');
+  clock += 5000;
+  powerMonitor.emit('resume');
+  assert.deepEqual(order, ['unasked s1', 'stop']);
+});
+
 test('the last usage events are sent once as a quit goes through, never on the system exit', async () => {
   let sends = 0;
   let finish;

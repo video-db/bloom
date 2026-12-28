@@ -1,74 +1,10 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createFixture, flush } = require('./helpers/fixture');
+const { manualTime, socket } = require('./helpers/practice');
 const { titleFrom } = require('../engine/videodb/practice');
 const { windowSystem, tipsWouldBeRecorded } = require('../main/window-system');
-
-// Timers the test moves by hand, and a wall clock that moves with them.
-function manualTime() {
-  let now = 1_700_000_000_000;
-  let serial = 0;
-  const pending = new Map();
-  const timers = {
-    setTimeout(fn, ms) {
-      const id = ++serial;
-      pending.set(id, { fn, at: now + ms });
-      return id;
-    },
-    clearTimeout: (id) => pending.delete(id),
-    setInterval(fn, ms) {
-      const id = ++serial;
-      const run = () => {
-        pending.set(id, { fn: () => (run(), fn()), at: now + ms });
-      };
-      run();
-      return id;
-    },
-    clearInterval: (id) => pending.delete(id),
-  };
-  async function advance(ms) {
-    const until = now + ms;
-    await flush();
-    await flush();
-    for (;;) {
-      const next = [...pending].sort((a, b) => a[1].at - b[1].at)[0];
-      if (!next || next[1].at > until) break;
-      pending.delete(next[0]);
-      now = next[1].at;
-      next[1].fn();
-      await flush();
-      await flush();
-    }
-    now = until;
-    await flush();
-  }
-  return { clock: () => now, timers, advance, now: () => now };
-}
-
-// A live connection the test speaks into.
-function socket() {
-  const queue = [];
-  let wake = null;
-  return {
-    connectionId: 'ws-1',
-    closed: false,
-    say(msg) {
-      queue.push(msg);
-      wake?.();
-    },
-    async *receive() {
-      while (!this.closed) {
-        if (!queue.length) await new Promise((r) => (wake = r));
-        wake = null;
-        while (queue.length) yield queue.shift();
-      }
-    },
-    close() {
-      this.closed = true;
-      wake?.();
-    },
-  };
-}
+const { modelRefusedAtOnce } = require('./helpers/videodb-answers');
 
 function practiceFixture({ review = { checks: [] }, tip = { tip: '', checks: [] }, failText = false, platform = 'darwin' } = {}) {
   const time = manualTime();
@@ -397,7 +333,7 @@ test('a practice take keeps its goal and feedback after a restart, but not feedb
   }
 });
 
-test('the review falls back to the standard model when the larger one is not offered', async (t) => {
+test('the review falls back to the standard model when VideoDB refuses the larger one, with no length limit', async (t) => {
   const { f, time, transcript, prompts } = practiceFixture({
     review: { checks: [{ label: 'Under one minute', status: 'met', detail: 'Ended at 0:40.', quote: '', at: 40 }] },
   });
@@ -406,9 +342,10 @@ test('the review falls back to the standard model when the larger one is not off
   const asked = [];
   f.service.generateText = async (prompt, options) => {
     asked.push(options);
-    if (options.model === 'pro') throw new Error('VideoDB Error: Failed to generate text response');
+    // A free account: VideoDB refuses the larger model by its code.
+    if (options.model === 'pro') throw modelRefusedAtOnce();
     // The standard model answers the review as the larger one would have.
-    return generate(prompt, { ...options, model: options.maxTokens === 2000 ? 'pro' : options.model });
+    return generate(prompt, { ...options, model: /Review the whole take/.test(prompt) ? 'pro' : options.model });
   };
   await f.command('signIn', { key: 'synthetic-key' });
   await f.command('setPractice', { on: true });
@@ -424,6 +361,7 @@ test('the review falls back to the standard model when the larger one is not off
   await time.advance(10);
   assert.deepEqual(asked.slice(-2).map((o) => o.model), ['pro', 'basic']);
   assert(asked.at(-1).timeoutMs >= 60000, 'a review may take longer than other requests');
+  assert.deepEqual(asked.slice(-2).map((o) => o.maxTokens), [undefined, undefined], 'a limit can leave the larger model no room to answer');
   assert(prompts.length);
   const feedback = f.engine.getState().recordings[0].feedback;
   assert.equal(feedback.status, 'ready');

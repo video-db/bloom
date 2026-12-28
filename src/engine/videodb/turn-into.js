@@ -3,6 +3,7 @@
 // said: the timed transcript and the summary. Nothing is taken from the picture, so nothing
 // here claims to have seen the screen. Each result is kept on the recording.
 const { safeError } = require('./errors');
+const { writeText } = require('./ai-text');
 
 const KINDS = ['guide', 'bug', 'pr', 'message', 'agent'];
 const MAX_INPUT = 24000; // characters of transcript sent; longer recordings are cut here
@@ -60,7 +61,7 @@ function finished(kind, body, { title, duration, link }) {
   return `# ${title}\n\n${meta}\n\n${text}\n`;
 }
 
-function createTurnInto(ctx, service, { linkFor = () => '' } = {}) {
+function createTurnInto(ctx, service, { linkFor = () => '', retryMs, wait } = {}) {
   const asked = new Map(); // id:kind -> the latest request, so an older answer is dropped
 
   const turnsOf = (id) => ctx.find(id)?.turns || {};
@@ -89,17 +90,20 @@ function createTurnInto(ctx, service, { linkFor = () => '' } = {}) {
           link: linkFor(record) || '',
         };
         try {
-          const raw = await service.generateText(
-            prompt(kind, {
-              ...facts,
-              lines: paragraphs
-                .map((p) => `[${clock(p.at)}] ${p.text}`)
-                .join('\n')
-                .slice(0, MAX_INPUT),
-            }),
-            { model: MODEL, json: true, maxTokens: 3000, timeoutMs: TIMEOUT },
+          const text = prompt(kind, {
+            ...facts,
+            lines: paragraphs
+              .map((p) => `[${clock(p.at)}] ${p.text}`)
+              .join('\n')
+              .slice(0, MAX_INPUT),
+          });
+          // No length limit: one cut the answer short or left it empty (ai-text.js).
+          const written = await writeText(
+            (model) => service.generateText(text, { model, json: true, timeoutMs: TIMEOUT }),
+            { model: MODEL, what: 'turn-into text', goOn: () => !stale(), retryMs, wait },
           );
-          if (stale()) return;
+          if (stale() || !written) return;
+          const raw = written.output;
           const body = typeof raw === 'string' ? raw : raw?.markdown;
           if (typeof body !== 'string' || !body.trim()) throw new Error('empty');
           setTurn(id, kind, {

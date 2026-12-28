@@ -70,3 +70,34 @@ test('Settings has the AI apps section after Recording, with one action per app'
   assert.match(html, /Your recordings are in the Record\.md Recordings collection in VideoDB\./);
   assert.doesNotMatch(html, /MCP|server|config|token/);
 });
+
+// Record.md runs no AI agent on this computer: Claude Code and Codex are only named in commands
+// the person copies, and Claude and ChatGPT open in the browser. Were it ever to start one, that
+// agent would have to be locked to the recording (Claude's --restricted mode, a Codex profile),
+// as Call.md does. Until then this test says nothing can start a process from these modules, and
+// that the only code that starts one at all is the updater and the Bloom clean-up, which run
+// fixed system programs.
+test('AI apps start no process: no agent command line is ever run', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const src = path.join(__dirname, '..');
+  // (A plain exec() needs child_process too; a regular expression's .exec() is not one.)
+  const STARTS = /\bchild_process\b|\butilityProcess\b|\bspawn(?:Sync)?\(|\bexecFile(?:Sync)?\(|\bexecSync\(|\bfork\(/;
+  const read = (file) => fs.readFileSync(path.join(src, file), 'utf8');
+  // The modules behind Settings › AI apps, Ask Claude, Ask ChatGPT and Copy for AI.
+  for (const file of ['main/links.js', 'main/ai-text.js', 'main/share.js', 'main/ipc.js', 'ui/settings/settings.js'])
+    assert.doesNotMatch(read(file), STARTS, file);
+  // Everywhere in the app: only these two start processes, and neither names an agent.
+  const files = (dir) =>
+    fs.readdirSync(path.join(src, dir), { withFileTypes: true }).flatMap((entry) => {
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) return files(file);
+      return /\.(?:c|m)?js$/.test(entry.name) ? [file] : [];
+    });
+  const starting = [...files('main'), ...files('engine'), ...files('ui'), 'preload.js']
+    .filter((file) => /\bchild_process\b|\butilityProcess\b/.test(read(file)))
+    .map((file) => file.split(path.sep).join('/'))
+    .sort();
+  assert.deepEqual(starting, ['main/after-update.js', 'main/updater.js']);
+  for (const file of starting) assert.doesNotMatch(read(file), /\bclaude\b|\bcodex\b/i, file);
+});

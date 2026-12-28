@@ -18,8 +18,9 @@ const problemKey = (p) => (p ? `${p.kind || ''}\0${p.message || ''}` : '');
 
 function startFailure(state) {
   const { kind, reason } = state.problem || {};
-  if (reason === 'plan-limit') return 'plan_limit';
-  if (reason === 'insufficient-credit') return 'insufficient_credit';
+  // VideoDB's refusal is the problem's kind, or the reason a recorder refusal keeps.
+  if (reason === 'plan-limit' || kind === 'plan-limit') return 'plan_limit';
+  if (reason === 'insufficient-credit' || kind === 'insufficient-credit') return 'insufficient_credit';
   if (kind === 'permission') return 'permission';
   if (kind === 'recorder-busy') return 'recorder_busy';
   if (kind === 'source' && state.sources?.mic && !state.channels?.mics?.length) return 'no_mic';

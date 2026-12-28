@@ -52,7 +52,22 @@ function diagnosticSettings(prefs) {
   return settings;
 }
 
-// Everything here is a version, a state or a choice: never a key, a title or a window name.
+// Everything here is a version, a state or a choice: never a key, a title, a device's, window's
+// or collection's name, an account's name or address, or a path. Each value is checked against
+// the shape it should have, so a name that reached one of these fields by mistake is left out.
+const WORD = /^[a-z][a-z0-9_-]{0,39}$/; // a state or choice as the engine names it: 'signed-in', 'ready'
+const ID = /^[A-Za-z0-9_-]{1,80}$/; // a recording's own id, local or VideoDB's
+const ENVIRONMENTS = ['VideoDB production'];
+const word = (value) => (typeof value === 'string' && WORD.test(value) ? value : null);
+
+function permissionFacts(permissions) {
+  if (!permissions || typeof permissions !== 'object') return null;
+  const out = {};
+  for (const [key, value] of Object.entries(permissions))
+    if (/^[A-Za-z]{1,20}$/.test(key) && typeof value === 'boolean') out[key] = value;
+  return out;
+}
+
 function reportFacts({ state = {}, prefs = {}, version = '' }) {
   return {
     app: { name: 'Record.md', version, ...sdkFacts() },
@@ -63,19 +78,19 @@ function reportFacts({ state = {}, prefs = {}, version = '' }) {
       electron: process.versions.electron || null,
       node: process.versions.node,
     },
-    environment: state.environment || null,
+    environment: ENVIRONMENTS.includes(state.environment) ? state.environment : null,
     account: {
-      status: state.account?.status || null,
-      method: state.account?.method || null,
+      status: word(state.account?.status),
+      method: word(state.account?.method),
     },
-    recorder: { status: state.recorder?.status || null },
-    permissions: state.permissions || null,
-    phase: state.phase || null,
+    recorder: { status: word(state.recorder?.status) },
+    permissions: permissionFacts(state.permissions),
+    phase: word(state.phase),
     settings: diagnosticSettings(prefs),
     recordings: (state.recordings || []).slice(0, 20).map((r) => ({
-      id: r.id,
-      status: r.status || null,
-      stage: r.jobStage || r.stage || null,
+      id: typeof r.id === 'string' && ID.test(r.id) ? r.id : null,
+      status: word(r.status),
+      stage: word(r.jobStage || r.stage),
       duration: Number.isFinite(r.duration) ? r.duration : null,
       createdAt: Number.isFinite(r.createdAt) ? new Date(r.createdAt).toISOString() : null,
       processed: !!r.videoId,

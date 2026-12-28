@@ -379,6 +379,8 @@ test('a start that fails says why, with the plan limit and no credit as reasons 
   const cases = [
     [{ kind: 'unavailable', message: 'm', reason: 'plan-limit' }, 'plan_limit'],
     [{ kind: 'forbidden', message: 'm', reason: 'insufficient-credit' }, 'insufficient_credit'],
+    [{ kind: 'plan-limit', message: 'm' }, 'plan_limit'], // VideoDB's refusal as the problem's own kind
+    [{ kind: 'insufficient-credit', message: 'm' }, 'insufficient_credit'],
     [{ kind: 'permission', message: 'm' }, 'permission'],
     [{ kind: 'recorder-busy', message: 'm' }, 'recorder_busy'],
     [{ kind: 'unavailable', message: 'm' }, 'network'],

@@ -1,5 +1,7 @@
 // User preferences for the new interface. Stored as JSON in this entry's own user-data folder.
 const fs = require('node:fs');
+const path = require('node:path');
+const { atomicWrite, pinFolder } = require('../engine/videodb/files');
 
 const DEFAULTS = {
   onboardingComplete: false,
@@ -51,6 +53,7 @@ const CHOICES = {
 // file: where to persist, or null to keep preferences in memory only (used by automation).
 function createPrefs(file) {
   let values = { ...DEFAULTS };
+  if (file) pinFolder(path.dirname(file));
   if (file) {
     try {
       const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -94,11 +97,12 @@ function createPrefs(file) {
         value = { x: value.x, y: value.y };
       if (key === 'lastDisplay') value = { id: value.id, name: value.name };
       const next = { ...values, [key]: value };
+      // Written as the sign-in and library are (engine/videodb/files.js): a unique temporary
+      // file only this user can read, synced and renamed into place, never through a link
+      // left at a fixed name, and never into a data folder replaced while Record.md runs.
       if (file) {
         try {
-          fs.mkdirSync(require('node:path').dirname(file), { recursive: true });
-          fs.writeFileSync(file + '.tmp', JSON.stringify(next, null, 2));
-          fs.renameSync(file + '.tmp', file);
+          atomicWrite(file, JSON.stringify(next, null, 2));
         } catch {
           return false;
         }

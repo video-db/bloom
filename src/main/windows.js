@@ -32,6 +32,7 @@ function createWindows({
   const counting = new Set();
   const ready = (state = engine.getState()) => setupReady(state, prefs.all());
   let hadAccess = ready();
+  let setupOwed = false; // access was lost during a recording: setup opens once it is over
   let mainReady = false,
     pendingMainView = null,
     onboardingSession = null;
@@ -49,15 +50,29 @@ function createWindows({
     present(window);
     if (!background) window.focus();
   };
-  // The main window and the tray panel are kept out of recordings, screenshots and screen
-  // sharing, as the bar is: the bar's controls and speaker notes sit in the main window's
-  // title bar while it is open. Settings › Show the controls in recordings lets them in.
-  // macOS and Windows only (window-system.js): Linux cannot keep a window out, so nothing is
-  // asked of it there.
-  function protect(window) {
+  // While a recording is counting in or being made, the main window and the tray panel are
+  // kept out of recordings, screenshots and screen sharing: the bar's controls and speaker
+  // notes sit in the main window's title bar while it is open. Between recordings they are
+  // left in, so screenshots and screen shares show them. Settings › Show the controls in
+  // recordings lets them in throughout. macOS and Windows only (window-system.js): Linux
+  // cannot keep a window out, so nothing is asked of it there.
+  // `stopped`: a Stop or Resume the recorder did not confirm, so capture may still be running.
+  const CAPTURING = ['starting', 'recording', 'paused', 'stopping', 'stopped'];
+  const capturing = (state) =>
+    CAPTURING.includes(state.phase) || [...counting].some(alive);
+  const applied = new WeakMap(); // what each window was last told, so it is told only changes
+  function protect(window, state = engine.getState()) {
     if (!system.protectedFromCapture || !alive(window)) return;
-    window.setContentProtection(!captureVisible && !prefs.all().controlsInRecording);
+    const on = !captureVisible && !prefs.all().controlsInRecording && capturing(state);
+    if (applied.get(window) === on) return;
+    applied.set(window, on);
+    window.setContentProtection(on);
   }
+  const protectAll = (state) => {
+    protect(panel, state);
+    protect(mainWindow, state);
+  };
+  engine.onState((state) => protectAll(state));
   // A window left on another desktop would pull the person over to it when shown. Putting
   // it on every desktop for the moment it appears brings it to them instead.
   const summon = (window) => {
@@ -66,6 +81,14 @@ function createWindows({
     window.setVisibleOnAllWorkspaces(true, quietly);
     reveal(window);
     window.setVisibleOnAllWorkspaces(false, quietly);
+  };
+  // A window that appears for a change the person did not make (a recording stopped on waking,
+  // a sign-in or permission lost) comes on screen without taking the keyboard from what they are
+  // doing, in another app. One already showing is left where it is. While they are in Record.md
+  // (Sign Out in Settings) it comes forward as usual.
+  const showQuietly = (window) => {
+    if (BrowserWindow.getFocusedWindow()) return summon(window);
+    if (!window.isVisible()) window.showInactive();
   };
 
   function load(window, surface, options = {}) {
@@ -83,6 +106,7 @@ function createWindows({
     let reloads = 0;
     window.webContents.on('render-process-gone', (_event, details) => {
       counting.delete(window); // its count went with it
+      protectAll();
       if (details?.reason === 'clean-exit' || window.isDestroyed()) return;
       if (reloads++ < 3) window.webContents.reload();
     });
@@ -276,14 +300,15 @@ function createWindows({
     pendingMainView = null;
   }
 
-  function openMain(view) {
+  function openMain(view, { quietly = false } = {}) {
     if (!ready()) {
-      openOnboarding();
+      openOnboarding({ quietly });
       return;
     }
     if (typeof view === 'string') pendingMainView = view;
+    const show = quietly ? showQuietly : summon;
     if (alive(mainWindow)) {
-      summon(mainWindow);
+      show(mainWindow);
       deliverPendingView();
       return;
     }
@@ -307,7 +332,7 @@ function createWindows({
     });
     load(window, 'workspace', { hash: view || 'home' });
     whenReady(window, () => {
-      if (alive(window) && ready()) summon(window);
+      if (alive(window) && ready()) show(window);
     });
     // Native close is asynchronous; a new request must not target the window being closed.
     const release = () => {
@@ -329,7 +354,7 @@ function createWindows({
   }
 
   // ---- onboarding: first run, and replay from the Help menu -------------------------------
-  function openOnboarding() {
+  function openOnboarding({ quietly = false } = {}) {
     if (
       (engine.getState().sample || prefs.all().onboardingComplete) &&
       captureActive(engine.getState())
@@ -337,8 +362,9 @@ function createWindows({
       showPanel();
       return;
     }
+    const show = quietly ? showQuietly : summon;
     if (alive(onboarding)) {
-      summon(onboarding);
+      show(onboarding);
       return;
     }
     onboardingSession = null;
@@ -354,7 +380,7 @@ function createWindows({
       webPreferences,
     });
     load(onboarding, 'onboarding');
-    whenReady(onboarding, () => summon(onboarding));
+    whenReady(onboarding, () => show(onboarding));
     // Closing onboarding ends only the capture it started itself.
     onboarding.on('closed', () => {
       onboarding = null;
@@ -396,6 +422,9 @@ function createWindows({
     !(alive(onboarding) && onboarding.isFocused());
 
   return {
+    // Access lost (signed out elsewhere, a permission taken back): setup comes on screen without
+    // taking the keyboard. During a recording the bar stays to stop it, and setup waits until
+    // the recording is over.
     syncAccess(state) {
       const allowed = ready(state);
       if (hadAccess && !allowed) {
@@ -403,7 +432,12 @@ function createWindows({
         if (alive(mainWindow)) mainWindow.close();
         hidePanel();
         barWindow.settle();
-        openOnboarding();
+        setupOwed = true;
+      }
+      if (allowed) setupOwed = false;
+      else if (setupOwed && !captureActive(state)) {
+        setupOwed = false;
+        openOnboarding({ quietly: true });
       }
       hadAccess = allowed;
     },
@@ -415,8 +449,7 @@ function createWindows({
     // Settings changed whether the controls may be in recordings.
     applyProtection() {
       barWindow.applyProtection();
-      protect(panel);
-      protect(mainWindow);
+      protectAll();
     },
     syncBar: barWindow.settle,
     barDisplaysChanged: barWindow.displaysChanged,
@@ -426,6 +459,7 @@ function createWindows({
     setCounting(window, on) {
       if (on && alive(window)) counting.add(window);
       else counting.delete(window);
+      protectAll(); // a count-in already keeps the windows out, before the recording starts
     },
     // The record shortcut during a count: the count stops. False when nothing is counting.
     cancelCount() {

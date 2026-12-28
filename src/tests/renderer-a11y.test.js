@@ -1734,3 +1734,49 @@ test('docked recording confirmations contain Tab across redraws and return on Ke
     delete globalThis.matchMedia;
   }
 }));
+
+for (const kind of ['recording', 'collection']) {
+  test('Enter saves a ' + kind + ' rename but leaves deletion on Cancel', withDom(async () => {
+    const { confirmRecordingAction } = await import('../ui/workspace/dialogs.js');
+    const { bindCollectionActions } = await import('../ui/workspace/collection-actions.js');
+    const item = { id: 'r', title: 'Old', name: 'Old' };
+    const sent = [];
+    let collectionAction;
+    window.bloom.command = (...args) => sent.push(args);
+    window.bloom.onCollectionAction = (fn) => { collectionAction = fn; };
+    bindCollectionActions(rootWith(), { state: () => ({ collections: [item] }) });
+    document.querySelector = () => null;
+    const open = (action) => {
+      const modal = markupRoot();
+      document.createElement = () => modal;
+      modal.remove = modal.showModal = () => {};
+      modal.close = (value) => {
+        modal.returnValue = value;
+        modal.send('close', {});
+      };
+      const query = modal.querySelector;
+      modal.querySelector = (selector) => {
+        const el = query(selector);
+        if (el) {
+          el.select = () => {};
+          el.addEventListener = (type, fn) => { el[type] = fn; };
+        }
+        return el;
+      };
+      if (kind === 'recording') confirmRecordingAction(action, item);
+      else collectionAction({ action, id: item.id });
+      return modal;
+    };
+    // A form with one text field implicitly activates its first submit button.
+    const submitter = (modal) => modal.querySelectorAll('button')
+      .find((button) => button.attrs.type !== 'button').attrs.value;
+    assert.equal(submitter(open('delete')), 'cancel');
+    const rename = open('rename');
+    assert.equal(submitter(rename), 'confirm');
+    rename.querySelector('input').value = '  New  ';
+    rename.close(submitter(rename));
+    open('rename').querySelector('[value="cancel"]').click();
+    assert.deepEqual(sent, [[kind === 'recording' ? 'renameRecording' : 'renameCollection',
+      { id: 'r', text: 'New' }]]);
+  }));
+}

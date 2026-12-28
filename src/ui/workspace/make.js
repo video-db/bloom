@@ -463,7 +463,13 @@ export function makePanel(r, page, signedIn) {
     </aside>`;
   return /* HTML */ `<aside class="make-panel" aria-label="Make a video">
     ${divider('edit')}${makeTabs(r, page)}
-    <div class="make-choices" data-scroll="make">
+    <div
+      class="make-tab-panel"
+      role="tabpanel"
+      id="make-tab-panel"
+      aria-labelledby="make-tab-edit"
+    >
+      <div class="make-choices" data-scroll="make">
       ${recipes(page)}
       ${section(
         page,
@@ -596,6 +602,7 @@ export function makePanel(r, page, signedIn) {
           : '<p class="caption">Nothing changes the original.</p>'
       }
       ${versionsNote()}
+    </div>
     </div>
   </aside>`;
 }

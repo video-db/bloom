@@ -1595,3 +1595,45 @@ test(
     assert.equal(rightEl.attrs['aria-valuemin'], '4');
   }),
 );
+
+test('Make Edit and Agent tabs have ids, aria-controls and a labelled tabpanel outside the tablist', async () => {
+  const { makePanel } = await import('../ui/workspace/make.js');
+  const record = {
+    id: 'r1',
+    title: 'T',
+    status: 'ready',
+    videoId: 'v1',
+    duration: 10,
+    transcript: 'hello',
+    marks: [],
+    quiet: [],
+  };
+  const basePage = {
+    mode: 'make',
+    recipe: 'walkthrough',
+    choices: { silences: false, subtitles: false, title: false, end: false, chapters: false },
+    caption: { style: 'clean', size: 'M', position: 'bottom', colour: 'yellow' },
+    look: { frame: false, padding: 'M', background: 'graphite', crop: null },
+    zooms: [],
+    hides: [],
+    manual: [],
+  };
+  for (const [panel, activeId] of [
+    ['edit', 'make-tab-edit'],
+    ['agent', 'make-tab-agent'],
+  ]) {
+    const html = makePanel(record, { ...basePage, panel }, true);
+    const tags = tagsOf(html);
+    const tablist = tags.find((el) => el.attrs.role === 'tablist');
+    const tabs = tags.filter((el) => el.attrs.role === 'tab');
+    const tabpanel = tags.find((el) => el.attrs.role === 'tabpanel');
+    assert.ok(tablist && tabpanel, panel);
+    assert.equal(tabs.length, 2);
+    assert.equal(tabs[0].attrs.id, 'make-tab-edit');
+    assert.equal(tabs[1].attrs.id, 'make-tab-agent');
+    for (const t of tabs) assert.equal(t.attrs['aria-controls'], tabpanel.attrs.id);
+    assert.ok(tabpanel.attrs.id);
+    assert.equal(tabpanel.attrs['aria-labelledby'], activeId);
+    assert.ok(!tablist.ancestors.includes(tabpanel), 'tablist stays outside tabpanel');
+  }
+});

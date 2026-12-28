@@ -92,9 +92,10 @@
   background: var(--action-hover);
   opacity: 1;
 }
+/* Busy keeps the full orange so its words stay readable; the spinner shows the wait. */
 .setup .btn.pri.busy {
   opacity: 1;
-  background: color-mix(in srgb, var(--setup-action) 72%, var(--paper));
+  background: var(--setup-action);
 }
 .setup .btn.pri.done {
   opacity: 1;

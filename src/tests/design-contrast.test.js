@@ -215,3 +215,10 @@ test('D13: tertiary text reads dimmer than secondary, and holds AA, in both them
     assert.ok(contrast(t('--soft'), t('--fill')) >= 4.5, `${theme} --soft on --fill`);
   }
 });
+
+test('D15: setup’s Connecting… button keeps the full orange', () => {
+  const busy = rule(read('onboarding/onboarding.css'), '.setup .btn.pri.busy');
+  assert.equal(busy.background, 'var(--setup-action)');
+  assert.equal(rule(read('onboarding/onboarding.css'), '.setup')['--setup-action'], 'var(--action)');
+  for (const theme of ['light', 'dark']) near(WHITE, tokens(theme)('--action'), 5.41, theme);
+});

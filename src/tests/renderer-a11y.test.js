@@ -1530,3 +1530,31 @@ test('drawing uses the current playhead and clips the default duration at the en
   root.send('keydown', key(root.querySelector('[data-draw]'), 'Enter'));
   assert.deepEqual(page.hides.map(({ from, to }) => [from, to]), [[17, 20]]);
 }));
+
+test('Crop focuses its frame, adjusts each edge within bounds and returns after Done', withDom(async () => {
+  const { lookChoices, cropEditor } = await import('../ui/workspace/make-look.js');
+  const { root, page, press } = await makePage((p) => cropEditor(p) + lookChoices(p));
+  press('[data-crop="start"]');
+  const frame = root.querySelector('.crop-box');
+  assert.equal(frame.getAttribute('tabindex'), '0');
+  assert.equal(document.activeElement, frame);
+  const move = (name, shiftKey = false) => root.send('keydown', key(frame, name, { shiftKey }));
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    move('ArrowRight');
+    move('ArrowUp');
+    move('ArrowLeft', true);
+    move('ArrowDown', true);
+    assert.deepEqual(page.cropping, { left: 0.12, top: 0.08, right: 0.12, bottom: 0.08 });
+    for (let i = 0; i < 60; i++) {
+      move('ArrowRight');
+      move('ArrowUp', true);
+    }
+    assert.deepEqual(page.cropping, { left: 0.78, top: 0.08, right: 0.12, bottom: 0.82 });
+    press('[data-crop="done"]');
+    assert.equal(page.look.crop.left, 0.78);
+    assert.equal(document.activeElement.dataset.crop, 'start');
+  } finally {
+    mock.timers.reset();
+  }
+}));

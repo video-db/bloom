@@ -296,6 +296,8 @@ export function bindActions(
       }
       if (step === 'remove') page.look.crop = null;
       render(true);
+      if (step === 'start') root.querySelector('.crop-box')?.focus();
+      if (step === 'done') root.querySelector('[data-crop="start"]')?.focus();
     }
     // Focus: the tools, the list, and each zoom or hidden part's settings.
     if (target.dataset.focusTool) {

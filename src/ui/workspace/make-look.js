@@ -182,8 +182,13 @@ export function cropEditor(page) {
   if (!page.cropping) return '';
   const c = page.cropping;
   return /* HTML */ `<div class="crop-edit" data-crop-area>
+    <span class="sr-only" id="crop-keys">Arrows adjust the left and top edges. Shift+arrows adjust the right and bottom edges.</span>
     <div
       class="crop-box"
+      role="group"
+      tabindex="0"
+      aria-label="Crop"
+      aria-describedby="crop-keys"
       data-crop-handle="move"
       style="top:${c.top * 100}%;right:${c.right * 100}%;bottom:${c.bottom * 100}%;left:${c.left * 100}%"
     >

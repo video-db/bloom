@@ -52,6 +52,16 @@ export function bindFocusKeys(root, { page, render, now, duration }) {
       root.querySelector('[data-drag]')?.focus();
       return;
     }
+    if (page.cropping && event.target.matches('.crop-box')) {
+      const arrow = ARROWS[event.key];
+      if (!arrow) return;
+      event.preventDefault();
+      const [x, y] = arrow;
+      const edge = event.shiftKey ? (x ? 'e' : 's') : (x ? 'w' : 'n');
+      page.cropping = keptBox(reshape(page.cropping, edge, x * STEP, y * STEP));
+      place(event.target, page.cropping);
+      return settle();
+    }
     const frame = event.target.closest?.('.zoom-frame[data-drag], .hide-box[data-drag]');
     const item = frame && selected(page);
     if (!item) return;

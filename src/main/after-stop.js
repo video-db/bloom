@@ -12,9 +12,12 @@ function justStopped(before, state) {
   return record && !record.takeOf ? record : null;
 }
 
-function createAfterStop({ prefs, openRecording, copyLink, card = null }) {
+// A Stop the person did not press (waking from a long sleep) opens the recording without taking
+// the keyboard from what they are doing; while Record.md is closing it opens nothing.
+function createAfterStop({ prefs, openRecording, copyLink, card = null, closing = () => false }) {
   let before = null; // the state seen last
   let waitingToCopy = null; // the id whose link is copied once it exists
+  let unasked = null; // the session Record.md is stopping by itself
 
   function observe(state) {
     const stopped = justStopped(before, state);
@@ -22,10 +25,12 @@ function createAfterStop({ prefs, openRecording, copyLink, card = null }) {
     // Setup's own recording is not one to act on.
     if (stopped && prefs.all().onboardingComplete) {
       const choice = prefs.all().whenFinished;
+      const quietly = unasked !== null && unasked === stopped.sessionId;
       waitingToCopy = choice === 'copy' ? stopped.id : null;
-      if (choice === 'open') openRecording(stopped.id);
+      if (choice === 'open' && !closing()) openRecording(stopped.id, { quietly });
       if (choice === 'card') card?.show(stopped.id);
     }
+    if (stopped) unasked = null;
     if (waitingToCopy) {
       const record = state.recordings.find((r) => r.id === waitingToCopy);
       if (!record) waitingToCopy = null;
@@ -36,7 +41,13 @@ function createAfterStop({ prefs, openRecording, copyLink, card = null }) {
     }
   }
 
-  return { observe };
+  return {
+    observe,
+    // Called just before Record.md stops a recording by itself.
+    stoppingUnasked(sessionId) {
+      unasked = sessionId || null;
+    },
+  };
 }
 
 module.exports = { createAfterStop, justStopped };

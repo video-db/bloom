@@ -35,10 +35,10 @@ function tempDir(t) {
 
 const quiet = (t) => t.mock.method(console, 'log', () => {});
 
-test('a release turns off running as Node, NODE_OPTIONS and the inspector on every platform', () => {
+test('a release turns off running as Node, NODE_OPTIONS, the inspector and cookie encryption on every platform', () => {
   const common = {
     RunAsNode: false,
-    EnableCookieEncryption: true,
+    EnableCookieEncryption: false,
     EnableNodeOptionsEnvironmentVariable: false,
     EnableNodeCliInspectArguments: false,
     OnlyLoadAppFromAsar: true,
@@ -49,8 +49,8 @@ test('a release turns off running as Node, NODE_OPTIONS and the inspector on eve
   assert.deepEqual(fuseSettings('windows'), { ...common, EnableEmbeddedAsarIntegrityValidation: false });
   assert.deepEqual(fuseSettings('linux'), { ...common, EnableEmbeddedAsarIntegrityValidation: false });
   // The wire positions @electron/fuses writes; 6 (V8 snapshot) and 8 keep Electron's default.
-  assert.deepEqual(fuseConfig('mac'), { version: '1', 0: false, 1: true, 2: false, 3: false, 4: true, 5: true, 7: true });
-  assert.deepEqual(fuseConfig('linux'), { version: '1', 0: false, 1: true, 2: false, 3: false, 4: false, 5: true, 7: true });
+  assert.deepEqual(fuseConfig('mac'), { version: '1', 0: false, 1: false, 2: false, 3: false, 4: true, 5: true, 7: true });
+  assert.deepEqual(fuseConfig('linux'), { version: '1', 0: false, 1: false, 2: false, 3: false, 4: false, 5: true, 7: true });
   assert.throws(() => fuseSettings('darwin'), /Unknown fuse platform/);
 });
 
@@ -63,7 +63,7 @@ test('the packaging hook sets the fuses in the Windows and Linux executables', a
       appOutDir,
       packager: { platform: { name: platform }, executableName: 'record-md', appInfo: { productFilename: 'Record.md' } },
     });
-    assert.equal(wireOf(path.join(appOutDir, executable)), '010001011', platform);
+    assert.equal(wireOf(path.join(appOutDir, executable)), '000001011', platform);
   }
 });
 
@@ -73,7 +73,7 @@ test('the Mac fuses are written to the Electron framework, before the app is sig
   const framework = path.join(app, 'Contents/Frameworks/Electron Framework.framework/Electron Framework');
   fakeElectron(framework);
   assert.equal((await applyFuses(app, 'mac')).RunAsNode, false);
-  assert.equal(wireOf(framework), '010011011');
+  assert.equal(wireOf(framework), '000011011');
   // Writing a fuse changes the binary, so it must come before signAsync seals the bundle.
   const hook = fs.readFileSync(require.resolve('../../build/afterPack'), 'utf8');
   assert.ok(hook.indexOf('await fuses(appPath)') > 0);
@@ -85,8 +85,8 @@ test('a packaged binary whose fuses did not take fails the build', async (t) => 
   const file = path.join(tempDir(t), 'record-md');
   fakeElectron(file);
   await assert.rejects(applyFuses(file, 'linux', { flip: async () => 1 }), /RunAsNode is on/);
-  fakeElectron(file, '0r0');
-  await assert.rejects(readFuses(file, 'linux'), /EnableCookieEncryption is not set/);
+  fakeElectron(file, '00r');
+  await assert.rejects(readFuses(file, 'linux'), /EnableNodeOptionsEnvironmentVariable is not set/);
 });
 
 test('publish refuses a release whose packages do not report the fuses', async (t) => {

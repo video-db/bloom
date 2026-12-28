@@ -13,7 +13,9 @@ function fuseSettings(platform) {
   return {
     // No other program can run its own script as Record.md, with its name and permissions.
     RunAsNode: false,
-    EnableCookieEncryption: true,
+    // Off: encrypting Chromium's cookie store would make it depend on the Mac Keychain or the Linux
+    // keyring, which Record.md avoids; no sign-in or session lives in its cookies.
+    EnableCookieEncryption: false,
     EnableNodeOptionsEnvironmentVariable: false,
     EnableNodeCliInspectArguments: false,
     // electron-builder 24 writes the app.asar header hash only into the Mac Info.plist. Windows

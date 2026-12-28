@@ -6,6 +6,10 @@ const { ServiceError, request } = require('./errors');
 
 const SOCKET_OPEN_MS = 15000;
 const TOKEN_SECONDS = 6 * 60 * 60;
+const PING_EVERY_MS = 15000;
+const PING_DEAD_MS = 45000; // no answer for this long: the connection is gone (a Wi-Fi or VPN switch)
+const STORED_PAGE = 200; // stored lines asked for at once
+const STORED_ANSWERS = 20; // answers at most for one stretch
 
 function withDeadline(promise, ms, message) {
   let timer;
@@ -26,6 +30,84 @@ function closeSocket(ws) {
   } catch {
     // already closed
   }
+}
+
+// Pings a live connection and calls onDead(lastSeen) when it stops answering, so one left
+// half-open by a dropped network is noticed. It judges only once a pong has come back, so a
+// server that never answers pings is never cut. Returns { stop }, or null when the SDK's
+// connection cannot be pinged.
+function watchSocket(ws, { everyMs = PING_EVERY_MS, deadAfterMs = PING_DEAD_MS, onDead = () => {}, timers = globalThis, clock = () => Date.now() } = {}) {
+  const raw = ws?._connection;
+  if (!raw || typeof raw.ping !== 'function' || typeof raw.on !== 'function') return null;
+  let lastSeen = clock();
+  let pongs = 0;
+  const seen = () => {
+    lastSeen = clock();
+  };
+  const onPong = () => {
+    pongs += 1;
+    seen();
+  };
+  raw.on('pong', onPong);
+  raw.on('message', seen);
+  const watcher = {
+    stop() {
+      timers.clearInterval(timer);
+      raw.off?.('pong', onPong);
+      raw.off?.('message', seen);
+    },
+    get lastSeen() {
+      return lastSeen;
+    },
+  };
+  const timer = timers.setInterval(() => {
+    if (raw.readyState !== undefined && raw.readyState !== 1) return; // only an open one
+    if (pongs > 0 && clock() - lastSeen > deadAfterMs) {
+      watcher.stop();
+      onDead(lastSeen);
+      return;
+    }
+    try {
+      raw.ping();
+    } catch {
+      // a failing ping shows up as a close
+    }
+  }, everyMs);
+  timer?.unref?.();
+  return watcher;
+}
+
+// Epoch seconds from VideoDB's seconds or milliseconds; anything else is not a time.
+const epochSeconds = (value) => {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return null;
+  return n > 1e12 ? n / 1000 : n > 1e9 ? n : null;
+};
+
+// The lines in an answer of the stream's transcription store: the SDK names its list
+// transcriptionRecords; any list of lines with text is read. [{ text, start, end }], epoch s.
+function storedLinesOf(response) {
+  const lists = [];
+  const visit = (value, depth) => {
+    if (depth > 4 || !value || typeof value !== 'object') return;
+    if (Array.isArray(value)) {
+      if (value.some((v) => v && typeof v === 'object' && typeof (v.text ?? v.transcript) === 'string')) lists.push(value);
+      return;
+    }
+    for (const v of Object.values(value)) visit(v, depth + 1);
+  };
+  visit(response, 0);
+  const out = [];
+  for (const item of lists.flat()) {
+    if (!item || typeof item !== 'object') continue;
+    if (item.is_final === false || item.isFinal === false) continue;
+    const text = String(item.text ?? item.transcript ?? '').replace(/\s+/g, ' ').trim();
+    const start = epochSeconds(item.start ?? item.startTime ?? item.start_time);
+    const end = epochSeconds(item.end ?? item.endTime ?? item.end_time) ?? start;
+    if (!text || start === null) continue;
+    out.push({ text, start, end: Math.max(start, end) });
+  }
+  return out.sort((a, b) => a.start - b.start);
 }
 
 // The microphone's stream among a session's live streams: the newest, after a capture restart.
@@ -145,6 +227,32 @@ function createLive({ account, read, assertCurrent, ensureCollection }) {
         throw error;
       }
     },
+    // The final lines VideoDB stored for the stream between two times (epoch s), for what the
+    // live connection missed. VideoDB answers with the first lines from a time on, so the next
+    // ones are asked for from the last line's start; an answer with nothing new is the end.
+    async storedLines(stream, { from, to }) {
+      if (typeof stream?.getTranscript !== 'function') return [];
+      const scope = account();
+      const lines = new Map();
+      let start = Math.max(0, Math.floor(from));
+      const end = Math.ceil(to);
+      for (let n = 0; n < STORED_ANSWERS; n++) {
+        const answer = await read(scope, () =>
+          stream.getTranscript({ start, end, page: 1, pageSize: STORED_PAGE }),
+        );
+        const part = storedLinesOf(answer);
+        const before = lines.size;
+        for (const l of part) lines.set(`${l.start}|${l.end}|${l.text}`, l);
+        if (lines.size === before) break;
+        const last = part[part.length - 1].start;
+        if (last >= end || part.length < STORED_PAGE) break;
+        start = Math.max(start + 1, Math.floor(last));
+      }
+      return [...lines.values()]
+        .filter((l) => l.end >= from - 1 && l.start <= to + 1)
+        .sort((a, b) => a.start - b.start);
+    },
+    watchSocket,
     async stopTranscript(stream) {
       try {
         await stream?.stopTranscript?.('graceful');
@@ -177,4 +285,4 @@ function createLive({ account, read, assertCurrent, ensureCollection }) {
   };
 }
 
-module.exports = { createLive, micStream };
+module.exports = { createLive, micStream, watchSocket, storedLinesOf };

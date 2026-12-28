@@ -2,6 +2,7 @@ const path = require('node:path');
 const { createVideoDBService } = require('./service');
 const { createCredentialStore } = require('./credentials');
 const { createOperationJournal } = require('./journal');
+const { pinFolder } = require('./files');
 
 // The folder for the account's sign-in, operations and recording cache. It keeps the name it had
 // when Record.md could also use VideoDB's development servers, so installed copies keep their data.
@@ -18,6 +19,7 @@ function createVideoDBBoundary({
   timeoutMs,
 }) {
   const directory = dataFolder(dataDir);
+  pinFolder(directory); // as it is at launch: a folder replaced later is never written in
   let main = null;
   const loaded = () => (main ||= loadSdk());
   const { CaptureClient } = captureSdk || require('videodb-capture/capture');

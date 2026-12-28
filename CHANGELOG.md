@@ -5,6 +5,7 @@
 - Updating from Record.md 3.0 isn't supported. A 3.0 copy may still update itself to 3.1.0, within hours of its release; either way, uninstall it and install 3.1.0 fresh; see [Moving from Record.md 3.0](docs/guide.md#moving-from-recordmd-30).
 - If your library can't be saved as you change account, Record.md tries again and keeps your last changes instead of losing them, and says it couldn't save if trying again doesn't help.
 - Record.md's main window no longer appears in your display recordings on Mac and Windows. Like the recorder bar, it and the menu-bar panel are also left out of screenshots and other apps' screen sharing unless Settings ▸ Show the controls in recordings is on. Linux cannot leave a window out.
+- Export Diagnostics keeps only states, choices, ids and versions in its report, so no device, window, collection or account name, and no home folder path, can reach it.
 - Export Diagnostics now removes file paths and free text from recorder logs.
 - On Windows, when Record.md restarts to install an update and the install fails, it opens again on the version you had instead of staying closed.
 - On Mac, Record.md prepares for the move to Apple-notarised builds, so later updates keep installing.
@@ -21,8 +22,14 @@
 - Better keyboard and screen-reader support in the main window, Make, the tray panel, the corner card, Settings and setup.
 - Record.md does less work while recording, sending and refreshing a large library: the recording's clock no longer resends the whole library to every window each second, library changes made together are saved once, AI Assist's readings no longer redraw the main window, and a recording waiting for a better connection is checked less often while offline. The saved library and VideoDB's SDK are loaded once the first window is under way.
 - On Windows and Linux, when Record.md cannot update itself, Settings no longer tells you to move it to Applications; it says it couldn’t check.
+- After opening a recording, going back or choosing from a menu, the keyboard is on the page’s heading, the recording you came from or the menu’s button, not lost.
+- Record.md no longer takes the keyboard from the app you are in when it opens a window you did not ask for: setup after a sign-in or permission is lost (during a recording, once it ends), and the recording opened after a Stop on waking from sleep.
+- Your settings, including speaker notes, are saved so only you can read them, and Record.md never saves into a data folder that was replaced or redirected while it was running.
 - An update waits to install itself until a re-recorded take is joined, practice feedback is ready, an Agent plan, Turn into or summary is written, and a download is saved.
 - On Linux, the update helper that asks for your password checks Record.md’s signed update feed itself, so nothing else on the computer can use it to install a package of its own.
+- On a free VideoDB account, the Make agent's plan and the AI Assist review are written by VideoDB's basic model instead of failing.
+- Summaries, Turn into, the Make agent and the AI Assist review ask VideoDB once more when it could not write the text, and no longer come back empty or cut short. Turn into and the agent say when the account has no credit left.
+- AI Assist: when the live transcript drops, it starts again, and the feedback includes what was said while it was down. Tips no longer react to a silence that was only a lost connection, and live tips start when they come late instead of never.
 
 ## [3.1.0] - 2026-12-23
 

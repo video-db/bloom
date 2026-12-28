@@ -297,6 +297,7 @@ function watchSleep({
   powerMonitor,
   getEngine,
   log = () => {},
+  stoppingUnasked = () => {}, // told before the stop on waking: the person did not press it
   now = Date.now,
   longSleepMs = LONG_SLEEP_MS,
 }) {
@@ -322,6 +323,7 @@ function watchSleep({
       phase: state?.phase || 'none',
     });
     if (!same || sleptMs < longSleepMs) return;
+    stoppingUnasked(state.sessionId);
     engine.command('stop');
   });
 }

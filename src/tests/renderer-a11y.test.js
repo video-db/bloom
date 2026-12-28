@@ -83,7 +83,7 @@ function element({ tag = 'div', attrs = {}, text = '', parent = null } = {}) {
 function matches(el, selector) {
   return selector.split(',').some((one) => {
     const s = one.trim();
-    const tag = /^[a-z]+/i.exec(s)?.[0];
+    const tag = /^[a-z][a-z0-9]*/i.exec(s)?.[0];
     if (tag && el.tagName !== tag.toUpperCase()) return false;
     for (const [, cls] of s.matchAll(/\.([\w-]+)/g))
       if (!(el.attrs.class || '').split(' ').includes(cls)) return false;
@@ -770,3 +770,146 @@ test('a small hidden box resized from the keyboard stays at least 3% and never s
   const moved = boxKey(box, 'ArrowDown', false);
   assert.ok(Math.abs(height(moved) - height(box)) < 1e-9);
 });
+
+// ---- the running time is never a live region -------------------------------------------------
+
+// The elements of some markup, each with its open ancestors: enough to ask what is inside what.
+function tagsOf(html) {
+  const out = [];
+  const open = [];
+  const VOID = new Set(['img', 'input', 'br', 'hr', 'meta', 'link', 'source', 'path', 'circle', 'rect', 'line', 'polyline', 'polygon', 'use', 'stop']);
+  for (const [, close, name, rest, self] of html.matchAll(/<(\/?)([a-zA-Z][\w-]*)((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>/g)) {
+    const tag = name.toLowerCase();
+    if (close) {
+      const at = open.map((el) => el.tag).lastIndexOf(tag);
+      if (at >= 0) open.length = at;
+      continue;
+    }
+    const attrs = Object.fromEntries(
+      [...rest.matchAll(/([\w:-]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s>]+))?/g)].map(([, k, v]) => [k, v ? v.replace(/^["']|["']$/g, '') : '']),
+    );
+    const el = { tag, attrs, ancestors: [...open] };
+    out.push(el);
+    if (!self && !VOID.has(tag)) open.push(el);
+  }
+  return out;
+}
+// Read out by a screen reader as it changes: a live role, aria-live other than off, or an alert
+// the page's announcer says (shared/announce.js).
+const live = (el) =>
+  ['status', 'alert', 'log', 'marquee'].includes(el.attrs.role) ||
+  (el.attrs['aria-live'] !== undefined && el.attrs['aria-live'] !== 'off') ||
+  el.attrs['data-alert'] !== undefined;
+
+test('the recording’s running time is in no live region of the bar, the docked controls, the panel, the card or the coach', async () => {
+  const { recorderBar } = await import('../ui/bar/bar.js');
+  const { panel } = await import('../ui/panel/panel.js');
+  const { cornerCard } = await import('../ui/card/card.js');
+  const { coachCard } = await import('../ui/control/coach.js');
+  const base = {
+    elapsed: 75,
+    account: { status: 'signed-in' },
+    permissions: { screen: true, mic: true },
+    sources: { screen: 'display:1', window: '', mic: true, camera: false },
+    channels: { displays: [{ id: 'display:1', name: 'Built-in' }], mics: [], systemAudio: [] },
+    windows: { supported: true, list: [] },
+    muted: {},
+    recordings: [{ id: 'r1', sessionId: 's1', title: 'A recording', duration: 75, status: 'processing', jobStage: 'sending' }],
+    sessionId: 's1',
+    practice: { on: true, goal: '' },
+    coach: { status: 'live', tip: { id: 't1', kind: 'pace', text: 'Slow down', reason: 'Fast', at: 30 }, readings: {} },
+    marks: [],
+    recent: [],
+    pending: [],
+    collections: [],
+  };
+  const pages = [];
+  for (const phase of ['recording', 'paused', 'saving']) {
+    const s = { ...base, phase };
+    pages.push([`bar, ${phase}`, recorderBar(s)], [`docked, ${phase}`, recorderBar(s, { docked: true })], [`panel, ${phase}`, panel(s)], [`coach, ${phase}`, coachCard(s)]);
+  }
+  pages.push(['card', cornerCard({ card: { id: 'r1', title: 'A recording', duration: 75, ready: false, status: 'processing', jobStage: 'sending' } })]);
+  let clocks = 0;
+  for (const [name, html] of pages) {
+    for (const el of tagsOf(html)) {
+      const timer = el.attrs['data-clock'] !== undefined || /\b(?:cc-dur|rb-time|timer)\b/.test(el.attrs.class || '');
+      if (!timer) continue;
+      clocks++;
+      assert(!live(el) && !el.ancestors.some(live), `${name}: the time is inside a live region`);
+      // Inside a button, the button is named for what it does, not by the time.
+      const button = el.ancestors.findLast((a) => a.tag === 'button');
+      if (button) assert(button.attrs['aria-label'], `${name}: a button named by the time`);
+    }
+  }
+  assert(clocks >= 7, `the times were found (${clocks})`);
+});
+
+// ---- where the keyboard lands ----------------------------------------------------------------
+
+test(
+  'opening a recording or going back puts the keyboard on the page’s heading or the recording it came from',
+  withDom(async () => {
+    const { land } = await import('../ui/shared/landing.js');
+    const page = (...kids) => element({ tag: 'main', attrs: { class: 'view' } }).append(...kids);
+    // What had the keyboard: a tile in the list just replaced.
+    const oldTile = element({ tag: 'button', attrs: { 'data-record': 'r1' } });
+    page(oldTile);
+    // Opened: the recording's page, with the sidebar beside it.
+    const heading = element({ tag: 'h1', text: 'A recording' });
+    const opened = rootWith(element({ tag: 'nav' }).append(element({ tag: 'button', attrs: { 'data-place': 'home' } })), page(heading));
+    assert.equal(land(opened, { landing: {}, focused: oldTile }), heading);
+    assert.equal(document.activeElement, heading);
+    assert.equal(heading.getAttribute('tabindex'), '-1', 'it takes the focus without being a Tab stop');
+    // Back from it: the recording it came from, even when a like button in the page was found.
+    const crumb = element({ tag: 'button', attrs: { class: 'crumb', 'data-view': 'recordings' } });
+    page(crumb);
+    const link = element({ tag: 'button', attrs: { 'data-view': 'recordings' } });
+    const tiles = ['r0', 'r1', 'r2'].map((id) => element({ tag: 'button', attrs: { 'data-record': id } }));
+    const list = rootWith(page(element({ tag: 'h1', text: 'Recordings' }), link, ...tiles));
+    link.focus();
+    assert.equal(land(list, { landing: { record: 'r1' }, focused: crumb }), tiles[1]);
+    assert.equal(document.activeElement, tiles[1]);
+    // Gone to from the sidebar: the sidebar keeps the keyboard.
+    const place = element({ tag: 'button', attrs: { 'data-place': 'recordings' } });
+    const oldPlace = element({ tag: 'button', attrs: { 'data-place': 'recordings' } });
+    const sided = rootWith(element({ tag: 'nav' }).append(place), page(element({ tag: 'h1' })));
+    place.focus();
+    assert.equal(land(sided, { landing: {}, focused: oldPlace }), null);
+    assert.equal(document.activeElement, place);
+    // A field being typed in keeps it.
+    const field = element({ tag: 'input', attrs: { 'data-focus': 'search' } });
+    const oldField = element({ tag: 'input', attrs: { 'data-focus': 'search' } });
+    page(oldField);
+    const typing = rootWith(page(element({ tag: 'h1' }), field));
+    field.focus();
+    assert.equal(land(typing, { landing: {}, focused: oldField }), null);
+    assert.equal(document.activeElement, field);
+  }),
+);
+
+test(
+  'a menu choice that redraws the page gives the keyboard back to that menu’s button; a redraw nobody asked for moves nothing',
+  withDom(async () => {
+    const { land, menuOf } = await import('../ui/shared/landing.js');
+    const menu = () => {
+      const details = element({ tag: 'details', attrs: { class: 'record-menu' } });
+      details.append(element({ tag: 'summary' }), element({ tag: 'button', attrs: { 'data-dialog': 'rename' } }));
+      return details;
+    };
+    const before = [menu(), menu()];
+    const old = rootWith(element({ tag: 'main' }).append(element({ tag: 'h1' }), ...before));
+    const choice = before[1].children[1];
+    const place = menuOf(old, choice);
+    assert.equal(place.at, 1);
+    const after = [menu(), menu()];
+    const redrawn = rootWith(element({ tag: 'main' }).append(element({ tag: 'h1' }), ...after));
+    document.activeElement = document.body; // the choice was redrawn away, inside a closed menu
+    assert.equal(land(redrawn, { focused: choice, menu: place }), after[1].children[0]);
+    assert.equal(document.activeElement, after[1].children[0]);
+    // A state that changed by itself: whatever has the keyboard, nothing is moved.
+    document.activeElement = document.body;
+    const button = element({ tag: 'button', attrs: { 'data-command': 'refresh' } });
+    assert.equal(land(rootWith(element({ tag: 'main' }).append(element({ tag: 'h1' }))), { focused: button }), null);
+    assert.equal(document.activeElement, document.body);
+  }),
+);

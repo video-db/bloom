@@ -12,7 +12,7 @@ Record.md keeps its data in the `Record.md` folder under the system application-
 
 | Path | Purpose |
 |---|---|
-| `prefs.json` | Saved preferences: appearance, recording defaults (quality, chime, controls in recordings, what happens when a recording finishes), the camera picture's settings, the speaker notes, AI Assist's last goal and where its tips show, notifications, open at login, setup completion, the version that ran last. AI Assist mode itself is not saved: it is off at each launch |
+| `prefs.json` | Saved preferences: appearance, recording defaults (quality, chime, controls in recordings, what happens when a recording finishes), the camera picture's settings, the speaker notes, AI Assist's last goal and where its tips show, notifications, open at login, setup completion, the version that ran last. AI Assist mode itself is not saved: it is off at each launch. Written as the sign-in is: whole, owner-only (0600), and never into a data folder replaced while Record.md runs |
 | `updates/` | A downloaded update until it is in place, and how earlier installs went; see the [runbook](../runbook.md#publish-an-update) |
 | `videodb-prod/` | The local credential, operation receipts and cached library metadata; see [persistence](videodb-integration.md#persistence-and-errors) |
 

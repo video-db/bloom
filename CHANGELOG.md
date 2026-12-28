@@ -22,6 +22,7 @@
 - On Windows and Linux, when Record.md cannot update itself, Settings no longer tells you to move it to Applications; it says it couldn’t check.
 - After opening a recording, going back or choosing from a menu, the keyboard is on the page’s heading, the recording you came from or the menu’s button, not lost.
 - Record.md no longer takes the keyboard from the app you are in when it opens a window you did not ask for: setup after a sign-in or permission is lost (during a recording, once it ends), and the recording opened after a Stop on waking from sleep.
+- Your settings, including speaker notes, are saved so only you can read them, and Record.md never saves into a data folder that was replaced or redirected while it was running.
 
 ## [3.1.0] - 2026-12-23
 

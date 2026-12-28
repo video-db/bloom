@@ -155,7 +155,7 @@
   align-items: center;
   gap: 4px;
   padding: 18px 8px 5px;
-  background: linear-gradient(transparent, var(--video-scrim));
+  background: linear-gradient(transparent, var(--video-scrim) 16px);
   color: var(--on-accent);
   font: var(--w-medium) var(--t-caption) / 1 var(--mono);
   transition: opacity var(--dur-fast);
@@ -180,7 +180,7 @@
   font: inherit;
 }
 .player-bar button:hover {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.12);
 }
 .player-bar button:focus-visible {
   outline: 2px solid var(--on-accent);

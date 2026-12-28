@@ -346,9 +346,11 @@ export function bindActions(
       const record = openRecord();
       const box = root.querySelector('[data-agent-input]');
       const request = (target.dataset.agentAsk ?? box?.value ?? '').trim();
-      if (record && request) {
+      if (record && record.agent?.status !== 'working' && request) {
         const at = playhead();
         page.agentDraft = '';
+        // A redraw restores a focused field's live value as well as the draft.
+        if (box) box.value = '';
         page.agentSkip = [];
         const earlier = record.agent?.status === 'ready' ? record.agent.request : '';
         window.bloom.command('askAgent', {
@@ -586,7 +588,8 @@ export function bindActions(
       !event.shiftKey &&
       !event.isComposing &&
       event.keyCode !== 229 &&
-      event.target?.dataset?.agentInput !== undefined
+      event.target?.dataset?.agentInput !== undefined &&
+      !event.target.readOnly
     ) {
       event.preventDefault();
       root.querySelector('[data-agent-send]')?.click();

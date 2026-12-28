@@ -1571,7 +1571,7 @@ async function spokenStatuses() {
   });
   const draw = (html) => {
     const root = drawn(html);
-    const labels = [...html.matchAll(/<span [^>]*role="status"[^>]*>([^<]*)<\/span>/g)];
+    const labels = [...html.matchAll(/<span [^>]*role="status"[^>]*>([^<]*)<\/span\s*>/g)];
     root.querySelectorAll('span[role="status"]').forEach((el, i) => {
       el.textContent = labels[i][1];
     });
@@ -1654,6 +1654,49 @@ test('a docked pick returns focus unless it moved while the chooser folded', wit
   } finally {
     chooser.close();
     delete globalThis.matchMedia;
+    mock.timers.reset();
+  }
+}));
+
+test('the Agent composer stays usable from Send through Stop to the announced plan', withDom(async () => {
+  const { agentPanel, configOf } = await import('../ui/workspace/make-agent.js');
+  const { focusMark, findAgain } = await import('../ui/shared/keep-focus.js');
+  const record = { id: 'r', duration: 20 };
+  const drawPanel = (p) => agentPanel(record, p, { length: 20, from: 20, playheadText: '0:00' });
+  const { root, page, render } = await makePage(drawPanel, record);
+  const sent = [];
+  window.bloom.command = (name) => sent.push(name);
+  const input = root.querySelector('[data-agent-input]');
+  const send = root.querySelector('[data-agent-send]');
+  input.value = 'Trim';
+  input.focus();
+  send.click = () => root.send('click', { target: send });
+  document.send('keydown', key(input, 'Enter'));
+  assert.deepEqual(sent, ['askAgent']);
+  assert.equal(input.value, '');
+  record.agent = { status: 'working', request: 'Trim' };
+  render();
+  const busy = findAgain(root, focusMark(input));
+  assert.ok(busy.hasAttribute('readonly') && !busy.disabled);
+  const stop = findAgain(root, focusMark(send));
+  assert.ok(stop.hasAttribute('data-agent-close'));
+  busy.value = 'Again';
+  root.send('click', { target: send });
+  assert.deepEqual(sent, ['askAgent']);
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const { draw, spoken } = await spokenStatuses();
+    draw(root.innerHTML);
+    const plan = { ...configOf(record, page), notes: [], zooms: [], hides: [] };
+    plan.cut.stretches = [{ from: 1, to: 3 }];
+    record.agent = { status: 'ready', request: 'Trim', seconds: 2, plan };
+    render();
+    draw(root.innerHTML);
+    draw(root.innerHTML);
+    assert.deepEqual(spoken, ['1 of 1 change']);
+    assert.equal(findAgain(root, focusMark(stop)), root.querySelector('[data-agent-send]'));
+    assert.ok(!findAgain(root, focusMark(busy)).hasAttribute('readonly'));
+  } finally {
     mock.timers.reset();
   }
 }));

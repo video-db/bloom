@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The Agent keeps keyboard focus while Send changes to Stop and back. Screen readers announce the plan’s change count once.
 - Picking a source or pressing Escape in the panel or title bar returns focus to the button that opened the list.
 - The panel keeps focus on Pause and Resume. Screen readers announce the change once without reading the clock.
 - In Make ▸ Look, Crop puts the keyboard on the frame so you can adjust all four edges. Done returns you to the crop button.

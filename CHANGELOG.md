@@ -37,6 +37,7 @@
 - Record.md sends usage events, such as a recording started or a start that failed and why, never anything from your recordings, so VideoDB can see what works and what does not. Turn it off with Share usage data in Settings › General.
 - An AI Assist take whose review is cut short, by signing out or changing account while it is written, no longer shows its feedback as still coming for the rest of the session, and no longer holds back updates until Record.md restarts.
 - A silent update no longer quits Record.md while an AI Assist take waits for its recording's transcript, so the take's full review still comes.
+- Restart to update in Settings waits for a version being made, a summary, a download or other work a restart would cut off, then restarts, instead of cutting it off. An update installing itself while Record.md is idle checks again just before it quits, so a recording or download started meanwhile is never cut off.
 
 ## [3.1.0] - 2026-12-23
 

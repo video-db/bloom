@@ -244,18 +244,26 @@ function recordingBusy(r) {
   );
 }
 
-// When an update can go in without anyone noticing. Nothing being recorded, written, sent,
-// made into a version or downloaded, no take joined, no feedback or AI request still coming;
-// and either no Record.md window open and a minute without use, or half an hour away from the
-// computer with a window left open. `busy` is work the engine's state does not show (a download,
-// an AI Assist review still to come).
-function idle({ state, windowsOpen, systemIdleSeconds, busy = false }) {
-  const quiet =
+// Nothing being recorded or sent: what Settings' Restart to update also needs.
+const notRecording = (state) =>
+  ['idle', 'finished', 'processing-error'].includes(state?.phase) &&
+  !(state.pending || []).some((p) => p.status === 'processing');
+
+// Nothing a quit would cut off: nothing being recorded, written, sent, made into a version or
+// downloaded, no take joined, no feedback or AI request still coming. `busy` is work the
+// engine's state does not show (a download, an AI Assist review still to come).
+function quiet({ state, busy = false }) {
+  return (
     !busy &&
-    ['idle', 'finished', 'processing-error'].includes(state?.phase) &&
-    !(state.pending || []).some((p) => p.status === 'processing') &&
-    ![...(state.recordings || []), ...(state.browsing?.recordings || [])].some(recordingBusy);
-  if (!quiet) return false;
+    notRecording(state) &&
+    ![...(state.recordings || []), ...(state.browsing?.recordings || [])].some(recordingBusy)
+  );
+}
+
+// When an update can go in without anyone noticing: quiet, and either no Record.md window open
+// and a minute without use, or half an hour away from the computer with a window left open.
+function idle({ state, windowsOpen, systemIdleSeconds, busy = false }) {
+  if (!quiet({ state, busy })) return false;
   return windowsOpen ? systemIdleSeconds >= 30 * 60 : systemIdleSeconds >= 60;
 }
 
@@ -329,7 +337,8 @@ function createUpdater({
   getState,
   windowsOpen = () => false,
   systemIdleSeconds = () => 0,
-  inUse = () => false, // work outside the engine's state that an update waits for: a download
+  // Work outside the engine's state that an update waits for: a download, an AI Assist review.
+  inUse = () => false,
   quit = () => {},
   fetchImpl = globalThis.fetch,
   arch = process.arch,
@@ -870,7 +879,10 @@ function createUpdater({
 
   // Idle: Record.md is asked to quit, and the update goes in as it does (applyOnQuit). If the
   // quit is called off, nothing has been started, and the next idle moment tries again.
+  // Restart to update chosen while work was still under way (restartAsked): the same, as soon
+  // as that work ends, without waiting for the person to step away.
   let quitAskedAt = 0;
+  let restartAsked = false;
   async function whenIdle() {
     if (!ready || installing) return;
     // Asked to quit a while ago and still running: the quit was called off. Start over,
@@ -880,32 +892,43 @@ function createUpdater({
       relaunchAfter = false;
     }
     if (quitAskedAt) return;
-    if (
-      idle({
-        state: getState(),
-        windowsOpen: windowsOpen(),
-        systemIdleSeconds: systemIdleSeconds(),
-        busy: inUse(),
-      })
-    ) {
-      quitAskedAt = Date.now();
-      relaunchAfter = true;
-      // The update is checked again before Record.md is asked to quit, so a bad one never
-      // costs a restart.
-      try {
-        if (!(await recheck())) {
-          relaunchAfter = false;
-          quitAskedAt = 0;
-          return;
-        }
-      } catch (error) {
-        log(`update not installed: ${error.message}`);
-        ready = null;
+    // A recording since Restart to update was chosen: the restart waits for idle again.
+    if (restartAsked && !notRecording(getState())) restartAsked = false;
+    const now = () => {
+      const state = getState();
+      return restartAsked
+        ? quiet({ state, busy: inUse() })
+        : idle({ state, windowsOpen: windowsOpen(), systemIdleSeconds: systemIdleSeconds(), busy: inUse() });
+    };
+    if (!now()) return;
+    quitAskedAt = Date.now();
+    relaunchAfter = true;
+    // The update is checked again before Record.md is asked to quit, so a bad one never
+    // costs a restart.
+    try {
+      if (!(await recheck())) {
+        // Not this update after all: a restart asked for is not kept for a later one.
         relaunchAfter = false;
+        quitAskedAt = 0;
+        restartAsked = false;
         return;
       }
-      quit();
+    } catch (error) {
+      log(`update not installed: ${error.message}`);
+      ready = null;
+      relaunchAfter = false;
+      restartAsked = false;
+      return;
     }
+    // That check takes seconds on a Mac: a recording, Make or a download may have started
+    // meanwhile. Then nothing is quit, and the next idle moment tries again.
+    if (!ready || installing || !now()) {
+      relaunchAfter = false;
+      quitAskedAt = 0;
+      return;
+    }
+    restartAsked = false;
+    quit();
   }
   let relaunchAfter = false; // set when Record.md quits for the update and should come back
 
@@ -935,15 +958,18 @@ function createUpdater({
     hasUpdate: () => enabled && !!ready && !installing,
     // Check for updates, from Settings.
     checkNow: () => (enabled ? check({ manual: true }) : Promise.resolve()),
-    // Restart to update, from Settings: only when nothing is being recorded or processed.
+    // Restart to update, from Settings: never while a recording is made or sent (Settings
+    // holds the button back then). While other work a quit would cut off is under way (a
+    // version being made, a summary, a download, an AI Assist review), Record.md restarts once
+    // it ends (whenIdle). True when Record.md is asked to quit now.
     installNow() {
       if (!enabled || !ready || installing) return false;
       const state = getState();
-      if (
-        !['idle', 'finished', 'processing-error'].includes(state?.phase) ||
-        (state.pending || []).some((p) => p.status === 'processing')
-      )
+      if (!notRecording(state)) return false;
+      if (!quiet({ state, busy: inUse() })) {
+        restartAsked = true;
         return false;
+      }
       relaunchAfter = true;
       quit();
       return true;
@@ -973,6 +999,7 @@ module.exports = {
   verifiedPayload,
   newer,
   idle,
+  quiet,
   feedOverride,
   updateRequirement,
   developerIdRequirement,

@@ -1145,6 +1145,46 @@ test('Check for updates keeps the keyboard while checking, and its answer is sai
     assert.equal(hint(page({ state, checkedAt: Date.now() })).attrs.role, 'status', state);
 });
 
+test('a held-back update button is described by the hint that says why', async () => {
+  const { settings } = await import('../ui/settings/settings.js');
+  const { DEFAULTS } = require('../main/prefs');
+  const page = (update, extra = {}) =>
+    settings({ prefs: { ...DEFAULTS }, permissions: {}, phase: 'idle', pending: [], practice: null, version: '3.1.0', update, ...extra });
+  const button = (html, ui) => tagsOf(html).find((el) => el.attrs['data-ui'] === ui);
+  // The hint the button names: one element with that id, in the same row.
+  const describes = (html, ui) => {
+    const el = button(html, ui);
+    const id = el.attrs['aria-describedby'];
+    assert.equal(id, 'hint-update', `${ui} is described`);
+    const hints = tagsOf(html).filter((t) => t.attrs.id === id);
+    assert.equal(hints.length, 1, 'one hint has the id');
+    assert.equal(hints[0].tag, 'small');
+    return hints[0];
+  };
+  // Checking…: still focusable, and described.
+  const checking = page({ state: 'checking' });
+  assert.equal(button(checking, 'check-update').attrs['aria-disabled'], 'true');
+  describes(checking, 'check-update');
+  // Restart to update waiting for work: off, and the hint saying it restarts is its description.
+  const waiting = page({ state: 'ready', version: '3.1.1', waiting: true });
+  assert.equal(button(waiting, 'install-update').attrs['aria-disabled'], 'true');
+  assert.match(
+    waiting,
+    /<small id="hint-update" role="status">Record\.md 3\.1\.1 is ready · restarts when current work finishes<\/small>/,
+  );
+  describes(waiting, 'install-update');
+  // Held back by a recording, and ready to press: described all the same.
+  describes(page({ state: 'ready', version: '3.1.1' }, { phase: 'recording' }), 'install-update');
+  describes(page({ state: 'ready', version: '3.1.1' }), 'install-update');
+  // Check for updates that can be pressed needs no description, and the hint has no id then.
+  const idle = page({ state: 'idle' });
+  assert.equal(button(idle, 'check-update').attrs['aria-describedby'], undefined);
+  assert.doesNotMatch(idle, /id="hint-update"/);
+  // Nothing visible changes: the same words and the same button label.
+  assert.match(checking, />Checking…<\/button>/);
+  assert.match(waiting, />Restart to update<\/button>/);
+});
+
 test('the tray’s sources are named once: the state is aria-pressed, not words in the name', async () => {
   const { panel } = await import('../ui/panel/panel.js');
   const html = panel(tray({ sources: { screen: 'display:1', window: '', mic: true, systemAudio: false, camera: false } }));

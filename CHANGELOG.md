@@ -41,6 +41,7 @@
 - The recorder's ⋮ menu takes the arrow keys as well as Tab, Esc gives the keyboard back to ⋮, and screen readers hear it as a list of buttons, like the app's other menus.
 - Screen readers hear the menu-bar panel's sources named once, “Command copied” after Copy command, a Make block's new times once you stop moving it, trim handles as times, the keys the zoom frame and hidden box take, and when the Agent is working.
 - In the floating recorder bar's speaker notes, Esc gives the keyboard back to the app you were in and leaves the notes open.
+- The processing bar's fill stands out more from its track, in light mode especially.
 
 ## [3.1.0] - 2026-12-23
 

@@ -263,3 +263,14 @@ test('Windows High Contrast: a muted or off source is struck through, what is on
   assert.equal(rule(css, ".tgl[aria-checked='true'], .opt-row[aria-checked='true'] .switch, .setup-switch:checked", HC).background, 'Highlight');
   assert.ok(!declarations(read('shared/base.css')).some(([where]) => /\.tgl\.on\b|\.btn\.pri kbd/.test(where)), 'no .tgl.on, no dead .btn.pri kbd');
 });
+
+test('the processing bar’s fill holds 3:1 against its track in light and dark', () => {
+  const css = read('shared/base.css');
+  const track = rule(css, '.progress').background;
+  const fill = rule(css, '.progress > i').background;
+  assert.equal(fill, 'var(--ev)');
+  for (const [theme, measured] of [['light', 3.67], ['dark', 5.09]]) {
+    const t = tokens(theme);
+    assert.ok(near(t(fill), t(track), measured, theme) >= 3, theme);
+  }
+});

@@ -446,11 +446,12 @@ select {
   background: var(--line2);
   overflow: hidden;
 }
+/* The fill holds 3:1 against its track in both themes; --brand did not in light. */
 .progress > i {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--brand);
+  background: var(--ev);
   transition: width 0.4s ease;
 }
 

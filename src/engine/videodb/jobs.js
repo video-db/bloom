@@ -197,11 +197,15 @@ function createJobs(
     if (!record) return;
     if (name === 'processing-complete') return complete(payload);
     if (name === 'recording-progress') {
+      const waited = record.jobStage === 'waiting-connection';
       ctx.update(record.id, {
         status: 'processing',
         jobStage: payload.progress >= 1 ? 'registering' : 'sending',
         progress: payload.progress,
       });
+      // Sending again after a wait for a better connection: the poll, slowed down while
+      // offline, asks every 3 s again from now.
+      if (waited) schedule();
       return;
     }
     if (name === 'local-recording-ready') {

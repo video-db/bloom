@@ -250,10 +250,9 @@ test('while every unsent recording waits for a connection, the recorder is asked
   }
   // 3, 6, 12, 24, 48 s, then once a minute: 8 asks in five minutes, not 100.
   assert.ok(asked >= 5 && asked <= 9, `asked ${asked} times in five minutes`);
-  // The recorder reports progress again: back to every 3 s.
+  // The connection is back and the recorder reports progress: asked every 3 s again at once,
+  // not after the minute's wait.
   f.recorder.emit('recording-progress', { sessionId, recordingId: `job-${sessionId}`, progress: 0.5 });
-  await flush();
-  f.recorder.emit('local-recording-ready', { sessionId, recordingId: `job-${sessionId}` });
   await flush();
   const now = asked;
   for (let second = 0; second < 12; second++) {

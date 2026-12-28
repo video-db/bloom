@@ -20,13 +20,15 @@ const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519'); // a te
 // Stand-in apps never carry Record.md's own identity: macOS registers any app it finds, and a
 // registered copy with Record.md's id can take the permissions meant for the real one.
 const TEST_ID = 'com.videodb.record-md.updater-test';
-const sign = (payload, key = privateKey) => {
+const signAsIs = (payload, key = privateKey) => {
   const text = JSON.stringify(payload);
   return {
     payload: text,
     signature: crypto.sign(null, Buffer.from(text), key).toString('base64'),
   };
 };
+// Every feed names its platform; one that does not says so itself.
+const sign = (payload, key) => signAsIs({ platform: 'darwin', ...payload }, key);
 const file = (extra) => ({
   url: 'https://artifacts.example/bloom.zip',
   sha256: 'a'.repeat(64),
@@ -42,7 +44,7 @@ test('versions are compared as numbers', () => {
 });
 
 test('only a feed signed with Record.md’s key, saying what an update must, is believed', () => {
-  const good = { version: '2.3.10', files: { arm64: file() } };
+  const good = { version: '2.3.10', platform: 'darwin', files: { arm64: file() } };
   assert.deepEqual(verifiedPayload(sign(good), publicKey), good);
   // Changed after signing, or signed with another key: nothing.
   const tampered = sign(good);
@@ -735,21 +737,22 @@ test('Linux: no update without a safe helper, and never a package that is not th
   const wrong = other.updater();
   await wrong.check({ manual: true });
   assert.equal(wrong.shown().state, 'failed', 'a zip with another file in it');
-  // A feed without platform: linux is the Mac's, and Linux does not take it.
+  // The Mac's feed: Linux does not take it.
   const s = await linuxSetup(t);
   const macFeed = s.updater({ feedUrl: `${s.base}/mac-feed.json` });
   await macFeed.check({ manual: true });
   assert.equal(macFeed.shown().state, 'failed');
 });
 
-test('a feed names its platform, and the Mac still takes its feed without one', () => {
+test('a feed names its platform: a Mac feed without one is refused too', () => {
   const payload = { version: '2.4.1', files: { arm64: file() } };
-  assert.ok(verifiedPayload(sign(payload), publicKey));
+  assert.equal(verifiedPayload(signAsIs(payload), publicKey), null);
   assert.ok(verifiedPayload(sign({ ...payload, platform: 'darwin' }), publicKey));
   assert.equal(verifiedPayload(sign({ ...payload, platform: 'linux' }), publicKey), null);
   assert.equal(verifiedPayload(sign({ ...payload, platform: 'linux' }), publicKey, 'linux'), null, 'Linux needs the package hash');
   const linux = { version: '2.4.1', platform: 'linux', files: { x64: { ...file(), packageSha256: 'a'.repeat(64) } } };
   assert.ok(verifiedPayload(sign(linux), publicKey, 'linux'));
+  assert.equal(verifiedPayload(signAsIs(payload), publicKey, 'linux'), null);
   assert.equal(verifiedPayload(sign(payload), publicKey, 'linux'), null);
 });
 

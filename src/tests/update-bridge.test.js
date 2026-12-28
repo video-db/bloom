@@ -26,10 +26,12 @@ const {
 const SIGNERS = require('../main/update-signers');
 
 const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519'); // a test key only
-const sign = (payload, key = privateKey) => {
+const signAsIs = (payload, key = privateKey) => {
   const text = JSON.stringify(payload);
   return { payload: text, signature: crypto.sign(null, Buffer.from(text), key).toString('base64') };
 };
+// Every feed names its platform; the Mac's unless the payload says otherwise.
+const sign = (payload, key) => signAsIs({ platform: 'darwin', ...payload }, key);
 const sha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 const file = (extra) => ({ url: 'https://artifacts.example/r.zip', sha256: 'a'.repeat(64), size: 10, ...extra });
 const both = (extra) => ({ arm64: file(extra), x64: file(extra) });
@@ -275,7 +277,7 @@ test('Mac: the signer is checked again at install, and a change in between leave
 });
 
 test('steps in a signed Mac feed are believed only when well formed', () => {
-  const good = { version: '3.1.0', files: both(), steps: [{ below: '3.0.3', version: '3.0.3', files: both() }] };
+  const good = { version: '3.1.0', platform: 'darwin', files: both(), steps: [{ below: '3.0.3', version: '3.0.3', files: both() }] };
   assert.deepEqual(verifiedPayload(sign(good), publicKey), good);
   // Changed after signing: the signature covers the steps.
   const tampered = sign(good);

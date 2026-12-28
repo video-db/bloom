@@ -190,8 +190,8 @@ function goodSteps(steps, top) {
 }
 
 // The feed's payload, only when Record.md's key signed it and it says what an update must.
-// A feed for another platform is refused; the Mac feed predates the field, so it may leave it out.
-// Only the Mac's may carry steps.
+// A feed for another platform, or one that does not name its platform, is refused. Only the Mac's
+// may carry steps.
 function verifiedPayload(feed, publicKey = PUBLIC_KEY, platform = 'darwin') {
   if (typeof feed?.payload !== 'string' || typeof feed?.signature !== 'string')
     return null;
@@ -207,7 +207,7 @@ function verifiedPayload(feed, publicKey = PUBLIC_KEY, platform = 'darwin') {
     const files = payload?.files;
     if (!VERSION.test(payload?.version) || !files || typeof files !== 'object')
       return null;
-    if ((payload.platform ?? (platform === 'darwin' ? 'darwin' : null)) !== platform)
+    if (payload.platform !== platform)
       return null;
     for (const file of Object.values(files))
       if (!goodFile(file, platform)) return null;

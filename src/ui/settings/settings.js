@@ -264,6 +264,9 @@ function version(s) {
   // aria-disabled, not disabled: the button keeps the keyboard while it says "Checking…".
   const check = (label = 'Check for updates', disabled = false) =>
     `<button class="btn sm" data-ui="check-update" ${disabled ? 'aria-disabled="true"' : ''}>${label}</button>`;
+  // Restart to update chosen while other work was under way: Record.md restarts once it ends,
+  // so the button is off (still reached by the keyboard) and the hint says why.
+  const waiting = u.waiting && !recording && !processing;
   const [hint, control] = {
     idle: [current, check()],
     checking: [current, check('Checking…', true)],
@@ -272,8 +275,10 @@ function version(s) {
     ready: [
       recording || processing
         ? `${next} is ready · after this recording`
-        : `${next} is ready`,
-      `<button class="btn sm pri" data-ui="install-update" ${recording || processing ? 'disabled' : ''}>Restart to update</button>`,
+        : waiting
+          ? `${next} is ready · restarts when current work finishes`
+          : `${next} is ready`,
+      `<button class="btn sm pri" data-ui="install-update" ${recording || processing ? 'disabled' : waiting ? 'aria-disabled="true"' : ''}>Restart to update</button>`,
     ],
     failed: [`${current} · Couldn’t check`, check()],
     // Moving the app is the Mac's remedy; on Windows and Linux it is installing again.

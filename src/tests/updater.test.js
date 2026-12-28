@@ -681,6 +681,57 @@ signedAppTest('Restart to update waits for work a quit would cut off, then resta
   assert.equal(quits, 1, 'a recording since the restart was asked for: no restart after it');
 });
 
+signedAppTest('Settings is told while Restart to update waits, and no longer once it does not', async (t) => {
+  const s = await setup(t);
+  let quits = 0;
+  const making = { phase: 'idle', pending: [], recordings: [{ id: 'r', making: { status: 'working' } }] };
+  const done = { phase: 'idle', pending: [], recordings: [{ id: 'r', making: { status: 'ready' } }] };
+  let state = making;
+  const options = {
+    quit: () => quits++,
+    getState: () => state,
+    windowsOpen: () => true,
+    systemIdleSeconds: () => 0,
+  };
+  const updater = make(s, options);
+  const seen = [];
+  updater.onStatus((shown) => seen.push(shown));
+  await updater.checkNow();
+  assert.deepEqual(updater.shown(), { state: 'ready', version: '2.3.11' }, 'not waiting before it is asked');
+  assert.equal(updater.installNow(), false);
+  assert.deepEqual(updater.shown(), { state: 'ready', version: '2.3.11', waiting: true });
+  assert.equal(seen.at(-1).waiting, true, 'Settings hears of it at once');
+  const told = seen.length;
+  assert.equal(updater.installNow(), false, 'a second press changes nothing');
+  await updater.whenIdle();
+  assert.equal(seen.length, told, 'said once, not at every idle check');
+  // A recording since: it waits for idle as any update does, and Settings stops saying it.
+  state = { ...making, phase: 'recording' };
+  await updater.whenIdle();
+  assert.deepEqual(updater.shown(), { state: 'ready', version: '2.3.11' });
+  assert.equal(quits, 0);
+  // Asked again, and the work ends: Record.md quits, still saying it is waiting.
+  state = making;
+  assert.equal(updater.installNow(), false);
+  assert.equal(updater.shown().waiting, true);
+  state = done;
+  await updater.whenIdle();
+  assert.equal(quits, 1);
+  // The update is found broken in the last check before the quit: the restart asked for says
+  // it did not happen.
+  const broken = make(s, options);
+  await broken.check();
+  state = making;
+  assert.equal(broken.installNow(), false);
+  assert.equal(broken.shown().waiting, true);
+  fs.writeFileSync(path.join(s.root, 'updates', '2.3.11', 'update.zip'), 'not the update');
+  state = done;
+  await broken.whenIdle();
+  assert.equal(quits, 1, 'not quit');
+  assert.deepEqual(broken.shown(), { state: 'failed' });
+  t.after(() => fs.rmSync(path.join(s.root, 'updates'), { recursive: true, force: true }));
+});
+
 signedAppTest('Check for updates reports up to date, a failed check, and a Record.md that cannot update itself', async (t) => {
   const s = await setup(t);
   const current = make(s, { version: '2.3.11' });

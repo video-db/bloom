@@ -378,3 +378,15 @@ test('D14: the Agent spinner stops under reduced motion', () => {
   assert.ok(baseIdx >= 0, '.spin animation declared');
   assert.ok(reducedIdx > baseIdx, 'reduced-motion animation: none must come after .spin');
 });
+
+test('D24: camera size buttons have larger hit areas while keeping 8, 11 and 14px visible circles', () => {
+  const css = read('camera/camera.css');
+  const hit = rule(css, '.cam-sizes button');
+  assert.ok(parseFloat(hit.width) >= 20, `hit width ${hit.width}`);
+  assert.ok(parseFloat(hit.height) >= 24, `hit height ${hit.height}`);
+  for (const [size, px] of [['s', '8px'], ['m', '11px'], ['l', '14px']]) {
+    const dot = rule(css, `.cam-sizes button[data-size='${size}']::before`);
+    assert.equal(dot.width, px);
+    assert.equal(dot.height, px);
+  }
+});

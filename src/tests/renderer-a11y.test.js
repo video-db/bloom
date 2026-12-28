@@ -1425,3 +1425,35 @@ test(
     }
   }),
 );
+
+test('camera size circles expose aria-pressed on the chosen size', () =>
+  withDom(async () => {
+    const prevLocation = globalThis.location;
+    globalThis.location = { hash: '#still' };
+    try {
+      const { mountCamera } = await import('../ui/camera/bubble.js');
+      const root = markupRoot();
+      const cam = mountCamera(root);
+      cam.receive({ prefs: { camSize: 'm', camShape: 'circle', camMirror: false, camDevice: '' } });
+      assert.deepEqual(
+        root.querySelectorAll('[data-size]').map((b) => [b.dataset.size, b.getAttribute('aria-pressed')]),
+        [
+          ['s', 'false'],
+          ['m', 'true'],
+          ['l', 'false'],
+        ],
+      );
+      cam.receive({ prefs: { camSize: 'l', camShape: 'circle', camMirror: false, camDevice: '' } });
+      assert.deepEqual(
+        root.querySelectorAll('[data-size]').map((b) => [b.dataset.size, b.getAttribute('aria-pressed')]),
+        [
+          ['s', 'false'],
+          ['m', 'false'],
+          ['l', 'true'],
+        ],
+      );
+    } finally {
+      globalThis.location = prevLocation;
+    }
+  }),
+);

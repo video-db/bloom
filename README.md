@@ -47,7 +47,7 @@ Record.md then updates itself. **Coming from Bloom?** Record.md is Bloom's new n
 
 1. Download and install Record.md (above).
 2. Click **Sign in with VideoDB** and sign in or sign up with Google, GitHub or email. A new VideoDB account comes with free credits.
-3. Allow screen recording and the microphone. On a Mac, turn Record.md on in System Settings, then reopen it.
+3. Allow screen recording, which also covers your computer's sound. On a Mac, turn Record.md on in System Settings, then reopen it. The microphone is optional: allow it to record your voice. Setup carries on without it.
 4. Press **Record**, or ⇧⌘R on a Mac (Ctrl+Shift+R on Windows and Linux). Stop the same way, then copy the link.
 
 <!-- videodb-agents:start -->
@@ -71,7 +71,7 @@ A free VideoDB account comes with $10 of credits, no credit card. Full guide: [v
 
 ## Privacy
 
-Recordings, transcripts and summaries go to your own VideoDB account, and links follow that account's sharing settings. Record.md keeps your sign-in, settings and a list of your recordings on your computer; nothing else is sent anywhere. Export Diagnostics (Help menu) makes a zip you can read and choose to share; it leaves out keys, tokens, titles and email addresses. More in [Privacy and data](docs/guide.md#privacy-and-data).
+Recordings, transcripts and summaries go to your own VideoDB account, and links follow that account's sharing settings. AI features send text to VideoDB too, billed to your account: the transcript for a summary or Turn into; for AI Assist, your goal and the transcript VideoDB makes while you speak, for tips and feedback; for Make's Agent, your request, the transcript, the current settings and VideoDB's reading of the recording's screen. Ask Claude, Ask ChatGPT and Copy for AI only copy text to your clipboard; it reaches another app only if you paste it there. Record.md keeps your sign-in, settings and a list of your recordings on your computer, and sends nothing to anyone but VideoDB. Export Diagnostics (Help menu) makes a zip you can read and choose to share; it leaves out keys, tokens, titles and email addresses. More in [Privacy and data](docs/guide.md#privacy-and-data).
 
 ## More
 

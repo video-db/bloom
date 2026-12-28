@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
-const { execFileSync, spawn } = require('node:child_process');
+const { execFile, execFileSync, spawn } = require('node:child_process');
 const {
   createUpdater,
   verifiedPayload,
@@ -219,8 +219,25 @@ async function setup(t, { tamper = false, minimum, extra } = {}) {
   return { root, appPath, base };
 }
 
+// The stand-ins are signed ad hoc, so codesign is asked for real only whether the seal holds; the
+// installed app reads as signed with Record.md's certificate, and the update as meeting it.
+const SIGNERS = require('../main/update-signers');
+const releaseSigned = (id) => (args) => {
+  if (args[0] === '-d')
+    return `designated => identifier "${id}" and certificate root = H"${SIGNERS.releaseCertificateSha1.toLowerCase()}"`;
+  const required = args.find((arg) => arg.startsWith('-R='));
+  if (required && !required.includes(`identifier "${id}" and certificate root`))
+    throw new Error('test-requirement: code failed to satisfy specified code requirement(s)');
+  return new Promise((resolve, reject) =>
+    execFile('/usr/bin/codesign', args.filter((arg) => arg !== required), (error, out) =>
+      error ? reject(error) : resolve(out.trim()),
+    ),
+  );
+};
+
 const make = (s, extra = {}) =>
   createUpdater({
+    codesign: releaseSigned(TEST_ID),
     version: '2.3.10',
     appPath: s.appPath,
     updatesDir: path.join(s.root, 'updates'),
@@ -280,7 +297,11 @@ signedAppTest('unrelated plist data does not prevent readiness without a minimum
 signedAppTest('a wrong bundle identity still fails before a minimum can skip the update', async (t) => {
   const s = await setup(t, { minimum: 'unknown' });
   const logs = [];
-  const updater = make(s, { bundleId: 'com.example.other', log: (line) => logs.push(line) });
+  const updater = make(s, {
+    bundleId: 'com.example.other',
+    codesign: releaseSigned('com.example.other'),
+    log: (line) => logs.push(line),
+  });
   await updater.checkNow();
   assert.equal(updater.shown().state, 'failed');
   assert.match(logs[0], /not Record.md/);
@@ -763,6 +784,9 @@ test('Windows: an install that was started but left Record.md on its old version
   for (const expected of [1, 2]) {
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'attempt'), '2.4.1');
+    // Long enough ago that its waiter is no longer running.
+    const then = new Date(Date.now() - 60 * 60 * 1000);
+    fs.utimesSync(path.join(dir, 'attempt'), then, then);
     s.updater().tidy();
     assert.equal(counts()['2.4.1'], expected);
     assert.equal(fs.existsSync(path.join(dir, 'attempt')), false);

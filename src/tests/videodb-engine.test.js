@@ -986,6 +986,9 @@ test('progress reaches the recording, then the stage after the file is sent', as
 
 test('a send the connection lets down waits for a better one and is tried again by itself', async (t) => {
   const f = await setup(t, { retryDelay: () => 5 });
+  // The next try is timed by fake timers: on a busy machine a real 5 ms timer could fire before
+  // the wait is looked at.
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
   await f.command('start');
   await f.command('stop');
   const sessionId = f.engine.getState().sessionId;
@@ -999,7 +1002,9 @@ test('a send the connection lets down waits for a better one and is tried again 
     f.engine.getState().recordings[0].jobStage,
     'waiting-connection',
   );
-  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(f.calls.some(([name]) => name === 'relay'), false, 'not before its time');
+  t.mock.timers.tick(5);
+  await flush();
   await f.engine.whenIdle();
   assert(
     f.calls.some(([name, id]) => name === 'relay' && id === `job-${sessionId}`),

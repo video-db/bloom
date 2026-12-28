@@ -36,8 +36,8 @@ function createAppState({
     });
   }
 
-  const withPrefs = (state) => ({
-    ...state,
+  // What every window gets besides the engine's state.
+  const extras = () => ({
     prefs: prefs.all(),
     prefError,
     loginSupported,
@@ -47,6 +47,7 @@ function createAppState({
     hint,
     ...(update ? { update } : {}),
   });
+  const withPrefs = (state) => ({ ...state, ...extras() });
 
   // What a person would see go wrong, and where a recording is, go to the log: without it a
   // start that failed left no trace (seen on Windows, 30 Nov).
@@ -65,6 +66,17 @@ function createAppState({
     }
   }
 
+  // The last state sent whole, and what went with it.
+  let sent = null;
+  let sentExtras = '';
+  // Only the recording's clock has moved since the last state sent: the engine passes the
+  // same parts again, so this compares references, not contents.
+  const clockOnly = (state) =>
+    !!sent &&
+    state !== sent &&
+    Object.keys(state).length === Object.keys(sent).length &&
+    Object.keys(state).every((key) => key === 'elapsed' || state[key] === sent[key]);
+
   function broadcast(state) {
     logChanges(state);
     if (hint && !['idle', 'finished'].includes(state.phase)) hint = '';
@@ -73,9 +85,22 @@ function createAppState({
     windows.syncAccess(state);
     tray.paint(state);
     notifications.observe(state);
-    windows.send('bloom:state', withPrefs(state));
+    const added = extras();
+    const key = JSON.stringify(added);
+    // Once a second while recording: the windows that show the clock get the time alone,
+    // not the whole state with the library in it.
+    if (clockOnly(state) && key === sentExtras && windows.sendClock) {
+      windows.sendClock(state.elapsed);
+      floating?.sync(state);
+      sent = state;
+      return;
+    }
+    const whole = { ...state, ...added };
+    windows.send('bloom:state', whole);
     floating?.sync(state);
-    floating?.send('bloom:state', withPrefs(state));
+    floating?.send('bloom:state', whole);
+    sent = state;
+    sentExtras = key;
   }
 
   return {

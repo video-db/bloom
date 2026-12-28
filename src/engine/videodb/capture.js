@@ -147,7 +147,8 @@ function createCapture(
             ...(take.base ? { base: take.base } : {}),
           };
         record.requestedTitle = title; // VideoDB gets the same name
-        ctx.records([record, ...ctx.get().recordings]);
+        // On disk before the recorder starts: a crash from here on still finds the recording.
+        ctx.records([record, ...ctx.get().recordings], { durable: true });
         ctx.set({ sessionId });
         const channels = [
           {
@@ -195,7 +196,7 @@ function createCapture(
         tick();
         // The recorder's id is kept from the start, so a recording cut short by a crash is
         // still recognised when the recorder lists it after a restart.
-        ctx.update(record.id, { jobStage: 'recording', recordingId });
+        ctx.update(record.id, { jobStage: 'recording', recordingId }, { durable: true });
         // Tips are held back where their card would be in the video.
         if (live) practice.begin({ recordId: record.id, live, hidden: !!tipsHidden(state) });
       } catch (error) {

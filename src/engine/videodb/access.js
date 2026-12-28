@@ -16,6 +16,7 @@ function createAccess(
     stay = () => {},
     browserSignIn = null,
     busyRetryMs = 15000,
+    beforeLibrary = null, // see engine.js
   },
 ) {
   let checking = false;
@@ -94,6 +95,13 @@ function createAccess(
     try {
       const cached = service.cachedIdentity?.();
       if (!cached) return;
+      if (beforeLibrary) {
+        // Checking from now, so the first window waits for the answer as before; the library
+        // and VideoDB's SDK are read once that window is under way.
+        ctx.set({ account: { status: 'checking', label: '' } });
+        await beforeLibrary();
+        if (ctx.scope() || ctx.get().account.status !== 'checking') return;
+      }
       ctx.switchScope(cached.scopeId);
       ctx.set({ account: { status: 'checking', label: '' } });
       let identity;

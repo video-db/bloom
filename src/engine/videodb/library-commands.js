@@ -7,6 +7,21 @@ const { quiet } = require('./make');
 const CHECKS_PER_REFRESH = 20;
 const CHECK_AGAIN_MS = 15 * 60 * 1000;
 
+// Whether two lists hold the same records in the same order. What the refresh kept from this
+// computer is the same object, so only VideoDB's own fields are compared by value.
+const sameValue = (a, b) =>
+  a === b || (typeof a === 'object' && typeof b === 'object' && a !== null && b !== null &&
+    JSON.stringify(a) === JSON.stringify(b));
+function sameRecords(next, current) {
+  if (next.length !== current.length) return false;
+  return next.every((r, i) => {
+    const was = current[i];
+    if (r === was) return true;
+    const keys = Object.keys(r);
+    return keys.length === Object.keys(was).length && keys.every((key) => key in was && sameValue(r[key], was[key]));
+  });
+}
+
 function createLibraryCommands(
   ctx,
   service,
@@ -72,15 +87,21 @@ function createLibraryCommands(
     const remote = await service.listRecordings();
     if (scope !== ctx.scope()) return;
     const records = ctx.get().recordings;
-    const operations = service.pendingOperations();
+    const operations = new Map();
+    for (const op of service.pendingOperations())
+      if (!operations.has(op.key)) operations.set(op.key, op);
     const accepted = new Set(remote.map((r) => r.id));
     // A joined take is kept in the collection, but it belongs to its recording, not the list.
     const joined = new Set(records.map((r) => r.take?.videoId).filter(Boolean));
+    // Each video's own record: the first one with that video id or that id, as a search of the
+    // list in order would find it.
+    const byId = new Map();
+    for (const r of records)
+      for (const key of [r.videoId, r.id])
+        if (key && !byId.has(key)) byId.set(key, r);
     const merged = remote.filter((item) => !joined.has(item.id)).map((item) => {
-      const local = records.find(
-        (r) => r.videoId === item.id || r.id === item.id,
-      );
-      const operation = operations.find((op) => op.key === `video:${item.id}`);
+      const local = byId.get(item.id);
+      const operation = operations.get(`video:${item.id}`);
       return {
         ...newRecord({ id: item.id, title: item.title }),
         ...local,
@@ -95,8 +116,10 @@ function createLibraryCommands(
     // Left out of this answer: kept with everything held here, and asked about by itself.
     const missing = records.filter((r) => r.videoId && !accepted.has(r.videoId));
     leftOut = new Set(missing.map((r) => r.videoId));
-    ctx.records([...records.filter((r) => !r.videoId), ...merged, ...missing]);
-    ctx.set({ online: true });
+    const next = [...records.filter((r) => !r.videoId), ...merged, ...missing];
+    // Nothing new from VideoDB: nothing is written or sent.
+    if (!sameRecords(next, records)) ctx.records(next);
+    if (!ctx.get().online) ctx.set({ online: true });
     // In the background: signing in and opening the library do not wait for it.
     if (missing.length)
       askAboutMissing(scope).catch((error) =>

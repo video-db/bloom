@@ -110,6 +110,7 @@ test('a recording VideoDB no longer has goes; the others keep their versions', a
   await until(() => !ids().includes('v2'), 'the deleted recording to go');
   assert.deepEqual(ids(), ['v1', 'v3']);
   assert.deepEqual(versionsOf(f, 'v3'), ['version-v3']);
+  f.engine.dispose(); // Record.md quits: the change waiting to be written is written
   assert.deepEqual(store.saved()[SCOPE].map((r) => r.id), ['v1', 'v3']);
 });
 

@@ -478,3 +478,14 @@ test('the bar page says at once what is under a pointer main reports, without wa
     globalThis.window = saved.window;
   }
 });
+
+test('each new state places the bar from that state, without reading the whole state again', () => {
+  const engine = fakeEngine();
+  const { win } = makeBar({ engine });
+  let reads = 0;
+  const read = engine.getState;
+  engine.getState = () => (reads++, read());
+  for (let second = 1; second <= 10; second++) engine.set({ phase: 'recording', elapsed: second });
+  assert.equal(reads, 0, 'a copy of the library once a second, for nothing');
+  assert.equal(win.isVisible(), true);
+});

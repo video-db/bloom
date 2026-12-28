@@ -8,6 +8,12 @@ contextBridge.exposeInMainWorld('bloom', {
     ipcRenderer.on('bloom:state', handler);
     return () => ipcRenderer.removeListener('bloom:state', handler);
   },
+  // The recording's time alone, once a second while recording (main/state.js).
+  onElapsed: (listener) => {
+    const handler = (_event, elapsed) => listener(elapsed);
+    ipcRenderer.on('bloom:elapsed', handler);
+    return () => ipcRenderer.removeListener('bloom:elapsed', handler);
+  },
   command: (name, args) => ipcRenderer.send('bloom:command', name, args || {}),
   onView: (listener) => {
     const handler = (_event, view) => listener(view);

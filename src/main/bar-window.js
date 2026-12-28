@@ -280,9 +280,10 @@ function createBarWindow({
 
   // Works out where the bar belongs and takes it there. Called after any fact changes.
   let wasLive = false;
-  function settle() {
+  // Given the state when a new one comes; otherwise it is read (a copy of the whole library).
+  function settle(given) {
     if (isQuitting()) return; // its windows are going; nothing is placed again
-    const state = engine.getState();
+    const state = given || engine.getState();
     const began = recording(state) && !wasLive;
     wasLive = recording(state);
     const available = controlsAvailable(state, prefs.all());
@@ -436,7 +437,7 @@ function createBarWindow({
     host = next;
     settle();
   }
-  engine.onState(settle);
+  engine.onState((state) => settle(state));
 
   // Over the bar or its chooser the window takes the pointer; elsewhere clicks go through.
   // Applied every time it is said, never skipped as unchanged (see ui/bar/pointer.js). Where

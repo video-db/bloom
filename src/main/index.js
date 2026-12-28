@@ -119,6 +119,8 @@ const lifecycle = createLifecycle({
   getUpdater: () => updater,
   getQuitGuard: () => quitGuard,
   dispose() {
+    // The library first: what follows may throw, and the exit goes on regardless.
+    engine?.flush?.();
     shortcuts?.unregister();
     tray?.dispose();
     floating?.dispose();

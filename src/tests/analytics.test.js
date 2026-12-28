@@ -392,6 +392,15 @@ test('a start that fails says why, with the plan limit and no credit as reasons 
     assert.deepEqual(o.seen, [['recording_start_failed', { reason }]], reason);
     assert.deepEqual(o.plans, reason === 'plan_limit' ? ['free'] : []);
   }
+  // The same refusal again, after each start cleared it, counts each time.
+  const again = observer();
+  const refused = { kind: 'unavailable', message: 'm', reason: 'plan-limit' };
+  for (let i = 0; i < 3; i++) {
+    again.ev.command('start', {}, 'bar');
+    again.ev.observe(idle({ phase: 'starting', problem: null }));
+    again.ev.observe(idle({ problem: refused }));
+  }
+  assert.deepEqual(again.seen, Array(3).fill(['recording_start_failed', { reason: 'plan_limit' }]));
   const noMic = observer();
   noMic.ev.command('start', {}, 'bar');
   noMic.ev.observe(idle({ problem: { kind: 'source', message: 'm' }, channels: { mics: [] } }));

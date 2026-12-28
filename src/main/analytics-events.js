@@ -130,11 +130,14 @@ function createUsageEvents({
 
   function watchStart(prev, state) {
     if (!start) return;
+    // Starting clears the problem (capture.js): from then on, any problem is this start's own,
+    // the same refusal as last time included.
     if (state.phase === 'starting') start.began = true;
     if (LIVE.includes(state.phase) && !LIVE.includes(prev.phase)) return started(state);
     const problem = problemKey(state.problem);
-    // A refusal still showing from before is not counted again until it changes.
-    if (problem && problem !== start.problem && ['idle', 'stopped', 'finished', 'processing-error'].includes(state.phase)) {
+    // Before starting, a refusal still showing from before is not this start's.
+    const before = start.began ? '' : start.problem;
+    if (problem && problem !== before && ['idle', 'stopped', 'finished', 'processing-error'].includes(state.phase)) {
       const reason = startFailure(state);
       if (reason === 'plan_limit') onPlan('free'); // so this event says so too
       track('recording_start_failed', { reason });

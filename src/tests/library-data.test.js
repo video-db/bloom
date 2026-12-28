@@ -240,3 +240,36 @@ test('an unsent recording outlives sign-out and finishes, with its notes, at the
     ['The second thought'],
   );
 });
+
+test('an unsent take outlives sign-out and still joins the recording it continues', async (t) => {
+  // The original's own id is not its video id, as for a recording made on this computer.
+  const original = { ...held('v1'), id: 'local-original' };
+  const store = tempCache(t, { [SCOPE]: [original] });
+  const f = createFixture({ cache: store.cache, records: [video('v1')] });
+  t.after(() => f.engine.dispose());
+  await f.command('signIn', { key: 'synthetic-key' });
+  await f.command('recordTake', { id: original.id, from: 4 });
+  const take = f.engine.getState().recordings.find((r) => r.takeOf);
+  assert.deepEqual(take.takeOf, { id: original.id, from: 4 });
+  f.advance(6000);
+  await f.command('stop');
+  const sessionId = f.recorder.active;
+  f.recorder.emit('recording-relay-failed', { sessionId, permanent: true });
+  await flush();
+  await f.command('signOut');
+  assert.equal(f.engine.getState().account.status, 'signed-out');
+  await f.command('signIn', { key: 'synthetic-key' });
+  // The original keeps its own id after the refresh, so the take still finds it.
+  assert.ok(f.engine.getState().recordings.some((r) => r.id === original.id && r.videoId === 'v1'));
+  f.recorder.finish(sessionId);
+  await until(
+    () => f.engine.getState().recordings.find((r) => r.id === original.id)?.take?.status === 'ready',
+    'the take to be joined',
+  );
+  const joined = f.engine.getState().recordings.find((r) => r.id === original.id).take;
+  assert.equal(joined.takeId, take.id);
+  assert.deepEqual(
+    f.calls.filter(([n]) => n === 'joinTake').map(([, args]) => [args.videoId, args.from]),
+    [['v1', 4]],
+  );
+});

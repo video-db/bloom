@@ -1715,10 +1715,10 @@
   background: color-mix(in srgb, var(--rec) 55%, var(--paper));
 }
 .lane i.take.new b {
-  font-size: 10.5px;
+  font-size: var(--t-caption);
   font-weight: var(--w-strong);
   font-style: normal;
-  color: var(--on-accent);
+  color: var(--ink);
 }
 /* ---- Make: the Agent (make-agent.js) ---- */
 .make-panel.agent-mode {

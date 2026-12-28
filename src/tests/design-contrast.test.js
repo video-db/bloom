@@ -25,3 +25,14 @@ test('the colour reader agrees with the measured figures', () => {
   assert.deepEqual(colour('#fff'), [255, 255, 255, 1]);
   assert.equal(contrast(colour('#000'), WHITE), 21);
 });
+
+test('D1: Make’s new-take label is ink at the caption size on its orange', () => {
+  const label = rule(read('workspace/recording.css'), '.lane i.take.new b');
+  const fill = rule(read('workspace/recording.css'), '.lane i.take.new').background;
+  assert.equal(label.color, 'var(--ink)');
+  assert.equal(label['font-size'], 'var(--t-caption)');
+  for (const [theme, measured] of [['light', 8.39], ['dark', 6.68]]) {
+    const t = tokens(theme);
+    assert.ok(near(t(label.color), t(fill), measured, theme) >= 4.5, theme);
+  }
+});

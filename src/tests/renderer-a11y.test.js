@@ -1637,3 +1637,83 @@ test('Make Edit and Agent tabs have ids, aria-controls and a labelled tabpanel o
     assert.ok(!tablist.ancestors.includes(tabpanel), 'tablist stays outside tabpanel');
   }
 });
+
+test(
+  'playback speed includes the current rate in its accessible name and updates only when rate changes',
+  withDom(async () => {
+    const { recording } = await import('../ui/workspace/recording.js');
+    const { mountPlayer, releasePlayer } = await import('../ui/workspace/player.js');
+    const record = {
+      id: 'r1',
+      title: 'T',
+      status: 'ready',
+      videoId: 'v1',
+      duration: 10,
+      streamUrl: 'https://video.example/1.m3u8',
+      marks: [],
+    };
+    const html = recording(
+      { recordings: [record], account: { status: 'signed-in' }, prefs: {} },
+      'r1',
+      'summary',
+      { mode: 'watch', playing: 'original', choices: {}, caption: {}, look: {}, zooms: [], hides: [], manual: [] },
+    );
+    assert.match(html, /data-player-speed aria-label="Playback speed 1×">1×<\/button>/);
+
+    const listeners = (target) => {
+      const map = {};
+      target.addEventListener = (name, fn) => (map[name] ||= []).push(fn);
+      target.emit = (name, event = {}) => {
+        for (const fn of map[name] || []) fn(event);
+      };
+    };
+    const video = element({ tag: 'video', attrs: { 'data-player': '' } });
+    video.canPlayType = () => 'probably';
+    video.paused = true;
+    video.currentTime = 0;
+    video.duration = 10;
+    video.removeAttribute = (name) => delete video.attrs[name];
+    video.load = () => {};
+    listeners(video);
+    const speed = element({
+      tag: 'button',
+      attrs: { 'data-player-speed': '', 'aria-label': 'Playback speed 1×' },
+      text: '1×',
+    });
+    listeners(speed);
+    let labelWrites = 0;
+    const origSet = speed.setAttribute;
+    speed.setAttribute = (name, value) => {
+      if (name === 'aria-label') labelWrites++;
+      origSet(name, value);
+    };
+    const box = element({ attrs: { class: 'player' } }).append(video, speed);
+    const root = rootWith(box);
+    document.querySelector = (sel) => root.querySelector(sel);
+    globalThis.cancelAnimationFrame = () => {};
+    try {
+      mountPlayer(record);
+      assert.equal(labelWrites, 0, 'no redundant aria-label write on initial 1x paint');
+      video.emit('timeupdate');
+      video.emit('timeupdate');
+      assert.equal(labelWrites, 0, 'timeupdate does not rewrite speed aria-label');
+      speed.emit('click');
+      assert.equal(speed.textContent, '1.25×');
+      assert.equal(speed.getAttribute('aria-label'), 'Playback speed 1.25×');
+      assert.equal(labelWrites, 1);
+      video.emit('timeupdate');
+      assert.equal(labelWrites, 1, 'timeupdate after rate change does not rewrite');
+      speed.emit('click');
+      assert.equal(speed.getAttribute('aria-label'), 'Playback speed 1.5×');
+      speed.emit('click');
+      assert.equal(speed.getAttribute('aria-label'), 'Playback speed 2×');
+      speed.emit('click');
+      assert.equal(speed.getAttribute('aria-label'), 'Playback speed 1×');
+    } finally {
+      releasePlayer();
+      mountPlayer(null);
+      delete document.querySelector;
+      delete globalThis.cancelAnimationFrame;
+    }
+  }),
+);

@@ -185,7 +185,7 @@ const player = (playing, over = '', look = {}) =>
             </button>
             <span data-player-time>0:00 / ${clock(playing.duration)}</span>
             <span class="grow"></span>
-            <button data-player-speed aria-label="Playback speed">1×</button>
+            <button data-player-speed aria-label="Playback speed 1×">1×</button>
             <button data-player-full aria-label="Full screen">
               ${icon('expand')}
             </button>

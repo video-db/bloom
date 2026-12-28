@@ -157,7 +157,11 @@ function wire(record, video) {
     box?.classList.toggle('at-start', at < 2.5);
     if (toggle)
       toggle.setAttribute('aria-label', video.paused ? 'Play' : 'Pause');
-    if (speed) speed.textContent = `${rate}×`;
+    const speedLabel = `Playback speed ${rate}×`;
+    if (speed && speed.getAttribute('aria-label') !== speedLabel) {
+      speed.textContent = `${rate}×`;
+      speed.setAttribute('aria-label', speedLabel);
+    }
     if (!line || !length) return;
     slider.setAttribute('aria-valuemax', String(Math.round(length)));
     slider.setAttribute('aria-valuenow', String(Math.round(at)));
@@ -219,6 +223,7 @@ function wire(record, video) {
     () => {
       rate = RATES[(RATES.indexOf(rate) + 1) % RATES.length];
       video.playbackRate = rate;
+      paint();
     },
     { signal },
   );

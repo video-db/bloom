@@ -50,6 +50,7 @@ src/
     quit-guard.js     when quitting asks first, and how long it waits for the recorder
     updater.js        self-update: the signed feed, background download and checks, install when idle
     update-key.js     the public key the update feed must be signed with
+    update-signers.js who may sign a Mac update: Record.md's certificate and VideoDB's Apple team
     after-update.js   after an update, clears a stale Screen Recording entry so setup can ask again
     floating.js       windows that float beside the recorder bar: AI Assist mode's tip card, and the wiring for the camera picture
     camera-window.js  the camera picture's window: shown while the camera is on, dragged, sized and shaped

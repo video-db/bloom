@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Export Diagnostics now removes file paths and free text from recorder logs.
+- On Windows, when Record.md restarts to install an update and the install fails, it opens again on the version you had instead of staying closed.
+- On Mac, Record.md prepares for the move to Apple-notarised builds, so later updates keep installing.
 - Signing out of, restarting or shutting down Windows during a recording stops it and closes Record.md without asking or installing an update; the recording is saved, or finished the next time you open Record.md.
 - On Linux, logging out or a SIGTERM saves a recording and closes Record.md within seconds, without asking or installing an update.
 - On Windows, the recorder bar takes the first click again after a Remote Desktop reconnect, unlocking, waking, a display change or being shown again.

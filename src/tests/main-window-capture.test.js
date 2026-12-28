@@ -1,5 +1,6 @@
-// The main window and the tray panel are kept out of recordings where the system allows it, as
-// the recorder bar is, with a stand-in for Electron's windows.
+// The main window and the tray panel are kept out of recordings while one is counting in or being
+// made, where the system allows it, and left in between recordings. With a stand-in for
+// Electron's windows.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
@@ -32,6 +33,10 @@ function fakeElectron() {
     }
     setContentProtection(on) {
       this.protection.push(on);
+    }
+    // Kept out of captures now: Electron's windows start without protection.
+    get hidden() {
+      return this.protection.at(-1) === true;
     }
     isDestroyed() {
       return this.destroyed;
@@ -98,7 +103,7 @@ function setup({ platform = 'darwin', prefs: over = {}, captureVisible } = {}) {
       values = { ...values, [key]: value };
     },
   };
-  const state = {
+  let state = {
     phase: 'idle',
     sample: true, // setup is done and no sources are read
     account: { status: 'signed-in' },
@@ -106,13 +111,24 @@ function setup({ platform = 'darwin', prefs: over = {}, captureVisible } = {}) {
     sources: { screen: 'display:1', window: '', mic: true },
     channels: { displays: [{ id: 'display:1' }] },
   };
+  const listeners = [];
+  const engine = {
+    getState: () => state,
+    onState: (fn) => listeners.push(fn),
+    command() {},
+  };
+  // The recording moves on: every window hears of it, as from the engine.
+  const phase = (next) => {
+    state = { ...state, phase: next };
+    for (const fn of listeners) fn(state);
+  };
   const windows = createWindows({
     ui: '/ui',
     preload: '/preload.js',
     keepOpen: false,
     background: true,
     theme: { paper: () => '#fff', titleBar: () => ({}) },
-    engine: { getState: () => state, onState() {}, command() {} },
+    engine,
     prefs,
     tray: { getBounds: () => ({ x: 100, y: 0, width: 20, height: 20 }) },
     isQuitting: () => false,
@@ -121,56 +137,129 @@ function setup({ platform = 'darwin', prefs: over = {}, captureVisible } = {}) {
     electron: fake.electron,
   });
   const of = (surface) => fake.made.filter((w) => w.surface === surface);
-  return { windows, prefs, of };
+  // The main window and the panel, both open.
+  const open = () => {
+    windows.openMain('home');
+    windows.createPanel();
+    return { main: of('workspace').at(-1), panel: of('panel').at(-1) };
+  };
+  return { windows, prefs, of, phase, open };
 }
 
-for (const platform of ['darwin', 'win32'])
-  test(`on ${platform} the main window is kept out of recordings each time it opens, and the panel too`, () => {
-    const { windows, of } = setup({ platform });
-    windows.openMain('home');
-    const [first] = of('workspace');
-    assert.deepEqual(first.protection, [true]);
-    first.close();
-    windows.openMain('home'); // opened again: a new window
-    const [, second] = of('workspace');
-    assert.ok(second, 'a second main window');
-    assert.deepEqual(second.protection, [true]);
-    windows.createPanel();
-    assert.deepEqual(of('panel')[0].protection, [true]);
+const both = ({ main, panel }) => [main.hidden, panel.hidden];
+
+for (const platform of ['darwin', 'win32']) {
+  test(`on ${platform}, between recordings the main window and the panel are in screenshots and screen shares`, () => {
+    const { open, phase } = setup({ platform });
+    const shown = open();
+    assert.deepEqual(both(shown), [false, false]);
+    phase('finished');
+    assert.deepEqual(both(shown), [false, false]);
   });
 
-test('on Linux, which cannot keep a window out, nothing is asked of the main window or the panel', () => {
-  const { windows, of } = setup({ platform: 'linux' });
-  windows.openMain('home');
-  windows.createPanel();
-  windows.applyProtection();
-  assert.deepEqual(of('workspace')[0].protection, []);
-  assert.deepEqual(of('panel')[0].protection, []);
+  test(`on ${platform}, they are kept out from the count-in until the recording stops`, () => {
+    const { windows, open, phase } = setup({ platform });
+    const shown = open();
+    windows.setCounting(shown.main, true); // the docked controls count 3, 2, 1
+    assert.deepEqual(both(shown), [true, true], 'counting in');
+    phase('starting');
+    windows.setCounting(shown.main, false); // the count ends as the start is sent
+    assert.deepEqual(both(shown), [true, true], 'starting');
+    phase('recording');
+    assert.deepEqual(both(shown), [true, true], 'recording');
+    phase('paused');
+    assert.deepEqual(both(shown), [true, true], 'paused');
+    phase('recording');
+    phase('stopping');
+    assert.deepEqual(both(shown), [true, true], 'stopping');
+    phase('saving');
+    assert.deepEqual(both(shown), [false, false], 'stopped');
+    // Told only when it changes, not at every state.
+    assert.deepEqual(shown.main.protection, [false, true, false]);
+  });
+}
+
+test('a Stop the recorder did not confirm keeps them out until another Stop is', () => {
+  const { open, phase } = setup();
+  const shown = open();
+  phase('recording');
+  phase('stopping');
+  phase('stopped'); // "Capture may still be running. Try Stop again."
+  assert.deepEqual(both(shown), [true, true], 'stopped, capture maybe running');
+  phase('stopping');
+  phase('saving');
+  assert.deepEqual(both(shown), [false, false], 'saved');
+  // A Resume the recorder did not confirm: the same.
+  phase('paused');
+  phase('stopped');
+  assert.deepEqual(both(shown), [true, true]);
+  phase('idle');
+  assert.deepEqual(both(shown), [false, false]);
 });
 
-test('Show the controls in recordings lets the main window and the panel in, at once and when opened', () => {
-  const { windows, prefs, of } = setup();
-  windows.openMain('home');
-  windows.createPanel();
-  prefs.set('controlsInRecording', true);
+test('a count-in that is cancelled lets them in again', () => {
+  const { windows, open } = setup();
+  const shown = open();
+  windows.setCounting(shown.main, true);
+  assert.deepEqual(both(shown), [true, true]);
+  windows.setCounting(shown.main, false); // cancelled: no recording starts
+  assert.deepEqual(both(shown), [false, false]);
+});
+
+test('a count-in whose page crashed lets them in again', () => {
+  const { windows, open } = setup();
+  const shown = open();
+  windows.setCounting(shown.main, true);
+  shown.main.webContents.emit('render-process-gone', {}, { reason: 'crashed' });
+  assert.deepEqual(both(shown), [false, false]);
+});
+
+test('a window opened during a recording is kept out at once, and again when opened anew', () => {
+  const { of, open, phase } = setup();
+  phase('recording');
+  const shown = open();
+  assert.deepEqual(both(shown), [true, true]);
+  assert.deepEqual(shown.main.protection, [true]);
+  shown.main.close();
+  const again = open();
+  assert.notEqual(again.main, shown.main);
+  assert.equal(again.main.hidden, true);
+  phase('saving');
+  assert.deepEqual(both(again), [false, false]);
+  assert.equal(of('workspace').length, 2);
+});
+
+test('on Linux, which cannot keep a window out, nothing is asked of either window', () => {
+  const { windows, open, phase } = setup({ platform: 'linux' });
+  const shown = open();
+  windows.setCounting(shown.main, true);
+  phase('recording');
   windows.applyProtection();
-  assert.deepEqual(of('workspace')[0].protection, [true, false]);
-  assert.deepEqual(of('panel')[0].protection, [true, false]);
-  of('workspace')[0].close();
-  windows.openMain('home');
-  assert.deepEqual(of('workspace')[1].protection, [false]);
+  phase('saving');
+  assert.deepEqual(shown.main.protection, []);
+  assert.deepEqual(shown.panel.protection, []);
+});
+
+test('Show the controls in recordings keeps them in, also during a recording', () => {
+  const { windows, prefs, open, phase } = setup({ prefs: { controlsInRecording: true } });
+  const shown = open();
+  windows.setCounting(shown.main, true);
+  phase('recording');
+  assert.deepEqual(both(shown), [false, false]);
+  // Turned off during the recording: out at once; on again: in at once.
   prefs.set('controlsInRecording', false);
   windows.applyProtection();
-  assert.deepEqual(of('workspace')[1].protection, [false, true]);
+  assert.deepEqual(both(shown), [true, true]);
+  prefs.set('controlsInRecording', true);
+  windows.applyProtection();
+  assert.deepEqual(both(shown), [false, false]);
 });
 
-test('the test flag leaves the main window and the panel visible to the system', () => {
-  const { windows, of } = setup({ captureVisible: true });
-  windows.openMain('home');
-  windows.createPanel();
-  windows.applyProtection();
-  assert.deepEqual(of('workspace')[0].protection, [false, false]);
-  assert.deepEqual(of('panel')[0].protection, [false, false]);
+test('the test flag keeps them in, also during a recording', () => {
+  const { open, phase } = setup({ captureVisible: true });
+  const shown = open();
+  phase('recording');
+  assert.deepEqual(both(shown), [false, false]);
 });
 
 // flags.js with a stand-in for Electron's app, packaged or not.

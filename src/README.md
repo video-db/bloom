@@ -78,7 +78,11 @@ src/
                       (source-chooser.js) and its pictures (source-previews.js); a recording's
                       stage while it is processed (stage.js), its picture (thumbnail.js), the short
                       note at the foot of a window (toast.js), AI Assist pieces used in more than one
-                      window (practice.js), and the Windows and Linux adjustments (platform.css)
+                      window (practice.js), and the Windows and Linux adjustments, Windows High
+                      Contrast included (platform.css); what screen readers are told (announce.js),
+                      the pop-up menus (menus.js), tabs from the keyboard (tabs.js), markup that
+                      escapes its values (html`` in dom.js), a held key drawn once it stops
+                      (settle.js), and the goal typed without a redraw (typed-goal.js)
     bar/              the recorder bar: what opens when the person opens Record.md, and the
                       recording's controls, with Start over and Discard, which ask in a card
                       the bar draws. bar.js draws it; controller.js is its behaviour;
@@ -95,7 +99,8 @@ src/
                       Collections (collections.js). Make's parts: its card controls (make-controls.js),
                       Captions and Look (make-look.js), zooms and hidden parts (make-focus.js),
                       the Agent tab (make-agent.js), the divider beside the video (make-split.js),
-                      dragging on the video (crop-drag.js) and on the timeline's lanes (lane-drag.js)
+                      dragging on the video (crop-drag.js) and on the timeline's lanes (lane-drag.js),
+                      and the zoom's frame and hidden part's box from the keyboard (focus-keys.js)
     card/             the corner card after Stop
     control/          AI Assist mode's tip card (coach.js), which floats above the recorder bar
     camera/           the floating camera picture

@@ -391,8 +391,10 @@ function go(s, { live, starting, stopping, ready }) {
   </button>`;
 }
 
-// The speaker notes: a glass notepad of what the person wants to say. Only they see it: its
-// window is kept out of recordings (main/bar-window.js) and so is the main window's.
+// The speaker notes: a glass notepad of what the person wants to say. The floating bar's window
+// is kept out of recordings unless the controls are set to show in them, and on Linux it cannot
+// be (main/bar-window.js). The main window is not kept out, so notes open in its docked bar
+// show in a recording of that window.
 const pad = (text) => /* HTML */ `<section class="rb-pad" aria-label="Speaker notes">
   <header class="rb-pad-head">
     ${icon('private')}<span>Notes hidden in video</span
@@ -435,7 +437,7 @@ export function recorderBar(s, { below = false, said = '', note = null, notes: n
           ? chooserPop(s)
           : '';
   // Docked, the window shows notices itself.
-  const notes = docked ? '' : problems(s);
+  const notes = docked ? '' : problems(s, { inPlace: true });
   // Beside the bar: a note being written, what just happened, or what stops a start.
   const tip = blocked
     ? `<p class="rb-tip warn" role="status">${esc(blocked)}</p>`

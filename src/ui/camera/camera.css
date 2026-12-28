@@ -15,7 +15,7 @@ body.camera {
   height: 100vh;
   border-radius: 50%;
   overflow: hidden;
-  background: #17171c;
+  background: var(--always-dark);
   cursor: grab;
 }
 .cam:is([data-shape='rounded'], [data-shape='wide'], [data-shape='tall']) {
@@ -62,11 +62,11 @@ body.camera {
   align-items: center;
   gap: 8px;
   padding: 5px 9px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: rgba(22, 22, 26, 0.72);
   transform: translateX(-50%);
   opacity: 0;
-  transition: opacity 0.15s;
+  transition: opacity var(--dur-fast);
 }
 .cam:is([data-shape='rounded'], [data-shape='wide'], [data-shape='tall'])
   .cam-controls {

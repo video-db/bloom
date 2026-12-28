@@ -105,6 +105,17 @@ export const selected = (page) =>
   page.hides.find((h) => h.id === page.focus) ||
   null;
 export const setAmount = (zoom, amount) => placeZoom(Object.assign(zoom, { amount }));
+// The next step of closeness: by +1 closer, by -1 farther; the same at either end.
+export const stepAmount = (zoom, by) => {
+  const at = AMOUNTS.indexOf(zoom.amount);
+  const next = AMOUNTS[Math.min(Math.max(at + by, 0), AMOUNTS.length - 1)];
+  if (at < 0 || next === zoom.amount) return false;
+  setAmount(zoom, next);
+  return true;
+};
+// A zoom's frame moved by dx, dy (parts of the picture), kept inside the picture.
+export const panZoom = (zoom, dx, dy) =>
+  placeZoom(Object.assign(zoom, { x: zoom.x + dx, y: zoom.y + dy }));
 
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 export const focusSummary = (page) =>
@@ -265,6 +276,9 @@ export function focusOverlay(page) {
       <div
         class="zoom-frame"
         data-drag="zoom"
+        role="group"
+        tabindex="0"
+        aria-label="${esc(name(page, item))}"
         style="left:${item.x * 100 - half}%;top:${item.y * 100 - half}%;width:${half * 2}%;height:${half * 2}%"
       >
         <span>${name(page, item)}</span>
@@ -282,6 +296,9 @@ export function focusOverlay(page) {
     <div
       class="hide-box"
       data-drag="hide"
+      role="group"
+      tabindex="0"
+      aria-label="${esc(name(page, item))}"
       style="top:${b.top * 100}%;right:${b.right * 100}%;bottom:${b.bottom * 100}%;left:${b.left * 100}%"
     >
       ${['nw', 'ne', 'sw', 'se']

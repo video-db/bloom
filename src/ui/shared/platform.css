@@ -29,7 +29,7 @@
   background: var(--line2);
   background-clip: padding-box;
   border: 3px solid transparent;
-  border-radius: 10px;
+  border-radius: var(--r-10);
 }
 :root:not([data-os='mac']) ::-webkit-scrollbar-thumb:hover {
   background-color: var(--soft);
@@ -39,4 +39,58 @@
    window buttons. */
 :root:not([data-os='mac']) .bar {
   padding-left: 16px;
+}
+
+/* Windows High Contrast (forced colours) draws every background in one system colour, so the
+   state of a switch, a segmented choice, the progress bar and Make's lane blocks would vanish.
+   These rules apply only there, in system colours; normal light and dark are untouched. */
+@media (forced-colors: active) {
+  .tgl,
+  .switch,
+  .setup-switch {
+    forced-color-adjust: none;
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+  }
+  .tgl.on,
+  .opt-row[aria-checked='true'] .switch,
+  .setup-switch:checked {
+    border-color: Highlight;
+    background: Highlight;
+  }
+  .tgl::after,
+  .switch::after,
+  .setup-switch::after {
+    background: ButtonText;
+  }
+  .tgl.on::after,
+  .opt-row[aria-checked='true'] .switch::after,
+  .setup-switch:checked::after {
+    background: HighlightText;
+  }
+  .seg button.on,
+  .seg-full button.on,
+  .mode-tabs button.on,
+  .tabs .tab.on {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .progress {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+  .progress > i {
+    background: Highlight;
+  }
+  .lane i,
+  .span-block {
+    forced-color-adjust: none;
+    background: GrayText;
+  }
+  .span-block.sel,
+  .span-block:focus-visible {
+    background: Highlight;
+  }
 }

@@ -14,7 +14,7 @@ const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
 const tidy = (n) => Math.round(n * 1000) / 1000; // finer than a pixel at any size
 
 // A box { top, right, bottom, left } moved or resized by dx, dy (parts of the area), never
-// smaller than min each way.
+// smaller than min each way. kind: 'move', or the corner or side being pulled ('se', 'e', …).
 export function reshape(start, kind, dx, dy, min = MIN) {
   const box = { ...start };
   if (kind === 'move') {
@@ -36,7 +36,7 @@ export function reshape(start, kind, dx, dy, min = MIN) {
     box.bottom = clamp(start.bottom - dy, 0, 1 - start.top - min);
   return box;
 }
-const place = (el, box) => {
+export const place = (el, box) => {
   for (const side of ['top', 'right', 'bottom', 'left'])
     el.style[side] = `${box[side] * 100}%`;
 };

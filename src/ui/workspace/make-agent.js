@@ -2,7 +2,7 @@
 // The engine (agent.js) asks VideoDB for the plan; this file shows it as rows of changes,
 // applies the rows that are kept to the page's own settings, and undoes them in one step
 // without touching edits made by hand. Approved design: design/editor/agent/ frames 1 and 2.
-import { esc, clock, keys } from '../shared/dom.js';
+import { esc, clock, keys, html, raw } from '../shared/dom.js';
 import { amountFor } from './make-focus.js';
 
 const SIZES = { S: 'small', M: 'medium', L: 'large' };
@@ -314,6 +314,7 @@ export const makeTabs = (r, page) =>
     <button
       role="tab"
       aria-selected="${page.panel !== 'agent'}"
+      tabindex="${page.panel !== 'agent' ? 0 : -1}"
       class="${page.panel !== 'agent' ? 'on' : ''}"
       data-make-panel="edit"
     >
@@ -322,6 +323,7 @@ export const makeTabs = (r, page) =>
     <button
       role="tab"
       aria-selected="${page.panel === 'agent'}"
+      tabindex="${page.panel === 'agent' ? 0 : -1}"
       class="${page.panel === 'agent' ? 'on' : ''}"
       data-make-panel="agent"
     >
@@ -350,7 +352,7 @@ function suggestions(r) {
 function thread(r, page) {
   const a = r.agent;
   const asked = (text) =>
-    `<div class="ask-recap"><span class="caption">You asked</span><p>${esc(text)}</p></div>`;
+    html`<div class="ask-recap"><span class="caption">You asked</span><p>${text}</p></div>`;
   if (!a) {
     const applied = page.agentUndo
       ? `<div class="applied">${svg('check')}<span>Applied ${page.agentUndo.count} ${page.agentUndo.count === 1 ? 'change' : 'changes'}. They are in Edit, where you can change them.</span><button class="btn" data-agent-undo>Undo</button></div>`
@@ -405,7 +407,7 @@ function thread(r, page) {
     return /* HTML */ `<div class="agent-thread">
       ${asked(a.request)}
       <div class="plan">
-        <p class="make-problem" role="alert">${esc(a.message)}</p>
+        <p class="make-problem" data-alert>${esc(a.message)}</p>
         <div class="plan-actions">
           <button class="btn" data-agent-close>Put away</button>
           <button class="btn ink" data-agent-ask="${esc(a.request)}">
@@ -423,35 +425,36 @@ function planView(r, page) {
   const rows = rowsOf(a.plan, configOf(r, page));
   const skip = new Set(page.agentSkip || []);
   const kept = rows.filter((row) => !skip.has(row.key));
+  // A row's words come from the plan VideoDB wrote, so its markup escapes every value (html``).
   const row = (x) =>
-    /* HTML */ `<div class="prow ${skip.has(x.key) ? 'left-out' : ''}">
-      <span class="chg-ic">${svg(x.kind)}</span
+    html`<div class="prow ${skip.has(x.key) ? 'left-out' : ''}">
+      <span class="chg-ic">${raw(svg(x.kind))}</span
       ><span class="chg-text"
-        ><b>${esc(x.title)}</b
-        >${x.detail ? `<span class="caption">${esc(x.detail)}</span>` : ''}${
+        ><b>${x.title}</b
+        >${x.detail ? html`<span class="caption">${x.detail}</span>` : ''}${
           x.check && !skip.has(x.key)
-            ? '<span class="check">Check its place after applying</span>'
+            ? raw('<span class="check">Check its place after applying</span>')
             : ''
         }</span
       ><span class="chg-act"
         >${
           x.at !== undefined
-            ? `<button aria-label="Play it" title="Play it" data-play-from="${x.at}">${svg('play')}</button>`
+            ? html`<button aria-label="Play it" title="Play it" data-play-from="${x.at}">${raw(svg('play'))}</button>`
             : ''
         }<button
           aria-label="${skip.has(x.key) ? 'Keep it' : 'Leave it out'}"
           title="${skip.has(x.key) ? 'Keep it' : 'Leave it out'}"
           data-agent-skip="${x.key}"
         >
-          ${skip.has(x.key) ? '+' : svg('x')}
+          ${skip.has(x.key) ? '+' : raw(svg('x'))}
         </button></span
       >
     </div>`;
   return /* HTML */ `<div class="agent-thread">
-      <div class="ask-recap">
+      ${html`<div class="ask-recap">
         <span class="caption">You asked</span>
-        <p>${esc(a.request)}</p>
-      </div>
+        <p>${a.request}</p>
+      </div>`}
       <div class="plan">
         <div class="plan-head">
           ${mark}<span
@@ -461,12 +464,12 @@ function planView(r, page) {
             ></span
           >
         </div>
-        ${a.plan.summary ? `<p class="plan-sum">${esc(a.plan.summary)}</p>` : ''}
+        ${a.plan.summary ? html`<p class="plan-sum">${a.plan.summary}</p>` : ''}
         <div class="prows">${rows.map(row).join('')}</div>
         ${a.plan.notes
           .map(
             (n) =>
-              `<div class="plan-note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>${esc(n)}</span></div>`,
+              html`<div class="plan-note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>${n}</span></div>`,
           )
           .join('')}
         <span class="caption">Worked out by VideoDB in ${a.seconds} s</span>

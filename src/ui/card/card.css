@@ -34,7 +34,7 @@ body.card #root {
 .cc-shot {
   position: relative;
   aspect-ratio: 16 / 9;
-  border-radius: 10px;
+  border-radius: var(--r-10);
 }
 .cc-shot img {
   position: absolute;
@@ -63,7 +63,7 @@ body.card #root {
   border: 0;
   border-radius: 50%;
   background: rgba(16, 16, 20, 0.58);
-  color: #fff;
+  color: var(--on-accent);
 }
 .cc-x .ic {
   width: 14px;
@@ -76,8 +76,8 @@ body.card #root {
   bottom: 7px;
   padding: 2px 6px;
   border-radius: 5px;
-  background: rgba(0, 0, 0, 0.62);
-  color: #fff;
+  background: var(--video-scrim);
+  color: var(--on-accent);
   font: var(--w-medium) var(--t-caption) / 1.2 var(--mono);
 }
 .cc-copy {
@@ -128,9 +128,9 @@ body.card #root {
   height: 32px;
 }
 .cc .btn.pri {
-  background: color-mix(in srgb, var(--brand) 78%, #000);
+  background: var(--action);
   border-color: transparent;
-  color: #fff;
+  color: var(--on-accent);
 }
 .cc .btn.done {
   background: var(--okbg);
@@ -154,7 +154,7 @@ body.card #root {
   height: 32px;
   box-sizing: border-box;
   border: 1px solid var(--line2);
-  border-radius: 8px;
+  border-radius: var(--r-8);
   background: var(--paper);
   color: var(--mid);
   list-style: none;
@@ -177,7 +177,7 @@ body.card #root {
   width: 132px;
   padding: 5px;
   border: 1px solid var(--line2);
-  border-radius: 9px;
+  border-radius: var(--r-9);
   background: var(--paper);
   box-shadow: 0 8px 24px #0003;
 }

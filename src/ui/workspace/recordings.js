@@ -86,8 +86,7 @@ function options(filter, order, browsing) {
     (kind, current) =>
     ([id, label]) =>
       /* HTML */ `<button
-        role="menuitemradio"
-        aria-checked="${id === current}"
+        aria-pressed="${id === current}"
         data-browse="${kind}"
         data-value="${id}"
       >
@@ -100,7 +99,7 @@ function options(filter, order, browsing) {
     <summary aria-label="${label}" title="${label}">
       ${icon('filter')}${filtered ? '<span class="browse-dot"></span>' : ''}
     </summary>
-    <div role="menu">
+    <div>
       <span class="menu-label">Show</span>
       ${FILTERS.filter(([id]) => !browsing || id !== 'discarded')
         .map(choice('filter', filter))
@@ -127,7 +126,7 @@ export function recordings(s, browse) {
     loading:
       '<div class="page-empty" role="status"><p>Loading this collection…</p></div>',
     error:
-      '<div class="page-empty" role="alert"><b>This collection could not be loaded</b><p>Check your connection and choose it again.</p></div>',
+      '<div class="page-empty" data-alert><b>This collection could not be loaded</b><p>Check your connection and choose it again.</p></div>',
   }[s.browsing?.status];
   const empty = binned
     ? '<div class="page-empty"><b>Nothing discarded</b><p>Discarded recordings stay here for 7 days.</p></div>'

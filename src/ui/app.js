@@ -17,6 +17,8 @@ import { createBarController } from './bar/controller.js';
 import { canStart } from './panel/tray-states.js';
 import { morph } from './shared/morph.js';
 import { redrawHeld } from './shared/drag-hold.js';
+import { watchStatus } from './shared/announce.js';
+import { typedGoal } from './shared/typed-goal.js';
 
 // Which system draws the windows: Windows and Linux get small adjustments (shared/platform.css).
 const platform = globalThis.navigator?.platform || '';
@@ -33,6 +35,7 @@ document.body.className = surface;
 // Settings can be opened at one of its sections: 'settings/<section>' (the menu's AI Apps…).
 const [startView, startSection] = (location.hash.slice(1) || 'home').split('/');
 let state = null,
+  drawnRest = '', // the last drawing's shape, leaving out AI Assist's goal
   shape = '',
   anchor = startView === 'settings' ? startSection || null : null, // the section to bring into view
   view = startView === 'settings' ? 'settings' : location.hash.slice(1) || 'home', // 'home' | 'recordings' | 'recording/<id>' | 'settings'
@@ -80,6 +83,10 @@ const firstRun = surface === 'onboarding' ? createOnboarding(root) : null;
 // The camera picture is put up once and never redrawn, so the camera stays open.
 const cameraView = surface === 'camera' ? mountCamera(root) : null;
 
+// The surfaces redrawn whole say their status text from the page's announcer; the recorder
+// bar is updated in place, so its own regions keep working.
+const sayStatus = surface === 'recorder' ? null : watchStatus();
+
 let redrawAfterFullScreen = false;
 // The docked controls' place on screen, said to main whenever it changes (main/windows.js).
 let dockAt = '';
@@ -101,15 +108,22 @@ function render(force = false) {
     redrawAfterFullScreen = true;
     return;
   }
-  const next = JSON.stringify({
-    ...state,
-    elapsed: 0,
-    view,
-    activeId,
-    browse,
-    tab,
-    page,
-  });
+  const shapeOf = (s) =>
+    JSON.stringify({ ...s, elapsed: 0, view, activeId, browse, tab, page });
+  const next = shapeOf(state);
+  // A keystroke in AI Assist's goal comes back as a state with only the goal changed: the field
+  // already shows it, so the presets are brought up to date and nothing is redrawn under it.
+  const rest = state.practice
+    ? shapeOf({ ...state, practice: { ...state.practice, goal: '' } })
+    : next;
+  if (
+    !force &&
+    next !== shape &&
+    rest === drawnRest &&
+    surface !== 'recorder' &&
+    typedGoal(root, state.practice?.goal)
+  )
+    shape = next;
   // A drag in Make draws the page itself when it is let go (shared/drag-hold.js).
   if ((force || next !== shape) && !redrawHeld()) {
     const focused = root.contains(document.activeElement)
@@ -183,7 +197,9 @@ function render(force = false) {
       for (const el of root.querySelectorAll('[data-scroll]'))
         el.scrollTop = scrolls.get(el.dataset.scroll) || 0;
     animate(root);
+    sayStatus?.(root);
     shape = next;
+    drawnRest = rest;
     drawn = view;
     if (scrolled) root.querySelector('.view')?.scrollTo(0, scrolled);
     if (anchor && view === 'settings') {

@@ -1,5 +1,6 @@
-// Home: no heading, no second recorder (the floating bar is the one way to start). The latest
-// recordings as tiles under Today, Yesterday and so on, the way Recordings shows them.
+// Home: no heading on screen (one for screen readers, as every other page has), no second
+// recorder (the floating bar is the one way to start). The latest recordings as tiles under
+// Today, Yesterday and so on, the way Recordings shows them.
 import { esc, keys } from '../shared/dom.js';
 import { newestFirst, listed } from './format.js';
 import { tiles } from './recordings.js';
@@ -12,6 +13,7 @@ export function home(s) {
   const own = s.recordings.filter(listed);
   const recent = [...own].sort(newestFirst).slice(0, RECENT);
   return /* HTML */ `<section class="page home">
+    <h1 class="sr-only">Home</h1>
     ${
       recent.length
         ? /* HTML */ `<div class="home-recent" aria-label="Recent recordings">

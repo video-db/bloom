@@ -34,6 +34,9 @@ import {
   setAmount,
   focusArgs,
 } from './workspace/make-focus.js';
+import { bindFocusKeys } from './workspace/focus-keys.js';
+import { closeMenus, MENUS } from './shared/menus.js';
+import { tabKey } from './shared/tabs.js';
 
 // state: () => latest app state. browse: how Recordings is looked at. go: change view.
 // render(force): redraw this window. onRecording(): the recording's page is the one shown.
@@ -91,11 +94,28 @@ export function bindActions(
     setTrim: (next) => {
       page.trim = next;
     },
+    remove: (id) => removeSpan(id),
     render,
   });
+  // A zoom's frame and a hidden part's box on the video, from the keyboard.
+  bindFocusKeys(root, { page, render });
+  // A block taken off its lane: a zoom, a hidden part or the person's own cut.
+  const removeSpan = (id) => {
+    if (id.startsWith('cut')) {
+      page.manual = page.manual.filter((c) => c.id !== id);
+      if (page.selected === id) page.selected = null;
+      return;
+    }
+    page.zooms = page.zooms.filter((z) => z.id !== id);
+    page.hides = page.hides.filter((h) => h.id !== id);
+    if (page.focus === id) page.focus = null;
+  };
+  // One redraw after the last switch pressed, however many are pressed.
+  let recheck = null;
   root.addEventListener('click', async (event) => {
     const target = event.target.closest('button');
-    if (!target || target.disabled) return;
+    // aria-disabled: off, but still reached by the keyboard so its reason can be read.
+    if (!target || target.disabled || target.getAttribute('aria-disabled') === 'true') return;
     // A switch shows its new state at once; the state that comes back confirms it.
     if (target.hasAttribute('data-optimistic')) {
       const on = target.getAttribute('aria-pressed') !== 'true';
@@ -103,7 +123,8 @@ export function bindActions(
       target.classList.toggle('off', !on);
       target.setAttribute('aria-pressed', String(on));
       // If the engine refuses, no state comes back: a redraw puts the truth back.
-      setTimeout(() => render(true), 600);
+      clearTimeout(recheck);
+      recheck = setTimeout(() => render(true), 600);
     }
     if (target.dataset.command) {
       const args = {};
@@ -485,14 +506,12 @@ export function bindActions(
     // The corner card's buttons: main does what they say.
     if (target.dataset.card) {
       window.bloom.ui('card', { action: target.dataset.card });
-      const more = root.querySelector('details.cc-more[open]');
-      if (more) more.open = false;
+      closeMenus(root);
     }
     // Ask AI and Copy for AI: main copies and opens; this window says what happened.
     if (target.dataset.ask) {
       const copied = window.bloom.ui('ask-ai', { id: target.dataset.id, app: target.dataset.ask });
-      for (const menu of root.querySelectorAll('details.ask-ai[open], details.record-menu[open]'))
-        menu.open = false;
+      closeMenus(root);
       const [said, then] = {
         copy: ['Copied for AI', 'paste into any assistant'],
         claude: ['Request copied', 'paste it in Claude'],
@@ -501,10 +520,10 @@ export function bindActions(
       if (said && (await copied)) toast(said, then);
     }
   });
-  // The Ask AI menu closes when something else is clicked.
+  // A menu (Ask AI, a recording's •••, Filter and sort, the card's ⋯) closes when something
+  // else is clicked.
   document.addEventListener('click', (event) => {
-    for (const menu of root.querySelectorAll('details.ask-ai[open]'))
-      if (!menu.contains(event.target)) menu.open = false;
+    closeMenus(root, { except: event.target });
   });
   root.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -566,9 +585,18 @@ export function bindActions(
       event.preventDefault();
       root.querySelector('[data-agent-send]')?.click();
     }
+    // Tabs: the arrow keys, Home and End move between them (shared/tabs.js).
+    if (tabKey(event)) return;
     if (event.key === 'Escape') {
+      // Esc closes an open menu and gives the keyboard back to its button; that needs no redraw.
+      if (root.querySelector(MENUS)) {
+        closeMenus(root, { refocus: true });
+        return;
+      }
+      // Esc puts a Zoom or Hide tool down, and closes the chooser. With neither open there is
+      // nothing to redraw.
+      if (!chooser.isOpen() && !page.tool) return;
       chooser.close();
-      // Esc puts a Zoom or Hide tool down.
       page.tool = null;
       render(true);
     }

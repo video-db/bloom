@@ -17,9 +17,10 @@ export function stage(r) {
 
 const pct = (p) => Math.min(100, Math.max(0, Math.floor(p * 100)));
 export const percent = (p) => (Number.isFinite(p) ? `${pct(p)}%` : '');
+// Named with the stage's own word ("Processing"); Record.md never says "upload".
 export const progressBar = (p) =>
   Number.isFinite(p)
-    ? `<span class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct(p)}"><i style="width:${pct(p)}%"></i></span>`
+    ? `<span class="progress" role="progressbar" aria-label="Processing" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct(p)}" aria-valuetext="${pct(p)}%"><i style="width:${pct(p)}%"></i></span>`
     : '';
 // One line: "Processing 43%", "Making it playable", …
 export const stageLine = (r) => {

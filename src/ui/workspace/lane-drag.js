@@ -1,8 +1,11 @@
 // Make's timeline and lanes. The timeline's ends are trim handles. A block on a lane (a zoom,
 // a hidden part or a cut the person made) moves by dragging and is stretched by its ends; a
 // click on a block opens it and takes the video there. A click on an empty spot of a lane that adds things adds one at that
-// moment; on the Cuts lane, dragging across an empty stretch cuts that stretch.
+// moment; on the Cuts lane, dragging across an empty stretch cuts that stretch. From the
+// keyboard, a focused block moves with the arrow keys and its end with Shift and the arrows.
 import { holdRedraws, releaseRedraws } from '../shared/drag-hold.js';
+import { settler } from '../shared/settle.js';
+import { clock } from '../shared/dom.js';
 
 const MIN = 0.5; // seconds: the shortest block
 const CLICK = 4; // pixels: less movement than this is a click
@@ -25,9 +28,28 @@ export function nudgeTrim(trim, side, key, total) {
   return from <= 0.05 && to >= total - 0.05 ? null : { from, to };
 }
 
+// A block moved from the keyboard: ←/→ move it a second, Shift+←/→ move its end a second,
+// keeping it on the timeline and at least MIN long. Returns { from, to }, or undefined for a
+// key it does not use.
+const SIDEWAYS = { ArrowLeft: -1, ArrowRight: 1 };
+export function nudgeSpan(span, key, stretch, total) {
+  const step = SIDEWAYS[key];
+  if (!step || !total) return undefined;
+  if (stretch)
+    return { from: span.from, to: tidy(clamp(span.to + step, span.from + MIN, total)) };
+  const length = span.to - span.from;
+  const from = tidy(clamp(span.from + step, 0, Math.max(0, total - length)));
+  return { from, to: tidy(from + length) };
+}
+// The times at the end of a block's name ("Zoom 1 · 2×, 0:04 to 0:09"), for its new place.
+const renamed = (label, span) =>
+  label.replace(/\d+:\d\d to \d+:\d\d$/, `${clock(span.from)} to ${clock(span.to)}`);
+
 // find(id): the item a block stands for. add(kind, at, to?): a new one. pick(id, at): open it.
-// trim(): Make's trim or null; setTrim({ from, to }): a new one (null when it keeps it all).
-export function bindLaneDrag(root, { find, add, pick, trim, setTrim, render }) {
+// remove(id): take it off its lane. trim(): Make's trim or null; setTrim({ from, to }): a new one
+// (null when it keeps it all).
+export function bindLaneDrag(root, { find, add, pick, remove, trim, setTrim, render }) {
+  const settle = settler(render);
   root.addEventListener('pointerdown', (event) => {
     const handle = event.target.closest('[data-trim]');
     if (handle) return dragTrim(event, handle);
@@ -101,27 +123,53 @@ export function bindLaneDrag(root, { find, add, pick, trim, setTrim, render }) {
     follow(move, finish);
   });
 
-  // From the keyboard: Enter or Space on a block opens it, as a click does; the arrow keys
-  // move a trim handle.
+  // From the keyboard: the arrow keys move a trim handle. On a block, Enter or Space opens it,
+  // as a click does; Delete removes it; the arrow keys move it, and with Shift its end. A move
+  // is drawn in place at once and the page once the keys stop (shared/settle.js).
   root.addEventListener('keydown', (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const total = Number(root.querySelector('.lanes[data-total]')?.dataset.total) || 0;
     const handle = event.target.closest?.('[data-trim]');
     if (handle) {
-      const total = Number(root.querySelector('.lanes[data-total]')?.dataset.total) || 0;
       const next = nudgeTrim(trim(), handle.dataset.trim, event.key, total);
       if (next === undefined) return;
       event.preventDefault();
       setTrim(next);
-      render(true);
+      const kept = next || { from: 0, to: total };
+      const side = handle.dataset.trim === 'l' ? kept.from : kept.to;
+      handle.style.left = `${(side / total) * 100}%`;
+      handle.setAttribute('aria-valuenow', String(Math.round(side)));
+      const outs = handle.closest('[data-timeline]')?.querySelectorAll('.tl-trim-out') || [];
+      if (outs[0]) outs[0].style.width = `${(kept.from / total) * 100}%`;
+      if (outs[1]) outs[1].style.left = `${(kept.to / total) * 100}%`;
+      settle();
       return;
     }
     const block = event.target.closest?.('[data-span]');
-    if (!block || (event.key !== 'Enter' && event.key !== ' ')) return;
-    const item = find(block.dataset.span);
+    const item = block && find(block.dataset.span);
     if (!item) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      pick(item.id, item.from);
+      render(true);
+      return;
+    }
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      event.preventDefault();
+      remove(item.id);
+      render(true);
+      return;
+    }
+    const next = nudgeSpan(item, event.key, event.shiftKey, total);
+    if (!next) return;
     event.preventDefault();
-    pick(item.id, item.from);
-    render(true);
+    item.from = next.from;
+    item.to = next.to;
+    block.style.left = `${(next.from / total) * 100}%`;
+    block.style.width = `${((next.to - next.from) / total) * 100}%`;
+    const label = block.getAttribute('aria-label');
+    if (label) block.setAttribute('aria-label', renamed(label, next));
+    settle();
   });
 
   const follow = (move, finish) => {

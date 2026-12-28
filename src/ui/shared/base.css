@@ -31,6 +31,18 @@ body {
   cursor: default;
   overflow: hidden;
 }
+/* Read by screen readers, never drawn: the announcer, and headings a page shows no room for. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
 button,
 input {
   font: inherit;
@@ -57,7 +69,7 @@ strong {
 .btn {
   border: 1px solid var(--line2);
   background: var(--paper);
-  border-radius: 8px;
+  border-radius: var(--r-8);
   height: var(--control-height);
   padding: 0 12px;
   font-weight: var(--w-medium);
@@ -91,7 +103,7 @@ strong {
   height: 28px;
   padding: 0 9px;
   font-size: var(--t-label);
-  border-radius: 7px;
+  border-radius: var(--r-7);
 }
 .btn[disabled] {
   opacity: 0.4;
@@ -102,7 +114,7 @@ strong {
   align-items: center;
   gap: 5px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   padding: 2px 9px;
   font-size: var(--t-label);
   color: var(--mid);
@@ -131,7 +143,7 @@ strong {
 .field {
   width: 100%;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: var(--r-9);
   background: var(--paper);
   height: var(--control-height);
   padding: 0 10px;
@@ -148,7 +160,7 @@ strong {
 /* A bordered group: settings rows, lists on a page. */
 .card {
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-12);
   background: var(--paper);
 }
 /* A choice among a few: one segment is on. */
@@ -157,13 +169,13 @@ strong {
   flex: none;
   background: var(--fill);
   padding: 3px;
-  border-radius: 9px;
+  border-radius: var(--r-9);
   gap: 2px;
 }
 .seg button {
   border: 0;
   background: transparent;
-  border-radius: 6px;
+  border-radius: var(--r-6);
   padding: 4px 11px;
   font-size: var(--t-label);
   font-weight: var(--w-medium);
@@ -176,7 +188,7 @@ strong {
 }
 .note {
   background: var(--fill);
-  border-radius: 10px;
+  border-radius: var(--r-10);
   padding: 9px 11px;
   color: var(--mid);
   font-size: var(--t-label);
@@ -249,7 +261,7 @@ input[type='checkbox'] {
   position: relative;
   aspect-ratio: 16 / 10;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--r-7);
   overflow: hidden;
   background:
     linear-gradient(var(--line), var(--line)) 0 0 / 100% 13% no-repeat,
@@ -265,9 +277,14 @@ input[type='checkbox'] {
   flex-direction: column;
   height: 100%;
 }
-button:disabled {
+button:disabled,
+button[aria-disabled='true'] {
   opacity: 0.45;
   cursor: not-allowed;
+}
+/* aria-disabled keeps a button focusable; it still does not press in. */
+.btn[aria-disabled='true']:active {
+  transform: none;
 }
 button:focus-visible,
 a:focus-visible,
@@ -283,7 +300,7 @@ input:focus-visible,
   width: 32px;
   height: 32px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--r-7);
   background: transparent;
   color: var(--mid);
   padding: 6px;
@@ -302,7 +319,7 @@ select {
   color: var(--ink);
   background: var(--paper);
   border: 1px solid var(--line2);
-  border-radius: 7px;
+  border-radius: var(--r-7);
   height: 32px;
   padding: 0 7px;
 }
@@ -312,11 +329,11 @@ select {
   position: relative;
   gap: 8px;
   border: 0;
-  color: #fff;
+  color: var(--on-accent);
   font-weight: var(--w-strong);
   letter-spacing: -0.01em;
   opacity: 1;
-  background: linear-gradient(180deg, #d84006, #c93700);
+  background: linear-gradient(180deg, var(--rec-top), var(--rec-bottom-tray));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.24),
     0 1px 2px rgba(110, 30, 0, 0.35),
@@ -348,10 +365,10 @@ select {
   gap: 0.3em;
 }
 .capture-start .bloom-logo {
-  color: #fff;
+  color: var(--on-accent);
 }
 .capture-start .bloom-logo .bl-dot {
-  fill: #fff;
+  fill: var(--on-accent);
 }
 /* ---- tray panel: the approved icon row, wired to real sources ---- */
 @keyframes recdot {
@@ -385,7 +402,7 @@ select {
   display: block;
   height: 3px;
   margin-top: 6px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--line2);
   overflow: hidden;
 }
@@ -433,7 +450,7 @@ select {
   align-items: center;
   gap: 8px;
   padding: 9px 14px 9px 11px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--ink);
   color: var(--on);
   font-size: var(--t-body);

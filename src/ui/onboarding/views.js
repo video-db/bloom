@@ -72,9 +72,9 @@ export function connect(s, flow) {
   const locked = ['waiting', 'checking', 'connected'].includes(status);
   const message =
     status === 'offline'
-      ? `<p class="setup-message warn" role="alert">${icons.warning}<span>${esc(s.problem?.message || 'Can’t reach VideoDB. Check your connection.')}</span></p>`
+      ? `<p class="setup-message warn" data-alert>${icons.warning}<span>${esc(s.problem?.message || 'Can’t reach VideoDB. Check your connection.')}</span></p>`
       : status === 'unfinished'
-        ? `<p class="setup-message bad" role="alert">${icons.warning}<span>${esc(s.problem.message)}</span></p>`
+        ? `<p class="setup-message bad" data-alert>${icons.warning}<span>${esc(s.problem.message)}</span></p>`
         : '';
   return shell(
     0,
@@ -208,7 +208,7 @@ export function permissions(s, flow) {
         </div>
         ${
           failed
-            ? `<p class="setup-message warn" role="alert">${icons.warning}<span>${esc(s.recorder.message || 'Record.md’s recorder didn’t start.')} <button class="setup-link" data-command="prepareRecorder">Try again</button></span></p>`
+            ? `<p class="setup-message warn" data-alert>${icons.warning}<span>${esc(s.recorder.message || 'Record.md’s recorder didn’t start.')} <button class="setup-link" data-command="prepareRecorder">Try again</button></span></p>`
             : ''
         }
       </section>
@@ -259,7 +259,7 @@ export function ready(s) {
         </div>
         ${
           s.prefError
-            ? `<p class="setup-message warn" role="alert">${icons.warning}<span>${esc(s.prefError)}</span></p>`
+            ? `<p class="setup-message warn" data-alert>${icons.warning}<span>${esc(s.prefError)}</span></p>`
             : ''
         }
       </section>

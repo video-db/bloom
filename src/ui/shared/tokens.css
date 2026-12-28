@@ -27,7 +27,6 @@
   --mid: #5c5c69; /* secondary text */
   --soft: #686875; /* tertiary text */
   --on: #fff; /* text on ink */
-  --on-line: rgba(255, 255, 255, 0.18);
   --ev: #c43400; /* selection, links, timestamps */
   --evbg: #fff0e9; /* selection tint */
   --brand: #ff4000; /* Record.md orange: the mark */
@@ -42,10 +41,41 @@
   --ok: #1f7a52; /* done / applied */
   --okbg: #e4f5ec; /* done tint */
   --okline: #a9dcc0; /* done border */
-  --s0: #fbfbfd;
-  --s1: #e3e3ea;
-  --s2: #ededf2;
-  --s3: #e9e9ef;
+  /* Fixed: the same in light and dark, so the dark block below never sets them. Colours that
+     must not flip with the theme, unlike --ink, --paper and --on. */
+  --action: color-mix(in srgb, var(--brand) 78%, #000); /* the deep orange of primary actions */
+  --action-hover: color-mix(in srgb, var(--brand) 70%, #000);
+  --on-accent: #fff; /* text and icons on orange, video or the dark glass */
+  --always-dark: #17171c; /* dark tiles and frames in both themes */
+  --video-scrim: rgba(0, 0, 0, 0.62); /* black over video */
+  --rec-top: #d84006; /* Record and Start: the gradient's top */
+  --rec-bottom-tray: #c93700; /* the tray's Start: the gradient's foot */
+  --rec-bottom-bar: #c23500; /* the bar's Record: the gradient's foot */
+  --rec-light: #ff2d1a; /* the light that shows a recording is on */
+  --vdb-slash: #ff5a1f; /* the slash in the VideoDB agent's mark */
+  --lane-subtitle: #5b7fe0; /* Make's lanes */
+  --lane-zoom: #f0a030;
+  --lane-hide: #8a7ce0;
+  --zoom-mark: #ffb35c; /* a zoom's frame on the video */
+  --zoom-mark-ink: #1a1a1a;
+  /* Corners: the radii used most. */
+  --r-4: 4px;
+  --r-6: 6px;
+  --r-7: 7px;
+  --r-8: 8px;
+  --r-9: 9px;
+  --r-10: 10px;
+  --r-12: 12px;
+  --r-pill: 999px;
+  /* Elevation, where the same shadow is used more than once. */
+  --shadow-hair: 0 1px 2px rgba(20, 20, 30, 0.06);
+  --shadow-card: 0 1px 2px rgba(20, 20, 30, 0.1);
+  --shadow-pop: 0 2px 8px rgba(20, 20, 30, 0.06);
+  /* Motion. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.3, 1.32, 0.5, 1);
+  --ease-rise: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-fast: 0.15s;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -61,7 +91,6 @@
     --mid: #a3a3ae; /* secondary text */
     --soft: #a0a0ad; /* tertiary text */
     --on: #111114; /* text on ink */
-    --on-line: rgba(0, 0, 0, 0.16);
     --ev: #ff986b; /* selection, links, timestamps */
     --evbg: #3a2117; /* selection tint */
     --brand: #ff4000; /* Record.md orange: the mark */
@@ -76,9 +105,5 @@
     --ok: #4cc38a; /* done / applied */
     --okbg: #12291f; /* done tint */
     --okline: #1f5a40; /* done border */
-    --s0: #1e1e22;
-    --s1: #303037;
-    --s2: #27272c;
-    --s3: #2b2b31;
   }
 }

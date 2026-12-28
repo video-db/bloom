@@ -31,7 +31,7 @@ const tabs = (r, current) =>
   /* HTML */ `<div class="tabs" role="tablist">
     ${tabsFor(r).map(
       (t) =>
-        `<button role="tab" class="tab ${t.id === current ? 'on' : ''}" aria-selected="${t.id === current}" data-tab="${t.id}">${t.label}</button>`,
+        `<button role="tab" class="tab ${t.id === current ? 'on' : ''}" aria-selected="${t.id === current}" id="tab-${t.id}" aria-controls="tab-panel" tabindex="${t.id === current ? 0 : -1}" data-tab="${t.id}">${t.label}</button>`,
     ).join('')}
   </div>`;
 
@@ -80,15 +80,16 @@ const head = (s, r, page, cls = 'page-head watch-head') => {
 const askAI = (r) => {
   const ready = r.status === 'ready' && !!r.videoId;
   const label = `${icon('coach')}<span>Ask AI</span>${icon('down')}`;
+  // Off until then, but reached by the keyboard, so the reason can be read (actions.js).
   if (!ready)
-    return `<button class="btn ask-ai-off" disabled title="Ready once the recording is processed">${label}</button>`;
+    return `<button class="btn ask-ai-off" aria-disabled="true" aria-describedby="ask-ai-why" title="Ready once the recording is processed">${label}</button><span id="ask-ai-why" class="sr-only">Ready once the recording is processed</span>`;
   const item = (app, glyph, name, hint) =>
     /* HTML */ `<button data-ask="${app}" data-id="${esc(r.id)}">
       ${icon(glyph)}<b>${name}</b><small>${hint}</small>
     </button>`;
   return /* HTML */ `<details class="ask-ai" data-keep="ask-ai">
     <summary class="btn" aria-label="Ask AI">${label}</summary>
-    <div role="menu">
+    <div>
       ${item('claude', 'chat', 'Ask Claude', 'Opens Claude with this recording')}
       ${item('chatgpt', 'chat', 'Ask ChatGPT', 'Opens ChatGPT with this recording')}
       <hr />
@@ -275,7 +276,7 @@ function watch(s, r, tab, page, signedIn) {
       </div>
       <aside class="watch-read" aria-label="Summary, transcript and marks">
         ${tabs(r, current.id)}
-        <div class="watch-text" data-scroll="read">
+        <div class="watch-text" data-scroll="read" role="tabpanel" id="tab-panel" aria-labelledby="tab-${current.id}">
           ${current.view(r, signedIn, s, page)}
         </div>
       </aside>

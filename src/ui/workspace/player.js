@@ -4,6 +4,7 @@
 import { clock } from '../shared/dom.js';
 import { remap } from './versions.js';
 import { zoomAt } from './make-focus.js';
+import { announce } from '../shared/announce.js';
 
 const RATES = [1, 1.25, 1.5, 2];
 const positions = new Map(); // recording id -> seconds, for when it is opened again
@@ -64,13 +65,18 @@ export function releasePlayer() {
   remember();
 }
 
+// The video could not be loaded: said under the player, and to screen readers from the page's
+// announcer, as this is filled in after the redraw that quieted the page's own regions.
+const PLAYBACK_FAILED = 'Playback could not load. Check your connection and refresh the recording.';
+export function playbackFailed(doc) {
+  const message = doc.querySelector('[data-player-error]');
+  if (!message) return;
+  message.textContent = PLAYBACK_FAILED;
+  announce(PLAYBACK_FAILED, 'assertive');
+}
+
 function load(record, video) {
-  const failed = () => {
-    const message = document.querySelector('[data-player-error]');
-    if (message)
-      message.textContent =
-        'Playback could not load. Check your connection and refresh the recording.';
-  };
+  const failed = () => playbackFailed(document);
   video.addEventListener(
     'loadedmetadata',
     () => {

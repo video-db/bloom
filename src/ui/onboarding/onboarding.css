@@ -1,6 +1,6 @@
 /* First run: Connect, Permissions, Ready. One fixed window; every step shares this frame. */
 .setup {
-  --setup-action: color-mix(in srgb, var(--brand) 78%, #000);
+  --setup-action: var(--action);
   --setup-glow: color-mix(in srgb, var(--brand) 12%, var(--paper));
   height: 100%;
   display: flex;
@@ -34,14 +34,14 @@
   gap: 4px;
   padding: 6px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--sub);
   box-shadow: inset 0 1px 2px var(--line);
 }
 .setup-progress span {
   width: 10px;
   height: 6px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--line2);
   transition:
     width 0.3s ease,
@@ -85,11 +85,11 @@
 .setup .btn.pri {
   background: var(--setup-action);
   border-color: transparent;
-  color: #fff;
+  color: var(--on-accent);
   font-weight: var(--w-strong);
 }
 .setup .btn.pri:hover {
-  background: color-mix(in srgb, var(--brand) 70%, #000);
+  background: var(--action-hover);
   opacity: 1;
 }
 .setup .btn.pri.busy {
@@ -102,7 +102,7 @@
 }
 .setup .btn.pri.done .setup-icon,
 .setup .btn.pri.done {
-  color: #fff;
+  color: var(--on-accent);
 }
 .setup-action {
   width: 100%;
@@ -130,7 +130,7 @@
   flex: none;
   border-radius: 50%;
   border: 2px solid rgb(255 255 255 / 40%);
-  border-top-color: #fff;
+  border-top-color: var(--on-accent);
   animation: setup-spin 0.8s linear infinite;
 }
 .setup-spinner.dark {
@@ -169,7 +169,7 @@
   margin: 0 0 16px;
   padding: 9px 11px;
   border: 1px solid var(--warnline);
-  border-radius: 10px;
+  border-radius: var(--r-10);
   background: var(--warnbg);
   color: var(--warn);
   font-size: var(--t-label);
@@ -210,7 +210,7 @@
   place-items: center;
   width: 34px;
   height: 34px;
-  border-radius: 10px;
+  border-radius: var(--r-10);
   background: var(--fill);
   color: var(--mid);
 }
@@ -234,7 +234,7 @@
   margin-left: 6px;
   padding: 1px 7px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   font-size: var(--t-caption);
   color: var(--soft);
   vertical-align: 1px;
@@ -262,7 +262,7 @@
   width: 74px;
   height: 46px;
   border: 1px solid var(--okline);
-  border-radius: 6px;
+  border-radius: var(--r-6);
   overflow: hidden;
 }
 .setup-preview img {
@@ -277,7 +277,7 @@
   padding: 0 3px;
   border-radius: 3px;
   background: var(--ok);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 8.5px; /* drawn on the thumbnail; outside the type scale */
   font-style: normal;
   font-weight: var(--w-strong);
@@ -309,7 +309,7 @@
   height: 30px;
   margin-bottom: 6px;
   padding: 0 12px;
-  border-radius: 9px;
+  border-radius: var(--r-9);
   background: var(--fill);
   font-size: var(--t-label);
   font-weight: var(--w-medium);
@@ -320,7 +320,7 @@
   place-items: center;
   width: 26px;
   height: 22px;
-  border-radius: 6px;
+  border-radius: var(--r-6);
   background: var(--paper);
   box-shadow: 0 0 0 2px var(--brand);
 }
@@ -353,9 +353,9 @@
   width: 36px;
   height: 21px;
   margin: 0;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--line2);
-  transition: background 0.15s;
+  transition: background var(--dur-fast);
 }
 .setup-switch::after {
   content: '';
@@ -366,7 +366,7 @@
   height: 17px;
   border-radius: 50%;
   background: #fff;
-  transition: transform 0.15s;
+  transition: transform var(--dur-fast);
 }
 .setup-switch:checked {
   background: var(--ok);

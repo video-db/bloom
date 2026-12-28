@@ -15,9 +15,9 @@
 }
 .glide.moving {
   transition:
-    transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
-    width 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
-    height 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transform 0.22s var(--ease-rise),
+    width 0.22s var(--ease-rise),
+    height 0.22s var(--ease-rise);
 }
 /* The highlight is drawn by the glide; the chosen item keeps only its text colour. */
 .sidebar.has-glide > .place.on,
@@ -27,21 +27,21 @@
   box-shadow: none;
 }
 .sidebar > .glide {
-  border-radius: 8px;
+  border-radius: var(--r-8);
   background: var(--paper);
   box-shadow:
     0 0 0 1px var(--line),
-    0 1px 2px rgba(20, 20, 30, 0.06);
+    var(--shadow-hair);
 }
 .seg > .glide {
-  border-radius: 6px;
+  border-radius: var(--r-6);
   background: var(--paper);
   box-shadow: 0 1px 2px rgba(20, 20, 30, 0.14);
 }
 .mode-tabs > .glide {
-  border-radius: 8px;
+  border-radius: var(--r-8);
   background: var(--paper);
-  box-shadow: 0 1px 2px rgba(20, 20, 30, 0.1);
+  box-shadow: var(--shadow-card);
 }
 .tabs.has-glide > .tab.on {
   border-bottom-color: transparent;
@@ -51,7 +51,7 @@
   bottom: -1px;
   height: 2px !important;
   transform-origin: left;
-  background: color-mix(in srgb, var(--brand) 78%, #000);
+  background: var(--action);
   border-radius: 2px;
 }
 .tabs > .glide,
@@ -67,20 +67,20 @@
   }
 }
 .enter {
-  animation: rise-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: rise-in 0.22s var(--ease-rise) both;
 }
 .hits.enter {
   animation: none;
 }
 .hits.enter > .hit {
-  animation: rise-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: rise-in 0.26s var(--ease-rise) both;
   animation-delay: calc(min(var(--i, 0), 10) * 35ms);
 }
 .collection-grid.enter {
   animation: none;
 }
 .collection-grid.enter > .collection-card {
-  animation: rise-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: rise-in 0.24s var(--ease-rise) both;
   animation-delay: calc(min(var(--i, 0), 12) * 18ms);
 }
 
@@ -96,12 +96,12 @@
 }
 .search-wait span {
   height: 54px;
-  border-radius: 10px;
+  border-radius: var(--r-10);
   background: var(--fill);
   animation: pulse 1.2s ease-in-out infinite;
 }
 .search-wait span:nth-child(2) {
-  animation-delay: 0.15s;
+  animation-delay: var(--dur-fast);
 }
 .search-wait span:nth-child(3) {
   animation-delay: 0.3s;

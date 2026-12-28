@@ -49,9 +49,8 @@
   --on-accent: #fff; /* text and icons on orange, video or the dark glass */
   --always-dark: #17171c; /* dark tiles and frames in both themes */
   --video-scrim: rgba(0, 0, 0, 0.62); /* black over video */
-  --rec-top: #d84006; /* Record and Start: the gradient's top */
-  --rec-bottom-tray: #c93700; /* the tray's Start: the gradient's foot */
-  --rec-bottom-bar: #c23500; /* the bar's Record: the gradient's foot */
+  --rec-top: #d84006; /* Record: the gradient's top */
+  --rec-bottom: #c23500; /* Record: the gradient's foot */
   --rec-light: #ff2d1a; /* the light that shows a recording is on */
   --lane-subtitle: #5b7fe0; /* Make's lanes */
   --lane-zoom: #f0a030;

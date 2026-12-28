@@ -323,7 +323,9 @@ select {
   height: 32px;
   padding: 0 7px;
 }
-/* The one action the tray exists for. Deeper than the logo orange so the white label keeps 4.5:1. */
+/* The one action the tray exists for. Deeper than the logo orange so the white label keeps 4.5:1.
+   The recorder bar's Record treatment (bar.css .rb-go): its gradient and inner highlight, no
+   glow. Ready, the tray's Start is a primary button, so it draws flat --action instead. */
 .btn.capture-start,
 .btn.capture-start:hover {
   position: relative;
@@ -333,22 +335,14 @@ select {
   font-weight: var(--w-strong);
   letter-spacing: -0.01em;
   opacity: 1;
-  background: linear-gradient(180deg, var(--rec-top), var(--rec-bottom-tray));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    0 1px 2px rgba(110, 30, 0, 0.35),
-    0 6px 14px -7px rgba(255, 64, 0, 0.7);
+  background: linear-gradient(180deg, var(--rec-top), var(--rec-bottom));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
   transition:
     transform 0.12s ease,
-    box-shadow 0.12s ease,
     filter 0.12s ease;
 }
 .btn.capture-start:hover {
   filter: brightness(1.06);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 1px 2px rgba(110, 30, 0, 0.35),
-    0 9px 18px -7px rgba(255, 64, 0, 0.8);
 }
 .btn.capture-start:active {
   transform: translateY(0.5px) scale(0.995);

@@ -223,7 +223,7 @@ body.recorder #root {
   color: var(--on-accent);
   font: var(--w-strong) var(--t-body) var(--font);
   white-space: nowrap;
-  background: linear-gradient(180deg, var(--rec-top), var(--rec-bottom-bar));
+  background: linear-gradient(180deg, var(--rec-top), var(--rec-bottom));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
   transition:
     transform 0.14s var(--rb-ease),
@@ -280,7 +280,7 @@ body.recorder #root {
   box-shadow: inset 0 0 0 1px var(--line2);
 }
 .rb-go.counting:disabled {
-  background: linear-gradient(180deg, var(--rec-top), var(--rec-bottom-bar));
+  background: linear-gradient(180deg, var(--rec-top), var(--rec-bottom));
   color: var(--on-accent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }

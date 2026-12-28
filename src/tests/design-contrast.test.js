@@ -62,3 +62,22 @@ test('D3: setup’s Live badge and Connected use --on-ok on green, and the badge
     assert.ok(near(t('--on-ok'), t(badge.background), measured, theme) >= 4.5, theme);
   }
 });
+
+test('D4: one Record gradient, the bar’s, with white text over 4.5:1 down its length', () => {
+  const gradient = 'linear-gradient(180deg, var(--rec-top), var(--rec-bottom))';
+  const highlight = 'inset 0 1px 0 rgba(255, 255, 255, 0.22)';
+  const tray = rule(read('shared/base.css'), '.btn.capture-start, .btn.capture-start:hover');
+  const bar = rule(read('bar/bar.css'), '.rb-go');
+  for (const drawn of [tray, bar]) {
+    assert.equal(drawn.background, gradient);
+    assert.equal(drawn['box-shadow'], highlight, 'the highlight only, no glow');
+  }
+  assert.equal(rule(read('shared/base.css'), '.btn.capture-start:hover')['box-shadow'], undefined);
+  const t = tokens('light');
+  near(WHITE, t('--rec-top'), 4.51, 'top');
+  near(WHITE, t('--rec-bottom'), 5.52, 'foot');
+  assert.ok(contrast(WHITE, t('--rec-top')) >= 4.5);
+  // Ready, the tray's Start stays the flat deep orange of every primary action.
+  assert.equal(rule(read('panel/panel.css'), '.panel .btn.pri').background, 'var(--action)');
+  near(WHITE, t('--action'), 5.41, 'tray ready');
+});

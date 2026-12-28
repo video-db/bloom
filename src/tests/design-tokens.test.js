@@ -22,8 +22,7 @@ const FIXED = {
   '--always-dark': '#17171c',
   '--video-scrim': 'rgba(0, 0, 0, 0.62)',
   '--rec-top': '#d84006',
-  '--rec-bottom-tray': '#c93700',
-  '--rec-bottom-bar': '#c23500',
+  '--rec-bottom': '#c23500',
   '--rec-light': '#ff2d1a',
   '--lane-subtitle': '#5b7fe0',
   '--lane-zoom': '#f0a030',
@@ -46,7 +45,7 @@ const FIXED = {
   '--ease-rise': 'cubic-bezier(0.2, 0.8, 0.2, 1)',
   '--dur-fast': '0.15s',
 };
-const REMOVED = ['--on-line', '--s0', '--s1', '--s2', '--s3', '--vdb-slash'];
+const REMOVED = ['--on-line', '--s0', '--s1', '--s2', '--s3', '--vdb-slash', '--rec-bottom-tray', '--rec-bottom-bar'];
 
 function cssFiles(dir = UI) {
   return fs

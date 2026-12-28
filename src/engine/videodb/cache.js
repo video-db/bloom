@@ -50,6 +50,12 @@ const keptTurns = (turns) =>
 // Whether a record's field is kept in library.json: a change to any other field (an upload's
 // progress, signed links) needs no write.
 const persisted = (key) => fields.includes(key);
+// A practice take whose feedback was not finished in this run of its account's library never
+// gets it: after a restart, or as an account comes back while the review it waited for has ended.
+const settled = (record) =>
+  record.practice && record.feedback?.status !== 'ready'
+    ? { ...record, feedback: { status: 'failed', goal: record.practice.goal || '' } }
+    : record;
 
 // The file is read when the library is first needed, not when Record.md starts.
 function createRecordingCache(file) {
@@ -105,11 +111,7 @@ function createRecordingCache(file) {
       const kept = fresh.delete(id) ? scopes[id] || [] : structuredClone(scopes[id] || []);
       // Versions and silences are kept only here, so they are checked as they are read.
       return kept.map((record) => ({
-        ...record,
-        // A practice take whose feedback was not finished before Record.md closed never gets it.
-        ...(record.practice && record.feedback?.status !== 'ready'
-          ? { feedback: { status: 'failed', goal: record.practice.goal || '' } }
-          : {}),
+        ...settled(record),
         // A take still being joined when Record.md closed is never finished: it can be tried again.
         ...(record.take?.status === 'joining' ? { take: { ...record.take, status: 'error' } } : {}),
         ...(record.quiet !== undefined ? { quiet: spans(record.quiet) } : {}),
@@ -144,4 +146,4 @@ function createRecordingCache(file) {
   };
 }
 
-module.exports = { createRecordingCache, persisted, SAVE_FAILED };
+module.exports = { createRecordingCache, persisted, settled, SAVE_FAILED };

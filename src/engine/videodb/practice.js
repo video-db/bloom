@@ -285,31 +285,44 @@ function createPractice(ctx, {
     coach.feedbackFrom({ goal: done.goal, segments: done.segments, durationSeconds: done.seconds, tips: done.tips, review });
 
   // The paid review of a finished take, then its feedback. A discarded take gets the rules'
-  // feedback only: the review is not asked for one the person threw away.
+  // feedback only: the review is not asked for one the person threw away. However the review
+  // ends, the take's feedback ends too, as the review's, the rules' or failed: feedback left
+  // 'pending' would show as still coming and hold back silent updates until a restart.
   async function reviewed(recordId, done) {
     const heard = done.segments.reduce((n, s) => n + coach.wordCount(s.text), 0);
+    const scope = ctx.scope?.();
+    const here = () => (!ctx.scope || ctx.scope() === scope) && !!ctx.find(recordId);
     let review = null;
-    if (heard >= 20 && !discarded(ctx.find(recordId))) {
-      // A second request (one more try, or the basic model) goes only to the account the take
-      // was made on, and only for a take still kept.
-      const scope = ctx.scope?.();
-      const wanted = () =>
-        (!ctx.scope || ctx.scope() === scope) && !!ctx.find(recordId) && !discarded(ctx.find(recordId));
-      try {
-        const { model, format } = coach.REVIEW_MODEL;
-        const prompt = coach.reviewPrompt({ goal: done.goal, segments: done.segments, length: done.seconds, gaps: done.gaps });
-        // A free plan may not use the larger model: the basic one then (ai-text.js).
-        const written = await writeText(
-          (name) => service.generateText(prompt, { model: name, json: format === 'json', timeoutMs: 120000 }),
-          { model, what: 'practice review', wait: sleep, goOn: wanted },
-        );
-        if (!written) return; // signed out, another account, or thrown away meanwhile
-        review = coach.parseReview(written.output);
-      } catch (error) {
-        console.warn(`[practice] the review did not finish: ${safeError(error).code}`);
+    try {
+      if (heard >= 20 && !discarded(ctx.find(recordId))) {
+        // A second request (one more try, or the basic model) goes only to the account the take
+        // was made on, and only for a take still kept.
+        const wanted = () => here() && !discarded(ctx.find(recordId));
+        try {
+          const { model, format } = coach.REVIEW_MODEL;
+          const prompt = coach.reviewPrompt({ goal: done.goal, segments: done.segments, length: done.seconds, gaps: done.gaps });
+          // A free plan may not use the larger model: the basic one then (ai-text.js).
+          const written = await writeText(
+            (name) => service.generateText(prompt, { model: name, json: format === 'json', timeoutMs: 120000 }),
+            { model, what: 'practice review', wait: sleep, goOn: wanted },
+          );
+          // Null: signed out, another account, or thrown away meanwhile. The rules' feedback.
+          if (written) review = coach.parseReview(written.output);
+        } catch (error) {
+          console.warn(`[practice] the review did not finish: ${safeError(error).code}`);
+        }
       }
+    } finally {
+      let feedback = { status: 'failed', goal: done.goal };
+      try {
+        if (heard) feedback = feedbackOf(done, review);
+      } catch (error) {
+        console.warn(`[practice] the feedback was not made: ${safeError(error).code}`);
+      }
+      // Another account's take is left to that account's library, which never keeps 'pending'
+      // (cache.js, and settled() as an account comes back).
+      if (here()) ctx.update(recordId, { feedback });
     }
-    ctx.update(recordId, { feedback: heard ? feedbackOf(done, review) : { status: 'failed', goal: done.goal } });
   }
 
   // A take that waited for its recording's transcript gets its review now, with what it has.

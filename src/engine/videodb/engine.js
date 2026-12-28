@@ -1,7 +1,7 @@
 const { EventEmitter } = require('node:events');
 const { initialState, pending, canStart, discarded } = require('./model');
 const { safeError, ServiceError } = require('./errors');
-const { SAVE_FAILED, persisted } = require('./cache');
+const { SAVE_FAILED, persisted, settled } = require('./cache');
 const { createCapture } = require('./capture');
 const { createJobs } = require('./jobs');
 const { createAccess } = require('./access');
@@ -142,9 +142,10 @@ function createVideoDBEngine({
       if (!flushLibrary()) retryLeft();
       scopeId = id;
       // An account whose last changes are still waiting gets them back, not the older file, and
-      // they are written as its own changes are.
+      // they are written as its own changes are. Feedback still being made comes back settled,
+      // as the file would give it: a review that goes on writes over it as it ends.
       const waiting = id && unsaved.has(id);
-      const records = waiting ? structuredClone(unsaved.get(id)) : id ? cache.load(id) : [];
+      const records = waiting ? structuredClone(unsaved.get(id)).map(settled) : id ? cache.load(id) : [];
       if (waiting && !saveTimer) {
         saveTimer = setTimeout(saveLater, saveDelayMs);
         saveTimer.unref?.();

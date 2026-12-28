@@ -265,7 +265,7 @@ function createLifecycle({
         dispose();
       }
     },
-    // SIGTERM or SIGINT.
+    // SIGTERM, SIGINT or SIGHUP.
     signal(name) {
       log('info', 'signal received', { signal: name });
       return endForSystem('signal');

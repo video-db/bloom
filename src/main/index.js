@@ -136,12 +136,14 @@ if (primaryInstance && process.platform === 'win32')
   });
 
 function start() {
-  // A signal (what a Linux logout, a shutdown or `kill` sends; Ctrl+C in a terminal) saves what
-  // it can and exits, without a question. Electron turns a signal into an ordinary quit with
-  // handlers of its own, installed as the app gets ready; registered here, after them, Node's
-  // handler is the one the system calls. Before this, a signal finds no engine and simply quits.
+  // A signal (what a Linux logout, a shutdown or `kill` sends; Ctrl+C in a terminal, or SIGHUP
+  // as the terminal closes) saves what it can and exits, without a question. Electron turns a
+  // signal into an ordinary quit with handlers of its own, installed as the app gets ready;
+  // registered here, after them, Node's handler is the one the system calls. Before this, a
+  // signal finds no engine and simply quits.
   if (process.platform !== 'win32')
-    for (const name of ['SIGTERM', 'SIGINT']) process.on(name, () => lifecycle.signal(name));
+    for (const name of ['SIGTERM', 'SIGINT', 'SIGHUP'])
+      process.on(name, () => lifecycle.signal(name));
   prefs = createPrefs(flags.prefsFile());
   // Windows: the login item carries the argument that tells a login launch from the person's
   // own (openedAtLogin), so it is written again for copies set up before that argument existed.

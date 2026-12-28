@@ -912,7 +912,7 @@ test('a signal ends Record.md without a question; Windows ending the session rea
   const h = await mainHarness();
   try {
     assert.deepEqual(h.beforeReady, [], 'after Electron has set up its own signal handlers');
-    assert.deepEqual([...h.signals.keys()], ['SIGTERM', 'SIGINT']);
+    assert.deepEqual([...h.signals.keys()], ['SIGTERM', 'SIGINT', 'SIGHUP']);
     for (const fns of h.signals.values()) assert.equal(fns.length, 1, 'registered once');
     await h.signals.get('SIGTERM')[0]();
     assert.deepEqual(h.exits, [0]);

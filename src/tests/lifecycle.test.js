@@ -185,7 +185,7 @@ test('a second signal ends at once; an update being downloaded is left alone', a
   const { app, updater, lifecycle } = setup({ engine, systemExitMs: 5000 });
   const first = lifecycle.signal('SIGTERM');
   await tick(10);
-  lifecycle.signal('SIGINT');
+  lifecycle.signal('SIGHUP');
   assert.deepEqual(app.exits, [0]);
   assert.equal(engine.calls.abandon, 1);
   assert.equal(updater.applied, 0);

@@ -414,6 +414,19 @@ test('sleep: the Stop on waking is said to be Record.md’s own before it is sen
   assert.deepEqual(order, ['unasked s1', 'stop']);
 });
 
+test('a usage send that never answers holds the quit for 2.5 s, no longer', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  const hung = setup({ flushUsage: () => new Promise(() => {}), updater: { ...fakeUpdater(), hasUpdate: () => false } });
+  hung.lifecycle.willQuit(quitEvent());
+  t.mock.timers.tick(2499);
+  await settle();
+  assert.equal(hung.app.quits, 0, 'still waiting for the send');
+  t.mock.timers.tick(1);
+  await settle();
+  assert.equal(hung.app.quits, 1, 'then the quit goes on');
+});
+
 test('the last usage events are sent once as a quit goes through, never on the system exit', async () => {
   let sends = 0;
   let finish;
@@ -435,15 +448,6 @@ test('the last usage events are sent once as a quit goes through, never on the s
   assert.equal(second.prevented, false, 'once only');
   assert.equal(sends, 1);
   assert.equal(updater.stopped, 1);
-
-  // A send that never answers holds the quit for at most 2.5 s.
-  const hung = setup({ flushUsage: () => new Promise(() => {}), updater: { ...fakeUpdater(), hasUpdate: () => false } });
-  const event = quitEvent();
-  const started = Date.now();
-  hung.lifecycle.willQuit(event);
-  while (!hung.app.quits && Date.now() - started < 4000) await tick(50);
-  assert.equal(hung.app.quits, 1);
-  assert(Date.now() - started < 3500);
 
   // Usage data off: nothing to wait for. The system's exit never sends.
   const off = setup({ flushUsage: () => null, updater: { ...fakeUpdater(), hasUpdate: () => false } });

@@ -28,8 +28,8 @@ const { LIVE_PHASES: LIVE } = require('../engine');
 // app: Electron's app (quit, exit, relaunch). dialog: its dialog. getEngine, getUpdater,
 // getQuitGuard: what start() has built so far (none of it before the app is ready).
 // dispose(): lets the tray, windows, shortcuts and engine go; run once, as Record.md ends.
-// flushUsage(): the last usage events go, at most 2 s, once, as a quit goes through; a
-// promise while they are sent, or nothing when usage data is off.
+// flushUsage(): the last usage events go, waited for at most 2.5 s, once, as a quit goes
+// through; a promise while they are sent, or nothing when usage data is off.
 function createLifecycle({
   app,
   dialog,

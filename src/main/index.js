@@ -395,7 +395,7 @@ function start() {
   // macOS and Linux: the system is shutting down. Saved and ended as for a signal.
   if (process.platform !== 'win32') powerMonitor.on('shutdown', (event) => lifecycle.systemShutdown(event));
   appState.broadcast(engine.getState());
-  registerIpc({
+  const ipc = registerIpc({
     engine,
     prefs,
     theme,
@@ -434,10 +434,12 @@ function start() {
           ? path.dirname(app.getPath('exe'))
           : path.resolve(app.getPath('exe'), '..', '..', '..'),
       execPath: app.getPath('exe'),
+      feedUrl: flags.updateFeed(),
       updatesDir: path.join(app.getPath('userData'), 'updates'),
       getState: () => engine.getState(),
       windowsOpen: () => windows.anyVisible() || floating.camera.showing(),
       systemIdleSeconds: () => powerMonitor.getSystemIdleTime(),
+      inUse: () => ipc.downloading(),
       quit: () => app.quit(),
       fetchImpl: (url, options) => net.fetch(url, options),
       log: (message) => console.log(`[update] ${message}`),

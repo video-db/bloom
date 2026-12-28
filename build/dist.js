@@ -15,6 +15,8 @@ if (!release.test) process.env.RECORD_MD_SIGNING_SHA1 = release.signer;
 const output = stageBuild(root, release, 'mac', folder => {
   execFileSync(process.execPath, [
     require.resolve('electron-builder/cli.js'), ...args,
+    // A test build reads a test update feed (src/main/flags.js); a release build never carries this.
+    ...(release.test ? ['--config.extraMetadata.recordMdTestBuild=true'] : []),
     '--config.directories.output=' + folder, '--publish', 'never',
   ], { cwd: root, stdio: 'inherit' });
   const names = ['arm64', 'x64'].map(arch => `record.md-${release.version}-mac-${arch}.dmg`);

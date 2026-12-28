@@ -102,13 +102,13 @@ Quitting asks first only while Record.md is capturing or the file is still being
 
 | Channel | Preload method | Main handler and checks |
 |---|---|---|
-| `bloom:get-state` | `getState()` | No arguments. Camera gets `camera.state()`, card gets `card.view()`, coach and interactive windows get `appState.withPrefs(engine.getState())`. Otherwise null. |
+| `bloom:get-state` | `getState()` | No arguments. Camera gets `camera.state()`, card gets `card.view()`, coach gets `coachView` (the coach alone), interactive windows get `appState.withPrefs(engine.getState())`. Otherwise null. |
 | `bloom:screen-preview` | `screenPreview()` | No arguments. Only onboarding calls `screenPreview.capture()`. Otherwise null. |
 | `bloom:source-previews` | `sourcePreviews()` | No arguments. Bar, panel and main call `sourcePreviews.capture(engine.getState())`. Otherwise null. |
-| `bloom:command` | `command(name, args)` | Interactive senders only. Calls `engine.command` with the checks below. IPC also remembers an accepted screen choice, saves up to 500 characters of a string practice goal and associates a newly started onboarding session with its window. |
+| `bloom:command` | `command(name, args)` | Interactive senders only, and only the commands their own controls send ([command-roles.js](../../src/main/command-roles.js): main any; onboarding sign-in, permissions, the recorder retry and Start; bar and panel the recording's controls, sources and AI Assist, with Discard on the bar). Calls `engine.command` with the checks below. IPC also remembers an accepted screen choice, saves up to 500 characters of a string practice goal and associates a newly started onboarding session with its window. |
 | `bloom:copy` | `ui(name, args)` | Main only. Returns a promise of a boolean. Checks a non-array object and the three named actions below. |
 | `bloom:ui` | `ui(name, args)` | Other actions go to the window handler. Requires a string name and a non-null, non-array object. Unknown actions do nothing. |
-| `bloom:state` | `onState(listener)` | Main to renderer. `state.js` broadcasts snapshots. Camera and card send their own limited state. |
+| `bloom:state` | `onState(listener)` | Main to renderer. `state.js` broadcasts snapshots. Camera and card send their own limited state, and the coach gets the coach alone. |
 | `bloom:view` | `onView(listener)` | `windows.js` sends the pending view to main when ready. |
 | `bloom:bar` | `onBar(listener)` | `bar-window.js` and `windows.js` send position, visibility and control messages to the bar or main. |
 | `bloom:collection-action` | `onCollectionAction(listener)` | The collection menu sends `{ action, id }` to the requesting main window if still live. Copy ID stays in main. |

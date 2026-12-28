@@ -1,0 +1,114 @@
+name: Tests
+
+# Runs the unit tests (npm test) on every pull request into a release branch or main.
+#
+# Runner: macOS. Ubuntu cannot run the whole suite as it stands:
+# - the updater's signed-app cases and the Mac update-bridge cases need macOS codesign,
+#   ditto and plutil (they skip elsewhere, so Ubuntu would never run them);
+# - the Windows update cases unpack a zip with /usr/bin/tar, which macOS's bsdtar reads and
+#   Ubuntu's GNU tar does not, so they would fail there.
+# Standard GitHub-hosted runners are free for public repositories, so macOS costs no more
+# than Ubuntu here; it only takes longer to start.
+#
+# Private terms are never given to CI: RECORD_MD_PRIVATE_TERMS_FILE is unset, so that one
+# check skips and the built-in public text rules still run.
+on:
+  pull_request:
+    branches:
+      - 'release/**'
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Unit tests (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.22.2'
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        shell: bash
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+        # The tests use controlled Electron objects and a fake SDK, so neither the Electron
+        # binary nor the recorder binary that the SDK's install script downloads is needed.
+        run: npm ci --ignore-scripts
+
+      - name: Prepare log directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/test-logs"
+          echo "TEST_LOG_DIR=$RUNNER_TEMP/test-logs" >> "$GITHUB_ENV"
+
+      - name: Run unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r name; do
+            unset "$name"
+          done < <(compgen -e | grep -E '^RECORD_MD_' || true)
+          npm test 2>&1 | tee "$TEST_LOG_DIR/npm-test.log"
+
+      - name: Run updater tests without native signing
+        if: ${{ !cancelled() }}
+        shell: bash
+        # Only updater.test.js reads RECORD_MD_TEST_NO_CODESIGN. Check that its signed-app
+        # cases skip with their reason instead of failing, as on a machine without codesign.
+        run: |
+          set -euo pipefail
+          while IFS= read -r name; do
+            unset "$name"
+          done < <(compgen -e | grep -E '^RECORD_MD_' || true)
+          log_file="$TEST_LOG_DIR/no-codesign.log"
+          RECORD_MD_TEST_NO_CODESIGN=1 node --test src/tests/updater.test.js 2>&1 | tee "$log_file"
+          grep -q 'SKIP Ad hoc fixture signing disabled by RECORD_MD_TEST_NO_CODESIGN=1' "$log_file"
+
+      - name: Print test counts
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "## Test counts"
+            echo ""
+            echo "| Run | Tests | Passed | Failed | Cancelled | Skipped |"
+            echo "| --- | ---: | ---: | ---: | ---: | ---: |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for run in npm-test no-codesign; do
+            log_file="$TEST_LOG_DIR/$run.log"
+            if [ ! -f "$log_file" ]; then
+              echo "| $run | missing | missing | missing | missing | missing |" >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            count() { awk -v key="$1" '$1 == "#" && $2 == key { v = $3 } END { print (v == "" ? "?" : v) }' "$log_file"; }
+            echo "$run: tests=$(count tests) pass=$(count pass) fail=$(count fail) skipped=$(count skipped)"
+            echo "| $run | $(count tests) | $(count pass) | $(count fail) | $(count cancelled) | $(count skipped) |" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Upload test logs
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-logs
+          path: ${{ runner.temp }}/test-logs/
+          retention-days: 7
+          if-no-files-found: warn

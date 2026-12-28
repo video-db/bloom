@@ -26,6 +26,7 @@ npm start
 2. Make your changes with clear commit messages
 3. Run the [verification checks](docs/runbook.md#verify) and update code-coupled docs in the same PR.
 4. Open a pull request into that same release branch for squash merging. The `stage` branch is retired.
+5. GitHub runs `npm test` on the pull request. Fix any failure before asking for review.
 
 Release files are built from the clean, fetched head of the release branch matching `package.json`. The tag `v<version>` points to the exact commit used for the build. After publication, only documentation pull requests updating README download links and release notes go to `main`.
 

@@ -42,7 +42,7 @@ import { tabKey } from './shared/tabs.js';
 // render(force): redraw this window. onRecording(): the recording's page is the one shown.
 export function bindActions(
   root,
-  { state, browse, go, setTab, page, activeId, onRecording, render },
+  { state, browse, go, setTab, page, activeId, onRecording, render, closeOnEscape = false },
 ) {
   const openRecord = () =>
     state()?.recordings.find((r) => r.id === activeId()) || null;
@@ -594,8 +594,11 @@ export function bindActions(
         return;
       }
       // Esc puts a Zoom or Hide tool down, and closes the chooser. With neither open there is
-      // nothing to redraw.
-      if (!chooser.isOpen() && !page.tool) return;
+      // nothing to redraw, and the tray panel closes, as a popover does.
+      if (!chooser.isOpen() && !page.tool) {
+        if (closeOnEscape && !event.isComposing) window.bloom.ui('close-panel');
+        return;
+      }
       chooser.close();
       page.tool = null;
       render(true);

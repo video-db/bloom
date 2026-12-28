@@ -583,6 +583,13 @@ if (!app.isPackaged)
     docked: () => ({ docked: windows.isDocked(), slot: windows.dockSlot() }),
     // Walkthroughs that skip setup mark it finished, as a returning person's is.
     finishSetup: () => prefs.set('onboardingComplete', true),
+    // A Settings choice made without opening Settings, as the main window would send it.
+    setPref(key, value) {
+      if (!prefs.set(key, value)) return false;
+      appState.applyPrefs();
+      appState.broadcast(engine.getState());
+      return true;
+    },
     barShowing: () => windows.barShowing(),
     openMain: (view) => windows.openMain(view),
     toggleCapture: () => shortcuts.toggleCapture(),

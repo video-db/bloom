@@ -15,6 +15,7 @@ const { findRecord, copyText, copyRecordingLink, linkFor } = require('./share');
 const { COMMANDS, openLink } = require('./links');
 const { askPrompt, forAI, collectionOf } = require('./ai-text');
 const { maySend } = require('./command-roles');
+const { mayAsk } = require('./ui-roles');
 
 const copyLink = () =>
   copyText(clipboard, 'https://example.invalid/sample-recording'); // sample data: there is no real link yet
@@ -140,6 +141,9 @@ function registerIpc({
       Array.isArray(args)
     )
       return;
+    // Each window sends only what its own controls do, and sets only its own preferences
+    // (ui-roles.js).
+    if (!mayAsk(role, name, args)) return;
     if (
       name === 'collection-menu' &&
       role === 'main' &&
@@ -239,15 +243,14 @@ function registerIpc({
       tray.setReducedMotion(!!args.value);
       tray.paint(engine.getState());
     }
-    if (name === 'preview-help') app.showAboutPanel();
     if (name === 'open-preferences') {
       windows.hidePanel();
       windows.hideBar();
       windows.openMain('settings');
     }
     if (name === 'close-panel') windows.hidePanel();
-    // The consent's ID is main's own (usage-data.js); a window never sets it.
-    if (name === 'set-pref' && typeof args.key === 'string' && args.key !== 'usageGeneration') {
+    // Only the keys this window's controls set (ui-roles.js): never the consent's ID or setup's end.
+    if (name === 'set-pref') {
       // Turning Share usage data off takes effect before it is saved; on, only once saved.
       const usageSwitch = args.key === 'shareUsage' && typeof args.value === 'boolean';
       if (usageSwitch && args.value === false) usage.consentChanged(false);

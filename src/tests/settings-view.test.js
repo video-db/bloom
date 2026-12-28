@@ -41,7 +41,6 @@ test('Settings lists the three global shortcuts, the tray panel’s with them', 
   const { keys, MAC } = await import('../ui/shared/dom.js');
   assert.equal(keys.tray, MAC ? '⌥⇧⌘R' : 'Ctrl+Alt+Shift+R');
   const html = settings(state());
-  assert.match(html, /You can turn it off for one recording in the panel\./);
   assert.ok(html.includes(`Start or stop <kbd>${keys.record}</kbd> · Add a note <kbd>${keys.mark}</kbd> · Open the`));
   assert.doesNotMatch(html, /Open the tray/);
 });

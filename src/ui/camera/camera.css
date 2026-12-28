@@ -57,11 +57,11 @@ body.camera {
 .cam-controls {
   position: absolute;
   left: 50%;
-  bottom: 14%; /* a round picture is narrow at its foot */
+  bottom: max(14%, 26px); /* a round picture is narrow at its foot */
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 2px 6px;
+  gap: 0;
+  padding: 2px 4px;
   border-radius: var(--r-pill);
   background: rgba(22, 22, 26, 0.72);
   transform: translateX(-50%);
@@ -87,7 +87,7 @@ body.camera {
 .cam-sizes button {
   display: grid;
   place-items: center;
-  width: 20px;
+  width: 24px;
   height: 24px;
   border: 0;
   border-radius: var(--r-pill);
@@ -116,7 +116,7 @@ body.camera {
 .cam-more {
   display: grid;
   place-items: center;
-  width: 20px;
+  width: 24px;
   height: 24px;
   border: 0;
   border-radius: var(--r-pill);

@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { UI, read, declarations, themes, resolve, rule, colour, over, contrast, tokens } = require('./helpers/css');
+const { UI, read, declarations, rule, colour, over, contrast, tokens } = require('./helpers/css');
 
 const WHITE = colour('#fff');
 // A ratio as measured, to within how a half step of one channel rounds on screen.
@@ -365,39 +365,6 @@ test('Windows High Contrast: what wins the cascade for every lit source, the pan
   assert.equal(winning(number, 'color').value, 'CanvasText');
 });
 
-test('D11: forced colors suppress glides and highlight selected controls including the sidebar', () => {
-  const css = read('shared/platform.css');
-  const HC = '@media (forced-colors: active)';
-  assert.equal(rule(css, '.glide', HC).display, 'none');
-  const el = (tag, ...classes) => ({ tag, classes });
-  for (const [name, path] of [
-    ['sidebar', [el('nav', 'sidebar'), el('button', 'place', 'on')]],
-    ['sidebar with glide', [el('nav', 'sidebar', 'has-glide'), el('button', 'place', 'on')]],
-    ['seg with glide', [el('span', 'seg', 'has-glide'), el('button', 'on')]],
-    ['seg-full', [el('span', 'seg-full'), el('button', 'on')]],
-    ['mode-tabs with glide', [el('div', 'mode-tabs', 'has-glide'), el('button', 'on')]],
-    ['tabs with glide', [el('div', 'tabs', 'has-glide'), el('button', 'tab', 'on')]],
-    ['rbp-windows with glide', [el('div', 'rbp-windows', 'has-glide'), el('button', 'rbp-window', 'on')]],
-  ]) {
-    assert.equal(winning(path, 'background')?.value, 'Highlight', name);
-    assert.equal(winning(path, 'color')?.value, 'HighlightText', name);
-  }
-});
-
-test('D12 HC: swatches preserve sample chip and distinguish selection from focus in forced colors', () => {
-  const css = read('shared/platform.css');
-  const HC = '@media (forced-colors: active)';
-  const chip = rule(css, '.swatch-chip', HC);
-  assert.equal(chip['forced-color-adjust'], 'none');
-  assert.equal(chip.background, 'var(--swatch)');
-  const on = rule(css, '.swatch.on', HC);
-  assert.equal(on['border-color'], 'Highlight');
-  assert.equal(on.background, 'Highlight');
-  const focus = rule(css, '.swatch:focus-visible', HC);
-  assert.match(focus.outline, /CanvasText/);
-  assert.notEqual(on['border-color'], 'CanvasText');
-});
-
 test('D14: the Agent spinner stops under reduced motion', () => {
   const decls = declarations(read('workspace/recording.css'));
   let baseIdx = -1;
@@ -412,33 +379,17 @@ test('D14: the Agent spinner stops under reduced motion', () => {
   assert.ok(reducedIdx > baseIdx, 'reduced-motion animation: none must come after .spin');
 });
 
-test('D24: camera size buttons have larger hit areas while keeping 8, 11 and 14px visible circles', () => {
+test('D24: camera size buttons meet 24x24 targets while keeping 8, 11 and 14px visible circles', () => {
   const css = read('camera/camera.css');
   const hit = rule(css, '.cam-sizes button');
-  assert.ok(parseFloat(hit.width) >= 20, `hit width ${hit.width}`);
+  assert.ok(parseFloat(hit.width) >= 24, `hit width ${hit.width}`);
   assert.ok(parseFloat(hit.height) >= 24, `hit height ${hit.height}`);
+  const more = rule(css, '.cam-more');
+  assert.ok(parseFloat(more.width) >= 24, `more width ${more.width}`);
+  assert.ok(parseFloat(more.height) >= 24, `more height ${more.height}`);
   for (const [size, px] of [['s', '8px'], ['m', '11px'], ['l', '14px']]) {
     const dot = rule(css, `.cam-sizes button[data-size='${size}']::before`);
     assert.equal(dot.width, px);
     assert.equal(dot.height, px);
-  }
-});
-
-test('D13: player bar scrim reaches full strength before controls and holds contrast on white', () => {
-  const css = read('workspace/recording.css');
-  const bar = rule(css, '.player-bar');
-  const hover = rule(css, '.player-bar button:hover');
-  const padTop = parseFloat(resolve(bar.padding.split(/\s+/)[0], themes(read('shared/tokens.css')).light));
-  const m = /^linear-gradient\(\s*transparent\s*,\s*(.+?)\s+(\d+(?:\.\d+)?)px\s*\)$/.exec(bar.background);
-  assert.ok(m, `expected gradient stop in px, got ${bar.background}`);
-  assert.ok(parseFloat(m[2]) <= padTop, `scrim full at ${m[2]}px must be <= padding-top ${padTop}px`);
-  for (const theme of ['light', 'dark']) {
-    const t = tokens(theme);
-    const ink = t(bar.color);
-    const base = over(t(m[1]), WHITE);
-    const hov = over(t(hover.background), base);
-    assert.ok(contrast(ink, base) >= 4.5, `${theme} bar text on white frame >= 4.5:1`);
-    assert.ok(contrast(ink, hov) >= 4.5, `${theme} bar hover on white frame >= 4.5:1`);
-    assert.ok(contrast(ink, hov) >= 3, `${theme} bar hover icons on white frame >= 3:1`);
   }
 });

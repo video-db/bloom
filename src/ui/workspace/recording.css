@@ -155,7 +155,7 @@
   align-items: center;
   gap: 4px;
   padding: 18px 8px 5px;
-  background: linear-gradient(transparent, var(--video-scrim) 16px);
+  background: linear-gradient(transparent, var(--video-scrim));
   color: var(--on-accent);
   font: var(--w-medium) var(--t-caption) / 1 var(--mono);
   transition: opacity var(--dur-fast);
@@ -180,7 +180,7 @@
   font: inherit;
 }
 .player-bar button:hover {
-  background: var(--glass-hover);
+  background: rgba(255, 255, 255, 0.16);
 }
 .player-bar button:focus-visible {
   outline: 2px solid var(--on-accent);
@@ -919,18 +919,10 @@
   gap: 6px;
 }
 .swatch {
-  display: grid;
-  place-items: center;
   width: 18px;
   height: 18px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
-  background: none;
-}
-.swatch-chip {
-  width: 100%;
-  height: 100%;
   border-radius: 50%;
   background: var(--swatch);
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);

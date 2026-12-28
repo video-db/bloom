@@ -3,7 +3,6 @@
 // one. Every render rebuilds the page, so where things were is remembered here. Nothing moves
 // when the system asks for reduced motion (motion.css).
 const reduced = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-const forced = () => globalThis.matchMedia?.('(forced-colors: active)').matches;
 
 // Containers whose chosen item has a gliding highlight: [container, chosen item].
 const GLIDES = [
@@ -21,7 +20,6 @@ function key(box, selector, index) {
 }
 
 function glide(root) {
-  if (forced()) return;
   for (const [selector, chosen] of GLIDES)
     root.querySelectorAll(selector).forEach((box, index) => {
       const on = box.querySelector(chosen);

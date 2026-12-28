@@ -1425,3 +1425,124 @@ test(
     }
   }),
 );
+
+// Build elements with plain textContent from markup so watchStatus() sees what a real DOM sees.
+function drawnText(html) {
+  const decode = (s) =>
+    s.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&#39;/g, "'");
+  const root = rootWith();
+  const stack = [root];
+  const VOID = new Set(['img', 'input', 'br', 'hr', 'meta', 'link', 'source', 'path', 'circle', 'rect', 'line', 'polyline', 'polygon', 'use', 'stop']);
+  for (const m of html.matchAll(/<(\/?)([a-zA-Z][\w-]*)((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>|([^<]+)/g)) {
+    if (m[5]) {
+      stack.at(-1).textContent += decode(m[5]);
+      continue;
+    }
+    const [, close, name, rest, self] = m;
+    const tag = name.toLowerCase();
+    if (close) {
+      while (stack.length > 1 && stack.at(-1).tagName.toLowerCase() !== tag) stack.pop();
+      if (stack.length > 1) {
+        const done = stack.pop();
+        stack.at(-1).textContent += done.textContent;
+      }
+      continue;
+    }
+    const attrs = Object.fromEntries(
+      [...rest.matchAll(/([\w:-]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s>]+))?/g)].map(([, k, v]) => [k, v ? decode(v.replace(/^["']|["']$/g, '')) : '']),
+    );
+    const el = element({ tag, attrs });
+    stack.at(-1).append(el);
+    if (!self && !VOID.has(tag)) stack.push(el);
+  }
+  return root;
+}
+
+test(
+  'coach tip keeps a stable escaped data-say across pace changes and only announces a new tip',
+  withDom(async () => {
+    const { coachCard } = await import('../ui/control/coach.js');
+    const { watchStatus } = await import('../ui/shared/announce.js');
+    const tip1 = { id: 't1', at: 20, text: 'Slow down "a bit"', reason: 'Pace <180> words' };
+    const tip2 = { id: 't2', at: 35, text: 'Pause here', reason: 'Let the point land' };
+    const at = (tip, pace) =>
+      coachCard({
+        coach: {
+          status: 'live',
+          muted: false,
+          tip,
+          readings: { pace, range: [130, 170] },
+          checks: [],
+        },
+      });
+    const html = at(tip1, 140);
+    assert.match(html, /data-say="Slow down &quot;a bit&quot;\. Pace &lt;180&gt; words"/);
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      const say = watchStatus();
+      const polite = document.getElementById('announcer');
+      say(drawnText(coachCard({ coach: { status: 'connecting', message: 'Listening…' } })));
+      say(drawnText(html));
+      mock.timers.tick(100);
+      assert.equal(polite.textContent, 'Slow down "a bit". Pace <180> words');
+      polite.textContent = '';
+      for (const pace of [180, 195]) {
+        say(drawnText(at(tip1, pace)));
+        mock.timers.tick(100);
+        assert.equal(polite.textContent, '', `pace ${pace} must not re-announce the same tip`);
+      }
+      say(drawnText(at(tip2, 195)));
+      mock.timers.tick(100);
+      assert.equal(polite.textContent, 'Pause here. Let the point land');
+    } finally {
+      mock.timers.reset();
+    }
+  }),
+);
+
+test(
+  'search announces only the result count or empty heading, keeping hits outside status',
+  withDom(async () => {
+    const { search } = await import('../ui/workspace/search.js');
+    const { watchStatus } = await import('../ui/shared/announce.js');
+    const found = search({
+      search: {
+        status: 'ready',
+        query: 'coupon',
+        results: [
+          { id: 'r1', title: 'Checkout', start: 12, text: 'Applying SAVE10' },
+          { id: 'r2', title: 'Cart', start: 30, text: 'Coupon box' },
+        ],
+      },
+    });
+    const empty = search({ search: { status: 'ready', query: 'none', results: [] } });
+    const countEl = tagsOf(found).find((el) => el.attrs.class === 'label');
+    assert.equal(countEl.attrs.role, 'status');
+    const hitsEl = tagsOf(found).find((el) => (el.attrs.class || '').includes('hits'));
+    assert.equal(live(hitsEl), false);
+    assert.ok(!hitsEl.ancestors.some(live));
+    const emptyHeading = tagsOf(empty).find((el) => el.tag === 'b');
+    assert.equal(emptyHeading.attrs.role, 'status');
+    assert.equal(live(emptyHeading.ancestors.at(-1)), false);
+
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      const say = watchStatus();
+      const polite = document.getElementById('announcer');
+      say(drawnText(search({ search: { status: 'idle', query: '' } })));
+      say(drawnText(search({ search: { status: 'searching', query: 'coupon' } })));
+      mock.timers.tick(100);
+      assert.equal(polite.textContent, 'Searching');
+      polite.textContent = '';
+      say(drawnText(found));
+      mock.timers.tick(100);
+      assert.equal(polite.textContent, 'Moments · 2');
+      polite.textContent = '';
+      say(drawnText(empty));
+      mock.timers.tick(100);
+      assert.equal(polite.textContent, 'No moments found');
+    } finally {
+      mock.timers.reset();
+    }
+  }),
+);

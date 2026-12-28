@@ -16,6 +16,15 @@ export const chooser = {
   close() {
     open = null;
   },
+  // Check at the actual close: a docked pick stays lit long enough to Tab elsewhere.
+  dismiss(root, render) {
+    const name = open;
+    const inside = root.ownerDocument?.activeElement?.closest('.display-choices, .rb-pop');
+    open = null;
+    render(true);
+    if (inside && name)
+      root.querySelector(`[data-chooser="${name}"]`)?.focus({ preventScroll: true });
+  },
   show(name) {
     tab = name;
   },

@@ -150,9 +150,9 @@ export function createBarController(root, { state, render, docked = false }) {
     redraw();
   }
   // wait: how long a pick stays lit before the chooser folds away.
-  function closeChooser(wait = 0, then) {
+  function closeChooser(wait = 0) {
     typeGoal(false);
-    if (chooser.isOpen()) foldChooser(root, render, wait, then);
+    if (chooser.isOpen()) foldChooser(root, render, wait);
   }
 
   // Start over was pressed: the next recording counts in as soon as one may start.
@@ -180,7 +180,10 @@ export function createBarController(root, { state, render, docked = false }) {
         return CHIME_MS;
       },
       canRecord: () => !state()?.reselect,
-      start: () => window.bloom.command('start'),
+      start() {
+        window.bloom.command('start');
+        if (docked) redraw(); // no longer cancellable
+      },
       problem: () => state()?.problem,
     });
   }
@@ -310,11 +313,29 @@ export function createBarController(root, { state, render, docked = false }) {
     event.preventDefault();
     rows[(to + rows.length) % rows.length].focus();
   });
+  // A redraw can leave the keyboard on the document. Cancel before any open chooser
+  // or the workspace handles the same Escape.
+  if (docked)
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && cancelCount(counted)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    }, true);
   // Esc, while the bar has the keyboard (a note, the speaker notes, AI Assist's goal; the main
   // window for the docked controls): leaves a note unwritten, folds what is open, in the
   // title bar stops a count, and in the floating bar's speaker notes gives the keyboard back to
   // the app it was in, with the notes left open.
   root.addEventListener('keydown', (event) => {
+    if (docked && event.key === 'Tab' && ASKS.includes(chooser.current())) {
+      const buttons = [...root.querySelectorAll('[data-confirm]')];
+      if (!buttons.length) return;
+      event.preventDefault();
+      const at = buttons.indexOf(event.target);
+      const step = event.shiftKey ? -1 : 1;
+      buttons[(at + step + buttons.length) % buttons.length].focus();
+      return;
+    }
     if (event.key !== 'Escape') return;
     if (!docked && event.target.dataset?.speakerNotes !== undefined) {
       notesKeys = false;
@@ -322,16 +343,11 @@ export function createBarController(root, { state, render, docked = false }) {
       event.target.blur();
       return;
     }
-    if (note !== null) endNote(false);
+    if (note !== null && !ASKS.includes(chooser.current())) endNote(false);
     else if (chooser.isOpen()) {
-      // Esc from inside what opened gives the keyboard back to its button, as the app's other
-      // menus do (shared/menus.js).
-      const name = chooser.current();
-      const inside = !!event.target.closest?.('.rb-pop');
-      closeChooser(0, () => {
-        if (inside) root.querySelector(`[data-chooser="${name}"]`)?.focus({ preventScroll: true });
-      });
-    } else if (docked) cancelCount(counted);
+      event.preventDefault(); // the document handler must not close it a second time
+      closeChooser();
+    }
   });
   // A press on AI Assist's goal, or on speaker notes left with Esc: the keyboard is taken, then
   // the field is given it.
@@ -461,7 +477,17 @@ export function createBarController(root, { state, render, docked = false }) {
     // said when it changes. On Linux main fits the window round it; everywhere the tip card
     // keeps clear of it.
     drawn() {
-      if (docked) return;
+      if (docked) {
+        // The workspace replaces the whole tree on each redraw. Disable only siblings
+        // along the path to the confirmation, leaving the dialog itself interactive.
+        const ask = root.querySelector('.rb-pop.ask');
+        if (!ask) return;
+        ask.setAttribute('aria-modal', 'true');
+        for (let node = ask; node !== root; node = node.parentElement)
+          for (const sibling of node.parentElement.children)
+            if (sibling !== node) sibling.inert = true;
+        return;
+      }
       placeAsk();
       const boxes = [...root.querySelectorAll('.rbar, .rb-above > *, .rb-below > *')]
         .map((el) => el.getBoundingClientRect())

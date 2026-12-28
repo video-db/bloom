@@ -20,9 +20,9 @@ export const canStart = (s) =>
 const headers = {
   starting: () => `<span class="brandname">${mark('busy')} Starting</span>`,
   recording: (s) =>
-    `<span class="tray-live">${mark('rec')}<span class="timer" data-clock>${clock(s.elapsed)}</span><span class="mid">Recording</span></span>`,
+    `<span class="tray-live">${mark('rec')}<span class="timer" data-clock>${clock(s.elapsed)}</span><span class="mid" role="status">Recording</span></span>`,
   paused: (s) =>
-    `<span class="tray-live">${icon('pause')}Paused at <span data-clock>${clock(s.elapsed)}</span></span>`,
+    `<span class="tray-live">${icon('pause')}<span role="status" data-say="Paused">Paused at</span> <span data-clock>${clock(s.elapsed)}</span></span>`,
   stopping: () => `<span class="brandname">${mark('busy')} Stopping</span>`,
   stopped: () =>
     `<span class="tray-live">${icon('warning')}Capture needs attention</span>`,
@@ -50,7 +50,7 @@ const marks = (s) =>
 
 // Pause, Note and Stop, under the notes or under the coach.
 const buttons = /* HTML */ `<div class="row3">
-  <button class="btn quiet" data-command="pause">${icon('pause')} Pause</button
+  <button class="btn quiet" data-command="pause" data-focus="pause">${icon('pause')} Pause</button
   ><button class="btn quiet" data-command="mark">${icon('mark')} Note</button
   ><button class="btn pri" data-command="stop" aria-label="Stop recording">
     ${icon('stop')} Stop
@@ -105,7 +105,7 @@ const paused = (s) =>
       >
     </p>
     <div class="row2">
-      <button class="btn pri" data-command="resume">Resume</button
+      <button class="btn pri" data-command="resume" data-focus="pause">Resume</button
       ><button
         class="btn quiet"
         data-command="stop"

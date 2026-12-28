@@ -146,19 +146,28 @@ test('malformed engine commands are rejected without changing state', () => {
 });
 
 // Exercise lifecycle and IPC with controlled Electron objects, without an OS notification service.
-async function mainHarness(prefOverrides = {}, savePreference = null) {
+async function mainHarness(prefOverrides = {}, savePreference = null, platform = 'darwin') {
   const { EventEmitter } = require('node:events');
   const vm = require('node:vm');
   const windows = [],
     notifications = [],
     shortcuts = new Map(),
-    messages = [];
+    messages = [],
+    signals = new Map(), // process.on: what the app does on a signal, each registration
+    exits = [], // app.exit codes
+    asked = []; // questions asked with showMessageBoxSync
+  // The app gets ready when the harness says, so what is done before and after can be told apart.
+  const ready = {};
+  ready.promise = new Promise((resolve) => (ready.resolve = resolve));
   const app = new EventEmitter();
   Object.assign(app, {
+    exit: (code) => exits.push(code),
+    relaunch() {},
+    setAppUserModelId() {},
     setName() {},
     setPath() {},
     getPath: () => '/tmp',
-    whenReady: () => Promise.resolve(),
+    whenReady: () => ready.promise,
     setAboutPanelOptions() {},
     showAboutPanel() {},
     quit() {},
@@ -176,6 +185,7 @@ async function mainHarness(prefOverrides = {}, savePreference = null) {
         reload: () => {},
       });
       windows.push(this);
+      app.emit('browser-window-created', {}, this);
     }
     loadFile(file, options = {}) {
       this.file = file;
@@ -280,8 +290,11 @@ async function mainHarness(prefOverrides = {}, savePreference = null) {
   const nativeTheme = new EventEmitter();
   nativeTheme.shouldUseDarkColors = false;
   const values = { ...require('../main/prefs').DEFAULTS, ...prefOverrides };
+  const powerMonitor = new EventEmitter();
+  powerMonitor.getSystemIdleTime = () => 0;
   const electron = {
     app,
+    powerMonitor,
     BrowserWindow: Window,
     Tray,
     nativeImage: { createFromPath: () => ({}) },
@@ -321,7 +334,7 @@ async function mainHarness(prefOverrides = {}, savePreference = null) {
     Menu: { buildFromTemplate: (x) => x, setApplicationMenu() {} },
     dialog: {
       showMessageBox: () => Promise.resolve({ response: 0 }),
-      showMessageBoxSync: () => 0,
+      showMessageBoxSync: (prompt) => asked.push(prompt) && 0,
     },
   };
   const mainDir = path.resolve(__dirname, '../main');
@@ -350,7 +363,8 @@ async function mainHarness(prefOverrides = {}, savePreference = null) {
     process: {
       argv: ['node', 'main/index.js', '--fresh', '--skip-onboarding'],
       env: {},
-      platform: 'darwin',
+      platform,
+      on: (name, fn) => signals.set(name, [...(signals.get(name) || []), fn]),
     },
     setInterval,
     clearInterval,
@@ -377,9 +391,17 @@ async function mainHarness(prefOverrides = {}, savePreference = null) {
     return loaded.get(file).exports;
   }
   loadMain('./index');
+  const beforeReady = [...signals.keys()];
+  ready.resolve();
   await new Promise((resolve) => setImmediate(resolve));
   return {
+    app,
     api: context.__bloom,
+    signals,
+    beforeReady,
+    exits,
+    asked,
+    powerMonitor,
     windows,
     permissions,
     notifications,
@@ -883,5 +905,40 @@ test('the shortcut cannot start while a source needs reselection', async () => {
     assert.equal(engine.getState().phase, 'idle');
   } finally {
     h.dispose();
+  }
+});
+
+test('a signal ends Record.md without a question; Windows ending the session reaches every window', async () => {
+  const h = await mainHarness();
+  try {
+    assert.deepEqual(h.beforeReady, [], 'after Electron has set up its own signal handlers');
+    assert.deepEqual([...h.signals.keys()], ['SIGTERM', 'SIGINT', 'SIGHUP']);
+    for (const fns of h.signals.values()) assert.equal(fns.length, 1, 'registered once');
+    await h.signals.get('SIGTERM')[0]();
+    assert.deepEqual(h.exits, [0]);
+    assert.equal(h.asked.length, 0);
+    // The system shutting down is watched on macOS and Linux.
+    assert.equal(h.powerMonitor.listenerCount('shutdown'), 1);
+    assert.ok(h.powerMonitor.listenerCount('suspend') >= 1, 'sleep during a recording is noted');
+  } finally {
+    h.dispose();
+  }
+  const win = await mainHarness({}, null, 'win32');
+  try {
+    assert.equal(win.signals.size, 0, 'Windows has no such signals: it ends the session');
+    assert.equal(win.powerMonitor.listenerCount('shutdown'), 0);
+    for (const window of win.windows) {
+      assert.equal(window.listenerCount('query-session-end'), 1);
+      assert.equal(window.listenerCount('session-end'), 1);
+    }
+    const event = { preventDefault() {} };
+    win.windows[0].emit('query-session-end', event);
+    assert.deepEqual(win.exits, [], 'asked only: nothing ends yet');
+    win.windows[0].emit('session-end', event);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.deepEqual(win.exits, [0]);
+    assert.equal(win.asked.length, 0);
+  } finally {
+    win.dispose();
   }
 });

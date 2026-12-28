@@ -183,9 +183,10 @@ export function createBarController(root, { state, render, docked = false }) {
     });
   }
 
+  let pointer = null; // the floating bar's pointer (pointer.js)
   if (docked) bindHover(root, '.rb-dock');
   else
-    bindBarPointer(root, {
+    pointer = bindBarPointer(root, {
       // Dragging folds the chooser; once dropped the bar is redrawn, as what shows beside it
       // may now belong on its other side.
       dragStart() {
@@ -360,6 +361,8 @@ export function createBarController(root, { state, render, docked = false }) {
         receiving = setTimeout(() => root.classList.remove('receiving'), 420);
       }
       if (type === 'say' && typeof text === 'string') say(text);
+      // Where the pointer is, when main could not be sure the page heard it arrive.
+      if (type === 'pointer' && Number.isFinite(x) && Number.isFinite(y)) pointer?.at(x, y);
       // The record shortcut, pressed during the count.
       if (type === 'cancel-count') cancelCount(counted);
       if (type === 'notes') showNotes(!notesOpen);

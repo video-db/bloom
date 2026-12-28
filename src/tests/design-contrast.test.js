@@ -248,7 +248,7 @@ test('Windows High Contrast: a muted or off source is struck through, what is on
   const slash = rule(css, '.source-slash', HC);
   assert.equal(slash['forced-color-adjust'], 'none');
   assert.equal(slash.background, 'ButtonText');
-  const lit = rule(css, '.capture-option.on, .rb-well .rb.on, .focus-tools button.on', HC);
+  const lit = rule(css, '.capture-option.on, .source .capture-option.on, .rb-well .rb.on, .focus-tools button.on', HC);
   assert.equal(lit['forced-color-adjust'], 'none');
   assert.equal(lit.background, 'Highlight');
   assert.equal(lit.color, 'HighlightText');
@@ -289,4 +289,78 @@ test('in dark, an on switch’s white knob has a dark ring that holds 3:1 agains
   assert.ok(contrast(t('--on-ok'), WHITE) >= 3, 'and it sets off the knob too');
   // Light keeps its knob as it was: 5.30:1 on --ok.
   assert.ok(near(WHITE, tokens('light')('--ok'), 5.3, 'light') >= 3);
+});
+
+// The stylesheets in the order app.html loads them, and the declaration that wins for an element
+// under forced colours in light: every rule outside other at-rules or inside forced-colors, by
+// specificity and then order. Enough selector for these: tags, classes, and descendant or child.
+const SHEETS = [...read('app.html').matchAll(/href="([^"]+\.css)"/g)].map((m) => m[1]);
+function compound(part) {
+  if (/[:[#*+~]/.test(part)) return null; // pseudo-classes, attributes and others: not matched here
+  return { tag: /^[a-z]+/i.exec(part)?.[0] || '', classes: [...part.matchAll(/\.([\w-]+)/g)].map((m) => m[1]) };
+}
+const fits = (c, el) => (!c.tag || c.tag === el.tag) && c.classes.every((k) => el.classes.includes(k));
+function selects(selector, path) {
+  const tokens = selector.trim().replace(/\s*>\s*/g, ' > ').split(/\s+/);
+  const parts = [];
+  for (let i = 0; i < tokens.length; i++)
+    if (tokens[i] === '>') parts[parts.length - 1].child = true;
+    else {
+      const c = compound(tokens[i]);
+      if (!c) return null;
+      parts.push(c);
+    }
+  // Right to left: the last part is the element itself.
+  let at = path.length - 1;
+  if (!fits(parts.at(-1), path[at])) return null;
+  for (let p = parts.length - 2; p >= 0; p--) {
+    const child = parts[p].child;
+    let found = -1;
+    for (let a = at - 1; a >= 0; a--) {
+      if (fits(parts[p], path[a])) {
+        found = a;
+        break;
+      }
+      if (child) break;
+    }
+    if (found < 0) return null;
+    at = found;
+  }
+  return parts.reduce((n, c) => n + c.classes.length * 10 + (c.tag ? 1 : 0), 0);
+}
+function winning(path, prop) {
+  let best = null;
+  let order = 0;
+  for (const sheet of SHEETS)
+    for (const [where, name, value] of declarations(read(sheet))) {
+      order++;
+      if (name !== prop) continue;
+      const levels = where.split(' » ');
+      const at = levels.slice(0, -1);
+      if (at.some((a) => a !== '@media (forced-colors: active)')) continue;
+      for (const one of levels.at(-1).split(',')) {
+        const spec = selects(one, path);
+        if (spec === null) continue;
+        if (!best || spec > best.spec || (spec === best.spec && order > best.order)) best = { spec, order, value, sheet, one };
+      }
+    }
+  return best;
+}
+
+test('Windows High Contrast: what wins the cascade for every lit source, the panel’s own included', () => {
+  const el = (tag, ...classes) => ({ tag, classes });
+  const lit = {
+    'panel microphone, on': [el('span', 'source', 'on'), el('button', 'capture-option', 'on')],
+    'panel display': [el('span', 'source', 'on'), el('span', 'capture-option', 'on')],
+    'panel sound, on': [el('div', 'capture-options'), el('button', 'capture-option', 'on')],
+    'bar microphone, on': [el('span', 'rb-well'), el('button', 'rb', 'on', 'mic')],
+    'Make tool in hand': [el('div', 'focus-tools'), el('button', 'on')],
+  };
+  for (const [name, path] of Object.entries(lit)) {
+    assert.equal(winning(path, 'background')?.value, 'Highlight', `${name}: ${JSON.stringify(winning(path, 'background'))}`);
+    assert.equal(winning(path, 'color')?.value, 'HighlightText', name);
+  }
+  const number = [el('span', 'source', 'on'), el('span', 'capture-option', 'on'), el('span', 'display-number')];
+  assert.equal(winning(number, 'background').value, 'Canvas');
+  assert.equal(winning(number, 'color').value, 'CanvasText');
 });

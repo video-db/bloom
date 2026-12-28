@@ -171,7 +171,9 @@ function removeIfEmpty(folder) {
 
 // On the Mac, in a packaged Record.md, until it has run once with Bloom gone. Resolves to
 // 'kept' (Bloom is still installed or running: nothing removed, asked again next launch),
-// 'skipped', or the list of what was removed.
+// 'skipped', or the list of what was removed. Bloom's files and folders go to the Trash, so
+// its data (the last copy of its notes and versions) can still be put back; only where the
+// Trash refuses one is it deleted. Bloom's app is already in the Trash and is deleted from it.
 async function cleanUpBloom({
   checked,
   packaged,
@@ -183,6 +185,7 @@ async function cleanUpBloom({
   exec = run,
   running = async () => !!(await exec('/usr/bin/pgrep', ['-f', 'Bloom.app/Contents/MacOS/Bloom']))?.trim(),
   remove = (p) => fs.rmSync(p, { recursive: true, force: true }),
+  trash = (p) => require('electron').shell.trashItem(p),
 }) {
   if (checked || !packaged || platform !== 'darwin' || ownId === BLOOM_ID) return 'skipped';
   const { installed, trashed } = await find({ home, exec });
@@ -196,7 +199,11 @@ async function cleanUpBloom({
   }
   const folders = bloomFolders(home);
   for (const folder of folders) {
-    remove(folder);
+    try {
+      await trash(folder);
+    } catch {
+      remove(folder);
+    }
     removed.push(folder);
   }
   const support = bloomSupport(home);

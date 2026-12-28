@@ -1,5 +1,5 @@
 const { randomUUID } = require('node:crypto');
-const { newRecord, unfinished, discarded, CAPTURING_PHASES: CAPTURING } = require('./model');
+const { newRecord, discarded, CAPTURING_PHASES: CAPTURING } = require('./model');
 const { ServiceError } = require('./errors');
 
 // A recording that could not be processed on the connection is tried again by itself:
@@ -149,7 +149,6 @@ function createJobs(
       }
       settled(record.id);
       onReady(record.id);
-      continueSetAside();
     } catch {
       if (scope !== ctx.scope()) return;
       // In VideoDB, but playback is not confirmed yet: checked again by itself.
@@ -188,7 +187,6 @@ function createJobs(
       status: 'error',
       jobStage: record.videoId ? 'playback' : 'failed',
     });
-    continueSetAside();
   }
   async function event(name, payload) {
     const record = forJob(payload);
@@ -372,7 +370,6 @@ function createJobs(
         !sending(record)
       )
         ctx.update(record.id, { status: 'error', jobStage: 'failed' });
-    if (startWaits) continueSetAside();
   }
   async function retry(id) {
     if (
@@ -397,7 +394,6 @@ function createJobs(
     if (!record.recordingId) return recover();
     ctx.update(id, {
       paused: false,
-      continueLater: false,
       status: 'processing',
       jobStage: 'awaiting_token',
     });
@@ -410,24 +406,11 @@ function createJobs(
     await recorder.relay(record.recordingId, record.sessionId);
     wait({ recordingId: record.recordingId });
   }
-  // An earlier build set unfinished recordings aside while a new one was made. Nothing
-  // does that now, as processing never blocks the next recording, but one set aside then is
-  // still picked up here.
-  function continueSetAside() {
-    if (disposed || CAPTURING.includes(ctx.get().phase)) return;
-    for (const record of ctx
-      .get()
-      .recordings.filter((r) => r.paused && r.continueLater && unfinished(r))) {
-      ctx.update(record.id, { continueLater: false });
-      ctx.run(() => retry(record.id));
-    }
-  }
   return {
     event,
     wait,
     recover,
     retry,
-    continueSetAside,
     // Record.md is about to stop the recorder: the waits that end are not failures.
     leave() {
       leaving = true;

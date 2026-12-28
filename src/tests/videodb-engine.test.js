@@ -4,7 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { createFixture, deferred, flush } = require('./helpers/fixture');
-const { createRecordingCache } = require('../engine/videodb/cache');
+const { createRecordingCache, persisted } = require('../engine/videodb/cache');
+const { createJobs } = require('../engine/videodb/jobs');
 
 const setup = async (t, options) => {
   const f = createFixture(options);
@@ -1622,4 +1623,48 @@ test('adding another display with the same name requires a new choice', async (t
   await f.command('setSource', { key: 'screen', value: 'display:2' });
   await f.command('start');
   assert.equal(f.calls.find(([name]) => name === 'start')[1].channels[0].channelId, 'display:2');
+});
+
+test('the legacy continueLater branch and field are gone while manual retry for paused recordings works', async (t) => {
+  assert.equal(persisted('continueLater'), false);
+  const directJobs = createJobs(
+    { get: () => ({ phase: 'idle', recordings: [] }), scope: () => 's', find: () => null },
+    { service: {}, recorder: {} },
+  );
+  t.after(() => directJobs.dispose());
+  assert.equal('continueSetAside' in directJobs, false);
+
+  const cache = createRecordingCache();
+  const f = await setup(t, { cache });
+  await f.command('start');
+  await f.command('stop');
+  const firstSession = f.engine.getState().sessionId;
+  const firstId = f.engine.getState().recordings[0].id;
+  f.recorder.emit('recording-relay-failed', {
+    sessionId: firstSession,
+    permanent: true,
+  });
+  await flush();
+  await f.command('newRecording');
+  assert.equal(f.engine.getState().recordings[0].paused, true);
+
+  // Another recording completing never auto-retries the paused recording.
+  await f.command('start');
+  await f.command('stop');
+  const secondSession = f.engine.getState().sessionId;
+  f.recorder.finish(secondSession);
+  await flush();
+  const pausedBefore = f.engine.getState().recordings.find((r) => r.id === firstId);
+  assert.equal(pausedBefore.paused, true);
+  assert.equal(pausedBefore.status, 'error');
+  assert.equal(f.calls.some(([name]) => name === 'relay'), false);
+
+  // Manual retry still sends and completes the paused recording.
+  await f.command('retryRecording', { id: firstId });
+  assert.equal(f.calls.filter(([name]) => name === 'relay').length, 1);
+  f.recorder.finish(firstSession);
+  await flush();
+  const recovered = f.engine.getState().recordings.find((r) => r.id === firstId);
+  assert.equal(recovered.paused, false);
+  assert.equal(recovered.status, 'ready');
 });

@@ -26,7 +26,6 @@ const fields = [
   'versions',
   'summary',
   'requestedTitle',
-  'continueLater',
   'titleOrigin',
   'titleAttempted',
   'pendingOperation',

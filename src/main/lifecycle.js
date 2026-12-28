@@ -17,7 +17,7 @@ const {
 // computer, and the next launch finishes it.
 const SYSTEM_EXIT_MS = 4000;
 // Windows asked first whether the session may end and waits while Record.md says no: the time
-// a recording gets to stop and be saved before the session goes on.
+// a recording gets to stop and be saved before Record.md exits and lets the session go on.
 const SESSION_SAVE_MS = 20000;
 // Asleep at least this long during a recording, it is stopped and saved on waking: what the
 // recorder had open rarely survives so long a sleep, and the time asleep is not recorded.
@@ -145,9 +145,11 @@ function createLifecycle({
 
   // Windows asks whether the session may end. Nothing being captured: the answer is yes and
   // nothing changes, so a sign-out that is then cancelled leaves Record.md as it was. While
-  // capturing: Windows is asked to wait, and the recording is stopped and saved; Record.md stays
-  // open, so if the sign-out is cancelled it can be used as before, and if the session does end,
-  // the final end finds nothing being captured. Every window is asked, and each one answers.
+  // capturing: Windows is asked to wait, the recording is stopped and saved, and Record.md then
+  // exits as for the session's end, so Windows goes on by itself and an unattended shutdown is
+  // never left waiting. Windows says nothing when a sign-out is cancelled, so it cannot be told
+  // from one still under way; a cancel leaves Record.md closed with the recording saved. Every
+  // window is asked, and each one answers.
   function sessionQuery(event) {
     if (systemExit) return;
     if (sessionSave) return event?.preventDefault?.();
@@ -163,8 +165,8 @@ function createLifecycle({
     if (!['stopping', 'saving'].includes(engine.getState().phase)) engine.command('stop');
     sessionSave = within(saved, sessionSaveMs).then(() => {
       off?.();
-      sessionSave = null;
-      log('info', 'the session may end: done', { phase: engine.getState().phase });
+      log('info', 'the session may end: saved', { phase: engine.getState().phase });
+      return endForSystem('session-query');
     });
     return sessionSave;
   }

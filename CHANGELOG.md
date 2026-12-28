@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Export Diagnostics now removes file paths and free text from recorder logs.
-- Signing out of, restarting or shutting down Windows during a recording saves it first, never installs an update, and leaves Record.md usable if you cancel.
+- Signing out of, restarting or shutting down Windows during a recording saves it first, then closes Record.md so Windows can carry on, and never installs an update.
 - On Linux, logging out or a SIGTERM saves a recording and closes Record.md within seconds, instead of hanging and ending with a crash report.
 - On Windows, the recorder bar takes the first click again after a Remote Desktop reconnect, unlocking, waking, a display change or being shown again.
 - A recording that sleeps through 15 minutes or more is stopped once and saved on waking.

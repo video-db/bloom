@@ -224,7 +224,7 @@ test('Windows: a session ending while idle is let go, and a cancelled sign-out c
   assert.deepEqual(app.exits, [0]);
 });
 
-test('Windows: a session ending while recording is held while the recording is saved; cancelled, the app is usable', async () => {
+test('Windows: a session ending while recording is held while the recording is saved, then Record.md exits', async () => {
   for (const phase of ['recording', 'paused']) {
     const { app, engine, lifecycle, updater } = setup({ engine: fakeEngine({ phase }) });
     // Every window is asked; each says wait.
@@ -238,20 +238,18 @@ test('Windows: a session ending while recording is held while the recording is s
     await saving;
     assert.deepEqual(engine.calls.commands, ['stop'], 'one Stop');
     assert.equal(engine.getState().phase, 'saving', 'the file is kept');
-    // No session-end: the sign-out was cancelled. Record.md is still open and usable.
-    assert.deepEqual(app.exits, []);
-    assert.equal(app.quits, 0);
-    assert.equal(lifecycle.closing(), false);
-    assert.equal(lifecycle.systemExit(), null);
-    // Asked again with the recording saved: nothing at stake now.
-    const again = quitEvent();
-    lifecycle.sessionQuery(again);
-    assert.equal(again.prevented, false);
-    // The session ends: processing is left for the next launch, and no update goes in.
-    await lifecycle.sessionEnd();
+    // Saved: Record.md exits by itself, so Windows goes on without waiting for a person.
+    // Processing is left for the next launch, and no update goes in.
+    assert.equal(lifecycle.systemExit(), 'session-query');
+    assert.equal(engine.calls.shutdown, 1);
+    assert.equal(engine.calls.abandon, 0);
     assert.deepEqual(app.exits, [0]);
+    assert.equal(app.quits, 0);
     assert.equal(updater.applied, 0);
     assert.equal(app.relaunches, 0);
+    // The session's final end afterwards changes nothing.
+    await lifecycle.sessionEnd();
+    assert.deepEqual(app.exits, [0]);
   }
 });
 
@@ -276,13 +274,16 @@ test('Windows: the session ends while the recording is still being saved, or wit
     assert.equal(engine.calls.stop, 1);
     assert.deepEqual(app.exits, [0]);
   }
-  // A save that takes longer than Windows waits: Record.md stays open and usable after it.
+  // A save that takes longer than Windows is held for: Record.md still exits, bounded, and the
+  // next launch finishes the recording from the recorder's copy.
   {
     const engine = fakeEngine({ phase: 'recording', stopMs: null });
-    const { app, lifecycle } = setup({ engine, sessionSaveMs: 60 });
+    const { app, lifecycle } = setup({ engine, sessionSaveMs: 60, systemExitMs: 60 });
+    const started = Date.now();
     await lifecycle.sessionQuery(quitEvent());
-    assert.equal(lifecycle.closing(), false);
-    assert.deepEqual(app.exits, []);
+    assert.ok(Date.now() - started < 3000, 'bounded');
+    assert.equal(engine.calls.abandon, 1);
+    assert.deepEqual(app.exits, [0]);
   }
 });
 

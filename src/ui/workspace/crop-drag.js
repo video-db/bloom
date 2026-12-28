@@ -10,8 +10,9 @@ const DRAWN = 0.03; // a smaller drag than this is a click, not a box
 const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
 const tidy = (n) => Math.round(n * 1000) / 1000; // finer than a pixel at any size
 
-// A box { top, right, bottom, left } moved or resized by dx, dy (parts of the area).
-function reshape(start, kind, dx, dy) {
+// A box { top, right, bottom, left } moved or resized by dx, dy (parts of the area). kind:
+// 'move', or the corner or side being pulled ('se', 'e', …).
+export function reshape(start, kind, dx, dy) {
   const box = { ...start };
   if (kind === 'move') {
     const w = 1 - start.left - start.right;
@@ -32,7 +33,7 @@ function reshape(start, kind, dx, dy) {
     box.bottom = clamp(start.bottom - dy, 0, 1 - start.top - MIN);
   return box;
 }
-const place = (el, box) => {
+export const place = (el, box) => {
   for (const side of ['top', 'right', 'bottom', 'left'])
     el.style[side] = `${box[side] * 100}%`;
 };

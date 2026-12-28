@@ -1382,7 +1382,8 @@
   backdrop-filter: blur(8px);
   transition: opacity var(--dur-fast);
 }
-.player.playing:not(:hover) .focus-tools {
+/* Shown again while the keyboard is on one of its buttons (a click leaves no :focus-visible). */
+.player.playing:not(:hover):not(:has(:focus-visible)) .focus-tools {
   opacity: 0;
 }
 .focus-tools button {

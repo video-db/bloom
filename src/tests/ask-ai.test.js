@@ -118,6 +118,8 @@ test('Ask AI waits for a ready recording; Copy for AI replaces Copy transcript',
     'summary',
     page,
   );
-  assert.match(processing, /<button class="btn ask-ai-off" disabled/);
+  // Off, but still reached by the keyboard, with the reason it gives as its description.
+  assert.match(processing, /<button class="btn ask-ai-off" aria-disabled="true" aria-describedby="ask-ai-why"/);
+  assert.match(processing, /<span id="ask-ai-why" class="sr-only">Ready once the recording is processed<\/span>/);
   assert.doesNotMatch(processing, /data-ask="claude"/);
 });

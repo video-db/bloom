@@ -86,8 +86,7 @@ function options(filter, order, browsing) {
     (kind, current) =>
     ([id, label]) =>
       /* HTML */ `<button
-        role="menuitemradio"
-        aria-checked="${id === current}"
+        aria-pressed="${id === current}"
         data-browse="${kind}"
         data-value="${id}"
       >
@@ -100,7 +99,7 @@ function options(filter, order, browsing) {
     <summary aria-label="${label}" title="${label}">
       ${icon('filter')}${filtered ? '<span class="browse-dot"></span>' : ''}
     </summary>
-    <div role="menu">
+    <div>
       <span class="menu-label">Show</span>
       ${FILTERS.filter(([id]) => !browsing || id !== 'discarded')
         .map(choice('filter', filter))

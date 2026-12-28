@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- In Windows High Contrast, selected sidebar items, tabs, segmented controls and window choices keep their system highlight instead of being hidden by the gliding background, and Make’s colour swatches keep their sample colour with a selection ring distinct from focus.
+- The video player’s bottom bar reaches its full dark scrim above the controls so white text and icons remain legible over bright or white frames, including on hover.
+- The Make agent’s working indicator stops spinning when reduced motion is enabled.
+- The floating camera’s Small, Medium and Large size buttons have larger hit areas while keeping their visible circle sizes, and report their pressed state.
+- Setup’s permissions step says “Nothing records until you press Record.”, and Settings’ microphone hint says “You can turn it off for one recording in the panel.”
+
 - Settings ▸ Version says when Restart to update is waiting for work to finish: “restarts when current work finishes”, with the button off, instead of showing nothing until Record.md restarts by itself. If the update is found broken before the restart, it says “Couldn’t check”.
 - Screen readers say why Restart to update or Check for updates is held back in Settings ▸ Version, by reading the status beside it. Settings also stops saying a restart is waiting as soon as a recording starts, instead of up to a minute later.
 - Clearer contrast and one consistent style for switches, fields and buttons.

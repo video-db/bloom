@@ -485,8 +485,24 @@ test('a stop says how long in a band and why; ready, the first recording, failur
     ['turn_into', { kind: 'pr', result: 'success' }],
   ]);
   assert.deepEqual(makeKinds({ crop: { top: 0.1 }, end: true, manual: [{}], trim: { from: 0, to: 1 } }), ['cut', 'trim', 'end_card', 'look']);
+  // A delete counts once VideoDB has deleted it: not when refused, failed, retried or a no-op.
+  const listed = idle({ recordings: [ready, rec('processing', { id: 'r4' })] });
+  ev.observe(listed);
+  ev.command('deleteRecording', { id: 'r4' }, 'main'); // not in VideoDB yet: the engine does nothing
+  ev.command('deleteRecording', { id: 'nope' }, 'main');
   ev.command('deleteRecording', { id: 'r1' }, 'main');
-  assert.deepEqual(names().slice(-1), ['recording_deleted']);
+  ev.observe(idle({ ...listed, problem: { kind: 'unavailable', message: 'm' } })); // it failed
+  ev.command('deleteRecording', { id: 'r1' }, 'main'); // and is tried again
+  assert.deepEqual(names().filter((n) => n === 'recording_deleted'), []);
+  ev.observe(idle({ recordings: [rec('processing', { id: 'r4' })] }));
+  ev.observe(idle({ recordings: [] }));
+  assert.deepEqual(names().filter((n) => n === 'recording_deleted'), ['recording_deleted']);
+  // Signing out empties the list: no delete.
+  const out = observer();
+  out.ev.observe(idle({ recordings: [ready] }));
+  out.ev.command('deleteRecording', { id: 'r1' }, 'main');
+  out.ev.observe(idle({ account: { status: 'signed-out' }, recordings: [] }));
+  assert.deepEqual(out.names(), []);
 });
 
 test('a sign-in says how it ended, by a reason from its list', () => {

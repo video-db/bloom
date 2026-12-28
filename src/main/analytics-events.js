@@ -86,6 +86,9 @@ function createUsageEvents({
   let stopCause = null; // what the next Stop is: 'user' or 'slept'
   let signIn = null; // { failed } from Sign in to its outcome
   const kinds = new Map(); // recording id -> what the version being made changes
+  // Recordings asked to be deleted, counted once VideoDB has deleted them: the engine then takes
+  // them out of the list (library-commands.js). A refused or failed delete stays listed.
+  const deleting = new Set();
 
   // A command, as it goes to the engine. origin: the window role it came from, or null.
   function command(name, args = {}, origin = null) {
@@ -106,7 +109,10 @@ function createUsageEvents({
       stopCause = 'user'; // recording_discarded says it was thrown away
       track('recording_discarded');
     }
-    if (name === 'deleteRecording') track('recording_deleted');
+    if (name === 'deleteRecording') {
+      const r = (state.recordings || []).find((x) => x.id === args.id);
+      if (r?.videoId && !r.readOnly) deleting.add(r.id);
+    }
     if (name === 'makeVersion' && typeof args.id === 'string') kinds.set(args.id, makeKinds(args));
     if (name === 'signInWithBrowser' || name === 'signIn') signIn = { failed: false };
   }
@@ -177,7 +183,20 @@ function createUsageEvents({
     }
   }
 
+  function watchDeletes(prev, state) {
+    if (!deleting.size) return;
+    // Another account's list is not a delete.
+    if (prev.account?.status !== 'signed-in' || state.account?.status !== 'signed-in') return deleting.clear();
+    const listed = new Set((state.recordings || []).map((r) => r.id));
+    for (const r of prev.recordings || [])
+      if (deleting.has(r.id) && !listed.has(r.id)) {
+        deleting.delete(r.id);
+        track('recording_deleted');
+      }
+  }
+
   function watchRecords(prev, state) {
+    watchDeletes(prev, state);
     const before = new Map();
     for (const r of [...(prev.recordings || []), ...(prev.browsing?.recordings || [])]) before.set(r.id, r);
     for (const r of state.recordings || []) {

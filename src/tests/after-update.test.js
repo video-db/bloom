@@ -147,7 +147,7 @@ test("Bloom's residue goes once Bloom is no longer installed; nothing while it i
   calls.length = 0;
   const { result, marked } = await run();
   assert.equal(marked, 1);
-  assert.equal(result.length, 6, 'the trashed app and five folders');
+  assert.equal(result.length, 7, 'the trashed app, what was in Bloom’s folder, four other folders and the emptied folder');
   assert.equal(fs.existsSync(trashed), false);
   for (const rel of ['Library/Application Support/Bloom', 'Library/Caches/com.videodb.bloom', 'Library/Preferences/com.videodb.bloom.plist', 'Library/Saved Application State/com.videodb.bloom.savedState', 'Library/Logs/Bloom'])
     assert.equal(fs.existsSync(path.join(home, rel)), false, rel);
@@ -182,5 +182,48 @@ test("earlier Bloom's application-support folder (recorder database and config, 
   for (const f of ['config.json', 'app.log', 'async-recorder.db']) fs.writeFileSync(path.join(support, f), '');
   // Folders beside it that only start with the name are not Bloom's data.
   fs.mkdirSync(path.join(home, 'Library/Application Support/bloom-release'), { recursive: true });
-  assert.deepEqual(bloomFolders(home), [support]);
+  assert.deepEqual(
+    bloomFolders(home).sort(),
+    ['app.log', 'async-recorder.db', 'bin', 'config.json'].map((n) => path.join(support, n)),
+  );
+});
+
+test("Bloom's application-support folder loses only what Bloom and Electron put there; anything else keeps the folder", async (t) => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const { cleanUpBloom } = require('../main/after-update');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-bloom-home-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const support = path.join(home, 'Library/Application Support/Bloom');
+  const make = (rel) => {
+    const full = path.join(support, rel);
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    fs.writeFileSync(full, 'x');
+    return full;
+  };
+  for (const rel of ['videodb-prod/library.json', 'async-recorder.db', 'config.json', 'Local Storage/leveldb/x', 'Cookies'])
+    make(rel);
+  // Not Bloom's, or not known to be: a recording, a list of files, something the person put there.
+  const unexpected = ['recordings/take.mp4', 'local-recordings.json', 'notes.txt'].map(make);
+  // A dry run: Bloom is gone, nothing is run for real, the home is a throwaway folder.
+  const removed = [];
+  const result = await cleanUpBloom({
+    checked: false,
+    packaged: true,
+    platform: 'darwin',
+    home,
+    find: async () => ({ installed: [], trashed: [] }),
+    exec: async () => '',
+    running: async () => false,
+    markChecked: () => {},
+    remove: (p) => {
+      removed.push(path.relative(support, p));
+      fs.rmSync(p, { recursive: true, force: true });
+    },
+  });
+  assert.deepEqual(removed.sort(), ['Cookies', 'Local Storage', 'async-recorder.db', 'config.json', 'videodb-prod']);
+  assert.equal(result.includes(support), false, 'the folder itself stays');
+  for (const file of unexpected) assert.ok(fs.existsSync(file), path.relative(support, file));
+  assert.deepEqual(fs.readdirSync(support).sort(), ['local-recordings.json', 'notes.txt', 'recordings']);
 });

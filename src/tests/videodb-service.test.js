@@ -661,10 +661,25 @@ test('an account that recorded with Bloom keeps its collection: it is renamed fo
   assert.deepEqual(renamed, [['bloom-collection', 'Record.md Recordings', 'Recordings created with Record.md']]);
 
   // A rename that fails does not block sign-in; the collection is used as it is.
+  let offline = true;
   const failing = createVideoDBService({
-    connect: () => ({ ...conn, updateCollection: async () => { throw new Error('offline'); } }),
+    connect: () => ({
+      ...conn,
+      updateCollection: async (...args) => {
+        if (offline) throw new Error('offline');
+        return conn.updateCollection(...args);
+      },
+    }),
   });
-  assert.equal((await failing.signIn('synthetic-test-key')).collectionId, 'bloom-collection');
+  const first = await failing.signIn('synthetic-test-key');
+  assert.equal(first.collectionId, 'bloom-collection');
+  // Signing out (which takes the library off this computer) leaves the rename for the next
+  // sign-in, in the same account scope, so the recorder's owner for unsent recordings is the same.
+  failing.signOut();
+  offline = false;
+  const again = await failing.signIn('synthetic-test-key');
+  assert.deepEqual([again.collectionId, again.scopeId], ['bloom-collection', first.scopeId]);
+  assert.equal(renamed.length, 2);
 });
 
 test('cancelled collection setup never mints a managed recording token', async () => {

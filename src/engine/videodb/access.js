@@ -179,6 +179,7 @@ function createAccess(
         stay();
       }
       service.signOut();
+      ctx.forgetScope?.();
       ctx.switchScope(null);
       ctx.set({
         account: { status: 'signed-out', label: '' },

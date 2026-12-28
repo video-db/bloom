@@ -77,6 +77,17 @@ function createVideoDBEngine({
         windowHidden: false,
       });
     },
+    // Signing out: the account's titles, transcripts, notes and versions leave this computer.
+    // What the recorder still has to send stays, so signing in again finishes it.
+    forgetScope() {
+      if (disposed || !scopeId) return;
+      try {
+        cache.forget(scopeId, state.recordings);
+      } catch (error) {
+        // The sign-in is already gone; this account's library stays until it signs out again.
+        console.warn(`[library] the signed-out library was not removed: ${safeError(error).code}`);
+      }
+    },
     records(records, { removingPlaceholder = false } = {}) {
       if (disposed || !scopeId) return;
       let notice;

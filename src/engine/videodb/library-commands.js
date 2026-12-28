@@ -3,11 +3,70 @@ const { safeError } = require('./errors');
 const { paragraphs } = require('./paragraphs');
 const { quiet } = require('./make');
 
+// A recording that one list leaves out is asked about by itself, a few at a time.
+const CHECKS_PER_REFRESH = 20;
+const CHECK_AGAIN_MS = 15 * 60 * 1000;
+
 function createLibraryCommands(
   ctx,
   service,
-  { beforeRename = async () => {} } = {},
+  { beforeRename = async () => {}, now = Date.now } = {},
 ) {
+  const askedAt = new Map(); // video id -> when VideoDB was last asked about it, this run
+  let leftOut = new Set(); // video ids the last list did not include
+  let asking = null;
+
+  // VideoDB's list is never taken as proof that a recording is gone: one short, cut-off or empty
+  // answer would otherwise take its versions, marks and notes, which exist only on this computer.
+  // A record goes only when VideoDB says it has no such video.
+  async function confirmMissing(scope) {
+    const due = [...leftOut]
+      .filter((videoId) => now() - (askedAt.get(videoId) ?? -Infinity) >= CHECK_AGAIN_MS)
+      .sort((a, b) => (askedAt.get(a) ?? -Infinity) - (askedAt.get(b) ?? -Infinity))
+      .slice(0, CHECKS_PER_REFRESH);
+    for (const videoId of due) {
+      if (scope !== ctx.scope()) return;
+      askedAt.set(videoId, now());
+      let answer;
+      try {
+        answer = await service.reconcileRecording(videoId);
+      } catch (error) {
+        // Offline, or VideoDB did not answer: everything stays as it is, asked again later.
+        console.warn(`[library] a recording missing from the list was not checked: ${safeError(error).code}`);
+        return;
+      }
+      if (scope !== ctx.scope()) return;
+      const record = ctx.get().recordings.find((r) => r.videoId === videoId);
+      if (!record || !leftOut.has(videoId)) continue;
+      if (answer?.exists === false && !answer.reconciliationNeeded)
+        ctx.records(ctx.get().recordings.filter((r) => r.videoId !== videoId));
+      else if (answer?.exists && answer.recording) {
+        const { id, ...found } = answer.recording;
+        leftOut.delete(videoId);
+        ctx.records(
+          ctx.get().recordings.map((r) =>
+            r.id === record.id
+              ? {
+                  ...r,
+                  ...found,
+                  ...(answer.reconciliationNeeded ? {} : { pendingOperation: null }),
+                  status: found.streamUrl ? 'ready' : 'processing',
+                  jobStage: found.streamUrl ? 'complete' : 'playback',
+                }
+              : r,
+          ),
+        );
+      }
+    }
+  }
+  function askAboutMissing(scope) {
+    if (asking) return asking;
+    asking = confirmMissing(scope).finally(() => {
+      asking = null;
+    });
+    return asking;
+  }
+
   async function refresh() {
     const scope = ctx.scope();
     const remote = await service.listRecordings();
@@ -33,13 +92,16 @@ function createLibraryCommands(
         jobStage: item.streamUrl ? 'complete' : 'playback',
       };
     });
-    ctx.records([
-      ...records.filter(
-        (r) => !r.videoId || (!accepted.has(r.videoId) && r.pendingOperation),
-      ),
-      ...merged,
-    ]);
+    // Left out of this answer: kept with everything held here, and asked about by itself.
+    const missing = records.filter((r) => r.videoId && !accepted.has(r.videoId));
+    leftOut = new Set(missing.map((r) => r.videoId));
+    ctx.records([...records.filter((r) => !r.videoId), ...merged, ...missing]);
     ctx.set({ online: true });
+    // In the background: signing in and opening the library do not wait for it.
+    if (missing.length)
+      askAboutMissing(scope).catch((error) =>
+        console.warn(`[library] checking missing recordings stopped: ${safeError(error).code}`),
+      );
   }
   async function open(id) {
     const scope = ctx.scope();
@@ -191,7 +253,7 @@ function createLibraryCommands(
       }
     },
   };
-  return { commands, refresh, open, clearDiscarded };
+  return { commands, refresh, open, clearDiscarded, checked: () => asking || Promise.resolve() };
 }
 
 module.exports = { createLibraryCommands };

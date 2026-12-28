@@ -16,6 +16,10 @@ Record.md keeps its data in the `Record.md` folder under the system application-
 | `updates/` | A downloaded update until it is in place, and how earlier installs went; see the [runbook](../runbook.md#publish-an-update) |
 | `videodb-prod/` | The local credential, operation receipts and cached library metadata; see [persistence](videodb-integration.md#persistence-and-errors) |
 
+`library.json` in `videodb-prod/` keeps each account's recordings by its scope fingerprint. A refresh never removes a recording because VideoDB's list left it out; see [persistence](videodb-integration.md#persistence-and-errors). Signing out removes the account's entry and keeps other accounts'. Only recordings the recorder has not yet sent stay, with the fields finishing them needs (identity, title asked for, stage, set aside, take, discard, and its marks with their notes); their transcript and the rest are made once they are in VideoDB.
+
+On the Mac, once Bloom (`com.videodb.bloom`) is no longer installed or running, Record.md removes Bloom's caches, preferences, saved state, logs and its app in the Trash once. From `~/Library/Application Support/Bloom`, taken only when it holds `videodb-prod`, `videodb-dev` or `async-recorder.db`, it removes only named entries: what Bloom wrote there (those three, `config.json`, `app.log`, `bin`, `prefs.json`, `logs`, `updates`) and the standard Electron and Chromium folders and files. Anything else stays, and the folder goes only once it is empty. The list is `BLOOM_SUPPORT_ENTRIES` in `src/main/after-update.js`.
+
 A recording's media is the recorder's: it keeps it until VideoDB confirms the recording and then clears it, so no copy of a sent recording is left behind. Record.md keeps no file, path or list of files; a `local-recordings.json` left by 2.3.12 or earlier is no longer read. Automated runs use a separate `Record.md Test` folder so they never read a person's data.
 
 ## Environment and flags

@@ -39,7 +39,7 @@ test('what happens after Stop is a choice of three, the card until changed', asy
 test('Settings lists the three global shortcuts, the tray panel’s with them', async () => {
   const { settings } = await import('../ui/settings/settings.js');
   const { keys, MAC } = await import('../ui/shared/dom.js');
-  assert.equal(keys.tray, MAC ? '⇧⌘Space' : 'Ctrl+Shift+Space');
+  assert.equal(keys.tray, MAC ? '⌥⇧⌘R' : 'Ctrl+Alt+Shift+R');
   const html = settings(state());
   assert.ok(
     html.includes(

@@ -47,13 +47,13 @@ Every update is checked before it goes in: the update feed is signed, and each d
 |---|---|---|
 | Start or stop recording, from anywhere | ⇧⌘R | Ctrl+Shift+R |
 | Add a note, from anywhere | ⇧⌘M | Ctrl+Shift+M |
-| Open the menu-bar panel, from anywhere | ⇧⌘Space | Ctrl+Shift+Space |
+| Open or close the menu-bar panel, from anywhere | ⌥⇧⌘R | Ctrl+Alt+Shift+R |
 | File › New Recording… (the menu-bar panel) | ⌘N | Ctrl+N |
 | File › Recordings | ⌘1 | Ctrl+1 |
 | Settings | ⌘, | Ctrl+, |
 | Make's Agent | ⌘K | Ctrl+K |
 
-The floating recorder bar never takes the keyboard, so typing in another app is never interrupted. From the keyboard, press ⇧⌘Space (Ctrl+Shift+Space) to open the menu-bar panel and Tab through what to record, the microphone, your computer's sound, the camera and AI Assist mode; while recording it has Stop and a note for the moment. While the main window is open the bar's controls, Start over and Discard included, sit in its title bar, where Tab reaches them. ⇧⌘R and ⇧⌘M start or stop and add a note from anywhere.
+The floating recorder bar never takes the keyboard, so typing in another app is never interrupted. From the keyboard, press ⌥⇧⌘R (Ctrl+Alt+Shift+R) to open the menu-bar panel and Tab through what to record, the microphone, your computer's sound, the camera and AI Assist mode; while recording it has Stop and a note for the moment. Esc, or the same shortcut, closes it. While the main window is open the bar's controls, Start over and Discard included, sit in its title bar, where Tab reaches them. ⇧⌘R and ⇧⌘M start or stop and add a note from anywhere.
 
 During the 3, 2, 1 count, pressing Record again or the start-or-stop shortcut cancels it; so does Esc while the controls sit in the main window's title bar. In Make's Agent, Enter sends the request and Shift+Enter starts a new line.
 

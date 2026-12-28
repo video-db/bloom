@@ -194,7 +194,7 @@ function createPractice(ctx, {
           if (!(await startLive(t, stream))) return;
           console.log('[practice] live transcript started again');
           // It had not started before: the tips start now.
-          if (take === t && ctx.get().coach?.status === 'unavailable') coachState({ status: 'live', message: '' });
+          if (take === t && !t.hidden && ctx.get().coach?.status === 'unavailable') coachState({ status: 'live', message: '' });
           return;
         } catch (error) {
           if (refused(error)) {
@@ -250,7 +250,8 @@ function createPractice(ctx, {
     if (ended(t)) return;
     if (!stream) {
       console.warn('[practice] no live microphone stream; asked for again until Stop');
-      coachState({ status: 'unavailable', message: 'Live tips are not available for this recording. Feedback comes afterwards.' });
+      // Tips hidden (they would be in the recording): they stay hidden, whatever comes.
+      if (!t.hidden) coachState({ status: 'unavailable', message: 'Live tips are not available for this recording. Feedback comes afterwards.' });
       missFrom(t, 0);
       for (let attempt = 0; !stream && !ended(t); attempt += 1) {
         await sleep(LIVE_AGAIN_MS[Math.min(attempt, LIVE_AGAIN_MS.length - 1)]);
@@ -262,12 +263,12 @@ function createPractice(ctx, {
     try {
       if (!(await startLive(t, stream))) return;
       console.log('[practice] live transcript started');
-      if (ctx.get().coach?.status !== 'hidden') coachState({ status: 'live', message: '' });
+      if (!t.hidden && take === t) coachState({ status: 'live', message: '' });
     } catch (error) {
       const safe = safeError(error);
       console.warn(`[practice] the live transcript did not start: ${safe.code}`);
       if (ended(t)) return;
-      coachState({
+      if (!t.hidden) coachState({
         status: 'unavailable',
         message: outOfCredit(error)
           ? 'Live tips need VideoDB credit. Feedback comes afterwards.'
@@ -445,6 +446,7 @@ function createPractice(ctx, {
         rules: coach.createRuleCoach({ goal }),
         ai: { busy: false, off: false, next: clock() + 60 * 1000 },
         gaps: [], // [{ from, to, stored }]: seconds the live transcript missed (to: null while it does)
+        hidden: !!hidden, // tips would be in the recording: the coach stays 'hidden' for the take
         reconnects: 0, // restarts since the live transcript last sent a line or stayed up (RECONNECT_MS)
         closed: false,
       };

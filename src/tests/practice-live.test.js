@@ -10,9 +10,12 @@ const answers = require('./helpers/videodb-answers');
 
 const SPEECH = 'so this is the part of the talk where we walk through what the product does for the team every day';
 
-function liveFixture({ micAfter = 0 } = {}) {
+function liveFixture({ micAfter = 0, hidden = false } = {}) {
   const time = manualTime();
-  const f = createFixture({ practiceOptions: { clock: time.clock, timers: time.timers } });
+  const f = createFixture({
+    practiceOptions: { clock: time.clock, timers: time.timers },
+    ...(hidden ? { tipsHidden: () => true } : {}),
+  });
   const sockets = [];
   const prompts = [];
   const looks = [];
@@ -110,6 +113,38 @@ test('a live transcript that could not start is asked for again; one refused for
       assert.equal(x.coach().status, live ? 'live' : 'unavailable', what);
       assert.equal(x.sockets.length, live ? 1 : 0, what);
       if (!live) assert.equal(x.coach().message, 'Live tips need VideoDB credit. Feedback comes afterwards.');
+    } finally {
+      x.f.engine.dispose();
+    }
+  }
+});
+
+test('a take whose tips would be in the recording keeps them hidden after a late or failed first start', async (t) => {
+  for (const [what, setup] of [
+    ['a late stream', { micAfter: 4 * 60 * 1000 }],
+    ['a failed first start', {}],
+  ]) {
+    const x = liveFixture({ hidden: true, ...setup });
+    try {
+      if (what === 'a failed first start') {
+        const real = x.f.service.transcribe;
+        let first = true;
+        x.f.service.transcribe = async (stream) => {
+          if (first) {
+            first = false;
+            throw new Error('VideoDB Error: Request failed: socket hang up');
+          }
+          return real(stream);
+        };
+      }
+      await x.begin();
+      assert.equal(x.coach().status, 'hidden', what);
+      await x.time.advance(6 * 60 * 1000);
+      assert.equal(x.sockets.length, 1, `${what}: the live transcript runs, for the feedback`);
+      assert.equal(x.coach().status, 'hidden', what);
+      x.say('um um um so this is um it', 355, 358);
+      await x.time.advance(6000);
+      assert.equal(x.coach().tip, null, `${what}: no tip`);
     } finally {
       x.f.engine.dispose();
     }

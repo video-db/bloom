@@ -134,7 +134,7 @@ test('exported diagnostics exclude recording content, short user text, device la
     createdAt: new Date(0).toISOString(), processed: true,
   }]);
   assert.deepEqual(Object.keys(report.settings).sort(), [
-    'onboardingComplete', 'bloomChecked', 'floatingControl', 'startChime', 'controlsInRecording',
+    'onboardingComplete', 'floatingControl', 'startChime', 'controlsInRecording',
     'camMirror', 'openAtLogin', 'defaultMic', 'autoTranscribe', 'defaultSystemAudio', 'defaultCamera',
     'askPurpose', 'autoSilences', 'autoFiller', 'autoChapters', 'autoCaptions', 'notifyLinkReady',
     'notifyMeetingEnded', 'shareUsage', 'appearance', 'recordingQuality', 'whenFinished', 'camSize', 'camShape',

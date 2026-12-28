@@ -1,6 +1,6 @@
 # Record.md guide
 
-Everything the [README](../README.md) leaves out: what each part of Record.md does, shortcuts, platforms and their limits, where data lives, updates and uninstalling, troubleshooting, and building from source.
+Everything the [README](../README.md) leaves out: what each part of Record.md does, shortcuts, platforms and their limits, where data lives, updates and uninstalling, moving from Record.md 3.0, troubleshooting, and building from source.
 
 ## Install
 
@@ -16,7 +16,7 @@ The recorder already required macOS 13 in 3.0.1. Starting with 3.1.0, the app al
 
 Every update is checked before it goes in: the update feed is signed, and each download must match the feed's checksum. Settings › General has **Check for updates**.
 
-**Coming from Bloom?** Record.md is Bloom's new name and a new app; the ways across are in the [README](../README.md#download). Allow screen recording again (and the microphone, for your voice) and sign in with the same account. Your recordings carry over; the "Bloom Recordings" collection in your VideoDB account becomes "Record.md Recordings". On the Mac, once Bloom is no longer installed or running, Record.md removes what Bloom left on that Mac, once: its permission entries, its app in the Trash and its own folders, including its data folder. While Bloom is still installed or open, nothing is removed and Record.md looks again at its next launch. Elsewhere, delete Bloom yourself.
+**On Record.md 3.0 or Bloom?** Updating from them isn't supported: see [Moving from Record.md 3.0](#moving-from-recordmd-30).
 
 ## Recording
 
@@ -67,7 +67,6 @@ GNOME on Wayland gives no app global shortcuts. Add your own in Settings › Key
 - **In your VideoDB account:** recordings, transcripts, summaries and versions. Links follow the collection's sharing settings.
 - **On your computer:** your sign-in, settings, a list of your recordings and logs from the last 7 days, in the data folder: `~/Library/Application Support/Record.md` (Mac), `%APPDATA%\Record.md` (Windows), `~/.config/Record.md` (Linux). The sign-in is kept in a file only you can read; it is not yet in the system keychain. The list holds what is kept only on this computer: your notes, the versions you made, and copies of titles and transcripts. A recording stays in the list until VideoDB says it no longer has it; a library that fails to load or loads only in part removes nothing.
 - **After signing out**, that account's list stays on this computer, with its notes, versions and copies of titles and transcripts, so signing in again (or changing account and coming back) brings them back. Other accounts' lists stay too. To remove them, reset Record.md: quit it and delete the data folder above (see [Reset local state](runbook.md#reset-local-state)). This also removes your sign-in and settings, and a recording not yet sent is no longer shown.
-- **Bloom's data (Mac):** once Bloom is no longer installed, Record.md moves what Bloom left in `~/Library/Application Support/Bloom` to the Trash, by name: Bloom's own files and folders and the ones every Electron app makes. Anything else in that folder stays, and so does the folder.
 - **Usage data:** a release build of Record.md sends usage events, which features are used and where they go wrong, to VideoDB's analytics (Amplitude, through VideoDB's own address). **Share usage data** in Settings › General is on by default; switch it off and Record.md stops at once, including a send under way, sends nothing more, and deletes the `analytics` folder in its data folder with the events waiting and the install's random ID (switching it on again makes a new ID). An administrator can also start Record.md with `RECORD_MD_ANALYTICS=0` in its environment. Builds from source, test builds and automated runs send nothing, and Settings shows no switch there.
   - **What an event is:** a name from a fixed list, such as Record.md installed or opened, a sign-in and how it ended, a recording started (from the recorder bar, the tray panel, the shortcut, a re-recorded part, an AI Assist take or setup; display or window; whether the microphone, system audio, camera and AI Assist were on), a start that failed (permission, the plan's limit, not enough credit, the recorder held by another app, no microphone, the connection, or other), a recording stopped (its length in bands such as 1 to 5 minutes, and why), ready, failed, discarded or deleted, your first recording, a version made in Make (which kinds of change, and whether it worked), the Agent's plan, Turn into (which kind), Ask AI (Claude or ChatGPT), a link copied (a recording's or a version's, by you or by itself when ready), Copy for AI or a recording opened from the corner card, an update (found, downloaded, installed, or failed) and a crash (Record.md itself or the recorder). Every detail is a value from a fixed list too.
   - **What comes with it:** the Record.md version, your operating system, its version and the processor type, a random ID made for this install and one for each launch. Once you sign in, your VideoDB user ID (`u-…`), never your email, and, once VideoDB has said, whether the account is on the Free plan. Signed out, only the install, the opening and how a sign-in went are sent, without a user ID; a sign-in never carries one. Record.md sends no IP address field; Amplitude may work out your country from the connection.
@@ -80,6 +79,29 @@ GNOME on Wayland gives no app global shortcuts. Add your own in Settings › Key
 - **Mac:** quit Record.md and move it to the Trash. To remove its data too, delete `~/Library/Application Support/Record.md`.
 - **Windows:** Settings › Apps › Record.md › Uninstall. Its data stays in `%APPDATA%\Record.md` until you delete it.
 - **Linux:** `sudo apt remove record-md`. Its data stays in `~/.config/Record.md`.
+
+## Moving from Record.md 3.0
+
+Record.md 3.1.0 doesn't support updating from Record.md 3.0: uninstall 3.0 and install 3.1.0 fresh. A 3.0 copy can still update itself to 3.1.0, within hours of its release, but that update isn't supported or tested. If yours already has (Settings › General shows 3.1.0), reinstall it fresh the same way: the steps below work in 3.1.0 too, and a fresh install loses the same local data.
+
+**What you keep and what you lose.** Your recordings stay in your VideoDB account, with their transcripts and summaries, and so does each version's video. What Record.md kept only on this computer goes with its data folder: your sign-in and settings, the versions you made as Record.md lists them under each recording, your marks and notes, the local copy of your library (titles and transcripts), and any recording not yet sent.
+
+**Before uninstalling**, in Record.md 3.0 (or in 3.1.0, if it has already updated itself):
+
+1. Let every recording finish: none should show Processing or Waiting for a better connection.
+2. Copy the link of each version you want to keep, and paste the links somewhere safe.
+3. Copy out any notes you want to keep from each recording.
+4. To keep everything else for reference, quit Record.md and copy its data folder somewhere safe: `~/Library/Application Support/Record.md` (Mac), `%APPDATA%\Record.md` (Windows), `~/.config/Record.md` (Linux). Record.md 3.1.0 doesn't read a copy back. The copy holds your sign-in in plain form in `videodb-prod/credentials.json`; delete that file from the copy, or keep the copy private.
+
+**Uninstall Record.md**, then delete its data folder:
+
+- **Mac:** quit Record.md, move `/Applications/Record.md.app` to the Trash, and delete `~/Library/Application Support/Record.md`.
+- **Windows:** quit Record.md, then Settings › Apps › Record.md › Uninstall. Delete `%APPDATA%\Record.md`, and the empty `%LOCALAPPDATA%\Programs\record-md` if it is left.
+- **Linux:** quit Record.md, run `sudo apt remove record-md` (the app was in `/opt/Record.md`), and delete `~/.config/Record.md`.
+
+Then install 3.1.0 from the [README](../README.md#download), allow screen recording (and the microphone, for your voice) when setup asks, and sign in with the same VideoDB account. If you leave the old data folder in place, 3.1.0 opens it as it is; that isn't supported, so delete it for a clean start.
+
+**Bloom**, Record.md's earlier name, isn't supported either: install Record.md fresh and sign in with the same account. Recordings made with Bloom stay in your account's "Bloom Recordings" collection, under Collections. Record.md no longer removes what Bloom left on a Mac: move Bloom to the Trash and delete `~/Library/Application Support/Bloom` yourself.
 
 ## Troubleshooting
 

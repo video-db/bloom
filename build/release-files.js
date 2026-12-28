@@ -3,11 +3,9 @@ const path = require('node:path');
 const { digest } = require('./source-stamp.cjs');
 
 const feeds = { mac: 'darwin', win: 'win32', linux: 'linux' };
-// Each platform's signed feed files, in upload order. The Mac has two with the same signed
-// payload: latest-mac-v2.json, which copies from 3.1 read first, and latest-mac.json, which older
-// copies read (src/main/updater.js).
+// Each platform's signed feed file, as src/main/updater.js reads it, in upload order.
 const feedFiles = {
-  mac: ['latest-mac-v2.json', 'latest-mac.json'],
+  mac: ['latest-mac.json'],
   win: ['latest-win.json'],
   linux: ['latest-linux.json'],
 };

@@ -71,8 +71,8 @@ function createLocalRecorder({
   // The recorder keeps each account's recordings apart by this key; it is not a credential.
   const owner = () => {
     const scopeId = service.cachedIdentity?.()?.scopeId;
-    // Named `bloom-` since before the rename to Record.md: the recorder keeps this owner on each
-    // recording, so Record.md finishes sending what Bloom left for the same account.
+    // Named `bloom-` since before the rename to Record.md. The recorder keeps this owner on each
+    // recording, and VideoDB sees it as the recorder's user ID, so it is not renamed lightly.
     return scopeId ? `bloom-${scopeId.slice(0, 24)}` : null;
   };
   const tell = (name, recordingId, extra = {}, liveSession = null) =>

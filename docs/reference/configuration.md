@@ -8,7 +8,7 @@ Recordings are stored in a private **Record.md Recordings** collection in the si
 
 ## Files
 
-Record.md keeps its data in the `Record.md` folder under the system application-support directory (`~/Library/Application Support/Record.md` on macOS). It never opens the folder used by releases up to 2.3.0, and nothing is migrated from it.
+Record.md keeps its data in the `Record.md` folder under the system application-support directory (`~/Library/Application Support/Record.md` on macOS). It never opens Bloom's folders, and nothing is migrated from them or from Record.md 3.0; see [Moving from Record.md 3.0](../guide.md#moving-from-recordmd-30).
 
 | Path | Purpose |
 |---|---|
@@ -19,13 +19,11 @@ Record.md keeps its data in the `Record.md` folder under the system application-
 
 `library.json` in `videodb-prod/` keeps each account's recordings by its scope fingerprint. A refresh never removes a recording because VideoDB's list left it out; see [persistence](videodb-integration.md#persistence-and-errors). Signing out keeps every account's entry, so the versions, marks and notes held only here are there again at the next sign-in; removing them means a [reset](../runbook.md#reset-local-state).
 
-On the Mac, once Bloom (`com.videodb.bloom`) is no longer installed or running, Record.md moves Bloom's caches, preferences, saved state and logs to the Trash once (deleting one only if the Trash refuses it), and deletes Bloom's app from the Trash. From `~/Library/Application Support/Bloom`, taken only when it holds `videodb-prod`, `videodb-dev` or `async-recorder.db`, it moves only named entries to the Trash: what Bloom wrote there (those three, `config.json`, `app.log`, `bin`, `prefs.json`, `logs`, `updates`) and the standard Electron and Chromium folders and files. Anything else stays, and the folder goes only once it is empty. The list is `BLOOM_SUPPORT_ENTRIES` in `src/main/after-update.js`.
-
 A recording's media is the recorder's: it keeps it until VideoDB confirms the recording and then clears it, so no copy of a sent recording is left behind. Record.md keeps no file, path or list of files; a `local-recordings.json` left by 2.3.12 or earlier is no longer read. Automated runs use a separate `Record.md Test` folder so they never read a person's data.
 
 ## Environment and flags
 
-The packaged macOS app reads its update feed from `https://artifacts.videodb.io/record.md/latest-mac-v2.json`, and from `latest-mac.json` beside it while the first is not published (see [Publish an update](../runbook.md#publish-an-update)); `RECORD_MD_UPDATE_FEED` points it at one feed elsewhere, for testing a release; only a test build (`RECORD_MD_TEST_BUILD=1`, which marks the packaged `package.json` with `recordMdTestBuild`) or a run from source reads it, and a packaged release ignores it. The feed must match the key bundled with that copy. Windows and Linux rehearsal builds can use a separate test identity.
+The packaged macOS app reads its update feed from `https://artifacts.videodb.io/record.md/latest-mac.json` (see [Publish an update](../runbook.md#publish-an-update)); `RECORD_MD_UPDATE_FEED` points it at one feed elsewhere, for testing a release; only a test build (`RECORD_MD_TEST_BUILD=1`, which marks the packaged `package.json` with `recordMdTestBuild`) or a run from source reads it, and a packaged release ignores it. The feed must match the key bundled with that copy. Windows and Linux rehearsal builds can use a separate test identity.
 
 The Linux package reads `https://artifacts.videodb.io/record.md/latest-linux.json` and the Windows app `https://artifacts.videodb.io/record.md/latest-win.json`, both signed with the same release key. Only a packaged copy outside automated runs checks for updates. It updates itself only where it can replace itself: on Windows, the folder the per-user installer made, with `Uninstall Record.md.exe` beside the app; on Linux, `/opt/Record.md` with the package's root-owned update helper and `pkexec`; on the Mac, see the [runbook](../runbook.md#publish-an-update). Elsewhere Settings › General offers no Check for updates. See the [Linux and Windows build and update instructions](../runbook.md#build-and-install-locally).
 

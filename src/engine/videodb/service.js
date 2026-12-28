@@ -14,8 +14,6 @@ const { createLive } = require('./live');
 // Every copy of Record.md, packaged or run from source, uses VideoDB's production servers.
 const API_URL = 'https://api.videodb.io';
 const COLLECTION_NAME = 'Record.md Recordings';
-// Before the rename (30 Nov 2026) the collection was Bloom's; it is renamed on first sign-in.
-const EARLIER_COLLECTION_NAME = 'Bloom Recordings';
 
 // Main-process boundary only. The SDK and credential store are injected for offline verification.
 function createVideoDBService({
@@ -86,28 +84,9 @@ function createVideoDBService({
           'invalid-response',
           'VideoDB returned an unreadable library. Try again.',
         );
-      let matches = collections.filter(
+      const matches = collections.filter(
         (item) => item?.name === COLLECTION_NAME,
       );
-      const earlier = collections.filter(
-        (item) => item?.name === EARLIER_COLLECTION_NAME,
-      );
-      // An account that recorded with Bloom keeps its recordings: the one Bloom collection is
-      // renamed. If renaming fails, it is used as it is and renamed at a later sign-in.
-      if (!matches.length && earlier.length === 1) {
-        try {
-          const renamed = await call(() =>
-            conn.updateCollection(
-              earlier[0].id,
-              COLLECTION_NAME,
-              'Recordings created with Record.md',
-            ),
-          );
-          matches = [renamed?.id ? renamed : { ...earlier[0], name: COLLECTION_NAME }];
-        } catch {
-          matches = earlier;
-        }
-      }
       if (matches.length > 1)
         throw new ServiceError(
           'collection-ambiguous',

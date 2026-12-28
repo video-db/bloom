@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Record.md's main window no longer appears in your display recordings on Mac and Windows. Like the recorder bar, it and the menu-bar panel are also left out of screenshots and other apps' screen sharing unless Settings ▸ Show the controls in recordings is on. Linux cannot leave a window out.
 - Export Diagnostics now removes file paths and free text from recorder logs.
 - On Windows, when Record.md restarts to install an update and the install fails, it opens again on the version you had instead of staying closed.
 - On Mac, Record.md prepares for the move to Apple-notarised builds, so later updates keep installing.

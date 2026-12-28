@@ -3,9 +3,9 @@
 // Owns their creation, placement and visibility, and knows which of them a renderer message came from.
 const path = require('node:path');
 const { whenReady } = require('./when-ready');
-const { BrowserWindow, screen } = require('electron');
 const { setupReady, captureActive, controlsAvailable } = require('./access');
 const { createBarWindow } = require('./bar-window');
+const { windowSystem } = require('./window-system');
 
 const alive = (window) => !!window && !window.isDestroyed();
 
@@ -19,8 +19,13 @@ function createWindows({
   prefs,
   tray,
   isQuitting,
-  system, // what the system lets floating windows do (window-system.js)
+  system = windowSystem({ platform: process.platform, env: process.env }), // window-system.js
+  // A test run that takes the system's own screenshots of the main window and the panel
+  // (flags.js: capture-visible). A packaged app never sets it.
+  captureVisible = false,
+  electron = require('electron'), // given by tests, which run without Electron
 }) {
+  const { BrowserWindow, screen } = electron;
   let panel, mainWindow, onboarding;
   // The pages counting in to a recording (the floating bar, the docked controls), so the record
   // shortcut stops the count instead of starting at once.
@@ -44,6 +49,15 @@ function createWindows({
     present(window);
     if (!background) window.focus();
   };
+  // The main window and the tray panel are kept out of recordings, screenshots and screen
+  // sharing, as the bar is: the bar's controls and speaker notes sit in the main window's
+  // title bar while it is open. Settings › Show the controls in recordings lets them in.
+  // macOS and Windows only (window-system.js): Linux cannot keep a window out, so nothing is
+  // asked of it there.
+  function protect(window) {
+    if (!system.protectedFromCapture || !alive(window)) return;
+    window.setContentProtection(!captureVisible && !prefs.all().controlsInRecording);
+  }
   // A window left on another desktop would pull the person over to it when shown. Putting
   // it on every desktop for the moment it appears brings it to them instead.
   const summon = (window) => {
@@ -96,6 +110,7 @@ function createWindows({
       visibleOnFullScreen: true,
       skipTransformProcessType: true,
     });
+    protect(panel);
     load(panel, 'panel');
     panel.on('close', (event) => {
       if (!isQuitting()) {
@@ -203,7 +218,8 @@ function createWindows({
     openOnboarding,
     focusMain: () => alive(mainWindow) && summon(mainWindow),
     background,
-    ...(system ? { system } : {}),
+    system,
+    electron,
     // The docked controls fade in as the floating bar arrives.
     handoff: () => alive(mainWindow) && mainWindow.webContents.send('bloom:bar', { type: 'handoff' }),
   });
@@ -285,6 +301,7 @@ function createWindows({
     });
     mainWindow = window;
     mainReady = false;
+    protect(window);
     window.webContents.on('did-start-loading', () => {
       if (mainWindow === window) mainReady = false;
     });
@@ -395,7 +412,12 @@ function createWindows({
     showBar: barWindow.showBar,
     hideBar: barWindow.hideBar,
     closeBar: barWindow.closeBar,
-    applyProtection: barWindow.applyProtection,
+    // Settings changed whether the controls may be in recordings.
+    applyProtection() {
+      barWindow.applyProtection();
+      protect(panel);
+      protect(mainWindow);
+    },
     syncBar: barWindow.settle,
     barDisplaysChanged: barWindow.displaysChanged,
     barBounds: barWindow.barBounds,

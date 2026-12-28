@@ -1425,3 +1425,62 @@ test(
     }
   }),
 );
+
+// Redraw the dock as the workspace does, replacing the focused button on every tick.
+async function dockPage(s) {
+  const { createBarController } = await import('../ui/bar/controller.js');
+  const { recorderBar } = await import('../ui/bar/bar.js');
+  const { focusMark, findAgain } = await import('../ui/shared/keep-focus.js');
+  const root = markupRoot();
+  const render = () => {
+    const mark = focusMark(document.activeElement);
+    root.innerHTML = recorderBar(s, dock.options());
+    document.body.focus();
+    findAgain(root, mark)?.focus();
+  };
+  const dock = createBarController(root, { state: () => s, render, docked: true });
+  render();
+  return { root, render };
+}
+
+for (const cancel of ['Escape', 'Space', 'Space during chime']) {
+  test('docked count cancels with ' + cancel + ' and sends no start', withDom(async () => {
+    const { counting, endCount } = await import('../ui/bar/countdown.js');
+    const { root } = await dockPage(tray());
+    globalThis.cancelAnimationFrame = () => {};
+    document.querySelectorAll = () => [];
+    const commands = [];
+    window.bloom.command = (name) => commands.push(name);
+    mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+    try {
+      // Space activates only a focused, enabled button.
+      const space = () => {
+        const target = document.activeElement;
+        if (target.tagName === 'BUTTON' && !target.disabled) root.send('click', { target });
+      };
+      root.querySelector('[data-bar="start"]').focus();
+      space();
+      assert.equal(counting(), 3);
+      mock.timers.tick(301);
+      if (cancel === 'Escape') {
+        document.body.focus();
+        document.send('keydown', key(document.activeElement, 'Escape', { stopImmediatePropagation() {} }));
+      } else {
+        if (cancel.endsWith('chime')) {
+          mock.timers.tick(499);
+          mock.timers.tick(800);
+          mock.timers.tick(800);
+          assert.equal(counting(), -1);
+        }
+        space();
+      }
+      for (let i = 0; i < 5; i++) mock.timers.tick(800);
+      assert.deepEqual(commands, []);
+      assert.equal(counting(), 0);
+    } finally {
+      endCount();
+      delete globalThis.cancelAnimationFrame;
+      mock.timers.reset();
+    }
+  }));
+}

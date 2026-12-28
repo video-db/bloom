@@ -180,7 +180,10 @@ export function createBarController(root, { state, render, docked = false }) {
         return CHIME_MS;
       },
       canRecord: () => !state()?.reselect,
-      start: () => window.bloom.command('start'),
+      start() {
+        window.bloom.command('start');
+        if (docked) redraw(); // no longer cancellable
+      },
       problem: () => state()?.problem,
     });
   }
@@ -310,6 +313,15 @@ export function createBarController(root, { state, render, docked = false }) {
     event.preventDefault();
     rows[(to + rows.length) % rows.length].focus();
   });
+  // A redraw can leave the keyboard on the document. Cancel before any open chooser
+  // or the workspace handles the same Escape.
+  if (docked)
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && cancelCount(counted)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    }, true);
   // Esc, while the bar has the keyboard (a note, the speaker notes, AI Assist's goal; the main
   // window for the docked controls): leaves a note unwritten, folds what is open, in the
   // title bar stops a count, and in the floating bar's speaker notes gives the keyboard back to
@@ -331,7 +343,7 @@ export function createBarController(root, { state, render, docked = false }) {
       closeChooser(0, () => {
         if (inside) root.querySelector(`[data-chooser="${name}"]`)?.focus({ preventScroll: true });
       });
-    } else if (docked) cancelCount(counted);
+    }
   });
   // A press on AI Assist's goal, or on speaker notes left with Esc: the keyboard is taken, then
   // the field is given it.

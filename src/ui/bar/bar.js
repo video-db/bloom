@@ -17,7 +17,7 @@ import { cameras } from './cameras.js';
 import { canStart } from '../panel/tray-states.js';
 import { PRESETS } from '../panel/practice.js';
 import { micName } from './level.js';
-import { counting, STARTING } from './countdown.js';
+import { counting, cancellable, STARTING } from './countdown.js';
 
 // The tick on a chosen camera, as on a chosen screen (shared/source-chooser.js).
 const tick = `<span class="rbp-tick" aria-hidden="true">${icon('check')}</span>`;
@@ -361,7 +361,7 @@ const MARK = `<span class="rb-mark" aria-hidden="true"><svg viewBox="150 126 284
 
 // The one strong button: Record, its count-in, "Starting…", Stop with the running time, then
 // "Stopping…" until the recording is handed over.
-function go(s, { live, starting, stopping, ready }) {
+function go(s, { docked, live, starting, stopping, ready }) {
   if (live)
     return /* HTML */ `<button
       class="rb-go stop ${s.phase === 'paused' ? 'paused' : ''}"
@@ -373,7 +373,9 @@ function go(s, { live, starting, stopping, ready }) {
         >${clock(s.elapsed || 0)}</span
       >
     </button>`;
-  // The count is done or the recorder is opening, or it is finishing: nothing to press.
+  // The chime still leaves time to cancel, until Start is sent.
+  if (docked && starting && cancellable())
+    return '<button class="rb-go counting" data-bar="start" data-focus="record" aria-label="Starting… Press to cancel"><span>Starting…</span></button>';
   const waiting = starting ? 'Starting…' : stopping ? 'Stopping…' : '';
   if (waiting)
     return `<button class="rb-go counting" disabled aria-label="${waiting}"><span>${waiting}</span></button>`;
@@ -381,6 +383,7 @@ function go(s, { live, starting, stopping, ready }) {
   return /* HTML */ `<button
     class="rb-go ${n ? 'counting' : ''}"
     data-bar="start"
+    data-focus="record"
     aria-label="${n ? `Starting in ${n}. Press to cancel` : 'Record'}"
     data-tip="${n ? 'Cancel' : `Record ${keys.record}`}"
     ${ready || n ? '' : 'disabled'}
@@ -477,7 +480,7 @@ export function recorderBar(s, { below = false, said = '', note = null, notes: n
       label: 'More',
       tip: 'More',
       attrs: `data-chooser="menu" aria-expanded="${popped === 'menu'}"`,
-    })}${go(s, { live, starting, stopping, ready: ready && !blocked && !s.reselect })}
+    })}${go(s, { docked, live, starting, stopping, ready: ready && !blocked && !s.reselect })}
   </div>`;
   if (docked)
     return /* HTML */ `<div class="rb-dock nodrag" aria-label="Record.md">

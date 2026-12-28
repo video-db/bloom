@@ -1,6 +1,8 @@
 // Settings: the rows the approved designs add, and what Settings never says.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 const { createPrefs, DEFAULTS } = require('../main/prefs');
 
 const state = (prefs = {}) => ({
@@ -46,9 +48,33 @@ test('Settings lists the three global shortcuts, the tray panel’s with them', 
   );
 });
 
-test('Settings never says where things are kept', async () => {
-  const { settings } = await import('../ui/settings/settings.js');
-  const html = settings(state());
-  assert.doesNotMatch(html, /on this (Mac|computer)|saved on|kept on/i);
-  assert.match(html, /Changes are saved as you make them\./);
+// Settings as drawn on a platform: navigator.platform is read once, as the module loads.
+function settingsOn(platform, extra = {}) {
+  const page = require('node:url').pathToFileURL(path.join(__dirname, '..', 'ui', 'settings', 'settings.js')).href;
+  const s = { ...state(), version: '3.1.0', ...extra };
+  return execFileSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `Object.defineProperty(globalThis, 'navigator', { value: { platform: ${JSON.stringify(platform)} }, configurable: true });
+      const { settings } = await import(${JSON.stringify(page)});
+      process.stdout.write(settings(${JSON.stringify(s)}));`,
+    ],
+    { encoding: 'utf8' },
+  );
+}
+
+test('Settings says where things are kept only in the sign-out line: this Mac, or this computer', () => {
+  for (const [platform, place] of [['MacIntel', 'this Mac'], ['Win32', 'this computer'], ['Linux x86_64', 'this computer']]) {
+    const html = settingsOn(platform);
+    const line = `Connected to VideoDB. After you sign out, this account’s notes and versions stay on ${place}.`;
+    assert.ok(html.includes(line), platform);
+    assert.doesNotMatch(html.replace(line, ''), /on this (Mac|computer)|saved on|kept on/i, platform);
+    assert.match(html, /Changes are saved as you make them\./);
+  }
+  // While a recording is made, the line says why Sign out waits instead.
+  const busy = settingsOn('MacIntel', { phase: 'recording' });
+  assert.match(busy, /Connected\. Sign out is available once the recording has stopped\./);
+  assert.doesNotMatch(busy, /stay on this Mac/);
 });

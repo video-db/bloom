@@ -226,7 +226,7 @@ function account(s) {
         'VideoDB account',
         busy
           ? `Connected. Sign out is available once the recording has ${recording && s.phase !== 'saving' ? 'stopped' : 'been processed'}.`
-          : 'Connected to VideoDB.',
+          : `Connected to VideoDB. After you sign out, this account’s notes and versions stay on ${MAC ? 'this Mac' : 'this computer'}.`,
         `<button class="btn sm" data-command="signOut" ${busy ? 'disabled' : ''}>Sign out</button>`,
       )}
     </div>`;

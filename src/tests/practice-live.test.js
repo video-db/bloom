@@ -309,6 +309,40 @@ test('a take waiting for its recording\'s transcript holds back a silent update 
   assert.equal(update(), true);
 });
 
+test('a take whose recording\'s transcript is being read still holds back a silent update', async (t) => {
+  const x = liveFixture();
+  t.after(() => x.f.engine.dispose());
+  await x.begin('Talk practice in under five minutes');
+  await x.time.advance(8000);
+  x.say(SPEECH, 1, 7);
+  await x.time.advance(1000);
+  x.sockets[0].close(); // Wi-Fi off: a gap the recording's transcript must fill
+  await x.time.advance(29 * 1000);
+  x.say('back online now and the talk goes on to its ending', 32, 37);
+  await x.time.advance(3000);
+  await x.stop();
+  // The library reads the finished transcript; AI Assist's own read of it is slow to answer.
+  const words = SPEECH.split(' ').map((word, i) => ({ word, start: 1 + i * 0.3, end: 1.25 + i * 0.3 }));
+  let reads = 0;
+  let answer;
+  x.f.service.transcript = () => {
+    reads += 1;
+    const found = { status: 'ready', text: SPEECH, words };
+    return reads === 1 ? Promise.resolve(found) : new Promise((resolve) => (answer = () => resolve(found)));
+  };
+  x.f.recorder.finish();
+  for (let i = 0; i < 10; i++) await flush();
+  assert.equal(reads, 2, 'AI Assist is reading the transcript');
+  assert.equal(x.reviews().length, 0);
+  assert.equal(x.f.engine.working(), true, 'out of the wait, not yet in the review: still owed');
+  answer();
+  for (let i = 0; i < 10; i++) await flush();
+  await x.f.engine.whenIdle();
+  await x.time.advance(10);
+  assert.equal(x.reviews().length, 1);
+  assert.equal(x.f.engine.working(), false);
+});
+
 test('with nothing missed, the review is asked for at Stop as before', async (t) => {
   const x = liveFixture();
   t.after(() => x.f.engine.dispose());

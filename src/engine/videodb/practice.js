@@ -323,8 +323,11 @@ function createPractice(ctx, {
       }
       // Another account's take is left to that account's library, which never keeps 'pending'
       // (cache.js, and settled() as an account comes back).
-      if (here()) ctx.update(recordId, { feedback });
-      reviewing -= 1;
+      try {
+        if (here()) ctx.update(recordId, { feedback });
+      } finally {
+        reviewing -= 1; // also when the write throws: a count left up would hold back updates
+      }
     }
   }
 
@@ -353,14 +356,21 @@ function createPractice(ctx, {
     }
     waiting.delete(id);
     timers.clearTimeout(w.timer);
+    // Out of the wait, not yet in the review: reading the transcript (up to the service's
+    // timeout) counts as the review, so owed() holds a silent update back meanwhile.
+    reviewing += 1;
     try {
-      const found = await service.transcript(record.videoId, record.collectionId);
-      const added = addLines(w.segments, linesFromWords(w.segments, found?.words, w.holes, { paused: w.paused }), w.holes);
-      console.log(`[practice] ${added} missed lines filled from the recording's transcript`);
-    } catch (error) {
-      console.warn(`[practice] the recording's transcript was not read: ${safeError(error).code}`);
+      try {
+        const found = await service.transcript(record.videoId, record.collectionId);
+        const added = addLines(w.segments, linesFromWords(w.segments, found?.words, w.holes, { paused: w.paused }), w.holes);
+        console.log(`[practice] ${added} missed lines filled from the recording's transcript`);
+      } catch (error) {
+        console.warn(`[practice] the recording's transcript was not read: ${safeError(error).code}`);
+      }
+      await finishWaiting(id, w);
+    } finally {
+      reviewing -= 1;
     }
-    await finishWaiting(id, w);
   }
 
   function show(t, tip) {

@@ -328,8 +328,9 @@ const receive = (next) => {
   if (!next) return;
   if (firstRun) return firstRun.receive(next);
   if (cameraView) return cameraView.receive(next);
-  // The corner card is told about its one recording and nothing else.
-  if (surface === 'card') {
+  // The corner card is told about its one recording, and the tip card about the coach, and
+  // nothing else.
+  if (surface === 'card' || surface === 'coach') {
     state = next;
     return render();
   }

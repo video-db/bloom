@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- If your library can't be saved as you change account, Record.md tries again and keeps your last changes instead of losing them, and says it couldn't save if trying again doesn't help.
 - Record.md's main window no longer appears in your display recordings on Mac and Windows. Like the recorder bar, it and the menu-bar panel are also left out of screenshots and other apps' screen sharing unless Settings ▸ Show the controls in recordings is on. Linux cannot leave a window out.
 - Export Diagnostics keeps only states, choices, ids and versions in its report, so no device, window, collection or account name, and no home folder path, can reach it.
 - Export Diagnostics now removes file paths and free text from recorder logs.
@@ -23,6 +24,8 @@
 - After opening a recording, going back or choosing from a menu, the keyboard is on the page’s heading, the recording you came from or the menu’s button, not lost.
 - Record.md no longer takes the keyboard from the app you are in when it opens a window you did not ask for: setup after a sign-in or permission is lost (during a recording, once it ends), and the recording opened after a Stop on waking from sleep.
 - Your settings, including speaker notes, are saved so only you can read them, and Record.md never saves into a data folder that was replaced or redirected while it was running.
+- An update waits to install itself until a re-recorded take is joined, practice feedback is ready, an Agent plan, Turn into or summary is written, and a download is saved.
+- On Linux, the update helper that asks for your password checks Record.md’s signed update feed itself, so nothing else on the computer can use it to install a package of its own.
 
 ## [3.1.0] - 2026-12-23
 

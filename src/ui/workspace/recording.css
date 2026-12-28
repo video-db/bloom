@@ -2249,6 +2249,14 @@
     opacity: 0.3;
   }
 }
+.spin {
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .mode-tabs .tab-dot,
   .spin {
@@ -2257,14 +2265,6 @@
 }
 .make-panel:not(.agent-mode) > .mode-tabs {
   margin-bottom: 4px;
-}
-.spin {
-  animation: spin 0.8s linear infinite;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 textarea.composer-input {
   width: 100%;

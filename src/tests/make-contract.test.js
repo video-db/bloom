@@ -97,6 +97,42 @@ test('a hidden part resized as small as it goes is still one the engine takes', 
   assert.ok(1 - crop.left - crop.right >= 0.1 - 1e-9);
 });
 
+test('a hidden part drawn to the right or bottom edge is one the engine takes', async () => {
+  const { kept, MIN_HIDE } = await ui.crop();
+  const { addDrawn } = await import('../ui/workspace/make-focus.js');
+  // As crop-drag.js draws: from a pixel of a 1920 × 1080 area to past an edge, where the
+  // pointer is held at 1, then the rect tidied and handed to addDrawn.
+  const drawn = (from, to) => {
+    const page = { tool: 'hide', zooms: [], hides: [] };
+    const rect = {
+      left: Math.min(from.x, to.x),
+      top: Math.min(from.y, to.y),
+      w: Math.abs(to.x - from.x),
+      h: Math.abs(to.y - from.y),
+    };
+    if (rect.w < MIN_HIDE || rect.h < MIN_HIDE) return null;
+    addDrawn(page, kept(rect), 1, 10);
+    return page.hides[0].box;
+  };
+  let boxes = 0;
+  for (let px = 1720; px < 1920; px++)
+    for (const [from, to] of [
+      [{ x: px / 1920, y: 0.2 }, { x: 1, y: 0.3 }], // to the right edge
+      [{ x: 0.2, y: (px - 840) / 1080 }, { x: 0.3, y: 1 }], // to the bottom edge
+      [{ x: px / 1920, y: (px - 840) / 1080 }, { x: 1, y: 1 }], // into the corner
+    ]) {
+      const box = drawn(from, to);
+      if (!box) continue;
+      boxes++;
+      for (const side of ['top', 'right', 'bottom', 'left']) assert.ok(box[side] >= 0, `${px} ${side}`);
+      assert.ok(1 - box.left - box.right >= MIN_HIDE - 1e-9, `${px} wide enough`);
+      assert.equal(validCommand('makeVersion', hideArgs(box)), true, `${px}: ${JSON.stringify(box)}`);
+    }
+  assert.ok(boxes > 300, 'the edge was really tried');
+  // A side a hair below 0, worked out elsewhere, is taken as 0 rather than refused.
+  assert.equal(validCommand('makeVersion', hideArgs({ ...boxOf(0.9, 0.2, 0.1, 0.1), right: -1e-17 })), true);
+});
+
 test('a version the engine refuses says so on its page instead of nothing happening', async (t) => {
   const f = await recorded(t);
   const id = f.record().id;
@@ -128,6 +164,13 @@ test('a version that only hides, crops, frames or zooms can be made', async (t) 
     assert.equal(asked(f).length, count + 1, `${name} alone is a version`);
     assert.equal(f.record().making.status, 'ready', name);
   }
+  // A box a hair past the edge reaches VideoDB inside the frame.
+  await f.command('makeVersion', {
+    id,
+    ...fresh,
+    hides: [{ from: 1, to: 3, box: { top: 0.2, left: 0.95, right: -1e-17, bottom: 0.7 } }],
+  });
+  assert.equal(asked(f).at(-1)[1].hides[0].box.right, 0);
   // A crop of nothing is not a change.
   await f.command('makeVersion', { id, ...fresh, crop: { top: 0, right: 0, bottom: 0, left: 0 } });
   assert.equal(f.record().making.message, 'Choose at least one change to make.');

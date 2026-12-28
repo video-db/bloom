@@ -5,12 +5,13 @@ const { MIN_HIDE } = require('./focus');
 
 const none = (args) => Object.keys(args).length === 0;
 // A box: how much to take off each side, as parts of the frame, leaving at least `min` of
-// it each way. The margin allows for a size worked out in floating point.
+// it each way. The margins allow for sizes worked out in floating point; the engine takes a
+// side a hair below 0 as 0 (make-commands.js).
 const box = (c, min) =>
   c !== null &&
   typeof c === 'object' &&
   ['top', 'right', 'bottom', 'left'].every(
-    (side) => Number.isFinite(c[side]) && c[side] >= 0 && c[side] < 1,
+    (side) => Number.isFinite(c[side]) && c[side] >= -1e-9 && c[side] < 1,
   ) &&
   1 - c.left - c.right >= min - 1e-9 &&
   1 - c.top - c.bottom >= min - 1e-9;

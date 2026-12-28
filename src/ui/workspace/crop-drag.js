@@ -40,7 +40,7 @@ const place = (el, box) => {
   for (const side of ['top', 'right', 'bottom', 'left'])
     el.style[side] = `${box[side] * 100}%`;
 };
-const kept = (obj) =>
+export const kept = (obj) =>
   Object.fromEntries(Object.entries(obj).map(([key, n]) => [key, tidy(n)]));
 // A box's sides, tidied down so the box never ends up smaller than reshape() left it.
 export const keptBox = (box) =>

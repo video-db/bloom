@@ -13,6 +13,9 @@ const NOT_MADE =
 // version that only crops, frames, zooms or hides a part is a version. Make's window asks
 // the same before it offers Make video (ui/workspace/make.js); a test holds them together.
 const SIDES = ['top', 'right', 'bottom', 'left'];
+// A box's sides with a hair below 0, from floating point, taken as 0 (validate.js allows it).
+const inside = (box) =>
+  Object.fromEntries(SIDES.map((side) => [side, Math.max(0, box[side])]));
 function changesSomething({
   silences,
   manual = [],
@@ -164,7 +167,7 @@ function createMakeCommands(ctx, service) {
           position: captionPosition,
           colour: highlight,
         },
-        look: { frame, padding, background, crop },
+        look: { frame, padding, background, crop: crop && inside(crop) },
         zooms: zooms.map(({ from, to, amount, speed, x, y }) => ({
           from,
           to,
@@ -173,7 +176,7 @@ function createMakeCommands(ctx, service) {
           x,
           y,
         })),
-        hides: hides.map(({ from, to, box }) => ({ from, to, box })),
+        hides: hides.map(({ from, to, box }) => ({ from, to, box: inside(box) })),
       });
     } catch (error) {
       // Said once, on the page it happened on. When VideoDB may have got the request,

@@ -34,6 +34,8 @@ const DEFAULTS = {
   practiceTips: 'control', // where Practice mode's live tips show: beside the control | in the panel
   practiceGoal: '', // the last practice goal, for the next take (at most 500 characters)
   speakerNotes: '', // the recorder bar's speaker notes (at most 5000 characters)
+  shareUsage: true, // Settings › General › Share usage data, in a build that can send it
+  usageGeneration: '', // a random ID for this consent, made again at each opt-out (main/usage-data.js)
 };
 
 const CHOICES = {
@@ -77,6 +79,8 @@ function createPrefs(file) {
       return typeof value === 'string' && value.length <= 500;
     if (key === 'speakerNotes')
       return typeof value === 'string' && value.length <= 5000;
+    if (key === 'usageGeneration')
+      return typeof value === 'string' && /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/.test(value);
     if (key === 'camDevice')
       return typeof value === 'string' && value.length <= 200;
     return typeof value === typeof DEFAULTS[key];

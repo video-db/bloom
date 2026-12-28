@@ -128,7 +128,13 @@ function createVideoDBService({
           });
         else credentials?.write(saved.secret);
       }
-      current = { id, conn, collection: matches[0] || null };
+      current = {
+        id,
+        conn,
+        collection: matches[0] || null,
+        // The VideoDB user of a browser sign-in; an API key's is not known.
+        userId: saved.kind === 'token' ? saved.userId : null,
+      };
       operations.restore(current);
       return {
         scopeId: id,
@@ -212,6 +218,9 @@ function createVideoDBService({
         return null;
       }
     },
+    // The signed-in VideoDB user, for main's usage data only (it is keyed with a salt there);
+    // null when signed out or signed in with an API key. Never in state or the log.
+    userId: () => current?.userId || null,
     signOut() {
       if (operations.busy())
         throw new ServiceError(

@@ -237,6 +237,7 @@ function createVideoDBEngine({
               kind: safe.code,
               message: safe.message,
               uncertain: safe.uncertain,
+              ...(safe.reason ? { reason: safe.reason } : {}),
             },
           });
           return false;
@@ -248,6 +249,7 @@ function createVideoDBEngine({
             kind: safe.code,
             message: safe.message,
             uncertain: safe.uncertain,
+            ...(safe.reason ? { reason: safe.reason } : {}),
           },
         });
         return Promise.resolve(false);
@@ -568,6 +570,8 @@ function createVideoDBEngine({
   return {
     ready,
     getState: () => structuredClone(state),
+    // The signed-in VideoDB user, for main's usage data; never part of state (service.js).
+    userId: () => (state.account.status === 'signed-in' ? service.userId?.() || null : null),
     notice(message) {
       ctx.set({ notice: message });
     },

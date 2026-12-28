@@ -31,7 +31,7 @@ const FLAGS = [
   'onboardingComplete', 'bloomChecked', 'floatingControl', 'startChime', 'controlsInRecording',
   'camMirror', 'openAtLogin', 'defaultMic', 'autoTranscribe', 'defaultSystemAudio', 'defaultCamera',
   'askPurpose', 'autoSilences', 'autoFiller', 'autoChapters', 'autoCaptions', 'notifyLinkReady',
-  'notifyMeetingEnded',
+  'notifyMeetingEnded', 'shareUsage',
 ];
 
 function diagnosticSettings(prefs) {

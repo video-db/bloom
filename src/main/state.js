@@ -13,6 +13,7 @@ function createAppState({
   version = '',
   livePreviews = false,
   updated = false, // started after an update with Screen Recording no longer on
+  usageData = false, // this build can send usage data: Settings shows Share usage data
   syncMenu = () => {},
 }) {
   let prefError = ''; // why the last preference save failed; windows show it until one succeeds
@@ -43,6 +44,7 @@ function createAppState({
     loginSupported,
     version,
     livePreviews, // onboarding may show the screen and microphone working
+    usageData,
     updated,
     hint,
     ...(update ? { update } : {}),

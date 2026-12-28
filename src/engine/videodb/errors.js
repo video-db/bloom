@@ -8,8 +8,44 @@ class ServiceError extends Error {
   }
 }
 
+// VideoDB's account refusals, as Call.md reads them: the Free plan's limit is reached
+// (usage_limit_reached, "free plan includes N recordings", a paid-only feature), or there is
+// no credit left (402, "insufficient credit", "add credits"). VideoDB words both with "add
+// credits", so the limit is looked for first. 'plan-limit', 'insufficient-credit' or null.
+// For counting only: what the person reads is unchanged.
+const CREDIT = /insufficient (?:credit|balance)|add credits|out of credits|not enough credits/i;
+const PLAN_LIMIT = /free plan (?:includes|allows) \d+ recordings\b|usage_limit_reached/i;
+const MODEL = /invalid model tier|model '[^']*' is not supported/i;
+function refusalReason(error) {
+  if (!error || typeof error !== 'object') return null;
+  const body = [error.data, error.response?.data].find(
+    (d) => d && typeof d === 'object' && !Array.isArray(d),
+  ) || {};
+  const raw = error.code ?? body.error_code;
+  const code = typeof raw === 'string' ? raw : '';
+  // The capture program passes VideoDB's refusal on as words only.
+  const cause = typeof error.cause === 'string' ? error.cause : error.cause?.message;
+  const words = [error.message, body.message, body.error, cause]
+    .filter((w) => typeof w === 'string')
+    .join(' ')
+    .slice(0, 2000);
+  const status = Number(error.status ?? error.response?.status);
+  if (code === 'usage_limit_reached' || PLAN_LIMIT.test(words)) return 'plan-limit';
+  if (code === 'feature_requires_pro' && (body.data?.feature ?? 'model') !== 'model') return 'plan-limit';
+  if (code === 'feature_requires_pro' || MODEL.test(words)) return null;
+  if (code === 'insufficient_credit' || status === 402 || CREDIT.test(words)) return 'insufficient-credit';
+  return null;
+}
+
 function safeError(error) {
   if (error instanceof ServiceError) return error;
+  const reason = refusalReason(error);
+  const safe = plainError(error);
+  if (reason) safe.reason = reason;
+  return safe;
+}
+
+function plainError(error) {
   const status = Number(error?.status ?? error?.response?.status);
   if (status === 401 || error?.constructor?.name === 'AuthenticationError')
     return new ServiceError(
@@ -73,4 +109,4 @@ function request(work, { timeoutMs = 30000, mutation = false } = {}) {
   ]).finally(() => clearTimeout(timer));
 }
 
-module.exports = { ServiceError, safeError, request };
+module.exports = { ServiceError, safeError, refusalReason, request };

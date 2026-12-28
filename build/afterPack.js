@@ -6,6 +6,7 @@ const { verifyMacSignature } = require('./verify-mac-signature');
 const { signingIdentity, withSigningKeychain } = require('./signing-identity');
 const { Arch } = require('electron-builder');
 const { applyFuses } = require('./fuses');
+const { placeAnalytics } = require('./analytics-config');
 const {
   prepareMacRecorder,
   hasArchitecture,
@@ -14,6 +15,8 @@ const {
 /**
  * electron-builder afterPack hook.
  *
+ * 0. Puts a release build's usage-data settings beside the app (build/analytics-config.js),
+ *    before the Mac signature seals the app's resources
  * 1. Sets Record.md's Electron fuses (build/fuses.js) on every platform and reads them back
  * 2. Adds the microphone usage description to VideoDBCapture.app Info.plist
  * 3. Signs all nested code and the outer app, binding Record.md's Info.plist and identity.
@@ -30,6 +33,11 @@ module.exports = async function afterPack(context) {
   const appName = context.packager.appInfo.productFilename;
   const fuses = (target) =>
     applyFuses(target, platform).then((states) => console.log('Electron fuses:', JSON.stringify(states)));
+  const resources =
+    platform === 'mac'
+      ? path.join(appOutDir, `${appName}.app`, 'Contents', 'Resources')
+      : path.join(appOutDir, 'resources');
+  if (placeAnalytics(resources)) console.log('Usage-data settings placed beside the app.');
 
   // Linux: the update helper must stay executable; dpkg makes it root's when installed.
   if (platform === 'linux') {

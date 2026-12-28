@@ -110,7 +110,11 @@ let engine,
   shortcuts,
   quitGuard,
   fixture,
-  updater;
+  updater,
+  usage;
+// The window a command came from while it is passed on (registerIpc), for usage data's
+// "where a recording was started"; null for the shortcut and everything main does itself.
+let commandOrigin = null;
 // How Record.md ends: a quit the person asks for, or an exit the system asks for (lifecycle.js).
 const lifecycle = createLifecycle({
   app,
@@ -126,7 +130,10 @@ const lifecycle = createLifecycle({
     floating?.dispose();
     notifications?.dispose();
     engine?.dispose();
+    usage?.saveAtExit();
   },
+  // The last usage events, sent as Record.md quits (at most 2 s); never on the system's exit.
+  flushUsage: () => usage?.flushAtQuit(),
   log,
 });
 const quitting = () => lifecycle.isQuitting();
@@ -147,6 +154,20 @@ function start() {
     for (const name of ['SIGTERM', 'SIGINT', 'SIGHUP'])
       process.on(name, () => lifecycle.signal(name));
   prefs = createPrefs(flags.prefsFile());
+  // Preferences as this run found them, before anything below notes this version.
+  const launchPrefs = prefs.all();
+  // Usage data: only a packaged release build with its analytics settings sends it, and only
+  // while Share usage data is on (usage-data.js).
+  usage = require('./usage-data').usageDataForApp({
+    app,
+    net,
+    prefs,
+    automated: flags.automated(),
+    testBuild: flags.testBuild(),
+    log,
+    getEngine: () => engine,
+    closing: () => lifecycle.closing(),
+  });
   // Windows: the login item carries the argument that tells a login launch from the person's
   // own (openedAtLogin), so it is written again for copies set up before that argument existed.
   // Only then: writing it also turns back on an entry the person switched off in Task Manager.
@@ -204,6 +225,9 @@ function start() {
       // Someone who has been through onboarding already has an account.
       signedIn: flags.flag('skip-onboarding') || prefs.all().onboardingComplete,
     });
+  engine.onState(usage.observe);
+  usage.observe(engine.getState());
+  usage.launch(launchPrefs);
   // Test runs and the sample engine must never look at the real screen or microphone.
   const real = !fixture && !engine.getState().sample;
   const screenPreview = createScreenPreview({
@@ -256,9 +280,15 @@ function start() {
         const found = sources.find((s) => String(s.display_id) === String(displayId));
         return found && !found.thumbnail.isEmpty() ? found.thumbnail.toDataURL() : null;
       },
-      copyLink: (id) => copyRecordingLink({ engine, clipboard }, id),
-      openRecording: (id, mode) =>
-        windows.openMain(`recording/${id}${mode === 'make' ? '/make' : ''}`),
+      copyLink: (id) =>
+        copyRecordingLink({ engine, clipboard }, id).then((copied) => {
+          if (copied) usage.share('copy_link');
+          return copied;
+        }),
+      openRecording: (id, mode) => {
+        if (mode !== 'make') usage.share('open');
+        return windows.openMain(`recording/${id}${mode === 'make' ? '/make' : ''}`);
+      },
       confirmDelete: (record) =>
         dialog
           .showMessageBox({
@@ -326,15 +356,19 @@ function start() {
     updated,
     version: app.getVersion?.() || '',
     livePreviews: real,
+    usageData: usage.available(),
   });
 
   // Once Record.md is on its way out, nothing new starts: a recording begun in the moment
   // before it closes would be lost without a word.
   const command = engine.command.bind(engine);
-  engine.command = (name, args) =>
-    ['start', 'recordAnotherTake', 'recordTake'].includes(name) && lifecycle.closing()
-      ? false
-      : command(name, args);
+  engine.command = (name, args) => {
+    if (['start', 'recordAnotherTake', 'recordTake'].includes(name) && lifecycle.closing())
+      return false;
+    // Before the engine runs it: a start can change state before the call returns.
+    usage.command(name, args, commandOrigin);
+    return command(name, args);
+  };
 
   // Each of Record.md's windows may ask for only what it needs. Electron otherwise grants
   // every permission to every page: the camera to the camera picture, the microphone to
@@ -394,7 +428,7 @@ function start() {
   const keepAwake = createKeepAwake({ blocker: powerSaveBlocker });
   engine.onState((state) => keepAwake.observe(state));
   // A long sleep during a recording stops and saves it on waking (lifecycle.js).
-  watchSleep({ powerMonitor, getEngine: () => engine, log });
+  watchSleep({ powerMonitor, getEngine: () => engine, log, onLongSleep: () => usage.sleptLong() });
   // macOS and Linux: the system is shutting down. Saved and ended as for a signal.
   if (process.platform !== 'win32') powerMonitor.on('shutdown', (event) => lifecycle.systemShutdown(event));
   appState.broadcast(engine.getState());
@@ -419,7 +453,19 @@ function start() {
       check: () => updater?.checkNow(),
       install: () => updater?.installNow(),
     },
+    usage,
+    fromWindow(role, send) {
+      commandOrigin = role;
+      try {
+        return send();
+      } finally {
+        commandOrigin = null;
+      }
+    },
   });
+  // A window or helper process that went away, by Electron's reason only.
+  app.on('render-process-gone', (_event, _contents, details) => usage.rendererGone(details?.reason));
+  app.on('child-process-gone', (_event, details) => usage.childGone(details?.type, details?.reason));
   shortcuts.register();
   // A newer Record.md is downloaded in the background and goes in only when Record.md is not in
   // use, or when the person next quits. Never from source or in automated runs.
@@ -446,6 +492,7 @@ function start() {
       quit: () => app.quit(),
       fetchImpl: (url, options) => net.fetch(url, options),
       log: (message) => console.log(`[update] ${message}`),
+      onOutcome: (result) => usage.update(result),
     });
     appState.setUpdate(updater.shown());
     updater.onStatus((shown) => {

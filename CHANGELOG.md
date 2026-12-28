@@ -22,6 +22,7 @@
 - On Windows and Linux, when Record.md cannot update itself, Settings no longer tells you to move it to Applications; it says it couldn’t check.
 - An update waits to install itself until a re-recorded take is joined, practice feedback is ready, an Agent plan, Turn into or summary is written, and a download is saved.
 - On Linux, the update helper that asks for your password checks Record.md’s signed update feed itself, so nothing else on the computer can use it to install a package of its own.
+- Record.md sends usage events, such as a recording started or a start that failed and why, never anything from your recordings, so VideoDB can see what works and what does not. Turn it off with Share usage data in Settings › General.
 
 ## [3.1.0] - 2026-12-23
 

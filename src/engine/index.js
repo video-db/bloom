@@ -6,6 +6,8 @@
 //   command(name, args)   -> boolean   false when the name is unknown or the arguments are
 //                                       malformed; the command did not run
 //   dispose()                          stops every timer the engine started
+//   userId()              -> string|null  the signed-in VideoDB user, for main only (usage
+//                                       data keys it with a salt); never in state
 //
 // The commands are listed, with their arguments, in videodb/validate.js; a name not there is
 // refused. The sample engine (sample/, tests and design only, not packaged) implements a subset.

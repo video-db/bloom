@@ -3,7 +3,7 @@
 // what it kept. Record.md only ever deals in recording ids; it never sees a file or a path.
 // All SDK recorder calls and native event names are confined to this file, so an SDK change touches one place.
 const { EventEmitter } = require('node:events');
-const { ServiceError, request, safeError } = require('./errors');
+const { ServiceError, request, safeError, refusalReason } = require('./errors');
 
 // What managed capture accepts for sound: the system's default devices only.
 const MIC = { id: 'mic:default', name: 'Microphone' };
@@ -252,6 +252,8 @@ function createLocalRecorder({
       );
       const failure = refused('Recording could not start. Try again.');
       failure.targetMissing = refusal.code === 'TARGET_NOT_FOUND';
+      const reason = refusalReason(refusal);
+      if (reason) failure.reason = reason;
       throw failure;
     }
     if (started?.cancelled) return started;
@@ -391,9 +393,11 @@ function createLocalRecorder({
           'signed-out',
           'Connect your VideoDB account first.',
         );
-      const refused = (message, code = 'recorder-refused') =>
+      // reason: VideoDB's plan limit or no credit, kept for counting (errors.js refusalReason).
+      const refused = (message, code = 'recorder-refused', reason = null) =>
         Object.assign(new ServiceError(code, message), {
           refused: true,
+          ...(reason ? { reason } : {}),
         });
       let authorization;
       let size;
@@ -405,7 +409,7 @@ function createLocalRecorder({
       } catch (error) {
         const safe = safeError(error);
         // Another app holds the recorder: kept as such, so its warning goes once it is free.
-        throw refused(safe.message, safe.code === 'recorder-busy' ? safe.code : undefined);
+        throw refused(safe.message, safe.code === 'recorder-busy' ? safe.code : undefined, safe.reason);
       }
       let refusal = null; // the recorder answered, and the answer was no
       let started;
@@ -448,6 +452,8 @@ function createLocalRecorder({
               : process.platform === 'darwin'
               ? 'Recording could not start. Check that Record.md may record the screen in System Settings, then try again.'
               : 'Recording could not start. Try again.',
+          undefined,
+          refusalReason(refusal),
         );
         failure.targetMissing = refusal.code === 'TARGET_NOT_FOUND';
         throw failure;

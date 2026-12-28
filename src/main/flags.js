@@ -68,6 +68,7 @@ module.exports = {
   UI,
   PRELOAD,
   flag,
+  testBuild,
   updateFeed,
   automated,
   forcedTheme,

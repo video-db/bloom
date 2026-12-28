@@ -69,7 +69,15 @@ async function build() {
       if (!fs.existsSync(path.join(installer.binDir, file)))
         throw Error(`The Windows capture program has no ${file}`);
 
-    run(path.join(dir, 'node_modules/.bin/electron-builder'), ['--win', 'nsis', '--x64', '--publish', 'never']);
+    // Usage data's settings from this Mac's environment, for a release build only.
+    const analytics = require('./analytics-config').stageAnalytics(release);
+    console.log(analytics.line);
+    try {
+      run(path.join(dir, 'node_modules/.bin/electron-builder'), ['--win', 'nsis', '--x64', '--publish', 'never'],
+        { ...process.env, ...analytics.env });
+    } finally {
+      analytics.remove();
+    }
     // The installer is compressed, so its stamp records the fuses the packed executable reports.
     const fuses = await require('./fuses').readFuses(path.join(dir, 'dist/win-unpacked/Record.md.exe'), 'windows');
     const output = require('./source-stamp.cjs').stageBuild(root, { ...release, version: pkg.version, fuses }, 'win', folder => {

@@ -11,7 +11,7 @@
   color: var(--soft);
 }
 .search-box:focus-within {
-  border-color: color-mix(in srgb, var(--ink) 26%, var(--line2));
+  border-color: color-mix(in srgb, var(--ink) 40%, var(--line2));
 }
 .search-box .ic {
   flex: none;

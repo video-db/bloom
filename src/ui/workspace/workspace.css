@@ -301,7 +301,7 @@ dialog .field {
 .app .field:focus {
   outline: none;
   box-shadow: none;
-  border-color: color-mix(in srgb, var(--ink) 26%, var(--line2));
+  border-color: color-mix(in srgb, var(--ink) 40%, var(--line2));
   background: color-mix(in srgb, var(--brand) 3%, var(--paper));
 }
 @media (forced-colors: active) {

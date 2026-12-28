@@ -177,3 +177,14 @@ test('D9: the window’s segmented controls share one shape; the bar’s pill ke
   near(tokens('light')('--mid'), tokens('light')('--fill'), 5.84, 'light');
   near(tokens('dark')('--mid'), tokens('dark')('--fill'), 6.26, 'dark');
 });
+
+test('D10: the quiet focus on fields holds 3:1 against the surface', () => {
+  const focus = 'color-mix(in srgb, var(--ink) 40%, var(--line2))';
+  assert.equal(rule(read('workspace/workspace.css'), '.app .field:focus')['border-color'], focus);
+  assert.equal(rule(read('panel/panel.css'), '.panel .field:focus')['border-color'], focus);
+  assert.equal(rule(read('workspace/search.css'), '.search-box:focus-within')['border-color'], focus);
+  for (const [theme, measured] of [['light', 3.52], ['dark', 4.81]]) {
+    const t = tokens(theme);
+    assert.ok(near(t(focus), t('--paper'), measured, theme) >= 3, theme);
+  }
+});

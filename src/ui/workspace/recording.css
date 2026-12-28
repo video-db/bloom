@@ -1800,11 +1800,17 @@
 .amark.vdb {
   background: var(--always-dark);
 }
+/* The tile is dark in both themes; in dark a hairline ring keeps it off the dark surface. */
+@media (prefers-color-scheme: dark) {
+  .amark.vdb {
+    box-shadow: inset 0 0 0 1px var(--line2);
+  }
+}
 .amark.vdb i {
   width: 3px;
   height: 12px;
   border-radius: 2px;
-  background: var(--vdb-slash);
+  background: var(--brand);
   transform: skewX(-22deg);
 }
 .agent-empty {

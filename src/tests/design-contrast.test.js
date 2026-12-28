@@ -36,3 +36,16 @@ test('D1: Make’s new-take label is ink at the caption size on its orange', () 
     assert.ok(near(t(label.color), t(fill), measured, theme) >= 4.5, theme);
   }
 });
+
+test('D2: the VideoDB agent mark has a ring in dark, and its slash is the brand orange', () => {
+  const css = read('workspace/recording.css');
+  const ring = rule(css, '.amark.vdb', '@media (prefers-color-scheme: dark)')['box-shadow'];
+  assert.equal(ring, 'inset 0 0 0 1px var(--line2)');
+  assert.equal(rule(css, '.amark.vdb', '')['box-shadow'], undefined, 'no ring in light');
+  assert.equal(rule(css, '.amark.vdb i').background, 'var(--brand)');
+  const tile = (theme) => tokens(theme)(rule(css, '.amark.vdb').background);
+  // The ring outlines the tile against the dark surface (decorative, aria-hidden).
+  near(tokens('dark')('--line2'), tokens('dark')('--paper'), 1.66, 'ring');
+  for (const theme of ['light', 'dark'])
+    assert.ok(near(tokens(theme)('--brand'), tile(theme), 5.09, `${theme} slash`) >= 3, theme);
+});

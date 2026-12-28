@@ -4,7 +4,6 @@
 
 - Export Diagnostics now removes file paths and free text from recorder logs.
 - Your notes and versions no longer disappear when VideoDB's list of recordings comes back empty or incomplete. A recording leaves Record.md only once VideoDB confirms it is gone.
-- Signing out now removes that account's recordings list, transcripts, notes and versions from this computer. Recordings still waiting to be sent are kept, and are sent when you sign in to the same account again.
 - On the Mac, cleaning up after Bloom now removes only Bloom's own files from its data folder. Anything else is left, and so is the folder.
 
 ## [3.1.0] - 2026-12-23

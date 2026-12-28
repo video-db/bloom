@@ -1,5 +1,5 @@
 // What a library refresh and signing out keep on this computer: versions, marks and notes exist
-// only here, so a short list never takes them, and signing out takes the account's library away.
+// only here, so neither a short list nor signing out (Change account is one) takes them.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -190,26 +190,27 @@ test('a library larger than one answer is checked a few at a time and never lose
   assert.ok(state.recordings.every((r) => r.versions?.length === 1 && r.marks.length === 1));
 });
 
-test('signing out removes the account’s library from this computer and keeps other accounts’', async (t) => {
+test('signing out keeps the account’s library on this computer, so signing in again brings its versions and notes back', async (t) => {
   const other = [held('elsewhere')];
   const store = tempCache(t, { [SCOPE]: ['v1', 'v2'].map(held), [OTHER]: other });
   const f = createFixture({ cache: store.cache, records: [video('v1'), video('v2')] });
   t.after(() => f.engine.dispose());
   await f.command('signIn', { key: 'synthetic-key' });
   assert.equal(f.engine.getState().recordings.length, 2);
+  // Change account is a sign-out: what exists only here must outlive it.
   await f.command('signOut');
   assert.equal(f.engine.getState().account.status, 'signed-out');
+  assert.deepEqual(f.engine.getState().recordings, [], 'nothing of the account is shown once signed out');
   const saved = store.saved();
-  assert.equal(SCOPE in saved, false, 'titles, transcripts, notes and versions are gone');
+  assert.deepEqual(saved[SCOPE].map((r) => r.versions[0].id), ['version-v1', 'version-v2']);
+  assert.deepEqual(saved[SCOPE].map((r) => r.marks[0].text), ['A note on v1', 'A note on v2']);
   assert.deepEqual(saved[OTHER].map((r) => r.id), ['elsewhere']);
-  assert.equal(saved[OTHER][0].transcript, other[0].transcript);
-  // Signing in again reads the account's recordings from VideoDB; what was only here is not back.
   await f.command('signIn', { key: 'synthetic-key' });
-  assert.deepEqual(f.engine.getState().recordings.map((r) => r.id).sort(), ['v1', 'v2']);
-  assert.equal(versionsOf(f, 'v1'), undefined);
+  assert.deepEqual(versionsOf(f, 'v1'), ['version-v1']);
+  assert.equal(f.engine.getState().recordings.find((r) => r.id === 'v2').marks[0].text, 'A note on v2');
 });
 
-test('signing out keeps an unsent recording, only as much as finishing it needs, and signing in again finishes it', async (t) => {
+test('an unsent recording outlives sign-out and finishes, with its notes, at the next sign-in', async (t) => {
   const store = tempCache(t, { [SCOPE]: [held('v1')] });
   const f = createFixture({ cache: store.cache, records: [video('v1')] });
   t.after(() => f.engine.dispose());
@@ -225,13 +226,7 @@ test('signing out keeps an unsent recording, only as much as finishing it needs,
   assert.ok(unsent.recordingId && !unsent.videoId);
   await f.command('signOut');
   assert.equal(f.engine.getState().account.status, 'signed-out');
-  const [kept, ...rest] = store.saved()[SCOPE];
-  assert.equal(rest.length, 0, 'the sent recording is gone');
-  assert.equal(kept.id, unsent.id);
-  assert.equal(kept.recordingId, unsent.recordingId);
-  assert.deepEqual(kept.marks.map((m) => m.text), ['The second thought']);
-  for (const key of ['transcript', 'paragraphs', 'summary', 'versions', 'turns', 'screen', 'feedback', 'take', 'videoId'])
-    assert.equal(key in kept, false, key);
+  assert.deepEqual(store.saved()[SCOPE].map((r) => r.id).sort(), [unsent.id, 'v1'].sort());
   // The same account signs in again; the recorder still has the recording and sends it.
   await f.command('signIn', { key: 'synthetic-key' });
   assert.equal(f.engine.getState().recordings.find((r) => r.id === unsent.id)?.recordingId, unsent.recordingId);

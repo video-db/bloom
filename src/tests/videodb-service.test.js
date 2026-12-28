@@ -673,8 +673,8 @@ test('an account that recorded with Bloom keeps its collection: it is renamed fo
   });
   const first = await failing.signIn('synthetic-test-key');
   assert.equal(first.collectionId, 'bloom-collection');
-  // Signing out (which takes the library off this computer) leaves the rename for the next
-  // sign-in, in the same account scope, so the recorder's owner for unsent recordings is the same.
+  // Signing out leaves the rename for the next sign-in, in the same account scope, so the cached
+  // library and the recorder's owner for unsent recordings are the same.
   failing.signOut();
   offline = false;
   const again = await failing.signIn('synthetic-test-key');

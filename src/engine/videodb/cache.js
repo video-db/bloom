@@ -41,32 +41,6 @@ const fields = [
   'turns', // Turn into: what has been written from the recording, by kind
 ];
 
-// What signing out leaves of a recording the recorder has not yet sent to VideoDB: enough to
-// finish it as it would have been at the next sign-in to the same account (its place, the
-// title asked for, set aside or not, a practice take's goal, the take it continues, a discard,
-// and the notes made while recording). Its transcript and the rest come once it is in VideoDB.
-const unsentFields = [
-  'id',
-  'sessionId',
-  'recordingId',
-  'captureSessionId',
-  'title',
-  'requestedTitle',
-  'titleOrigin',
-  'duration',
-  'createdAt',
-  'status',
-  'jobStage',
-  'marks',
-  'pauses',
-  'paused',
-  'continueLater',
-  'practice',
-  'takeOf',
-  'discardedAt',
-];
-const unsent = (r) => r.recordingId && !r.videoId;
-
 // Turn into's results that are written; one still being written would never finish after a restart.
 const keptTurns = (turns) =>
   Object.fromEntries(
@@ -108,15 +82,6 @@ function createRecordingCache(file) {
         'The library cache was damaged. A copy was retained; cloud recordings and native pending jobs will be reloaded.';
     }
   }
-  function write(next) {
-    try {
-      if (file)
-        atomicWrite(file, JSON.stringify({ version: 1, scopes: next }));
-    } catch {
-      throw new ServiceError('storage', SAVE_FAILED);
-    }
-    scopes = next;
-  }
   return {
     warning,
     load(id) {
@@ -147,20 +112,14 @@ function createRecordingCache(file) {
             .map((key) => [key, key === 'turns' ? keptTurns(r.turns) : r[key]]),
         ),
       );
-      write({ ...scopes, [id]: projected });
-    },
-    // Signing out: the account's library leaves this computer, other accounts' stay. Only the
-    // recordings the recorder still has to send are kept, and only what finishing them needs.
-    forget(id, records = []) {
-      if (!/^[a-f0-9]{64}$/.test(id))
-        throw new ServiceError('storage', 'The account scope is unavailable.');
-      const kept = records
-        .filter(unsent)
-        .map((r) =>
-          Object.fromEntries(unsentFields.filter((key) => r[key] !== undefined).map((key) => [key, r[key]])),
-        );
-      const { [id]: _, ...others } = scopes;
-      write(kept.length ? { ...others, [id]: kept } : others);
+      const next = { ...scopes, [id]: projected };
+      try {
+        if (file)
+          atomicWrite(file, JSON.stringify({ version: 1, scopes: next }));
+      } catch {
+        throw new ServiceError('storage', SAVE_FAILED);
+      }
+      scopes = next;
     },
   };
 }

@@ -77,18 +77,18 @@ GNOME on Wayland gives no app global shortcuts. Add your own in Settings › Key
 
 ## Moving from Record.md 3.0
 
-Record.md 3.1.0 doesn't support updating from Record.md 3.0: uninstall 3.0 and install 3.1.0 fresh. A 3.0 copy can still find 3.1.0 through its own updater, but that update isn't supported or tested, so reinstall either way.
+Record.md 3.1.0 doesn't support updating from Record.md 3.0: uninstall 3.0 and install 3.1.0 fresh. A 3.0 copy can still update itself to 3.1.0, within hours of its release, but that update isn't supported or tested. If yours already has (Settings › General shows 3.1.0), reinstall it fresh the same way: the steps below work in 3.1.0 too, and a fresh install loses the same local data.
 
-**What you keep and what you lose.** Your recordings stay in your VideoDB account, with their transcripts and summaries, and so does each version's video. What 3.0 kept only on this computer goes with its data folder: your sign-in and settings, the versions you made as Record.md lists them under each recording, your marks and notes, the local copy of your library (titles and transcripts), and any recording not yet sent.
+**What you keep and what you lose.** Your recordings stay in your VideoDB account, with their transcripts and summaries, and so does each version's video. What Record.md kept only on this computer goes with its data folder: your sign-in and settings, the versions you made as Record.md lists them under each recording, your marks and notes, the local copy of your library (titles and transcripts), and any recording not yet sent.
 
-**Before uninstalling**, in Record.md 3.0:
+**Before uninstalling**, in Record.md 3.0 (or in 3.1.0, if it has already updated itself):
 
 1. Let every recording finish: none should show Processing or Waiting for a better connection.
 2. Copy the link of each version you want to keep, and paste the links somewhere safe.
 3. Copy out any notes you want to keep from each recording.
 4. To keep everything else for reference, quit Record.md and copy its data folder somewhere safe: `~/Library/Application Support/Record.md` (Mac), `%APPDATA%\Record.md` (Windows), `~/.config/Record.md` (Linux). Record.md 3.1.0 doesn't read a copy back. The copy holds your sign-in in plain form in `videodb-prod/credentials.json`; delete that file from the copy, or keep the copy private.
 
-**Uninstall 3.0**, then delete its data folder:
+**Uninstall Record.md**, then delete its data folder:
 
 - **Mac:** quit Record.md, move `/Applications/Record.md.app` to the Trash, and delete `~/Library/Application Support/Record.md`.
 - **Windows:** quit Record.md, then Settings › Apps › Record.md › Uninstall. Delete `%APPDATA%\Record.md`, and the empty `%LOCALAPPDATA%\Programs\record-md` if it is left.

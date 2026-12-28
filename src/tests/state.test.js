@@ -153,9 +153,12 @@ async function mainHarness(prefOverrides = {}, savePreference = null, platform =
     notifications = [],
     shortcuts = new Map(),
     messages = [],
-    signals = new Map(), // process.on: what the app does on a signal
+    signals = new Map(), // process.on: what the app does on a signal, each registration
     exits = [], // app.exit codes
     asked = []; // questions asked with showMessageBoxSync
+  // The app gets ready when the harness says, so what is done before and after can be told apart.
+  const ready = {};
+  ready.promise = new Promise((resolve) => (ready.resolve = resolve));
   const app = new EventEmitter();
   Object.assign(app, {
     exit: (code) => exits.push(code),
@@ -164,7 +167,7 @@ async function mainHarness(prefOverrides = {}, savePreference = null, platform =
     setName() {},
     setPath() {},
     getPath: () => '/tmp',
-    whenReady: () => Promise.resolve(),
+    whenReady: () => ready.promise,
     setAboutPanelOptions() {},
     showAboutPanel() {},
     quit() {},
@@ -361,7 +364,7 @@ async function mainHarness(prefOverrides = {}, savePreference = null, platform =
       argv: ['node', 'main/index.js', '--fresh', '--skip-onboarding'],
       env: {},
       platform,
-      on: (name, fn) => signals.set(name, fn),
+      on: (name, fn) => signals.set(name, [...(signals.get(name) || []), fn]),
     },
     setInterval,
     clearInterval,
@@ -388,11 +391,14 @@ async function mainHarness(prefOverrides = {}, savePreference = null, platform =
     return loaded.get(file).exports;
   }
   loadMain('./index');
+  const beforeReady = [...signals.keys()];
+  ready.resolve();
   await new Promise((resolve) => setImmediate(resolve));
   return {
     app,
     api: context.__bloom,
     signals,
+    beforeReady,
     exits,
     asked,
     powerMonitor,
@@ -905,8 +911,10 @@ test('the shortcut cannot start while a source needs reselection', async () => {
 test('a signal ends Record.md without a question; Windows ending the session reaches every window', async () => {
   const h = await mainHarness();
   try {
+    assert.deepEqual(h.beforeReady, [], 'after Electron has set up its own signal handlers');
     assert.deepEqual([...h.signals.keys()], ['SIGTERM', 'SIGINT']);
-    await h.signals.get('SIGTERM')();
+    for (const fns of h.signals.values()) assert.equal(fns.length, 1, 'registered once');
+    await h.signals.get('SIGTERM')[0]();
     assert.deepEqual(h.exits, [0]);
     assert.equal(h.asked.length, 0);
     // The system shutting down is watched on macOS and Linux.

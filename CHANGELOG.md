@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Export Diagnostics now removes file paths and free text from recorder logs.
+- Better keyboard and screen-reader support in the main window, Make, the tray panel, the corner card, Settings and setup.
 
 ## [3.1.0] - 2026-12-23
 

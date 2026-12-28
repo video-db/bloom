@@ -74,11 +74,20 @@ const unfinished = (r) => !r.videoId && r.status !== 'ready';
 const KEEP_DISCARDED_MS = 7 * 24 * 60 * 60 * 1000;
 const discarded = (r) => Number.isFinite(r?.discardedAt);
 
+// The recorder's phases, named once for the engine and main.
+// Nothing being recorded: a recording may start, and signing out or an update may go ahead.
+const IDLE_PHASES = ['idle', 'finished', 'processing-error'];
+// A recording running, paused or not.
+const LIVE_PHASES = ['recording', 'paused'];
+// Capture may be running: from Start until its Stop is confirmed. `stopped` is a Stop or
+// Resume the recorder did not confirm.
+const CAPTURING_PHASES = ['starting', 'recording', 'paused', 'stopping', 'stopped'];
+
 // True when a new recording may start: nothing is being captured, and the last recording's
 // file, if there is one, is safely on this Mac (it has a recorder id). What happens to that
 // file afterwards is background work and never stands in the way.
 function canStart(state) {
-  if (['idle', 'finished', 'processing-error'].includes(state.phase))
+  if (IDLE_PHASES.includes(state.phase))
     return true;
   if (state.phase !== 'saving') return false;
   return !!state.recordings.find((r) => r.sessionId === state.sessionId)
@@ -90,7 +99,7 @@ function canStart(state) {
 // itself, so it never stands in the way.
 function canSignOut(state) {
   return (
-    ['idle', 'finished', 'processing-error'].includes(state.phase) &&
+    IDLE_PHASES.includes(state?.phase) &&
     !(state.pending || []).some((p) => p.status === 'processing')
   );
 }
@@ -141,4 +150,7 @@ module.exports = {
   KEEP_DISCARDED_MS,
   canStart,
   canSignOut,
+  IDLE_PHASES,
+  LIVE_PHASES,
+  CAPTURING_PHASES,
 };

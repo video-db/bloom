@@ -17,6 +17,7 @@ const { execFile, spawn } = require('node:child_process');
 const { Readable } = require('node:stream');
 const { PUBLIC_KEY } = require('./update-key');
 const SIGNERS = require('./update-signers');
+const { canSignOut } = require('../engine');
 
 const FEED_BASE = 'https://artifacts.videodb.io/record.md';
 const FEED_URL = `${FEED_BASE}/latest-mac.json`;
@@ -244,10 +245,9 @@ function recordingBusy(r) {
   );
 }
 
-// Nothing being recorded or sent: what Settings' Restart to update also needs.
-const notRecording = (state) =>
-  ['idle', 'finished', 'processing-error'].includes(state?.phase) &&
-  !(state.pending || []).some((p) => p.status === 'processing');
+// Nothing being recorded or sent, the moments Sign out also waits for: what Settings' Restart
+// to update also needs.
+const notRecording = canSignOut;
 
 // Nothing a quit would cut off: nothing being recorded, written, sent, made into a version or
 // downloaded, no take joined, no feedback or AI request still coming. `busy` is work the

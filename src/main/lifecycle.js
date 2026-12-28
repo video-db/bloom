@@ -23,7 +23,7 @@ const SESSION_SAVE_MS = 20000;
 // recorder had open rarely survives so long a sleep, and the time asleep is not recorded.
 const LONG_SLEEP_MS = 15 * 60 * 1000;
 
-const LIVE = ['recording', 'paused'];
+const { LIVE_PHASES: LIVE } = require('../engine');
 
 // app: Electron's app (quit, exit, relaunch). dialog: its dialog. getEngine, getUpdater,
 // getQuitGuard: what start() has built so far (none of it before the app is ready).

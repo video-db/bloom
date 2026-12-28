@@ -6,6 +6,7 @@ const { whenReady } = require('./when-ready');
 const { setupReady, captureActive, controlsAvailable } = require('./access');
 const { createBarWindow } = require('./bar-window');
 const { windowSystem } = require('./window-system');
+const { CAPTURING_PHASES } = require('../engine');
 
 const alive = (window) => !!window && !window.isDestroyed();
 
@@ -56,10 +57,9 @@ function createWindows({
   // left in, so screenshots and screen shares show them. Settings › Show the controls in
   // recordings lets them in throughout. macOS and Windows only (window-system.js): Linux
   // cannot keep a window out, so nothing is asked of it there.
-  // `stopped`: a Stop or Resume the recorder did not confirm, so capture may still be running.
-  const CAPTURING = ['starting', 'recording', 'paused', 'stopping', 'stopped'];
+  // Until its Stop is confirmed, capture may still be running (CAPTURING_PHASES).
   const capturing = (state) =>
-    CAPTURING.includes(state.phase) || [...counting].some(alive);
+    CAPTURING_PHASES.includes(state.phase) || [...counting].some(alive);
   const applied = new WeakMap(); // what each window was last told, so it is told only changes
   function protect(window, state = engine.getState()) {
     if (!system.protectedFromCapture || !alive(window)) return;

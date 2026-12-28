@@ -1,7 +1,5 @@
 const { randomUUID } = require('node:crypto');
-const { newRecord, unfinished, discarded } = require('./model');
-
-const CAPTURING = ['starting', 'recording', 'paused', 'stopping', 'stopped'];
+const { newRecord, unfinished, discarded, CAPTURING_PHASES: CAPTURING } = require('./model');
 const { ServiceError } = require('./errors');
 
 // A recording that could not be processed on the connection is tried again by itself:

@@ -57,7 +57,7 @@ function createEngine(options = {}) {
 }
 
 // Rules main also needs, from the engine's own code, so the two never disagree.
-const { canStart, canSignOut } = require('./videodb/model');
+const { canStart, canSignOut, IDLE_PHASES, LIVE_PHASES, CAPTURING_PHASES } = require('./videodb/model');
 const { mediaUrl } = require('./videodb/library');
 
-module.exports = { createEngine, canStart, canSignOut, mediaUrl };
+module.exports = { createEngine, canStart, canSignOut, mediaUrl, IDLE_PHASES, LIVE_PHASES, CAPTURING_PHASES };

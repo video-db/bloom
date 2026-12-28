@@ -4,7 +4,7 @@
 // transcript, note or name. track(name, props) is the sender's (analytics.js).
 const { durationBand, MAKE_KINDS } = require('./analytics-catalogue');
 
-const LIVE = ['recording', 'paused'];
+const { LIVE_PHASES: LIVE } = require('../engine');
 // A start that has not reached the recorder by then was refused before it began, or never ran.
 const START_WAIT_MS = 30_000;
 

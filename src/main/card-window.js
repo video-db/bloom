@@ -8,12 +8,12 @@
 // Linux cannot keep a window out of a recording, and macOS and Windows still show it while
 // the next recording runs only as a distraction, so the card goes as soon as a recording starts.
 const { whole } = require('./float-placement');
+const { CAPTURING_PHASES } = require('../engine');
 
 const CARD = { width: 340, height: 304 }; // the card itself
 const PAD = 14; // room round it in its window for its shadow
 const MARGIN = 18; // between the card and the edges of the screen
 const READY_FOR = 120000; // how long the card stays once the recording is ready
-const CAPTURING = ['starting', 'recording', 'paused', 'stopping'];
 
 // Where the card's window goes: bottom-left of the work area, clear of the camera picture
 // when that is there.
@@ -143,7 +143,7 @@ function createCardWindow({
     if (
       !r ||
       r.discardedAt || // discarded from the bar: nothing to share
-      CAPTURING.includes(state.phase) ||
+      CAPTURING_PHASES.includes(state.phase) || // a recording under way, its Stop not yet confirmed
       state.account?.status !== 'signed-in'
     )
       return hide();

@@ -57,7 +57,13 @@ The floating recorder bar never takes the keyboard, so typing in another app is 
 
 During the 3, 2, 1 count, pressing Record again or the start-or-stop shortcut cancels it; so does Esc while the controls sit in the main window's title bar. In Make's Agent, Enter sends the request and Shift+Enter starts a new line.
 
-GNOME on Wayland gives no app global shortcuts. Add your own in Settings › Keyboard › Custom Shortcuts with the command `record-md --toggle-recording` (start or stop) or `record-md --mark-recording` (mark). On Linux Record.md sets no key for the panel, on X11 or Wayland, because GNOME uses Ctrl+Alt+Shift+R to record the screen: add one there the same way with the command `record-md --toggle-panel`, or open the panel from the top bar.
+GNOME on Wayland gives no app global shortcuts. Add your own in Settings › Keyboard › Custom Shortcuts with the command `record-md --toggle-recording` (start or stop) or `record-md --mark-recording` (mark). On Linux Record.md sets no key for the panel, on X11 or Wayland, because GNOME uses Ctrl+Alt+Shift+R to record the screen: add a keyboard shortcut that runs `record-md --toggle-panel`, or open the panel from the top bar. To add it:
+
+1. Open Settings › Keyboard, then View and Customize Shortcuts › Custom Shortcuts.
+2. Choose **+** (Add Shortcut). Name it "Record.md panel" and enter the command `record-md --toggle-panel`.
+3. Choose Set Shortcut…, press a key combination no other app uses, and choose Add.
+
+The key then opens the panel with the keyboard on its first control, and closes it again.
 
 ## Platforms and limits
 

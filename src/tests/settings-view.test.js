@@ -50,7 +50,7 @@ test('Settings names the panel’s shortcut as each system has it; Linux, which 
   assert.match(line('MacIntel'), /· Open the menu-bar panel <kbd>⌥⇧⌘R<\/kbd>/);
   assert.match(line('Win32'), /· Open the panel <kbd>Ctrl\+Alt\+Shift\+R<\/kbd>/);
   const linux = line('Linux x86_64');
-  assert.match(linux, /· Open the panel \(add your own in Keyboard settings\)/);
+  assert.match(linux, /· Open the panel \(add a keyboard shortcut that runs record-md --toggle-panel\)/);
   assert.doesNotMatch(linux, /Alt\+Shift\+R/, 'GNOME records the screen with that key');
 });
 

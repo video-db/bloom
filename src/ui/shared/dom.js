@@ -40,12 +40,13 @@ export const trayPlace = MAC
     ? 'taskbar'
     : 'top bar';
 // The tray panel's shortcut where Settings and setup list the keys. Linux sets no key for it, as
-// GNOME records the screen with Ctrl+Alt+Shift+R (main/shortcuts.js): the person adds their own.
+// GNOME records the screen with Ctrl+Alt+Shift+R (main/shortcuts.js): the person adds their own,
+// which docs/guide.md walks through.
 export const panelKey = MAC
   ? { name: 'Open the menu-bar panel', key: '⌥⇧⌘R' }
   : /Win/i.test(PLATFORM)
     ? { name: 'Open the panel', key: 'Ctrl+Alt+Shift+R' }
-    : { name: 'Open the panel', key: '', hint: 'add your own in Keyboard settings' };
+    : { name: 'Open the panel', key: '', hint: 'add a keyboard shortcut that runs record-md --toggle-panel' };
 export const keys = MAC
   ? { record: '⇧⌘R', mark: '⇧⌘M', tray: '⌥⇧⌘R', settings: '⌘,', agent: '⌘K' }
   : {

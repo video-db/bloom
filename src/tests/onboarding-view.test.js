@@ -117,6 +117,6 @@ test('setup’s Ready step shows the panel’s shortcut beside start or stop; on
   assert.match(line('MacIntel'), /<span>Open the menu-bar panel<\/span><kbd>⌥⇧⌘R<\/kbd>/);
   assert.match(line('Win32'), /<span>Open the panel<\/span><kbd>Ctrl\+Alt\+Shift\+R<\/kbd>/);
   const linux = line('Linux x86_64');
-  assert.match(linux, /<span>Open the panel<\/span><span class="soft">Add your own in Keyboard settings<\/span>/);
+  assert.match(linux, /<span>Open the panel<\/span><span class="soft">Add a keyboard shortcut that runs record-md --toggle-panel<\/span>/);
   assert.doesNotMatch(linux, /<kbd>/);
 });

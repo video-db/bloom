@@ -73,13 +73,36 @@
   .setup-switch:checked::after {
     background: HighlightText;
   }
-  .seg button.on,
-  .seg-full button.on,
-  .mode-tabs button.on,
-  .tabs .tab.on {
+  .glide {
+    display: none;
+  }
+  .sidebar > .place.on,
+  .sidebar.has-glide > .place.on,
+  .seg > button.on,
+  .seg.has-glide > button.on,
+  .seg-full > button.on,
+  .mode-tabs > button.on,
+  .mode-tabs.has-glide > button.on,
+  .tabs > .tab.on,
+  .tabs.has-glide > .tab.on,
+  .rbp-windows > .rbp-window.on,
+  .rbp-windows.has-glide > .rbp-window.on,
+  .rbp-opts > button.on {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
+    box-shadow: none;
+  }
+  .sidebar > .place.on .ic,
+  .sidebar > .place.on .place-count,
+  .mode-tabs > button.on svg,
+  .rbp-windows > .rbp-window.on .rbp-meta small {
+    color: HighlightText;
+  }
+  .mode-tabs > button.on .beta,
+  .rbp-windows > .rbp-window.on .rbp-tick {
+    background: Canvas;
+    color: CanvasText;
   }
   .progress {
     forced-color-adjust: none;
@@ -125,8 +148,43 @@
   }
   .capture-option.on:focus-visible,
   .rb-well .rb.on:focus-visible,
-  .focus-tools button.on:focus-visible {
+  .focus-tools button.on:focus-visible,
+  .sidebar > .place.on:focus-visible,
+  .seg > button.on:focus-visible,
+  .seg-full > button.on:focus-visible,
+  .mode-tabs > button.on:focus-visible,
+  .tabs > .tab.on:focus-visible,
+  .rbp-windows > .rbp-window.on:focus-visible,
+  .rbp-opts > button.on:focus-visible {
     outline-color: CanvasText;
+  }
+  /* Swatches preserve their colour on an inner chip, with a system-colour selection ring
+     distinct from the focus outline. */
+  .swatch {
+    forced-color-adjust: none;
+    width: 22px;
+    height: 22px;
+    padding: 2px;
+    border: 2px solid transparent;
+    background: Canvas;
+  }
+  .swatch-chip {
+    forced-color-adjust: none;
+    border: 1px solid ButtonText;
+    background: var(--swatch);
+    box-shadow: none;
+  }
+  .swatch.on {
+    border-color: Highlight;
+    background: Highlight;
+    box-shadow: none;
+  }
+  .swatch.on .swatch-chip {
+    border-color: HighlightText;
+  }
+  .swatch:focus-visible {
+    outline: 2px solid CanvasText;
+    outline-offset: 2px;
   }
   /* Fields whose focus is drawn on their box, and Make's divider, show it as an outline here. */
   .composer-box:focus-within,

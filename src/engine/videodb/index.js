@@ -28,7 +28,6 @@ function createVideoDBBoundary({
     editor: new Proxy({}, { get: (_target, name) => loaded()[name] }),
     credentials: createCredentialStore({
       file: path.join(directory, 'credentials.json'),
-      legacyFile: path.join(directory, 'key.enc'),
     }),
     journal: createOperationJournal(path.join(directory, 'operations.json')),
     timeoutMs,

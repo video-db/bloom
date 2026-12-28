@@ -373,12 +373,10 @@ test('local credentials persist across restart with private permissions and clea
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-credentials-'));
   try {
     const file = path.join(dir, 'account', 'credentials.json');
-    const legacyFile = path.join(dir, 'key.enc');
-    fs.writeFileSync(legacyFile, 'old-encrypted-bytes');
-    const store = createCredentialStore({ file, legacyFile });
-    assert.equal(store.read(), null, 'does not read the old encrypted file');
+    const store = createCredentialStore({ file });
+    assert.equal(store.read(), null);
     store.write('  synthetic-test-key  ');
-    const restarted = createCredentialStore({ file, legacyFile });
+    const restarted = createCredentialStore({ file });
     assert.equal(restarted.read(), 'synthetic-test-key');
     assert.equal(fs.statSync(file).mode & 0o777, 0o600);
     assert.equal(fs.statSync(path.dirname(file)).mode & 0o777, 0o700);
@@ -390,7 +388,7 @@ test('local credentials persist across restart with private permissions and clea
     );
     restarted.clear();
     assert.equal(store.read(), null);
-    assert.equal(fs.existsSync(legacyFile), false);
+    assert.equal(fs.existsSync(file), false);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

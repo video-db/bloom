@@ -12,7 +12,8 @@ Record.md keeps its data in the `Record.md` folder under the system application-
 
 | Path | Purpose |
 |---|---|
-| `prefs.json` | Saved preferences: appearance, recording defaults (quality, chime, controls in recordings, what happens when a recording finishes), the camera picture's settings, the speaker notes, AI Assist's last goal and where its tips show, notifications, open at login, setup completion, the version that ran last. AI Assist mode itself is not saved: it is off at each launch. Written as the sign-in is: whole, owner-only (0600), and never into a data folder replaced while Record.md runs |
+| `prefs.json` | Saved preferences: appearance, recording defaults (quality, chime, controls in recordings, what happens when a recording finishes), the camera picture's settings, the speaker notes, AI Assist's last goal and where its tips show, notifications, open at login, setup completion, the version that ran last, Share usage data and its consent ID (`usageGeneration`, made again at each opt-out). AI Assist mode itself is not saved: it is off at each launch. Written as the sign-in is: whole, owner-only (0600), and never into a data folder replaced while Record.md runs |
+| `analytics/` | Usage data, in a release build while Share usage data is on: `queue.json` (events not sent yet, at most 2,000 and 7 days) and `state.json` (the install's random ID, whether the first recording was ready, whether the last run ended cleanly). Owner-only. Deleted when Share usage data is turned off; see [Usage data](#usage-data) |
 | `updates/` | A downloaded update until it is in place, and how earlier installs went; see the [runbook](../runbook.md#publish-an-update) |
 | `videodb-prod/` | The local credential, operation receipts and cached library metadata; see [persistence](videodb-integration.md#persistence-and-errors) |
 
@@ -53,9 +54,17 @@ The build and release scripts read these environment variables; an installed Rec
 | `RECORD_MD_TEST_VERSION=x.y.z` | Optional Windows or Linux test version. With test mode enabled, `node build/test-feed.js linux` or `node build/test-feed.js win32` on the Mac prepares a single signed test feed under `dist-test/test-feed/`. Never publish this folder |
 | `RECORD_MD_UPDATE_KEY` | The private key file that signs the update feeds, for `build/update-key.js` (which creates it) and `build/publish-update.js`. Default: `update-signing-key.pem` in the release signing folder under `~/Library/Application Support/` |
 | `RECORD_MD_UPDATE_BASE` | Required for test feeds. Use HTTP on `127.0.0.1` or `localhost` with an optional port and path |
+| `RECORD_MD_ANALYTICS_KEY` | Release builds only: the Amplitude project (ingestion) key for usage data. Set it with `RECORD_MD_ANALYTICS_URL`, both or neither; without them the build sends no usage data. Test builds ignore both |
+| `RECORD_MD_ANALYTICS_URL` | The https address of VideoDB's proxy that takes the events |
 | `RECORD_MD_DOCK_TEST_DIR` | Set by `src/tests/dock-ui.cjs` for the Electron app it launches: the isolated data folder and blank page the Dock check uses. Not set by hand |
 
 The release builders write `<file>.build.json` beside each installer before moving the complete folder into `dist/builds/v<version>/<attempt>/<platform>/`. The stamp ties the SHA-256 of the file to its source fingerprint, release branch, commit SHA, attempt and test status. Keep the stamp with its installer until [release preparation](../runbook.md#publish-an-update).
+
+## Usage data
+
+Only a packaged release build sends usage data, and only while **Settings › General › Share usage data** is on (the default; the row shows only in such a build). Its settings are put beside the app at build time as `analytics.json` (in `Contents/Resources` on the Mac, `resources` on Windows and Linux) from the build machine's environment, never from the repository: see the build-time variables below. Without that file, as in a run from source, a test build or `npm run pack`, nothing is sent. An installed copy also sends nothing with `RECORD_MD_ANALYTICS=0` in its environment, in an automated run (`--fresh`, `--fixture`) or with `CI` set.
+
+Events and their values are a fixed catalogue, `EVENTS` in `src/main/analytics-catalogue.js`, checked when an event is queued and again before it is sent; anything else is dropped. Events go to Amplitude's HTTP V2 format at VideoDB's proxy (`src/main/analytics.js`), each with `library` `record-md-desktop/<version>`, `platform` `Desktop`, `app_version` (a release `x.y.z` only), `os_name` (`macos`, `windows`, `linux` or `other`), `os_version`, `device_model` (the processor: `arm64`, `x64` or `ia32`), a random UUID `device_id` for the install, a UUID `insert_id` for each event, and a `session_id` for the launch (its start in milliseconds). Once signed in, `user_id` is the VideoDB user ID (`u-…`), as in Call.md, and every event's properties carry `plan` (`free`, `pro` or `unknown`). VideoDB's copy of the events keys the ID with a salt of its own, marks the team's accounts, and never copies the ID itself: the app holds no salt and no list of accounts. Signed out, only `app_installed`, `app_opened` and `sign_in` are sent, and `sign_in` never carries a user; update and crash events from the first minute after launch wait for the saved sign-in. What is sent is listed for users in the [guide](../guide.md#privacy-and-data).
 
 ## Platform permissions
 

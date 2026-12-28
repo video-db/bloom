@@ -353,8 +353,18 @@ function createUpdater({
   spawnImpl = spawn,
   now = Date.now,
   log = () => {},
+  // How a check or an install went, for usage data: 'available' (downloading), 'ready' or
+  // 'failure'. A background check's failure counts too, though Settings shows none.
+  onOutcome = () => {},
 }) {
   const LINUX = platform === 'linux';
+  const outcome = (result) => {
+    try {
+      onOutcome(result);
+    } catch {
+      // usage data never stands in the way of an update
+    }
+  };
   const WIN = platform === 'win32';
   const feedAt = feedUrl || (LINUX ? LINUX_FEED_URL : WIN ? WIN_FEED_URL : FEED_URL);
   const trust = { ...signers, bundleId };
@@ -479,6 +489,7 @@ function createUpdater({
       // A wait that ran out, or a password prompt the person cancelled (Linux), is not a
       // failed install: the update is offered again at the next quit.
       if (!['timeout', 'cancelled'].includes(result)) {
+        outcome('failure');
         counts[name] = (counts[name] || 0) + 1;
         counts.lastFailedAt = { ...counts.lastFailedAt, [name]: now() };
       }
@@ -730,12 +741,15 @@ function createUpdater({
         await installedRequirement();
       }
       show({ state: 'downloading', version: payload.version });
+      outcome('available');
       if (!(await stage(payload, file, { payload: feed.payload, signature: feed.signature })))
         return current;
+      outcome('ready');
       return { state: 'ready', version: payload.version };
     } catch (error) {
       // Tried again at the next check. A refused signer is not a failed install.
       log(`update ${error.refused ? 'refused' : 'check'}: ${error.message}`);
+      if (!error.refused) outcome('failure');
       return { state: 'failed' };
     }
   }
@@ -846,6 +860,7 @@ function createUpdater({
       return true;
     } catch (error) {
       log(`update not installed: ${error.message}`);
+      outcome('failure');
       ready = null; // checked again from scratch at the next check
       installing = false;
       return false;

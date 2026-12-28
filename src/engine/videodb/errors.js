@@ -65,6 +65,19 @@ function safeError(error) {
   return safe;
 }
 
+// Why VideoDB refused, for usage data only: 'plan-limit', 'insufficient-credit' or null (a
+// refused model is not a refusal to record). From an error safeError already made (its kind, or
+// the reason a recorder refusal keeps), or from VideoDB's own answer. The capture program
+// passes VideoDB's refusal on as words only, under a code of its own.
+function refusalReason(error) {
+  if (error instanceof ServiceError)
+    return ['plan-limit', 'insufficient-credit'].includes(error.code) ? error.code : error.reason || null;
+  const refusal = refusalOf(error);
+  if (refusal === 'model-refused') return null;
+  // The limit's words say "add credits" too: the limit first, as Call.md reads them.
+  return LIMIT_PATTERN.test(answerOf(error).message) ? 'plan-limit' : refusal;
+}
+
 function plainError(error) {
   const status = Number(error?.status ?? error?.response?.status);
   if (status === 401 || error?.constructor?.name === 'AuthenticationError')
@@ -129,4 +142,4 @@ function request(work, { timeoutMs = 30000, mutation = false } = {}) {
   ]).finally(() => clearTimeout(timer));
 }
 
-module.exports = { ServiceError, safeError, request };
+module.exports = { ServiceError, safeError, refusalReason, request };

@@ -212,7 +212,14 @@ function createCapture(
             sessionId: null,
             ...(error.targetMissing
               ? { reselect, problem: { kind: 'source', message: reselect } }
-              : { problem: { kind: safe.code, message: safe.message } }),
+              : {
+                  problem: {
+                    kind: safe.code,
+                    message: safe.message,
+                    // Why VideoDB said no (the plan's limit, no credit), for usage data only.
+                    ...(safe.reason ? { reason: safe.reason } : {}),
+                  },
+                }),
           });
           if (error.targetMissing) return;
           throw error;

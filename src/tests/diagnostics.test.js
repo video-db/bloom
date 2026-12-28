@@ -137,7 +137,7 @@ test('exported diagnostics exclude recording content, short user text, device la
     'onboardingComplete', 'floatingControl', 'startChime', 'controlsInRecording',
     'camMirror', 'openAtLogin', 'defaultMic', 'autoTranscribe', 'defaultSystemAudio', 'defaultCamera',
     'askPurpose', 'autoSilences', 'autoFiller', 'autoChapters', 'autoCaptions', 'notifyLinkReady',
-    'notifyMeetingEnded', 'appearance', 'recordingQuality', 'whenFinished', 'camSize', 'camShape',
+    'notifyMeetingEnded', 'shareUsage', 'appearance', 'recordingQuality', 'whenFinished', 'camSize', 'camShape',
     'nudgeMinutes', 'practiceTips', 'speakerNotes', 'practiceGoal',
   ].sort());
   assert.equal(report.settings.defaultMic, true);

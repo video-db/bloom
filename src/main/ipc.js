@@ -31,6 +31,10 @@ function registerIpc({
   sourcePreviews = { capture: async () => null, clear() {} },
   restart,
   updates = { check() {}, install() {} },
+  // Usage data (usage-data.js): what was shared, Ask AI, and Share usage data switched.
+  usage = { share() {}, askAI() {}, consentChanged() {} },
+  // Passes a window's command on, so usage data knows where a recording was started.
+  fromWindow = (_role, send) => send(),
 }) {
   // Which of Record.md's windows a message came from, floating ones included.
   const roleOf = (window) =>
@@ -77,7 +81,7 @@ function registerIpc({
     // the tip card and the corner card send none.
     if (!role || !maySend(role, name)) return;
     const previousSession = engine.getState().sessionId;
-    engine.command(name, args);
+    fromWindow(role, () => engine.command(name, args));
     if (name === 'setSource' && args?.key === 'screen') rememberDisplay(args.value);
     // The goal is kept for the next take, after a restart too.
     if (name === 'setPracticeGoal' && typeof args?.text === 'string')
@@ -111,13 +115,17 @@ function registerIpc({
     if (name !== 'ask-ai' || !['claude', 'chatgpt', 'copy'].includes(args.app) ||
         record?.status !== 'ready' || !record.videoId) return false;
     const collectionId = collectionOf(state, record);
-    if (args.app === 'copy')
-      return copyText(clipboard, forAI(record, { collectionId, link: linkFor(record) || '' }));
+    if (args.app === 'copy') {
+      const copied = await copyText(clipboard, forAI(record, { collectionId, link: linkFor(record) || '' }));
+      if (copied) usage.share('copy_for_ai');
+      return copied;
+    }
     // Only the clipboard receives the prompt. Open an empty chat after copying.
     if (!(await copyText(clipboard, askPrompt(record, collectionId)))) return false;
     if (event.sender.isDestroyed() || roleOf(from) !== 'main') return false;
     if (!(await openLink(shell, `chat-${args.app}`)))
       engine.notice?.('Record.md couldn’t open your browser.');
+    else usage.askAI(args.app);
     return true;
   });
 
@@ -238,8 +246,13 @@ function registerIpc({
       windows.openMain('settings');
     }
     if (name === 'close-panel') windows.hidePanel();
-    if (name === 'set-pref' && typeof args.key === 'string') {
+    // The consent's ID is main's own (usage-data.js); a window never sets it.
+    if (name === 'set-pref' && typeof args.key === 'string' && args.key !== 'usageGeneration') {
+      // Turning Share usage data off takes effect before it is saved; on, only once saved.
+      const usageSwitch = args.key === 'shareUsage' && typeof args.value === 'boolean';
+      if (usageSwitch && args.value === false) usage.consentChanged(false);
       const ok = prefs.set(String(args.key), args.value);
+      if (ok && usageSwitch && args.value === true) usage.consentChanged(true);
       appState.setPrefError(
         ok
           ? ''
@@ -278,7 +291,7 @@ function registerIpc({
           { engine, clipboard },
           args.id || engine.getState().result?.id,
           args.version,
-        );
+        ).then((copied) => copied && usage.share(typeof args.version === 'string' ? 'version_link' : 'copy_link'));
     }
     if (
       name === 'download' &&

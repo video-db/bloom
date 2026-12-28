@@ -78,3 +78,15 @@ test('Settings says where things are kept only in the sign-out line: this Mac, o
   assert.match(busy, /Connected\. Sign out is available once the recording has stopped\./);
   assert.doesNotMatch(busy, /stay on this Mac/);
 });
+
+test('Settings has Share usage data only in a build that can send it', async () => {
+  const { settings } = await import('../ui/settings/settings.js');
+  assert.doesNotMatch(settings(state()), /Share usage data/);
+  const html = settings({ ...state(), usageData: true });
+  assert.match(html, /<b>Share usage data<\/b><small id="hint-shareUsage">Which features are used, never what you record\.<\/small>/);
+  assert.match(html, /class="tgl on"\s+data-pref="shareUsage"\s+data-value="false"/);
+  const prefs = createPrefs(null);
+  assert.equal(prefs.all().shareUsage, true, 'on unless turned off');
+  assert.equal(prefs.set('usageGeneration', 'not-an-id'), false);
+  assert.equal(prefs.set('usageGeneration', require('node:crypto').randomUUID()), true);
+});

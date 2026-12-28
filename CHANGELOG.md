@@ -34,6 +34,7 @@
 - On a free VideoDB account, the Make agent's plan and the AI Assist review are written by VideoDB's basic model instead of failing.
 - Summaries, Turn into, the Make agent and the AI Assist review ask VideoDB once more when it could not write the text, and no longer come back empty or cut short. Turn into and the agent say when the account has no credit left.
 - AI Assist: when the live transcript drops, it starts again, and the feedback includes what was said while it was down. Tips no longer react to a silence that was only a lost connection, and live tips start when they come late instead of never.
+- Record.md sends usage events, such as a recording started or a start that failed and why, never anything from your recordings, so VideoDB can see what works and what does not. Turn it off with Share usage data in Settings › General.
 
 ## [3.1.0] - 2026-12-23
 

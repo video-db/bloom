@@ -64,6 +64,11 @@ src/
     diagnostics.js    the Export Diagnostics zip: a readable report and the redacted logs
     diagnostic-logs.js  selects the log fields safe to include in the zip
     export-diagnostics.js  Help ▸ Export Diagnostics…: where to save the zip, writing it, showing it
+    usage-data.js     usage data as the rest of main calls it: the account, consent, launch events
+    analytics-catalogue.js  every usage event and value that may be sent, and the checks
+    analytics-config.js     whether this build sends usage data (analytics.json beside the app)
+    analytics-events.js     which usage events happen, from commands and engine state
+    analytics.js      the sender: the queue in the data folder, batches, backoff, the last send at quit
   engine/
     index.js          the engine surface and factory
     capabilities.js   what a build can do, so windows hide what is not available
@@ -113,8 +118,9 @@ src/
   tests/              unit tests, Electron walkthroughs, the fake service and recorder
 build/                packaging, beside src/: the macOS signing hook (afterPack.js), the Windows and
                       Linux builds (windows.cjs, linux.cjs), the stamp each of those writes beside
-                      its file (source-stamp.cjs), and the release folder and signed feeds
-                      (publish-update.js)
+                      its file (source-stamp.cjs), the release folder and signed feeds
+                      (publish-update.js), and usage data's settings for a release build
+                      (analytics-config.js)
 ```
 
 ## Conventions

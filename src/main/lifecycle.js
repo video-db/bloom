@@ -28,6 +28,8 @@ const LIVE = ['recording', 'paused'];
 // app: Electron's app (quit, exit, relaunch). dialog: its dialog. getEngine, getUpdater,
 // getQuitGuard: what start() has built so far (none of it before the app is ready).
 // dispose(): lets the tray, windows, shortcuts and engine go; run once, as Record.md ends.
+// flushUsage(): the last usage events go, at most 2 s, once, as a quit goes through; a
+// promise while they are sent, or nothing when usage data is off.
 function createLifecycle({
   app,
   dialog,
@@ -35,6 +37,7 @@ function createLifecycle({
   getUpdater = () => null,
   getQuitGuard = () => null,
   dispose = () => {},
+  flushUsage = null,
   log = () => {},
   timers = globalThis,
   now = Date.now,
@@ -47,6 +50,7 @@ function createLifecycle({
     reopen = false, // Record.md was asked to reopen once it has quit
     systemExit = null, // why the system is ending Record.md: 'signal', 'session-end', 'shutdown'
     exiting = false,
+    usageSent = false, // the quit's last usage events have been sent, or tried
     interrupts = 0, // SIGINTs received (Ctrl+C)
     sessionSave = null; // Windows asked whether the session may end: the recording being saved
 
@@ -234,6 +238,17 @@ function createLifecycle({
     },
     willQuit(event) {
       const updater = getUpdater();
+      // After the recording is stopped and saved, before an update goes in: what usage data
+      // waits goes now, or with the next launch. Not on the system's exit, which has no time.
+      if (!usageSent && !systemExit) {
+        usageSent = true;
+        const sending = flushUsage?.(); // nothing when usage data is off
+        if (sending) {
+          event.preventDefault();
+          within(sending, 2500).then(() => app.quit());
+          return;
+        }
+      }
       // A downloaded update goes in as Record.md quits: quitting waits the few seconds it takes
       // to check it again and start the swap, then carries on. If Record.md was to reopen, the
       // update does it. Never on the system's exit: the install could ask for a password, or be
@@ -298,6 +313,7 @@ function watchSleep({
   getEngine,
   log = () => {},
   stoppingUnasked = () => {}, // told before the stop on waking: the person did not press it
+  onLongSleep = () => {}, // the recording is about to be stopped for it
   now = Date.now,
   longSleepMs = LONG_SLEEP_MS,
 }) {
@@ -323,6 +339,7 @@ function watchSleep({
       phase: state?.phase || 'none',
     });
     if (!same || sleptMs < longSleepMs) return;
+    onLongSleep();
     stoppingUnasked(state.sessionId);
     engine.command('stop');
   });

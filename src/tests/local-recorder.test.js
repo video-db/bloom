@@ -294,6 +294,48 @@ test('a Start that cannot be authorised, or that the recorder refuses, is a plai
   );
 });
 
+test("VideoDB's plan limit and an empty balance are told apart from other refusals, for usage data only", async () => {
+  // VideoDB refuses the recorder's authorisation: no credit (402), or the Free plan's limit.
+  const answer = (status, body) =>
+    Object.assign(new Error(`Error ${status}: ${body.message}`), {
+      status,
+      code: body.error_code,
+      data: body,
+      response: { status, data: body },
+    });
+  const cases = [
+    [answer(402, { message: 'Insufficient credit. Add credits to continue.' }), 'insufficient-credit'],
+    [answer(403, { error_code: 'usage_limit_reached', message: 'Add credits to record more.' }), 'plan-limit'],
+    [answer(403, { message: 'This account cannot access that recording.' }), undefined],
+  ];
+  for (const [error, reason] of cases) {
+    const f = fixture();
+    await f.recorder.channels();
+    f.service.recorderAuthorization = async () => {
+      throw error;
+    };
+    await assert.rejects(
+      f.recorder.start({ sessionId: 'rec-a', channels, title: 'Demo' }),
+      (e) => e.refused === true && e.reason === reason && !/credit|plan/i.test(e.message),
+    );
+  }
+  // The capture program passes VideoDB's refusal on as words only.
+  const words = fixture();
+  await words.recorder.channels();
+  const refusal = new CaptureCommandError('SESSION_FAILED');
+  refusal.message = 'Free plan includes 5 recordings. Add credits to record more.';
+  words.failStart(refusal);
+  await assert.rejects(
+    words.recorder.start({ sessionId: 'rec-a', channels, title: 'Demo' }),
+    (e) => e.refused === true && e.reason === 'plan-limit',
+  );
+  // A model the account may not use is not a recording refusal.
+  const { refusalReason } = require('../engine/videodb/errors');
+  assert.equal(refusalReason({ code: 'feature_requires_pro', data: { data: { feature: 'model' } } }), null);
+  assert.equal(refusalReason({ code: 'feature_requires_pro', data: { data: { feature: 'clip_edit' } } }), 'plan-limit');
+  assert.equal(refusalReason(new Error('getaddrinfo ENOTFOUND')), null);
+});
+
 test('after Stop the recorder sends the recording; Record.md only waits for the video', async () => {
   const f = fixture();
   await f.recorder.start({ sessionId: 'rec-a', channels, title: 'Demo' });

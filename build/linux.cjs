@@ -50,7 +50,7 @@ async function build() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-linux-build-'));
   const write = (file, value) => fs.writeFileSync(path.join(dir, file), value);
   const json = (file, value) => write(file, JSON.stringify(value, null, 2));
-  const run = (cmd, args) => execFileSync(cmd, args, { cwd: dir, stdio: 'inherit' });
+  const run = (cmd, args, env = process.env) => execFileSync(cmd, args, { cwd: dir, stdio: 'inherit', env });
   try {
     for (const folder of ['src', 'build', 'vendor'])
       fs.cpSync(path.join(root, folder), path.join(dir, folder), { recursive: true });
@@ -90,7 +90,15 @@ async function build() {
     run('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund']);
     const { RecorderInstaller } = require(path.join(dir, 'node_modules/videodb-capture/dist/capture/installer'));
     await installRecorder(new RecorderInstaller(), native);
-    run(path.join(dir, 'node_modules/.bin/electron-builder'), ['--linux', 'deb', '--x64', '--publish', 'never']);
+    // Usage data's settings from this machine's environment, for a release build only.
+    const analytics = require('./analytics-config').stageAnalytics(release);
+    console.log(analytics.line);
+    try {
+      run(path.join(dir, 'node_modules/.bin/electron-builder'), ['--linux', 'deb', '--x64', '--publish', 'never'],
+        { ...process.env, ...analytics.env });
+    } finally {
+      analytics.remove();
+    }
     const artifact = 'record.md-' + pkg.version + '-linux-x64.deb';
     // The package is compressed, so its stamp records the fuses the packed executable reports.
     const fuses = await require('./fuses').readFuses(path.join(dir, 'dist/linux-unpacked', pkg.name), 'linux');

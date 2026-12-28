@@ -1,5 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { createSampleEngine } = require('../engine/sample');
@@ -614,6 +615,41 @@ test('onboarding stays open when completion cannot be persisted and malformed UI
     assert.doesNotThrow(() => h.ui(panel, 'panel-height', { height: NaN }));
     assert.doesNotThrow(() => h.ui(panel, 'open-main', { id: {} }));
     assert.doesNotThrow(() => h.ui(panel, 'set-pref', null));
+  } finally {
+    h.dispose();
+  }
+});
+
+test('Share usage data: off takes effect before it is saved, on only once saved; a window never sets the consent ID', async () => {
+  const saved = [];
+  let refuse = null; // a preference whose save fails
+  const h = await mainHarness({ shareUsage: false, usageGeneration: '' }, (key, value) => {
+    saved.push([key, value]);
+    return key !== refuse;
+  });
+  try {
+    const panel = h.windows[0];
+    const uuid = /^[0-9a-f-]{36}$/;
+    // On, but the save fails: no consent is made.
+    refuse = 'shareUsage';
+    h.ui(panel, 'set-pref', { key: 'shareUsage', value: true });
+    assert.deepEqual(saved.splice(0), [['shareUsage', true]]);
+    // On and saved: then the consent ID.
+    refuse = null;
+    h.ui(panel, 'set-pref', { key: 'shareUsage', value: true });
+    const on = saved.splice(0);
+    assert.deepEqual(on.map(([key]) => key), ['shareUsage', 'usageGeneration']);
+    assert.match(on[1][1], uuid);
+    // Off: a new consent ID first, then the switch, even when its save fails.
+    refuse = 'shareUsage';
+    h.ui(panel, 'set-pref', { key: 'shareUsage', value: false });
+    const off = saved.splice(0);
+    assert.deepEqual(off.map(([key]) => key), ['usageGeneration', 'shareUsage']);
+    assert.match(off[0][1], uuid);
+    assert.notEqual(off[0][1], on[1][1]);
+    // The consent ID is main's alone.
+    h.ui(panel, 'set-pref', { key: 'usageGeneration', value: crypto.randomUUID() });
+    assert.deepEqual(saved, []);
   } finally {
     h.dispose();
   }

@@ -413,3 +413,47 @@ test('sleep: the Stop on waking is said to be Record.md’s own before it is sen
   powerMonitor.emit('resume');
   assert.deepEqual(order, ['unasked s1', 'stop']);
 });
+
+test('the last usage events are sent once as a quit goes through, never on the system exit', async () => {
+  let sends = 0;
+  let finish;
+  const flushUsage = () => {
+    sends++;
+    return new Promise((resolve) => (finish = resolve));
+  };
+  const { app, lifecycle, updater } = setup({ flushUsage, updater: { ...fakeUpdater(), hasUpdate: () => false } });
+  const first = quitEvent();
+  lifecycle.willQuit(first);
+  assert.equal(first.prevented, true, 'the quit waits for the send');
+  assert.equal(sends, 1);
+  assert.equal(app.quits, 0);
+  finish();
+  await tick(5);
+  assert.equal(app.quits, 1, 'then the quit goes on');
+  const second = quitEvent();
+  lifecycle.willQuit(second);
+  assert.equal(second.prevented, false, 'once only');
+  assert.equal(sends, 1);
+  assert.equal(updater.stopped, 1);
+
+  // A send that never answers holds the quit for at most 2.5 s.
+  const hung = setup({ flushUsage: () => new Promise(() => {}), updater: { ...fakeUpdater(), hasUpdate: () => false } });
+  const event = quitEvent();
+  const started = Date.now();
+  hung.lifecycle.willQuit(event);
+  while (!hung.app.quits && Date.now() - started < 4000) await tick(50);
+  assert.equal(hung.app.quits, 1);
+  assert(Date.now() - started < 3500);
+
+  // Usage data off: nothing to wait for. The system's exit never sends.
+  const off = setup({ flushUsage: () => null, updater: { ...fakeUpdater(), hasUpdate: () => false } });
+  const plain = quitEvent();
+  off.lifecycle.willQuit(plain);
+  assert.equal(plain.prevented, false);
+  let systemSends = 0;
+  const system = setup({ flushUsage: () => (systemSends++, Promise.resolve()) });
+  await system.lifecycle.signal('SIGTERM');
+  system.lifecycle.willQuit(quitEvent());
+  assert.equal(systemSends, 0);
+  assert.deepEqual(system.app.exits, [0]);
+});

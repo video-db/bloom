@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- In the title bar, Start over and Discard keep the keyboard inside the confirmation until you answer. Keep recording and Escape return focus to the original button.
 - The Agent keeps keyboard focus while Send changes to Stop and back. Screen readers announce the plan’s change count once.
 - Picking a source or pressing Escape in the panel or title bar returns focus to the button that opened the list.
 - The panel keeps focus on Pause and Resume. Screen readers announce the change once without reading the clock.

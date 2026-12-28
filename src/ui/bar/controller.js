@@ -327,6 +327,15 @@ export function createBarController(root, { state, render, docked = false }) {
   // title bar stops a count, and in the floating bar's speaker notes gives the keyboard back to
   // the app it was in, with the notes left open.
   root.addEventListener('keydown', (event) => {
+    if (docked && event.key === 'Tab' && ASKS.includes(chooser.current())) {
+      const buttons = [...root.querySelectorAll('[data-confirm]')];
+      if (!buttons.length) return;
+      event.preventDefault();
+      const at = buttons.indexOf(event.target);
+      const step = event.shiftKey ? -1 : 1;
+      buttons[(at + step + buttons.length) % buttons.length].focus();
+      return;
+    }
     if (event.key !== 'Escape') return;
     if (!docked && event.target.dataset?.speakerNotes !== undefined) {
       notesKeys = false;
@@ -334,7 +343,7 @@ export function createBarController(root, { state, render, docked = false }) {
       event.target.blur();
       return;
     }
-    if (note !== null) endNote(false);
+    if (note !== null && !ASKS.includes(chooser.current())) endNote(false);
     else if (chooser.isOpen()) {
       event.preventDefault(); // the document handler must not close it a second time
       closeChooser();
@@ -468,7 +477,17 @@ export function createBarController(root, { state, render, docked = false }) {
     // said when it changes. On Linux main fits the window round it; everywhere the tip card
     // keeps clear of it.
     drawn() {
-      if (docked) return;
+      if (docked) {
+        // The workspace replaces the whole tree on each redraw. Disable only siblings
+        // along the path to the confirmation, leaving the dialog itself interactive.
+        const ask = root.querySelector('.rb-pop.ask');
+        if (!ask) return;
+        ask.setAttribute('aria-modal', 'true');
+        for (let node = ask; node !== root; node = node.parentElement)
+          for (const sibling of node.parentElement.children)
+            if (sibling !== node) sibling.inert = true;
+        return;
+      }
       placeAsk();
       const boxes = [...root.querySelectorAll('.rbar, .rb-above > *, .rb-below > *')]
         .map((el) => el.getBoundingClientRect())

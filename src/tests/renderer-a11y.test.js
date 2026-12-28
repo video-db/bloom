@@ -11,6 +11,7 @@ function element({ tag = 'div', attrs = {}, text = '', parent = null } = {}) {
     textContent: text,
     style: {},
     parent,
+    get parentElement() { return el.parent; },
     children: [],
     open: true,
     focused: 0,
@@ -1436,7 +1437,8 @@ async function dockPage(s) {
   const root = markupRoot();
   const render = () => {
     const mark = focusMark(document.activeElement);
-    root.innerHTML = recorderBar(s, dock.options());
+    root.innerHTML = recorderBar(s, dock.options()) + '<main><button>Other</button></main>';
+    dock.drawn();
     document.body.focus();
     findAgain(root, mark)?.focus();
   };
@@ -1698,5 +1700,37 @@ test('the Agent composer stays usable from Send through Stop to the announced pl
     assert.ok(!findAgain(root, focusMark(busy)).hasAttribute('readonly'));
   } finally {
     mock.timers.reset();
+  }
+}));
+
+test('docked recording confirmations contain Tab across redraws and return on Keep or Escape', withDom(async () => {
+  const { chooser } = await import('../ui/panel/sources.js');
+  const { root, render } = await dockPage(tray({ phase: 'recording' }));
+  globalThis.matchMedia = () => ({ matches: true });
+  try {
+    for (const name of ['discard', 'restart']) {
+      const opener = () => root.querySelector(`[data-chooser="${name}"]`);
+      opener().focus();
+      root.send('click', { target: opener(), stopPropagation() {} });
+      assert.equal(document.activeElement.dataset.confirm, 'keep');
+      render();
+      assert.equal(root.querySelector('[role="alertdialog"]').getAttribute('aria-modal'), 'true');
+      assert.ok(root.querySelector('main').inert);
+      assert.ok(root.querySelector('.rbar').inert);
+      root.send('keydown', key(document.activeElement, 'Tab', { shiftKey: true }));
+      assert.equal(document.activeElement.dataset.confirm, name);
+      root.send('keydown', key(document.activeElement, 'Tab'));
+      assert.equal(document.activeElement.dataset.confirm, 'keep');
+      if (name === 'discard') root.send('click', { target: document.activeElement });
+      else root.send('keydown', key(document.activeElement, 'Escape'));
+      assert.equal(document.activeElement, opener());
+      assert.ok(!root.querySelector('main').inert);
+    }
+    chooser.toggle('menu');
+    render();
+    assert.ok(!root.querySelector('main').inert);
+  } finally {
+    chooser.close();
+    delete globalThis.matchMedia;
   }
 }));

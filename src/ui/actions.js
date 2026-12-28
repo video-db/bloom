@@ -565,6 +565,7 @@ export function bindActions(
     }
   });
   document.addEventListener('keydown', (event) => {
+    if (root.querySelector('.rb-pop.ask')) return;
     // ⌘K opens the Agent in Make, with the cursor in its box. Make keeps its mode while
     // another page is shown (Settings and back), so the recording's page must be the one shown.
     if (

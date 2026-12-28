@@ -543,7 +543,6 @@ function createVideoDBEngine({
         return commands.requestTranscript({ id });
     },
     retryRecording: ({ id }) => jobs.retry(id),
-    resumeUpload: ({ id }) => jobs.retry(id),
   };
   const unsubscribe = recorder.onEvent((name, payload) => {
     ctx.run(async () => {

@@ -150,7 +150,7 @@ The four subscriptions pass only the payload to the listener and return an unsub
 | `chooseWindow`, `switchWindow` | ID in id. Only chooseWindow allows an empty string. |
 | `configure` | Required sources object with only boolean mic, systemAudio or camera entries. Optional boolean autoTranscribe, quality 720p or 1080p, practiceGoal up to 500, lastDisplay with string id and name up to 180 and 200. |
 | `setPurpose`, `setPracticeGoal`, `search`, `mark` | Text up to 180, 500, 300 or 500 respectively. For mark, text and finite nonnegative at are optional. |
-| `restoreDiscarded`, `recordAnotherTake`, `openRecording`, `openCollection`, `deleteCollection`, `reconcileCollectionAction`, `deleteRecording`, `reconcileRecording`, `requestTranscript`, `summarise`, `useOriginal`, `closeAgent`, `prepareScreen`, `retryTake`, `retryRecording`, `resumeUpload` | ID in id. |
+| `restoreDiscarded`, `recordAnotherTake`, `openRecording`, `openCollection`, `deleteCollection`, `reconcileCollectionAction`, `deleteRecording`, `reconcileRecording`, `requestTranscript`, `summarise`, `useOriginal`, `closeAgent`, `prepareScreen`, `retryTake`, `retryRecording` | ID in id. |
 | `renameCollection`, `renameRecording` | ID and nonblank text up to 120 or 180 respectively. |
 | `removeVersion`, `recordTake`, `turnInto` | ID plus a version ID, finite nonnegative from with optional boolean onTake, or kind guide, bug, pr, message or agent respectively. |
 | `askAgent` | ID, nonblank request up to 1,000, non-null object current with JSON length under 20,000, optional finite nonnegative playhead and boolean onTake. |

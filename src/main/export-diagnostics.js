@@ -30,8 +30,7 @@ function sdkFacts() {
 const FLAGS = [
   'onboardingComplete', 'floatingControl', 'startChime', 'controlsInRecording',
   'camMirror', 'openAtLogin', 'defaultMic', 'autoTranscribe', 'defaultSystemAudio', 'defaultCamera',
-  'askPurpose', 'autoSilences', 'autoFiller', 'autoChapters', 'autoCaptions', 'notifyLinkReady',
-  'notifyMeetingEnded', 'shareUsage',
+  'notifyLinkReady', 'notifyMeetingEnded', 'shareUsage',
 ];
 
 function diagnosticSettings(prefs) {

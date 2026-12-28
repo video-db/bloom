@@ -174,7 +174,6 @@ const commandArgs = {
   prepareScreen: (a) => id(a.id),
   retryTake: (a) => id(a.id),
   retryRecording: (a) => id(a.id),
-  resumeUpload: (a) => id(a.id),
 };
 
 function validCommand(name, args) {

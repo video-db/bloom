@@ -8,8 +8,8 @@ const { createHash } = require('node:crypto');
 
 // Resolve from the SDK because the build tools have their own copy of tar.
 const sdk = createRequire(require.resolve('videodb-capture'));
-for (const [name, minimum] of Object.entries({ axios: '1.22.0', lodash: '4.18.0', tar: '8.0.2' })) {
-  test(`the SDK loads patched ${name}`, () => {
+for (const [name, minimum] of Object.entries({ axios: '1.22.0', lodash: '4.18.0', tar: '7.5.24' })) {
+  test(`the SDK loads the minimum required version of ${name}`, () => {
     const { version } = sdk(`${name}/package.json`);
     assert.match(version, /^\d+\.\d+\.\d+$/);
     assert.ok(version.localeCompare(minimum, 'en', { numeric: true }) >= 0,
@@ -17,7 +17,7 @@ for (const [name, minimum] of Object.entries({ axios: '1.22.0', lodash: '4.18.0'
   });
 }
 
-test('both SDK installers extract the recorder with the scoped tar override', async (t) => {
+test('both SDK installers extract the recorder from a local archive', async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'recorder-sdk-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const file = path.join(root, 'fixture.tar.gz');

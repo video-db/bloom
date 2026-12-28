@@ -1766,3 +1766,55 @@ test('AI Assist switches link their hints, Make switches label only the option n
   assert.equal(liveMuted.attrs['aria-pressed'], 'false');
   assert.equal(liveMuted.attrs['data-tip'], 'Unmute');
 });
+
+test(
+  'Turn into copy announces “Copied” once on confirmed success, not when reset or failed',
+  withDom(async () => {
+    const { bindActions } = await import('../ui/actions.js');
+    let result = false;
+    window.bloom.ui = async () => result;
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      const label = element({ tag: 'span', text: 'Copy' });
+      label.isConnected = true;
+      const button = element({
+        tag: 'button',
+        attrs: { 'data-turn-copy': 'bug', 'data-id': 'r1' },
+      }).append(label);
+      const root = rootWith(button);
+      bindActions(root, {
+        state: () => null,
+        browse: {},
+        go() {},
+        setTab() {},
+        page: { tool: null, zooms: [], hides: [], manual: [], trim: null },
+        activeId: () => null,
+        onRecording: () => false,
+        render() {},
+      });
+      button.closest = (selector) => (selector === 'button' ? button : null);
+      const click = async () => {
+        root.send('click', { target: button, preventDefault() {}, stopPropagation() {} });
+        await new Promise((resolve) => setImmediate(resolve));
+        mock.timers.tick(100);
+      };
+
+      await click();
+      const announcer = document.getElementById('announcer');
+      assert.equal(announcer.textContent, '', 'failed copy announces nothing');
+      assert.equal(label.textContent, 'Copy');
+
+      result = true;
+      await click();
+      assert.equal(announcer.textContent, 'Copied');
+      assert.equal(label.textContent, 'Copied');
+
+      announcer.textContent = '';
+      mock.timers.tick(2100);
+      assert.equal(label.textContent, 'Copy');
+      assert.equal(announcer.textContent, '', 'reset timer is not announced');
+    } finally {
+      mock.timers.reset();
+    }
+  }),
+);

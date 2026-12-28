@@ -81,3 +81,8 @@ test('D4: one Record gradient, the bar’s, with white text over 4.5:1 down its 
   assert.equal(rule(read('panel/panel.css'), '.panel .btn.pri').background, 'var(--action)');
   near(WHITE, t('--action'), 5.41, 'tray ready');
 });
+
+test('D5: with captions at the top, Make’s video tools sit at the bottom left', () => {
+  const moved = rule(read('workspace/recording.css'), '.player:has(.cap-preview.top) .focus-tools');
+  assert.deepEqual(moved, { top: 'auto', bottom: '34px' });
+});

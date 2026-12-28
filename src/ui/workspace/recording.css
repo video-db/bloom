@@ -1382,6 +1382,12 @@
   backdrop-filter: blur(8px);
   transition: opacity var(--dur-fast);
 }
+/* Captions at the top: the tools move to the bottom left, above the player bar, so the
+   preview keeps its true place and still matches the version. */
+.player:has(.cap-preview.top) .focus-tools {
+  top: auto;
+  bottom: 34px;
+}
 /* Shown again while the keyboard is on one of its buttons (a click leaves no :focus-visible). */
 .player.playing:not(:hover):not(:has(:focus-visible)) .focus-tools {
   opacity: 0;

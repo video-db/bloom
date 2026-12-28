@@ -7,6 +7,27 @@ export const esc = (value = '') =>
         c
       ],
   );
+// Markup where every value is escaped unless it is markup already: html`…` itself, or raw()
+// for markup made here (icons). A value cannot be left unescaped by forgetting esc().
+class Markup {
+  constructor(text) {
+    this.text = text;
+  }
+  toString() {
+    return this.text;
+  }
+}
+export const raw = (text) => new Markup(String(text));
+const part = (value) =>
+  value instanceof Markup
+    ? value.text
+    : Array.isArray(value)
+      ? value.map(part).join('')
+      : value == null
+        ? ''
+        : esc(value);
+export const html = (strings, ...values) =>
+  new Markup(strings.reduce((out, text, i) => out + text + (i < values.length ? part(values[i]) : ''), ''));
 export const clock = (seconds = 0) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 // Shortcut names as this computer writes them: the Mac's symbols, or Ctrl on Windows and Linux.

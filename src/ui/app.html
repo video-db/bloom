@@ -25,6 +25,9 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- What screen readers are told; outside #root, so a redraw never replaces it (shared/announce.js). -->
+    <div id="announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+    <div id="alerter" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
     <script src="../../node_modules/hls.js/dist/hls.min.js"></script>
     <script type="module" src="app.js"></script>
   </body>

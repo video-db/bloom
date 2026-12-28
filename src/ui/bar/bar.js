@@ -392,9 +392,9 @@ function go(s, { live, starting, stopping, ready }) {
 }
 
 // The speaker notes: a glass notepad of what the person wants to say. The floating bar's window
-// is kept out of recordings unless the controls are set to show in them, and on Linux it cannot
-// be (main/bar-window.js). The main window is not kept out, so notes open in its docked bar
-// show in a recording of that window.
+// and the main window, whose title bar holds the docked bar, are kept out of recordings unless
+// the controls are set to show in them; on Linux neither can be (main/bar-window.js,
+// main/windows.js).
 const pad = (text) => /* HTML */ `<section class="rb-pad" aria-label="Speaker notes">
   <header class="rb-pad-head">
     ${icon('private')}<span>Notes hidden in video</span

@@ -37,8 +37,9 @@ Every copy of Record.md, packaged or run from source, uses VideoDB's production 
 | `--skip-onboarding`, `--open-main`, `--open-preferences`, `--keep-open` | Start at a given surface, or stop the tray panel closing on blur, for review |
 | `--fresh` | Automated run: in-memory preferences, separate data folder, no activation |
 | `--fixture` | Automated run: the real engine on a fake service and recorder |
+| `--capture-visible` | Leave the main window and the tray panel in the system's screenshots and recordings, for checks that use them |
 
-Pass flags after `--`, for example `npm start -- --dark`. Each flag can also be set as an environment variable, `RECORD_MD_<FLAG>=1` with dashes as underscores. A packaged app ignores `--fresh`, `--fixture`, `--skip-onboarding` and `--keep-open`.
+Pass flags after `--`, for example `npm start -- --dark`. Each flag can also be set as an environment variable, `RECORD_MD_<FLAG>=1` with dashes as underscores. A packaged app ignores `--fresh`, `--fixture`, `--skip-onboarding`, `--keep-open` and `--capture-visible`.
 
 ### Build-time settings
 

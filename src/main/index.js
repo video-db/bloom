@@ -404,7 +404,7 @@ function start() {
     });
 
   appState.applyPrefs(); // before any window exists, so the first one opens in the right theme
-  tray.onClick(windows.togglePanel);
+  tray.onClick(() => windows.togglePanel());
   theme.onChange(windows.repaint);
   windows.createPanel();
   engine.onState(appState.broadcast);
@@ -551,15 +551,19 @@ function openedAtLogin() {
 app.on('activate', () => windows?.showBar());
 // GNOME desktops without the GlobalShortcuts portal can run these commands
 // from their own keyboard settings while another application has focus.
-// `--toggle-recording` and `--mark-recording` (`record-md` on Linux, `Record.md.exe` on Windows): on Linux what a desktop's custom keyboard
-// shortcut runs (GNOME on Wayland gives global shortcuts to no app); on every platform, a way for
-// a launcher or a test to start and stop a recording.
+// `--toggle-recording`, `--mark-recording` and `--toggle-panel` (`record-md` on Linux,
+// `Record.md.exe` on Windows): on Linux what a desktop's custom keyboard shortcut runs (GNOME on
+// Wayland gives global shortcuts to no app, and Linux sets no key for the panel, which GNOME's
+// screen recorder has); on every platform, a way for a launcher or a test to start and stop a
+// recording. The panel opens as from its shortcut, with the keyboard on its first control.
 async function commandLineToggle(argv = []) {
   if (!engine || !shortcuts || !Array.isArray(argv)) return false;
   const toggle = argv.includes('--toggle-recording');
-  if (!toggle && !argv.includes('--mark-recording')) return false;
+  const panel = argv.includes('--toggle-panel');
+  if (!toggle && !panel && !argv.includes('--mark-recording')) return false;
   await engine.ready;
   if (toggle) shortcuts.toggleCapture();
+  else if (panel) windows.togglePanel({ keyboard: true });
   else await engine.command('mark');
   return true;
 }

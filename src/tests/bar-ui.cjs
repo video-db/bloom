@@ -162,7 +162,7 @@ fs.mkdirSync(evidence, { recursive: true });
       global.__systemMenus = 0;
       Menu.prototype.popup = () => (global.__systemMenus += 1);
     });
-    const menu = bar.getByRole('menu', { name: 'More' });
+    const menu = bar.getByRole('group', { name: 'More' });
     await bar.getByRole('button', { name: 'More', exact: true }).click();
     await menu.waitFor();
     assert.deepEqual(await menu.locator('button').allTextContents().then((all) => all.map((t) => t.trim())), [
@@ -183,7 +183,7 @@ fs.mkdirSync(evidence, { recursive: true });
     await shot(bar, '2e-menu');
     // AI Assist from the menu: it comes on, its sparkle shows on the bar, lit, and its card
     // opens above the bar with the goal and the presets, so the tray panel is not needed.
-    await menu.getByRole('menuitemcheckbox', { name: 'AI Assist mode…' }).click();
+    await menu.getByRole('button', { name: 'AI Assist mode…' }).click();
     await menu.waitFor({ state: 'detached' });
     const card = bar.getByRole('dialog', { name: 'AI Assist mode' });
     await card.waitFor();
@@ -202,17 +202,17 @@ fs.mkdirSync(evidence, { recursive: true });
     await bar.getByRole('button', { name: 'AI Assist: On' }).click();
     await card.waitFor({ state: 'detached' });
     await bar.getByRole('button', { name: 'AI Assist: On' }).click();
-    await card.getByRole('button', { name: 'AI Assist mode' }).click();
+    await card.getByRole('switch', { name: 'AI Assist mode' }).click();
     for (let i = 0; i < 40 && (await practice()).on; i++) await wait(50);
     assert.equal((await practice()).on, false);
-    // The menu's row is a checkbox: on again from it, then off from it.
+    // The menu's row is a pressed button: on again from it, then off from it.
     await bar.getByRole('button', { name: 'More', exact: true }).click();
-    await menu.getByRole('menuitemcheckbox', { name: 'AI Assist mode…' }).click();
+    await menu.getByRole('button', { name: 'AI Assist mode…' }).click();
     for (let i = 0; i < 40 && !(await practice()).on; i++) await wait(50);
     assert.equal((await practice()).on, true);
     await card.waitFor();
     await bar.getByRole('button', { name: 'More', exact: true }).click();
-    await menu.getByRole('menuitemcheckbox', { name: 'AI Assist mode…', checked: true }).click();
+    await menu.getByRole('button', { name: 'AI Assist mode…', pressed: true }).click();
     for (let i = 0; i < 40 && (await practice()).on; i++) await wait(50);
     assert.equal((await practice()).on, false, 'the ticked row turns AI Assist off');
     await menu.waitFor({ state: 'detached' });
@@ -220,7 +220,7 @@ fs.mkdirSync(evidence, { recursive: true });
     // Speaker notes: a glass notepad above the bar that takes the keyboard while it is open
     // and keeps its words.
     await bar.getByRole('button', { name: 'More', exact: true }).click();
-    await menu.getByRole('menuitemcheckbox', { name: 'Speaker notes' }).click();
+    await menu.getByRole('button', { name: 'Speaker notes' }).click();
     const pad = bar.locator('.rb-pad textarea');
     await pad.waitFor();
     const focusable = () =>
@@ -430,7 +430,7 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.equal((await app.evaluate(() => global.__bloom.getEngine().getState().marks)).length, 1);
     // From the ⋮ menu: the field opens as the menu folds away, and stays until it is written.
     await bar.getByRole('button', { name: 'More', exact: true }).click();
-    await bar.getByRole('menuitem', { name: /^Add a note/ }).click();
+    await bar.getByRole('button', { name: /^Add a note/ }).click();
     await field.waitFor();
     await bar.locator('.rb-pop.menu').waitFor({ state: 'detached' });
     await wait(400);

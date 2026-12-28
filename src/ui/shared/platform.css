@@ -52,18 +52,22 @@
     border: 1px solid ButtonText;
     background: ButtonFace;
   }
-  .tgl.on,
+  .tgl[aria-checked='true'],
   .opt-row[aria-checked='true'] .switch,
   .setup-switch:checked {
     border-color: Highlight;
     background: Highlight;
   }
+  /* The border takes 1px of the track, so the knob sits 1px in rather than 2px, clear of the
+     edge. */
   .tgl::after,
   .switch::after,
   .setup-switch::after {
+    top: 1px;
+    left: 1px;
     background: ButtonText;
   }
-  .tgl.on::after,
+  .tgl[aria-checked='true']::after,
   .opt-row[aria-checked='true'] .switch::after,
   .setup-switch:checked::after {
     background: HighlightText;
@@ -92,5 +96,35 @@
   .span-block.sel,
   .span-block:focus-visible {
     background: Highlight;
+  }
+  /* A source that is off, or muted, is struck through in the tray panel and on the bar. */
+  .source-slash {
+    forced-color-adjust: none;
+    background: ButtonText;
+    box-shadow: 0 -2px 0 ButtonFace;
+  }
+  /* A source that is on, and Make's tool in hand (Zoom, Hide), are lit as a chosen segment is;
+     the keyboard's ring stays clear of them. */
+  .capture-option.on,
+  .rb-well .rb.on,
+  .focus-tools button.on {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    box-shadow: none;
+  }
+  .rb-well .rb.on > .ic {
+    color: HighlightText;
+  }
+  .capture-option.on:focus-visible,
+  .rb-well .rb.on:focus-visible,
+  .focus-tools button.on:focus-visible {
+    outline-color: CanvasText;
+  }
+  /* Fields whose focus is drawn on their box, and Make's divider, show it as an outline here. */
+  .composer-box:focus-within,
+  .search-box:focus-within,
+  .make-divider:focus-visible {
+    outline: 2px solid Highlight;
   }
 }

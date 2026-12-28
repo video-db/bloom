@@ -47,17 +47,17 @@ Every update is checked before it goes in: the update feed is signed, and each d
 |---|---|---|
 | Start or stop recording, from anywhere | ⇧⌘R | Ctrl+Shift+R |
 | Add a note, from anywhere | ⇧⌘M | Ctrl+Shift+M |
-| Open or close the menu-bar panel, from anywhere | ⌥⇧⌘R | Ctrl+Alt+Shift+R |
+| Open or close the menu-bar panel, from anywhere | ⌥⇧⌘R | Ctrl+Alt+Shift+R on Windows; on Linux, a key you add (below) |
 | File › New Recording… (the menu-bar panel) | ⌘N | Ctrl+N |
 | File › Recordings | ⌘1 | Ctrl+1 |
 | Settings | ⌘, | Ctrl+, |
 | Make's Agent | ⌘K | Ctrl+K |
 
-The floating recorder bar never takes the keyboard, so typing in another app is never interrupted. From the keyboard, press ⌥⇧⌘R (Ctrl+Alt+Shift+R) to open the menu-bar panel and Tab through what to record, the microphone, your computer's sound, the camera and AI Assist mode; while recording it has Stop and a note for the moment. Esc, or the same shortcut, closes it. While the main window is open the bar's controls, Start over and Discard included, sit in its title bar, where Tab reaches them. ⇧⌘R and ⇧⌘M start or stop and add a note from anywhere.
+The floating recorder bar never takes the keyboard, so typing in another app is never interrupted. From the keyboard, press ⌥⇧⌘R (Ctrl+Alt+Shift+R on Windows, or the key you added on Linux) to open the menu-bar panel, which puts the keyboard on its first control, and Tab through what to record, the microphone, your computer's sound, the camera and AI Assist mode; while recording it has Stop and a note for the moment. Esc, or the same shortcut, closes it. While the main window is open the bar's controls, Start over and Discard included, sit in its title bar, where Tab reaches them; in the ⋮ menu the arrow keys move between rows as well as Tab. ⇧⌘R and ⇧⌘M start or stop and add a note from anywhere. The corner card after Stop never takes the keyboard: from the keyboard, the menu-bar panel's finished card has Copy link and Open recording, and the recording's page has the rest.
 
 During the 3, 2, 1 count, pressing Record again or the start-or-stop shortcut cancels it; so does Esc while the controls sit in the main window's title bar. In Make's Agent, Enter sends the request and Shift+Enter starts a new line.
 
-GNOME on Wayland gives no app global shortcuts. Add your own in Settings › Keyboard › Custom Shortcuts with the command `record-md --toggle-recording` (start or stop) or `record-md --mark-recording` (mark). There is no command for the panel there; open it from the top bar.
+GNOME on Wayland gives no app global shortcuts. Add your own in Settings › Keyboard › Custom Shortcuts with the command `record-md --toggle-recording` (start or stop) or `record-md --mark-recording` (mark). On Linux Record.md sets no key for the panel, on X11 or Wayland, because GNOME uses Ctrl+Alt+Shift+R to record the screen: add one there the same way with the command `record-md --toggle-panel`, or open the panel from the top bar.
 
 ## Platforms and limits
 

@@ -135,9 +135,9 @@ test('D8: one switch in Settings, Make and setup, its off track over 3:1, on in 
   const track = rule(css, '.tgl, .switch, .setup-switch');
   assert.equal(track.width, '36px');
   assert.equal(track.height, '22px');
-  assert.equal(rule(css, ".tgl.on, .opt-row[aria-checked='true'] .switch, .setup-switch:checked").background, 'var(--ok)');
+  assert.equal(rule(css, ".tgl[aria-checked='true'], .opt-row[aria-checked='true'] .switch, .setup-switch:checked").background, 'var(--ok)');
   assert.equal(
-    rule(css, ".tgl.on::after, .opt-row[aria-checked='true'] .switch::after, .setup-switch:checked::after").transform,
+    rule(css, ".tgl[aria-checked='true']::after, .opt-row[aria-checked='true'] .switch::after, .setup-switch:checked::after").transform,
     'translateX(14px)',
   );
   for (const [theme, off, on] of [['light', 3.52, 5.3], ['dark', 4.81, 8.08]]) {
@@ -240,4 +240,26 @@ test('A2: one primary button, the deep orange with white, written once', () => {
     assert.deepEqual(rule(read(name), `${scope} .btn.pri`), {}, `${name} no longer overrides it`);
   near(WHITE, tokens('light')('--action'), 5.41, 'Save');
   near(WHITE, tokens('light')('--action-hover'), 6.43, 'hover');
+});
+
+test('Windows High Contrast: a muted or off source is struck through, what is on and the tool in hand are lit, and focus shows', () => {
+  const css = read('shared/platform.css');
+  const HC = '@media (forced-colors: active)';
+  const slash = rule(css, '.source-slash', HC);
+  assert.equal(slash['forced-color-adjust'], 'none');
+  assert.equal(slash.background, 'ButtonText');
+  const lit = rule(css, '.capture-option.on, .rb-well .rb.on, .focus-tools button.on', HC);
+  assert.equal(lit['forced-color-adjust'], 'none');
+  assert.equal(lit.background, 'Highlight');
+  assert.equal(lit.color, 'HighlightText');
+  assert.equal(rule(css, '.rb-well .rb.on > .ic', HC).color, 'HighlightText');
+  // Focus drawn as a shadow or a border elsewhere is an outline here.
+  assert.equal(rule(css, '.composer-box:focus-within, .search-box:focus-within, .make-divider:focus-visible', HC).outline, '2px solid Highlight');
+  // The 1px border takes a pixel of the track: the knob sits 1px in, clear of the edge.
+  const knob = rule(css, '.tgl::after, .switch::after, .setup-switch::after', HC);
+  assert.equal(knob.top, '1px');
+  assert.equal(knob.left, '1px');
+  // The switches are drawn on from aria-checked, which is what a screen reader hears.
+  assert.equal(rule(css, ".tgl[aria-checked='true'], .opt-row[aria-checked='true'] .switch, .setup-switch:checked", HC).background, 'Highlight');
+  assert.ok(!declarations(read('shared/base.css')).some(([where]) => /\.tgl\.on\b|\.btn\.pri kbd/.test(where)), 'no .tgl.on, no dead .btn.pri kbd');
 });

@@ -112,6 +112,7 @@ export function panel(s) {
   </div>`;
   const between = canStart(s);
   return /* HTML */ `<section class="panel">
+    <h1 class="sr-only">Record.md</h1>
     <header class="ph ${attention(s) ? 'warn' : ''}">
       ${stateHeader(s) || `<span class="brandname">${logo} Record.md</span>`}<button
         class="panel-open"

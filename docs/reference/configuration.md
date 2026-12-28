@@ -31,7 +31,7 @@ Every copy of Record.md, packaged or run from source, uses VideoDB's production 
 
 | Flag | Effect |
 |---|---|
-| `--toggle-recording`, `--mark-recording` | Linux desktop shortcut commands for starting or stopping capture and marking the current recording |
+| `--toggle-recording`, `--mark-recording`, `--toggle-panel` | Linux desktop shortcut commands for starting or stopping capture, marking the current recording, and opening or closing the tray panel (Linux sets no default key for the panel) |
 | `--light`, `--dark` | Force a theme for review |
 | `--skip-onboarding`, `--open-main`, `--open-preferences`, `--keep-open` | Start at a given surface, or stop the tray panel closing on blur, for review |
 | `--fresh` | Automated run: in-memory preferences, separate data folder, no activation |

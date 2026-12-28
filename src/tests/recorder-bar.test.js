@@ -286,14 +286,17 @@ test('the ⋮ menu is drawn by the bar: a note while recording, AI Assist for th
   try {
     const idle = recorderBar(state({ practice: { on: true } }));
     assert.deepEqual(rows(idle), ['AI Assist mode…', 'Speaker notes', 'Open Home', 'Settings…', 'Quit Record.md']);
-    assert.match(idle, /aria-checked="true"\s+data-menu="assist"/);
+    assert.match(idle, /aria-pressed="true"\s+data-menu="assist"/);
+    // A list of buttons, as the app's other menus are: no ARIA menu roles, and ⋮ opens no "menu".
+    assert.doesNotMatch(idle, /role="menu|menuitem|aria-haspopup="menu"/);
+    assert.match(idle, /class="rb-pop menu" role="group" aria-label="More"/);
     // Without AI Assist in the engine there is no row for it.
     assert.deepEqual(rows(recorderBar(state())), ['Speaker notes', 'Open Home', 'Settings…', 'Quit Record.md']);
     const live = recorderBar(state({ phase: 'recording', practice: { on: true } }));
     assert.equal(rows(live)[0], 'Add a note…');
     assert.match(live, /data-menu="assist"\s+disabled/, 'chosen before a recording, not during one');
     // Open speaker notes are ticked.
-    assert.match(recorderBar(state(), { notes: true }), /aria-checked="true"\s+data-menu="notes"/);
+    assert.match(recorderBar(state(), { notes: true }), /aria-pressed="true"\s+data-menu="notes"/);
   } finally {
     chooser.close();
   }

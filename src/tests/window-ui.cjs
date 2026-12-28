@@ -58,8 +58,8 @@ for (const folder of [evidence, cameraEvidence])
           ),
       );
     // The camera: a picture that floats on screen, in three sizes and four shapes.
-    await panel.getByRole('button', { name: 'Camera: Off' }).click();
-    await panel.getByRole('button', { name: 'Camera: On' }).waitFor();
+    await panel.getByRole('button', { name: 'Camera', exact: true, pressed: false }).click();
+    await panel.getByRole('button', { name: 'Camera', exact: true, pressed: true }).waitFor();
     const cameraWindow = async () => {
       for (let i = 0; i < 100; i++) {
         const page = app
@@ -231,8 +231,8 @@ for (const folder of [evidence, cameraEvidence])
     await list.getByRole('button', { name: 'Camera off' }).click();
     await settles(() => app.evaluate(() => global.__bloom.floatingCameraShowing()), false);
     await app.evaluate(() => global.__bloom.showPanel());
-    await panel.getByRole('button', { name: 'Camera: Off' }).click();
-    await panel.getByRole('button', { name: 'Camera: On' }).waitFor();
+    await panel.getByRole('button', { name: 'Camera', exact: true, pressed: false }).click();
+    await panel.getByRole('button', { name: 'Camera', exact: true, pressed: true }).waitFor();
     cam = await cameraWindow();
     await cam.locator('.cam[data-shape="tall"]:not(.mirror)').waitFor();
     await settles(camSize, [210, 280]);
@@ -240,8 +240,8 @@ for (const folder of [evidence, cameraEvidence])
     await panel.getByRole('button', { name: 'Record', exact: true }).click();
     await panel.locator('.ph .timer').waitFor();
     // The camera can be turned off in the middle of a recording.
-    await panel.getByRole('button', { name: 'Camera: On' }).click();
-    await panel.getByRole('button', { name: 'Camera: Off' }).waitFor();
+    await panel.getByRole('button', { name: 'Camera', exact: true, pressed: true }).click();
+    await panel.getByRole('button', { name: 'Camera', exact: true, pressed: false }).waitFor();
     assert.equal(
       await app.evaluate(() => global.__bloom.floatingCameraShowing()),
       false,

@@ -69,6 +69,9 @@ function display(s, locked) {
   </span>`;
 }
 
+// A source's button. data-value is what the next press sets; data-focus stays, so the
+// keyboard stays on the button through the redraw (shared/keep-focus.js). Its state is said by
+// aria-pressed, so the name is the source alone; the pointer's tooltip says both.
 function toggle({ key, glyph, label, on, detail = '', locked = false }) {
   const state = on ? 'On' : 'Off';
   return /* HTML */ `<button
@@ -78,8 +81,9 @@ function toggle({ key, glyph, label, on, detail = '', locked = false }) {
         ? 'disabled'
         : `data-command="setSource" data-key="${key}" data-value="${!on}"`
     }
+    data-focus="source-${key}"
     aria-pressed="${on}"
-    aria-label="${label}: ${state}"
+    aria-label="${label}"
     title="${esc(detail || label)}: ${state}"
   >
     ${icon(glyph)}${on ? '' : '<span class="source-slash"></span>'}
@@ -98,6 +102,7 @@ function sound(s, { key, glyph, label, locked }) {
     data-command="setMuted"
     data-key="${key}"
     data-value="${!muted}"
+    data-focus="source-${key}"
     aria-label="${muted ? `Unmute ${name}` : `Mute ${name}`}"
     title="${muted ? `Unmute ${name}` : `Mute ${name}`}"
   >
@@ -121,8 +126,9 @@ function camera(s) {
     class="capture-option ${on ? 'on' : ''}"
     data-command="setCamera"
     data-flag="${!on}"
+    data-focus="source-camera"
     aria-pressed="${on}"
-    aria-label="Camera: ${state}"
+    aria-label="Camera"
     title="Camera: ${state}"
   >
     ${icon('camera')}${on ? '' : '<span class="source-slash"></span>'}
@@ -180,6 +186,7 @@ export function windowControls(s) {
         class="btn quiet"
         data-command="setWindowHidden"
         data-flag="${!s.windowHidden}"
+        data-focus="hide-window"
       >
         ${s.windowHidden ? 'Show window' : 'Hide window'}
       </button>

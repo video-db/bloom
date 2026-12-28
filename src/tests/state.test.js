@@ -493,6 +493,64 @@ test('a global shortcut opens and closes the tray panel, beside start-or-stop an
   }
 });
 
+test('opened by its shortcut, the tray panel puts the keyboard on its first control; a click on the icon does not', async () => {
+  const h = await mainHarness();
+  try {
+    const panel = h.windows[0];
+    panel.close();
+    const first = () => h.messages.filter((m) => m.window === panel && m.value === 'first-control').length;
+    h.shortcuts.get('CommandOrControl+Alt+Shift+R')();
+    assert.equal(panel.isVisible(), true);
+    assert.equal(first(), 1);
+    h.shortcuts.get('CommandOrControl+Alt+Shift+R')();
+    assert.equal(panel.isVisible(), false);
+    assert.equal(first(), 1, 'closing says nothing');
+    h.api.showPanel(); // as the tray icon's click and the record shortcut open it
+    assert.equal(first(), 1);
+  } finally {
+    h.dispose();
+  }
+});
+
+test('Linux sets no key for the tray panel, as GNOME’s screen recorder has it; Mac and Windows do', () => {
+  const Module = require('node:module');
+  const load = Module._load;
+  const registered = [];
+  const electron = { globalShortcut: { register: (key) => registered.push(key) && true, unregisterAll() {} } };
+  Module._load = (request, ...rest) => (request === 'electron' ? electron : load(request, ...rest));
+  try {
+    const file = require.resolve('../main/shortcuts');
+    delete require.cache[file];
+    const { createShortcuts } = require('../main/shortcuts');
+    for (const [platform, panel] of [['linux', false], ['darwin', true], ['win32', true]]) {
+      registered.length = 0;
+      createShortcuts({ engine: {}, windows: {}, notifications: {}, prefs: {}, platform }).register();
+      assert.equal(registered.includes('CommandOrControl+Alt+Shift+R'), panel, platform);
+      assert.ok(registered.includes('CommandOrControl+Shift+R'), `${platform}: start or stop`);
+    }
+  } finally {
+    Module._load = load;
+  }
+});
+
+test('record-md --toggle-panel, which a desktop shortcut can run, opens the panel with the keyboard in it', async () => {
+  const h = await mainHarness();
+  try {
+    const panel = h.windows[0];
+    panel.close();
+    h.app.emit('second-instance', {}, ['record-md', '--toggle-panel']);
+    for (let i = 0; i < 20 && !panel.isVisible(); i++) await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(panel.isVisible(), true);
+    assert.ok(h.messages.some((m) => m.window === panel && m.value === 'first-control'));
+    assert.equal(h.api.getEngine().getState().phase, 'idle', 'nothing starts');
+    h.app.emit('second-instance', {}, ['record-md', '--toggle-panel']);
+    for (let i = 0; i < 20 && panel.isVisible(); i++) await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(panel.isVisible(), false, 'and closes it');
+  } finally {
+    h.dispose();
+  }
+});
+
 test('a window may ask only for what it needs; the floating control may only do what its buttons do', async () => {
   const f = await mainHarness();
   try {

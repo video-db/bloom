@@ -160,7 +160,8 @@ strong {
   color: var(--soft);
 }
 /* One switch everywhere: Settings and AI Assist mode (.tgl), Make's options (.switch) and
-   setup (.setup-switch). The off track holds 3:1 against the surface; on is --ok. */
+   setup (.setup-switch). The off track holds 3:1 against the surface; on is --ok. Each is a
+   role="switch", and is drawn on from what a screen reader is told: aria-checked, or checked. */
 .tgl,
 .switch,
 .setup-switch {
@@ -190,12 +191,12 @@ strong {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
   transition: transform var(--dur-fast);
 }
-.tgl.on,
+.tgl[aria-checked='true'],
 .opt-row[aria-checked='true'] .switch,
 .setup-switch:checked {
   background: var(--ok);
 }
-.tgl.on::after,
+.tgl[aria-checked='true']::after,
 .opt-row[aria-checked='true'] .switch::after,
 .setup-switch:checked::after {
   transform: translateX(14px);
@@ -250,12 +251,6 @@ kbd {
   padding: 2px 5px;
   color: var(--soft);
   background: var(--fill);
-}
-.btn.pri kbd {
-  background: transparent;
-  border-color: color-mix(in srgb, var(--on) 30%, transparent);
-  color: inherit;
-  opacity: 0.7;
 }
 .ic {
   width: 1.05em;

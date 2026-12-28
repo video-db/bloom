@@ -63,7 +63,7 @@ export function timeline(r, { cuts = [], trim = null } = {}) {
           ? (() => {
               const from = trim === true ? 0 : trim.from;
               const to = trim === true ? total : trim.to;
-              return `<span class="tl-trim-out" style="left:0;width:${(from / total) * 100}%"></span><span class="tl-trim-out" style="left:${(to / total) * 100}%;right:0"></span><span class="tl-trim l" data-trim="l" role="slider" tabindex="0" aria-label="Trim the start" aria-valuemin="0" aria-valuemax="${Math.round(total)}" aria-valuenow="${Math.round(from)}" style="left:${(from / total) * 100}%"></span><span class="tl-trim r" data-trim="r" role="slider" tabindex="0" aria-label="Trim the end" aria-valuemin="0" aria-valuemax="${Math.round(total)}" aria-valuenow="${Math.round(to)}" style="left:${(to / total) * 100}%"></span>`;
+              return `<span class="tl-trim-out" style="left:0;width:${(from / total) * 100}%"></span><span class="tl-trim-out" style="left:${(to / total) * 100}%;right:0"></span><span class="tl-trim l" data-trim="l" role="slider" tabindex="0" aria-label="Trim the start" aria-valuemin="0" aria-valuemax="${Math.round(total)}" aria-valuenow="${Math.round(from)}" aria-valuetext="${clock(from)}" style="left:${(from / total) * 100}%"></span><span class="tl-trim r" data-trim="r" role="slider" tabindex="0" aria-label="Trim the end" aria-valuemin="0" aria-valuemax="${Math.round(total)}" aria-valuenow="${Math.round(to)}" aria-valuetext="${clock(to)}" style="left:${(to / total) * 100}%"></span>`;
             })()
           : ''
       }

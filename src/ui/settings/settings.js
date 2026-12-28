@@ -6,21 +6,32 @@ import { icon } from '../shared/icons.js';
 // Linux has no login item Record.md can set, so the switch is not shown there.
 const LINUX = /Linux/i.test(globalThis.navigator?.platform || '') && !MAC;
 
-// A switch's hint is its description, so a screen reader reads it after the switch's name.
-const row = (name, hint, control) => {
+// A switch's hint is its description, so a screen reader reads it after the switch's name; a
+// row with no hint describes nothing. status: the hint is said when it changes (the Version
+// row's answer to Check for updates).
+const row = (name, hint, control, { status = false } = {}) => {
   const described = /aria-describedby="(hint-[\w-]+)"/.exec(control)?.[1];
+  const shown = hint
+    ? control
+    : control.replace(/\s*aria-describedby="hint-[\w-]+"/, '');
+  const attrs = `${described ? ` id="${described}"` : ''}${status ? ' role="status"' : ''}`;
   return /* HTML */ `<div class="srow">
-    <div><b>${name}</b>${hint ? `<small${described ? ` id="${described}"` : ''}>${hint}</small>` : ''}</div>
-    ${control}
+    <div><b>${name}</b>${hint ? `<small${attrs}>${hint}</small>` : ''}</div>
+    ${shown}
   </div>`;
 };
 
+// A switch: role="switch" with aria-checked, as every switch in Record.md. data-value is what the
+// next press sets, so it changes with each press; data-focus does not, so the keyboard stays
+// on the switch when Settings is drawn again (shared/keep-focus.js).
 const toggle = (s, key, label) =>
   /* HTML */ `<button
-    class="tgl ${s.prefs[key] ? 'on' : ''}"
+    class="tgl"
+    role="switch"
+    aria-checked="${!!s.prefs[key]}"
     data-pref="${key}"
     data-value="${!s.prefs[key]}"
-    aria-pressed="${!!s.prefs[key]}"
+    data-focus="pref-${key}"
     aria-label="${label}"
     aria-describedby="hint-${key}"
   ></button>`;
@@ -248,8 +259,9 @@ function version(s) {
   // The same moments that hold back Sign out: a recording being made or processed.
   const recording = !['idle', 'finished', 'processing-error'].includes(s.phase);
   const processing = s.pending.some((p) => p.status === 'processing');
+  // aria-disabled, not disabled: the button keeps the keyboard while it says "Checking…".
   const check = (label = 'Check for updates', disabled = false) =>
-    `<button class="btn sm" data-ui="check-update" ${disabled ? 'disabled' : ''}>${label}</button>`;
+    `<button class="btn sm" data-ui="check-update" ${disabled ? 'aria-disabled="true"' : ''}>${label}</button>`;
   const [hint, control] = {
     idle: [current, check()],
     checking: [current, check('Checking…', true)],
@@ -267,7 +279,9 @@ function version(s) {
       ? [`${current} · Move Record.md to Applications to update`, '']
       : [`${current} · Record.md can’t update itself in this folder. Reinstall it to get updates.`, ''],
   }[u.state] || [current, check()];
-  return row('Version', hint, control);
+  // After a check the hint is its answer ("Up to date", "Couldn’t check"), said when it comes;
+  // before one it is only the version, which is not said each time Settings opens.
+  return row('Version', hint, control, { status: !['idle', 'checking', 'unavailable'].includes(u.state) });
 }
 
 const general = (s) =>

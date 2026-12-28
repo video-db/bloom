@@ -250,6 +250,7 @@ export function ready(s) {
                   ><span>Open Record.md at login</span
                   ><input
                     type="checkbox"
+                    role="switch"
                     class="setup-switch"
                     data-pref="openAtLogin"
                     ${s.prefs.openAtLogin ? 'checked' : ''}

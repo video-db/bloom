@@ -4,6 +4,7 @@
 import { connect, permissions, ready } from './views.js';
 import { createPreviews } from './previews.js';
 import { watchStatus } from '../shared/announce.js';
+import { focusMark, findAgain } from '../shared/keep-focus.js';
 
 const CONNECTED_PAUSE_MS = 650; // long enough to read "Connected", short enough not to wait
 
@@ -48,15 +49,35 @@ export function createOnboarding(root) {
       state.prefError,
     ]);
     if (next !== shape) {
+      const doc = root.ownerDocument || document;
+      const focused = root.contains(doc.activeElement) ? doc.activeElement : null;
+      const mark = focusMark(focused);
+      const step = drawnStep;
       root.innerHTML = draw();
+      keepFocus(focused, mark, step !== flow.step);
       sayStatus(root);
       shape = next;
+      drawnStep = flow.step;
     }
     const live = flow.step === 1 && state.livePreviews;
     previews.sync(root, {
       screen: live && state.permissions.screen,
       mic: live && state.permissions.mic,
     });
+  }
+
+  // Each step is drawn whole, so the keyboard is put back: on the same control (the Open at
+  // login switch, a button that is still there), or, on a new step or when the control has
+  // gone, on the step's heading, which takes the focus without becoming a Tab stop, as a new
+  // page's does in the main window (shared/landing.js). The first step drawn is left alone.
+  let drawnStep = null;
+  function keepFocus(focused, mark, newStep) {
+    if (!focused && !(newStep && drawnStep !== null)) return;
+    const again = newStep ? null : findAgain(root, mark);
+    const target = again || root.querySelector('h1');
+    if (!target) return;
+    if (target.tagName === 'H1' && !target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+    target.focus({ preventScroll: true });
   }
 
   function goTo(step) {

@@ -48,7 +48,7 @@ function first(s, live) {
     return button({
       glyph: paused ? 'play' : 'pause',
       label: paused ? 'Resume' : 'Pause',
-      attrs: `data-command="${paused ? 'resume' : 'pause'}"`,
+      attrs: `data-command="${paused ? 'resume' : 'pause'}" data-focus="pause"`,
       extra: 'first',
     });
   }
@@ -84,10 +84,10 @@ function mic(s, live) {
         : 'Mute microphone';
   const attrs = !live
     ? canStart(s)
-      ? `data-command="setSource" data-key="mic" data-value="${!on}" data-optimistic aria-pressed="${on}"`
+      ? `data-command="setSource" data-key="mic" data-value="${!on}" data-focus="source-mic" data-optimistic aria-pressed="${on}"`
       : `disabled aria-pressed="${on}"`
     : inRecording
-      ? `data-command="setMuted" data-key="mic" data-value="${!muted}" data-optimistic aria-pressed="${on}"`
+      ? `data-command="setMuted" data-key="mic" data-value="${!muted}" data-focus="source-mic" data-optimistic aria-pressed="${on}"`
       : 'disabled';
   return button({
     glyph: 'microphone',
@@ -153,7 +153,7 @@ function cameraPop(s) {
     </div>`;
   const looks = on
     ? `<hr class="rbp-rule" />${field('camShape', 'Shape', SHAPES)}${field('camSize', 'Size', SIZES)}${row(
-        `data-cam-set="camMirror" data-value="${!p.camMirror}"`,
+        `data-cam-set="camMirror" data-value="${!p.camMirror}" data-focus="cam-mirror"`,
         'Mirror',
         !!p.camMirror,
       )}`
@@ -171,21 +171,22 @@ function cameraPop(s) {
 // The ⋮ menu: what the menu-bar icon offers, for when that icon cannot be seen (a MacBook's
 // notch can hide it), kept short. It is drawn here, in the bar's own window, and is not the
 // system's menu: the system records its menus with the screen, and this window is kept out.
-// It shows no shortcuts for Settings or Quit: the bar never has the keyboard.
+// It shows no shortcuts for Settings or Quit: the bar never has the keyboard. Like the app's
+// other menus it is a list of buttons, not an ARIA menu (shared/menus.js): Tab moves through
+// it, and so do the arrow keys (controller.js). A ticked row is pressed.
 function menuPop(s, { live, notesOpen }) {
   const assist = s.practice; // only with an engine that has AI Assist mode
   const row = (attrs, label, { ticked, hint = '', disabled = false } = {}) =>
     /* HTML */ `<button
       class="rbp-row"
-      role="${ticked === undefined ? 'menuitem' : 'menuitemcheckbox'}"
-      ${ticked === undefined ? '' : `aria-checked="${ticked}"`}
+      ${ticked === undefined ? '' : `aria-pressed="${ticked}"`}
       ${attrs}
       ${disabled ? 'disabled' : ''}
     >
       <span class="rbp-meta"><b>${label}</b></span>${hint ? `<kbd>${hint}</kbd>` : ''}${ticked ? tick : ''}
     </button>`;
   const rule = '<hr class="rbp-rule" />';
-  return /* HTML */ `<div class="rb-pop menu" role="menu" aria-label="More" data-enter="menu" data-enter-kind="rb-pop">
+  return /* HTML */ `<div class="rb-pop menu" role="group" aria-label="More" data-enter="menu" data-enter-kind="rb-pop">
     <div class="rbp-rows">
       ${live ? row('data-menu="note"', 'Add a note…', { hint: keys.mark }) : ''}${
         assist
@@ -208,7 +209,7 @@ function assistPop(s) {
   return /* HTML */ `<div class="rb-pop assist" role="dialog" aria-label="AI Assist mode" data-enter="assist" data-enter-kind="rb-pop">
     <div class="rbp-switch">
       <span class="rbp-meta"><b>AI Assist mode</b><small>Live tips, only you see them</small></span>
-      <button class="tgl ${on ? 'on' : ''}" data-practice="${!on}" aria-pressed="${on}" aria-label="AI Assist mode"></button>
+      <button class="tgl" role="switch" aria-checked="${on}" data-practice="${!on}" data-focus="practice" aria-label="AI Assist mode"></button>
     </div>
     ${
       on
@@ -263,7 +264,8 @@ function assist(s, live) {
     glyph: 'coach',
     label,
     tip: 'AI Assist',
-    attrs,
+    // What a press does changes with the tips; data-focus keeps the keyboard on it.
+    attrs: `${attrs} data-focus="assist"`,
     on: !c.muted,
     off: !!c.muted,
     extra: `coach ${c.fresh ? 'fresh' : ''}`,
@@ -466,7 +468,7 @@ export function recorderBar(s, { below = false, said = '', note = null, notes: n
         glyph: 'window',
         label: s.windowHidden ? 'Show window' : 'Hide window',
         tip: s.windowHidden ? 'Show window' : 'Hide window',
-        attrs: `data-command="setWindowHidden" data-flag="${!s.windowHidden}"`,
+        attrs: `data-command="setWindowHidden" data-flag="${!s.windowHidden}" data-focus="hide-window"`,
         off: !!s.windowHidden,
         shown: live && !!s.sources.window,
       })}${endings(live)}</span
@@ -474,7 +476,7 @@ export function recorderBar(s, { below = false, said = '', note = null, notes: n
       glyph: 'more',
       label: 'More',
       tip: 'More',
-      attrs: `data-chooser="menu" aria-haspopup="menu" aria-expanded="${popped === 'menu'}"`,
+      attrs: `data-chooser="menu" aria-expanded="${popped === 'menu'}"`,
     })}${go(s, { live, starting, stopping, ready: ready && !blocked && !s.reselect })}
   </div>`;
   if (docked)
@@ -491,14 +493,16 @@ export function recorderBar(s, { below = false, said = '', note = null, notes: n
 }
 
 // Folds the chooser away: after `wait` ms (a pick lights first), it shrinks out, then goes.
-// Clicking the display button again, a pick and a drag all close it this way.
+// Clicking the display button again, a pick and a drag all close it this way. then: run once it
+// has gone (the keyboard given back to its button).
 let folding = 0;
-export function foldChooser(root, render, wait = 0) {
+export function foldChooser(root, render, wait = 0, then = () => {}) {
   const pop = root.querySelector('.rb-pop');
   const close = () => {
     folding = 0;
     chooser.close();
     render(true);
+    then();
   };
   if (!pop || matchMedia('(prefers-reduced-motion: reduce)').matches) return close();
   if (folding) return;

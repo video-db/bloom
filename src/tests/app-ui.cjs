@@ -193,7 +193,7 @@ fs.mkdirSync(evidence, { recursive: true });
       app.evaluate(() => global.__bloom.getEngine().getState().sources);
 
     // The tray is the approved icon row: no form controls, no refresh button, no title field.
-    await recorder.getByRole('button', { name: 'Microphone: On' }).waitFor();
+    await recorder.getByRole('button', { name: 'Microphone', exact: true, pressed: true }).waitFor();
     assert.equal(await recorder.locator('select, input').count(), 0);
     assert.equal(await recorder.getByText('Refresh connection').count(), 0);
     assert.equal(await recorder.getByText('Recording title').count(), 0);
@@ -206,12 +206,12 @@ fs.mkdirSync(evidence, { recursive: true });
       0,
       'no arrow without a choice',
     );
-    await recorder.getByRole('button', { name: 'Microphone: On' }).click();
-    await recorder.getByRole('button', { name: 'Microphone: Off' }).waitFor();
+    await recorder.getByRole('button', { name: 'Microphone', exact: true, pressed: true }).click();
+    await recorder.getByRole('button', { name: 'Microphone', exact: true, pressed: false }).waitFor();
     assert.equal((await sourcesNow()).mic, false);
-    await recorder.getByRole('button', { name: 'Microphone: Off' }).click();
-    await recorder.getByRole('button', { name: 'System audio: Off' }).click();
-    await recorder.getByRole('button', { name: 'System audio: On' }).click();
+    await recorder.getByRole('button', { name: 'Microphone', exact: true, pressed: false }).click();
+    await recorder.getByRole('button', { name: 'System audio', exact: true, pressed: false }).click();
+    await recorder.getByRole('button', { name: 'System audio', exact: true, pressed: true }).click();
     assert.deepEqual(
       [(await sourcesNow()).mic, (await sourcesNow()).systemAudio],
       [true, false],
@@ -724,13 +724,13 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.equal(await left('.tl-track'), await left('.lane'));
     await main.screenshot({ path: path.join(evidence, `${theme}-make.png`) });
     // A choice that is off empties its lane and the length says so.
-    await main.getByRole('checkbox', { name: /Remove 2 silences/ }).click();
+    await main.getByRole('switch', { name: /Remove 2 silences/ }).click();
     assert.equal(await main.locator('.tl-cut').count(), 0);
     assert.match(
       await main.locator('.make-length').innerText(),
       /0:10\s+from 0:10/,
     );
-    await main.getByRole('checkbox', { name: /Remove 2 silences/ }).click();
+    await main.getByRole('switch', { name: /Remove 2 silences/ }).click();
     // A cut on the lane opens its card; kept, it is an outline and the length grows.
     await main.locator('.lane .cut-block').first().click();
     assert.match(
@@ -793,12 +793,12 @@ fs.mkdirSync(evidence, { recursive: true });
     assert.deepEqual(await options(), [
       ['Subtitles from what was said', 'true'],
     ]);
-    await main.getByRole('checkbox', { name: /Subtitles/ }).click();
+    await main.getByRole('switch', { name: /Subtitles/ }).click();
     assert.match(
       await main.locator('.recipe.on').innerText(),
       /Walkthrough · edited/,
     );
-    await main.getByRole('checkbox', { name: /Subtitles/ }).click();
+    await main.getByRole('switch', { name: /Subtitles/ }).click();
     // Six caption styles; the four that mark the word being said have a colour.
     assert.equal(await main.locator('.cap-style').count(), 6);
     assert.equal(await main.locator('[data-highlight]').count(), 0);
@@ -856,10 +856,10 @@ fs.mkdirSync(evidence, { recursive: true });
     );
     await main.getByLabel('Title text').fill('Two thoughts');
     // An end card is off until asked for, and has its own words.
-    await main.getByRole('checkbox', { name: 'End card' }).click();
+    await main.getByRole('switch', { name: 'End card' }).click();
     await main.getByLabel('End card text').fill('Thanks for watching');
-    await main.getByRole('checkbox', { name: 'Chapters' }).click();
-    await main.getByRole('checkbox', { name: 'Chapters' }).click();
+    await main.getByRole('switch', { name: 'Chapters' }).click();
+    await main.getByRole('switch', { name: 'Chapters' }).click();
     assert.match(
       await main.locator('.make-length').innerText(),
       /0:09\s+from 0:10 · includes the opening and end cards/,
@@ -875,7 +875,7 @@ fs.mkdirSync(evidence, { recursive: true });
     });
     // Look: a frame on a background, a crop drawn on the video, and a colour.
     await main.getByRole('button', { name: /^Look/ }).click();
-    await main.getByRole('checkbox', { name: /Frame/ }).click();
+    await main.getByRole('switch', { name: /Frame/ }).click();
     await main.getByRole('button', { name: 'Navy' }).click();
     assert.equal(await main.locator('.player.framed').count(), 1);
     await main.getByRole('button', { name: 'Crop…' }).click();
@@ -1485,14 +1485,14 @@ fs.mkdirSync(evidence, { recursive: true });
     await main
       .getByRole('heading', { name: 'Settings', exact: true })
       .waitFor();
-    const micDefault = main.getByRole('button', {
+    const micDefault = main.getByRole('switch', {
       name: 'Microphone on by default',
     });
-    assert.equal(await micDefault.getAttribute('aria-pressed'), 'true');
+    assert.equal(await micDefault.getAttribute('aria-checked'), 'true');
     await micDefault.click();
     await main
       .locator(
-        '.tgl[aria-label="Microphone on by default"][aria-pressed="false"]',
+        '.tgl[aria-label="Microphone on by default"][aria-checked="false"]',
       )
       .waitFor();
     assert.equal(

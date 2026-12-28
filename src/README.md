@@ -87,7 +87,8 @@ src/
                       window (practice.js), and the Windows and Linux adjustments, Windows High
                       Contrast included (platform.css); what screen readers are told (announce.js),
                       the pop-up menus (menus.js), where the keyboard lands after a menu choice or a
-                      change of view (landing.js), tabs from the keyboard (tabs.js), markup that
+                      change of view (landing.js), what had the keyboard found again after a
+                      redraw (keep-focus.js), tabs from the keyboard (tabs.js), markup that
                       escapes its values (html`` in dom.js), a held key drawn once it stops
                       (settle.js), the goal typed without a redraw (typed-goal.js), and what a
                       window's drawing depends on, so it is not redrawn for less (shape.js)

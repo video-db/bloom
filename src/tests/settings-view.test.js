@@ -84,7 +84,7 @@ test('Settings has Share usage data only in a build that can send it', async () 
   assert.doesNotMatch(settings(state()), /Share usage data/);
   const html = settings({ ...state(), usageData: true });
   assert.match(html, /<b>Share usage data<\/b><small id="hint-shareUsage">Which features are used, never what you record\.<\/small>/);
-  assert.match(html, /class="tgl on"\s+data-pref="shareUsage"\s+data-value="false"/);
+  assert.match(html, /class="tgl"\s+role="switch"\s+aria-checked="true"\s+data-pref="shareUsage"\s+data-value="false"/);
   const prefs = createPrefs(null);
   assert.equal(prefs.all().shareUsage, true, 'on unless turned off');
   assert.equal(prefs.set('usageGeneration', 'not-an-id'), false);

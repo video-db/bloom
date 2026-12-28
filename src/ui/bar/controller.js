@@ -72,9 +72,11 @@ export function createBarController(root, { state, render, docked = false }) {
   }
   // The speaker notes: open or not, and their words kept as they are typed.
   let notesOpen = false;
+  let notesKeys = false; // open and typed in: Esc gives the keyboard back, a press takes it again
   let saving = 0;
   function showNotes(open) {
     notesOpen = open;
+    notesKeys = open;
     keyboard();
     redraw();
     if (open) root.querySelector('[data-speaker-notes]')?.focus();
@@ -83,7 +85,7 @@ export function createBarController(root, { state, render, docked = false }) {
   // main window has it anyway.
   function keyboard() {
     if (!docked)
-      window.bloom.ui('bar-keyboard', { on: note !== null || notesOpen || typingGoal });
+      window.bloom.ui('bar-keyboard', { on: note !== null || (notesOpen && notesKeys) || typingGoal });
   }
   // AI Assist's goal is being typed: the bar takes the keyboard from a press on the field
   // until the field is left or its card closes.
@@ -148,9 +150,9 @@ export function createBarController(root, { state, render, docked = false }) {
     redraw();
   }
   // wait: how long a pick stays lit before the chooser folds away.
-  function closeChooser(wait = 0) {
+  function closeChooser(wait = 0, then) {
     typeGoal(false);
-    if (chooser.isOpen()) foldChooser(root, render, wait);
+    if (chooser.isOpen()) foldChooser(root, render, wait, then);
   }
 
   // Start over was pressed: the next recording counts in as soon as one may start.
@@ -291,19 +293,58 @@ export function createBarController(root, { state, render, docked = false }) {
     event.stopPropagation();
     endNote(true);
   }, true);
+  // The ⋮ menu's rows take the arrow keys as well as Tab: Down and Up move from row to row,
+  // round from the last to the first, Home and End go to either end. From ⋮ itself, with the
+  // menu open, Down goes to the first row and Up to the last.
+  root.addEventListener('keydown', (event) => {
+    const more = event.target.closest?.('[data-chooser="menu"]');
+    if (!more && !event.target.closest?.('.rb-pop.menu')) return;
+    const menu = root.querySelector('.rb-pop.menu');
+    const rows = [...(menu?.querySelectorAll('.rbp-row') || [])].filter((row) => !row.disabled);
+    if (!rows.length) return;
+    const at = more ? -1 : rows.indexOf(event.target.closest('.rbp-row'));
+    const to = more
+      ? { ArrowDown: 0, ArrowUp: rows.length - 1 }[event.key]
+      : { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: rows.length - 1 }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    rows[(to + rows.length) % rows.length].focus();
+  });
   // Esc, while the bar has the keyboard (a note, the speaker notes, AI Assist's goal; the main
-  // window for the docked controls): leaves a note unwritten, folds what is open, and in the
-  // title bar stops a count.
+  // window for the docked controls): leaves a note unwritten, folds what is open, in the
+  // title bar stops a count, and in the floating bar's speaker notes gives the keyboard back to
+  // the app it was in, with the notes left open.
   root.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
+    if (!docked && event.target.dataset?.speakerNotes !== undefined) {
+      notesKeys = false;
+      keyboard();
+      event.target.blur();
+      return;
+    }
     if (note !== null) endNote(false);
-    else if (chooser.isOpen()) closeChooser();
-    else if (docked) cancelCount(counted);
+    else if (chooser.isOpen()) {
+      // Esc from inside what opened gives the keyboard back to its button, as the app's other
+      // menus do (shared/menus.js).
+      const name = chooser.current();
+      const inside = !!event.target.closest?.('.rb-pop');
+      closeChooser(0, () => {
+        if (inside) root.querySelector(`[data-chooser="${name}"]`)?.focus({ preventScroll: true });
+      });
+    } else if (docked) cancelCount(counted);
   });
-  // A press on AI Assist's goal: the keyboard is taken, then the field is given it.
+  // A press on AI Assist's goal, or on speaker notes left with Esc: the keyboard is taken, then
+  // the field is given it.
   root.addEventListener(
     'pointerdown',
     (event) => {
+      const pad = event.target.closest?.('[data-speaker-notes]');
+      if (pad && notesOpen && !notesKeys) {
+        notesKeys = true;
+        keyboard();
+        setTimeout(() => pad.focus(), 0);
+        return;
+      }
       const field = event.target.closest?.('[data-practice-goal]');
       if (!field || typingGoal) return;
       typeGoal(true);

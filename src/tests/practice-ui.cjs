@@ -101,9 +101,9 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     await showPanel();
 
     // 1. Before recording: off by default, one switch, then the goal and its presets.
-    await panel.getByRole('button', { name: 'AI Assist mode' }).waitFor();
+    await panel.getByRole('switch', { name: 'AI Assist mode' }).waitFor();
     assert.equal(await panel.locator('[data-practice-goal]').count(), 0, 'no goal while off');
-    await panel.getByRole('button', { name: 'AI Assist mode' }).click();
+    await panel.getByRole('switch', { name: 'AI Assist mode' }).click();
     await panel.getByLabel('Your goal').waitFor();
     assert.equal((await state()).practice.on, true);
     await panel.getByRole('button', { name: 'Pitch', exact: true }).click();

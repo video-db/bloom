@@ -675,7 +675,8 @@ signedAppTest('Restart to update waits for work a quit would cut off, then resta
   assert.equal(third.installNow(), false);
   await third.whenIdle();
   assert.equal(quits, 1, 'still being made');
-  // Neither check saw it record: the version is made, and a new recording is already ready.
+  // Only the engine observer sees the capture between checks.
+  third.observe({ ...making, phase: 'starting' });
   state = { ...done, recordings: [...done.recordings, { id: 'r2', status: 'ready', createdAt: Date.now() + 1 }] };
   await third.whenIdle();
   assert.equal(quits, 1, 'a recording since the restart was asked for: no restart after it');
@@ -750,19 +751,12 @@ const waitingFixture = async (t) => {
   return f;
 };
 
-signedAppTest('a second Restart to update while one waits keeps the first time, so a recording between the two still lets it go', async (t) => {
+signedAppTest('a second press while waiting cannot bypass work or a later capture', async (t) => {
   const f = await waitingFixture(t);
-  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
-  assert.equal(f.updater.installNow(), false, 'a version is being made');
-  assert.equal(f.updater.shown().waiting, true);
-  t.mock.timers.tick(1000);
-  // A short recording, made and processed between two idle checks.
-  const short = { id: 'r2', status: 'ready', createdAt: Date.now() };
-  t.mock.timers.tick(1000);
-  f.state = { ...f.making, recordings: [...f.making.recordings, short] };
-  assert.equal(f.updater.installNow(), false, 'pressed again, after the recording');
-  // The version is made: the recording since the first press lets the request go.
-  f.state = { ...f.done, recordings: [...f.done.recordings, short] };
+  assert.equal(f.updater.installNow(), false);
+  f.state = f.done;
+  assert.equal(f.updater.installNow(), false, 'already waiting for the next poll');
+  f.updater.observe({ ...f.done, phase: 'starting' });
   await f.updater.whenIdle();
   assert.equal(f.quits, 0, 'no restart after the recording');
   assert.deepEqual(f.updater.shown(), { state: 'ready', version: '2.3.11' });
@@ -795,12 +789,6 @@ signedAppTest('a recording lets a waiting Restart to update go at once, without 
   f.updater.observe(f.state);
   assert.deepEqual(f.updater.shown(), { state: 'ready', version: '2.3.11' });
   assert.equal(f.seen.at(-1).waiting, undefined, 'Settings is told at once');
-  // Asked again; a recording made and processed in one go (its record says when it started).
-  f.state = f.making;
-  assert.equal(f.updater.installNow(), false);
-  f.state = { ...f.making, recordings: [...f.making.recordings, { id: 'r2', status: 'ready', createdAt: Date.now() + 1 }] };
-  f.updater.observe(f.state);
-  assert.equal(f.updater.shown().waiting, undefined, 'a recording since lets it go too');
   // Work that ends changes nothing here: the restart itself is left to the idle check.
   f.state = f.making;
   assert.equal(f.updater.installNow(), false);
@@ -1073,4 +1061,136 @@ test('Windows: an install that was started but left Record.md on its old version
     assert.equal(fs.existsSync(path.join(dir, 'attempt')), false);
   }
   assert.equal(fs.existsSync(dir), false, 'given up on after the second');
+});
+
+for (const manual of [false, true]) {
+  test(`${manual ? 'Restart to update' : 'Idle update'} waits for a failed library save and retries once per poll`, async (t) => {
+    const { createFixture } = require('./helpers/fixture');
+    const { SAVE_FAILED } = require('../engine/videodb/cache');
+    let writable = false;
+    const writes = [];
+    const cache = {
+      load: () => [],
+      save(scope, records) {
+        writes.push(records[0].title);
+        if (!writable) throw new Error('disk full');
+      },
+    };
+    const s = await linuxSetup(t);
+    const f = createFixture({ cache, saveDelayMs: 60000 });
+    t.after(() => f.engine.dispose());
+    const updater = s.updater({
+      getState: () => f.engine.getState(),
+      systemIdleSeconds: () => manual ? 0 : 120,
+      flushLibraries: () => f.engine.flush({ notify: true }),
+      quit: () => writes.push('quit'),
+    });
+    await updater.check();
+    await f.command('signIn', { key: 'synthetic-key' });
+    f.remote.set('old', { id: 'old', title: 'Saved title', duration: 5, streamUrl: 'https://stream.example/old.m3u8' });
+    await f.command('refresh');
+    if (manual) assert.equal(updater.installNow(), false);
+    else await updater.whenIdle();
+    assert.deepEqual(writes, ['Saved title']);
+    assert.equal(f.engine.getState().notice, SAVE_FAILED);
+    await updater.whenIdle();
+    assert.deepEqual(writes, ['Saved title', 'Saved title']);
+    writable = true;
+    await updater.whenIdle();
+    await updater.whenIdle();
+    assert.deepEqual(writes, ['Saved title', 'Saved title', 'Saved title', 'quit']);
+  });
+}
+
+test('ordinary Quit shares a pending idle unpack and never inherits its relaunch', async (t) => {
+  const s = await linuxSetup(t);
+  let checks = 0, quits = 0;
+  const launches = [];
+  const entered = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const updater = s.updater({
+    systemIdleSeconds: () => 120,
+    quit: () => quits++,
+    debFields: async () => {
+      if (++checks === 2) {
+        entered.resolve();
+        await release.promise;
+      }
+      return 'record-md\n2.4.1\namd64';
+    },
+    spawnImpl: (_, args) => {
+      launches.push(args.at(-2));
+      return { on() {}, unref() {} };
+    },
+  });
+  await updater.check();
+  assert.ok(updater.hasUpdate());
+  const poll = updater.whenIdle();
+  await entered.promise;
+  const applying = updater.applyOnQuit();
+  release.resolve();
+  await poll;
+  assert.equal(await applying, false);
+  assert.equal(checks, 2, 'one staging unpack and one shared recheck');
+  assert.deepEqual(launches, ['0']);
+  assert.equal(quits, 0);
+});
+
+test('ordinary shutdown stops the idle quit even before the installer is called', async (t) => {
+  const s = await linuxSetup(t);
+  let closing = false, quits = 0;
+  const updater = s.updater({
+    systemIdleSeconds: () => 120,
+    closing: () => closing,
+    quit: () => quits++,
+  });
+  await updater.check();
+  const poll = updater.whenIdle();
+  closing = true;
+  await poll;
+  assert.equal(updater.installNow(), false);
+  assert.equal(quits, 0);
+});
+
+test('a failed idle recheck lets Settings check again and the next poll quit', async (t) => {
+  const s = await linuxSetup(t);
+  let quits = 0;
+  const updater = s.updater({ systemIdleSeconds: () => 120, quit: () => quits++ });
+  await updater.check();
+  fs.writeFileSync(path.join(s.root, 'updates', '2.4.1', 'update.zip'), 'damaged');
+  await updater.whenIdle();
+  assert.deepEqual(updater.shown(), { state: 'failed' });
+  assert.equal(quits, 0);
+  await updater.checkNow();
+  assert.equal(updater.shown().state, 'ready');
+  await updater.whenIdle();
+  assert.equal(quits, 1);
+});
+
+test('a newly discovered remote video keeps a requested restart, a short local capture cancels it', async (t) => {
+  const { createFixture } = require('./helpers/fixture');
+  const s = await linuxSetup(t);
+  const f = createFixture();
+  t.after(() => f.engine.dispose());
+  await f.command('signIn', { key: 'synthetic-key' });
+  let busy = true, quits = 0;
+  const updater = s.updater({
+    getState: () => f.engine.getState(),
+    inUse: () => busy,
+    quit: () => quits++,
+  });
+  f.engine.onState((state) => updater.observe(state));
+  await updater.check();
+  updater.installNow();
+  f.remote.set('old', { id: 'old', title: 'Old', duration: 5, streamUrl: 'https://stream.example/old.m3u8' });
+  await f.command('refresh');
+  assert.equal(f.engine.getState().recordings[0].id, 'old');
+  assert.equal(updater.shown().waiting, true);
+  await f.command('start');
+  assert.equal(f.engine.getState().phase, 'recording');
+  await f.command('discardRecording');
+  assert.equal(updater.shown().waiting, undefined);
+  busy = false;
+  await updater.whenIdle();
+  assert.equal(quits, 0);
 });

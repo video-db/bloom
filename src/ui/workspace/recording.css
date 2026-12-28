@@ -512,7 +512,7 @@
   background: var(--action);
   color: var(--on-accent);
 }
-.btn.make-go:hover {
+.btn.make-go:hover:where(:not(:disabled, [aria-disabled='true'])) {
   background: var(--action-hover);
 }
 .make-problem {
@@ -748,7 +748,7 @@
   background: var(--ink);
   color: var(--on);
 }
-.btn.take-again:hover {
+.btn.take-again:hover:where(:not(:disabled, [aria-disabled='true'])) {
   background: color-mix(in srgb, var(--ink) 88%, var(--paper));
 }
 /* The checks' moments under the timeline. */

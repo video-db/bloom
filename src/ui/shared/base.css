@@ -80,10 +80,10 @@ strong {
   justify-content: center;
   gap: 6px;
 }
-.btn:hover {
+.btn:hover:where(:not(:disabled, [aria-disabled='true'])) {
   background: var(--sub);
 }
-.btn:active {
+.btn:active:where(:not(:disabled, [aria-disabled='true'])) {
   transform: translateY(0.5px);
 }
 /* The primary action, on every surface: the deep orange with white text (5.41:1). */
@@ -92,7 +92,7 @@ strong {
   border-color: transparent;
   color: var(--on-accent);
 }
-.btn.pri:hover {
+.btn.pri:hover:where(:not(:disabled, [aria-disabled='true'])) {
   opacity: 1;
   background: var(--action-hover);
 }
@@ -327,14 +327,21 @@ input[type='checkbox'] {
   flex-direction: column;
   height: 100%;
 }
-button:disabled,
-button[aria-disabled='true'] {
+button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
-/* aria-disabled keeps a button focusable; it still does not press in. */
-.btn[aria-disabled='true']:active {
-  transform: none;
+/* These buttons keep keyboard focus. Fade the paint without fading the outline. */
+.btn[aria-disabled='true'] {
+  cursor: not-allowed;
+  background: color-mix(in srgb, var(--paper) 45%, transparent);
+  border-color: color-mix(in srgb, var(--line2) 45%, transparent);
+  color: color-mix(in srgb, currentColor 45%, transparent);
+}
+.btn.pri[aria-disabled='true'] {
+  background: color-mix(in srgb, var(--action) 45%, transparent);
+  border-color: transparent;
+  color: color-mix(in srgb, var(--on-accent) 45%, transparent);
 }
 button:focus-visible,
 a:focus-visible,
@@ -356,7 +363,7 @@ input:focus-visible,
   padding: 6px;
   flex: none;
 }
-.icon-button:hover {
+.icon-button:hover:where(:not(:disabled, [aria-disabled='true'])) {
   background: var(--fill);
   color: var(--ink);
 }
@@ -376,8 +383,7 @@ select {
 /* The one action the tray exists for. Deeper than the logo orange so the white label keeps 4.5:1.
    The recorder bar's Record treatment (bar.css .rb-go): its gradient and inner highlight, no
    glow. Ready, the tray's Start is a primary button, so it draws flat --action instead. */
-.btn.capture-start,
-.btn.capture-start:hover {
+.btn.capture-start {
   position: relative;
   gap: 8px;
   border: 0;
@@ -391,16 +397,16 @@ select {
     transform 0.12s ease,
     filter 0.12s ease;
 }
-.btn.capture-start:hover {
+.btn.capture-start:hover:where(:not(:disabled, [aria-disabled='true'])) {
   filter: brightness(1.06);
 }
 .btn.pri.capture-start {
   background: var(--action);
 }
-.btn.pri.capture-start:hover {
+.btn.pri.capture-start:hover:where(:not(:disabled, [aria-disabled='true'])) {
   background: var(--action-hover);
 }
-.btn.capture-start:active {
+.btn.capture-start:active:where(:not(:disabled, [aria-disabled='true'])) {
   transform: translateY(0.5px) scale(0.995);
   filter: brightness(0.97);
 }

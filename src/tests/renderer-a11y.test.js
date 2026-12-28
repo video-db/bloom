@@ -1492,3 +1492,61 @@ test('Make colour swatches render an inner sample chip inside each button', asyn
   assert.match(html, /class="swatch on"[^>]*><span class="swatch-chip" aria-hidden="true"><\/span><\/button>/);
   assert.match(html, /class="swatch "[^>]*><span class="swatch-chip" aria-hidden="true"><\/span><\/button>/);
 });
+
+async function versionRow(update, phase = 'idle') {
+  const { settings } = await import('../ui/settings/settings.js');
+  const { DEFAULTS } = require('../main/prefs');
+  const html = settings({ prefs: DEFAULTS, permissions: {}, phase, pending: [], practice: null,
+    version: '3.1.0', update: { version: '3.1.1', ...update } });
+  const tags = tagsOf(html);
+  const button = element(tags.find((t) => ['check-update', 'install-update'].includes(t.attrs['data-ui'])));
+  const hint = element({ ...tags.find((t) => t.attrs.id === 'hint-update'),
+    text: /<small id="hint-update"[^>]*>([^<]*)/.exec(html)[1] });
+  return { button, hint, root: rootWith(button, hint) };
+}
+
+test('Version keeps the keyboard through downloading, ready, waiting and recording', withDom(async () => {
+  const { focusMark, findAgain } = await import('../ui/shared/keep-focus.js');
+  const first = await versionRow({ state: 'downloading' });
+  first.button.focus();
+  const mark = focusMark(first.button);
+  for (const [row, held] of [
+    [first, true],
+    [await versionRow({ state: 'ready' }), false],
+    [await versionRow({ state: 'ready', waiting: true }), true],
+    [await versionRow({ state: 'ready' }, 'recording'), true],
+  ]) {
+    assert.ok(findAgain(row.root, mark) === row.button);
+    assert.equal(row.button.hasAttribute('disabled'), false);
+    assert.equal(row.button.getAttribute('aria-disabled'), held ? 'true' : null);
+    assert.equal(row.button.getAttribute('aria-describedby'), row.hint.id);
+  }
+}));
+
+test('Version announces the wait once, by focus description or by status', withDom(async () => {
+  const { watchStatus } = await import('../ui/shared/announce.js');
+  const { focusMark, findAgain } = await import('../ui/shared/keep-focus.js');
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const polite = document.getElementById('announcer');
+    for (const focused of [true, false]) {
+      const say = watchStatus();
+      const before = await versionRow({ state: 'ready' });
+      const after = await versionRow({ state: 'ready', waiting: true });
+      polite.textContent = '';
+      say(before.root);
+      const target = focused ? findAgain(after.root, focusMark(before.button)) : null;
+      if (target) target.focus();
+      else document.activeElement = document.body;
+      say(after.root);
+      mock.timers.tick(100);
+      if (focused) {
+        assert.equal(document.activeElement.getAttribute('aria-describedby'), after.hint.id);
+        assert.match(after.hint.textContent, /restarts when current work finishes/);
+        assert.equal(polite.textContent, '');
+      } else assert.equal(polite.textContent, after.hint.textContent);
+    }
+  } finally {
+    mock.timers.reset();
+  }
+}));

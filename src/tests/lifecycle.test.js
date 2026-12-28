@@ -180,17 +180,32 @@ test('a signal never waits past its deadline: the recorder is ended and the app 
   assert.deepEqual(app.exits, [0]);
 });
 
-test('a second signal ends at once; an update being downloaded is left alone', async () => {
+test('Ctrl+C pressed again ends at once; an update being downloaded is left alone', async () => {
   const engine = fakeEngine({ phase: 'recording', stopMs: null });
   const { app, updater, lifecycle } = setup({ engine, systemExitMs: 5000 });
-  const first = lifecycle.signal('SIGTERM');
+  lifecycle.signal('SIGINT');
   await tick(10);
-  lifecycle.signal('SIGHUP');
+  assert.deepEqual(app.exits, [], 'the first one saves');
+  lifecycle.signal('SIGINT');
   assert.deepEqual(app.exits, [0]);
   assert.equal(engine.calls.abandon, 1);
   assert.equal(updater.applied, 0);
-  // The first one's deadline passing later changes nothing.
-  void first;
+});
+
+test('a logout’s SIGTERM then SIGHUP: the second is ignored and the recording is saved', async () => {
+  for (const later of ['SIGHUP', 'SIGTERM', 'SIGINT']) {
+    const engine = fakeEngine({ phase: 'recording', stopMs: 40 });
+    const { app, lifecycle } = setup({ engine, systemExitMs: 5000 });
+    const first = lifecycle.signal('SIGTERM');
+    await tick(5);
+    lifecycle.signal(later);
+    assert.deepEqual(app.exits, [], `${later}: the save is not cut short`);
+    await first;
+    assert.equal(engine.calls.stop, 1, `${later}: one Stop`);
+    assert.equal(engine.getState().phase, 'saving', `${later}: the file is kept`);
+    assert.equal(engine.calls.abandon, 0, `${later}: the recorder finished by itself`);
+    assert.deepEqual(app.exits, [0]);
+  }
 });
 
 test('a signal before the app is ready exits at once', async () => {

@@ -47,6 +47,7 @@ function createLifecycle({
     reopen = false, // Record.md was asked to reopen once it has quit
     systemExit = null, // why the system is ending Record.md: 'signal', 'session-end', 'shutdown'
     exiting = false,
+    interrupts = 0, // SIGINTs received (Ctrl+C)
     sessionSave = null; // Windows asked whether the session may end: the recording being saved
 
   const sample = (engine) => !!engine?.getState().sample;
@@ -121,14 +122,7 @@ function createLifecycle({
 
   // The system is ending Record.md. Never asks, never installs an update, never reopens.
   async function endForSystem(why, ms = systemExitMs) {
-    if (systemExit) {
-      // Asked again (a second Ctrl+C, another signal): end now, without waiting any longer.
-      if (why === 'signal' && !exiting) {
-        getEngine()?.abandon?.();
-        exitNow();
-      }
-      return;
-    }
+    if (systemExit) return; // already ending: the save under way finishes within its deadline
     systemExit = why;
     shutdownPending = true;
     reopen = false;
@@ -266,8 +260,14 @@ function createLifecycle({
       }
     },
     // SIGTERM, SIGINT or SIGHUP.
+    // A further SIGTERM or SIGHUP while ending is ignored: a Linux logout sends SIGHUP right
+    // after SIGTERM, and the save must not be cut short. Only Ctrl+C pressed again ends at once.
     signal(name) {
       log('info', 'signal received', { signal: name });
+      if (name === 'SIGINT' && ++interrupts > 1 && systemExit && !exiting) {
+        getEngine()?.abandon?.();
+        return exitNow();
+      }
       return endForSystem('signal');
     },
     // macOS and Linux: the system is shutting down. Electron asks it to wait while Record.md

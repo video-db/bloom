@@ -34,9 +34,11 @@ export function createOnboarding(root) {
     return flow.step === 1 ? permissions(state, flow) : ready(state, flow);
   }
 
-  // In a build that sends usage data, the Ready step says so once: it stays while this setup is
-  // open, and is remembered so it is not shown again.
-  const usageUnsaid = () => !!state?.usageData && !state.prefs.usageNoticeShown;
+  // When usage data is sent (a build that can send it, with Share usage data not switched off),
+  // the Ready step says so once: it stays while this setup is open, and is remembered so it is
+  // not shown again.
+  const usageUnsaid = () =>
+    !!state?.usageData && state.prefs.shareUsage !== false && !state.prefs.usageNoticeShown;
   function noticeUsage() {
     if (flow.step !== 2 || flow.usageNotice || !usageUnsaid()) return;
     flow.usageNotice = true;

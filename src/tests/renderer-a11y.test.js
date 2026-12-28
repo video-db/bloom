@@ -1369,6 +1369,12 @@ test(
       const none = through(state(false));
       assert.ok(!none.root.innerHTML.includes(LINE));
       assert.ok(!none.sent.some(([, args]) => args?.key === 'usageNoticeShown'));
+      // Share usage data switched off: nothing is sent, so the line would be untrue.
+      const off = through(state(true, { shareUsage: false }));
+      assert.ok(!off.root.innerHTML.includes(LINE));
+      assert.ok(!off.sent.some(([, args]) => args?.key === 'usageNoticeShown'));
+      const offBack = through(state(true, { shareUsage: false, onboardingComplete: true }));
+      assert.ok(offBack.sent.some(([name]) => name === 'onboarding-done'), 'and a returning person is not pulled through Ready for it');
       // Someone who has done setup before skips Ready, unless the line is still to be shown.
       const back = through(state(true, { onboardingComplete: true }));
       assert.ok(back.root.innerHTML.includes(LINE));

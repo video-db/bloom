@@ -365,6 +365,25 @@ test('Windows High Contrast: what wins the cascade for every lit source, the pan
   assert.equal(winning(number, 'color').value, 'CanvasText');
 });
 
+test('D11: forced colors suppress glides and highlight selected controls including the sidebar', () => {
+  const css = read('shared/platform.css');
+  const HC = '@media (forced-colors: active)';
+  assert.equal(rule(css, '.glide', HC).display, 'none');
+  const el = (tag, ...classes) => ({ tag, classes });
+  for (const [name, path] of [
+    ['sidebar', [el('nav', 'sidebar'), el('button', 'place', 'on')]],
+    ['sidebar with glide', [el('nav', 'sidebar', 'has-glide'), el('button', 'place', 'on')]],
+    ['seg with glide', [el('span', 'seg', 'has-glide'), el('button', 'on')]],
+    ['seg-full', [el('span', 'seg-full'), el('button', 'on')]],
+    ['mode-tabs with glide', [el('div', 'mode-tabs', 'has-glide'), el('button', 'on')]],
+    ['tabs with glide', [el('div', 'tabs', 'has-glide'), el('button', 'tab', 'on')]],
+    ['rbp-windows with glide', [el('div', 'rbp-windows', 'has-glide'), el('button', 'rbp-window', 'on')]],
+  ]) {
+    assert.equal(winning(path, 'background')?.value, 'Highlight', name);
+    assert.equal(winning(path, 'color')?.value, 'HighlightText', name);
+  }
+});
+
 test('D14: the Agent spinner stops under reduced motion', () => {
   const decls = declarations(read('workspace/recording.css'));
   let baseIdx = -1;

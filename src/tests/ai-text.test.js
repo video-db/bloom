@@ -124,6 +124,19 @@ test('a text no longer wanted is not asked for again', async () => {
   });
   assert.equal(await writeText(m.ask, { model: 'pro', goOn: () => false, ...now }), null);
   assert.deepEqual(m.asked, ['pro']);
+  // Nor of the basic model, once the larger one is refused; asked whether it is wanted after
+  // the refusal, not before.
+  let looked = 0;
+  const refused = model(() => {
+    throw answers.modelRefusedAtOnce();
+  });
+  assert.equal(await writeText(refused.ask, { model: 'pro', goOn: () => (looked++, false), ...now }), null);
+  assert.deepEqual(refused.asked, ['pro']);
+  assert.equal(looked, 1);
+  // An empty list is no text either: asked for once more.
+  const empty = model((n) => (n === 1 ? [] : ['written']));
+  assert.deepEqual((await writeText(empty.ask, { model: 'pro', ...now })).output, ['written']);
+  assert.deepEqual(empty.asked, ['pro', 'pro']);
 });
 
 // The surfaces, with a fake engine context.

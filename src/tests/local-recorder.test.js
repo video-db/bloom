@@ -130,11 +130,19 @@ function fixture({ managed = true, jobs = [], resolutions } = {}) {
           }
         : { recordingId: options.recordingId, status: 'accepted' };
     }
-    waitForProcessing({ recordingId }) {
-      calls.push(['wait', recordingId]);
+    waitForProcessing({ recordingId, sessionId }) {
+      const key = recordingId || sessionId;
+      calls.push(['wait', key]);
       return new Promise((resolve, reject) =>
-        waits.set(recordingId, { resolve, reject }),
+        waits.set(key, { resolve, reject }),
       );
+    }
+    async startSession(options) {
+      calls.push(['startSession', options]);
+      return { sessionId: options.sessionId };
+    }
+    async stopSession() {
+      calls.push(['stopSession']);
     }
     async pauseTracks(tracks) {
       calls.push(['pause', tracks]);
@@ -174,6 +182,7 @@ function fixture({ managed = true, jobs = [], resolutions } = {}) {
     service,
     calls,
     events,
+    waits,
     client: () => client,
     named: (name) => calls.filter(([n]) => n === name),
     failStart(error) {
@@ -730,3 +739,100 @@ for (const live of [false, true]) {
     }
   });
 }
+
+test('lookup tables retire completed and permanently failed takes, keep retryable ones, and clear on sign-out', async () => {
+  const f = fixture();
+  f.service.clientToken = (owner) => (owner ? 'live-token' : null);
+
+  // 1. Repeated completed managed sessions: terminal event before waiter finishes.
+  await f.recorder.start({ sessionId: 'sess-1', channels, title: 'One' });
+  await f.recorder.stop();
+  const wait1 = f.recorder.wait({ sessionId: 'sess-1' });
+  await flush();
+  f.complete('rec-1', 'vid-1');
+  assert.equal((await wait1).result.videoId, 'vid-1');
+  await assert.rejects(f.recorder.wait({ sessionId: 'sess-1' }), { code: 'not-found' });
+  const eventsBeforeRetired = f.events.length;
+  f.client().emit('processing-failed', { recordingId: 'rec-1', owner: OWNER, retryable: false });
+  assert.equal(f.events.length, eventsBeforeRetired);
+
+  // 2. Managed session where waiter resolves before terminal event: event still gets sessionId, then retires.
+  await f.recorder.start({ sessionId: 'sess-2', channels, title: 'Two' });
+  await f.recorder.stop();
+  const wait2 = f.recorder.wait({ sessionId: 'sess-2' });
+  await flush();
+  f.waits.get('rec-2').resolve({ recordingId: 'rec-2', result: { videoId: 'vid-2' } });
+  assert.equal((await wait2).sessionId, 'sess-2');
+  f.client().emit('processing-complete', { recordingId: 'rec-2', owner: OWNER, result: { videoId: 'vid-2' } });
+  assert.deepEqual(f.events.at(-1), [
+    'processing-complete',
+    { recordingId: 'rec-2', sessionId: 'sess-2', result: { videoId: 'vid-2' } },
+  ]);
+  await assert.rejects(f.recorder.wait({ sessionId: 'sess-2' }), { code: 'not-found' });
+
+  // 3. Practice live session: retires both sessions and practice lookups after event and waiter.
+  await f.recorder.start({
+    sessionId: 'sess-live',
+    channels,
+    live: { captureSessionId: 'cap-1', token: 'tok-1' },
+  });
+  await f.recorder.stop();
+  const waitLive = f.recorder.wait({ sessionId: 'sess-live' });
+  await flush();
+  f.client().emit('local-recording-ready', { sessionId: 'cap-1', recordingId: 'rec-live' });
+  f.client().emit('processing-complete', {
+    recordingId: 'rec-live',
+    sessionId: 'cap-1',
+    result: { videoId: 'vid-live' },
+  });
+  // Still waiting on waitForProcessing; token lookup remains active until the waiter finishes.
+  assert.equal(await f.client().getRecorderToken({ sessionId: 'cap-1' }), 'live-token');
+  f.waits.get('cap-1').resolve({ recordingId: 'rec-live', result: { videoId: 'vid-live' } });
+  assert.equal((await waitLive).sessionId, 'sess-live');
+  assert.equal(await f.client().getRecorderToken({ sessionId: 'cap-1' }), null);
+  await assert.rejects(f.recorder.wait({ sessionId: 'sess-live' }), { code: 'not-found' });
+
+  // 4. Retryable failure retains lookup mappings until retry succeeds.
+  await f.recorder.start({ sessionId: 'sess-retry', channels, title: 'Retry' });
+  await f.recorder.stop();
+  const waitRetry = f.recorder.wait({ sessionId: 'sess-retry' });
+  await flush();
+  f.fail('rec-3');
+  await assert.rejects(waitRetry, { code: 'unavailable' });
+  f.client().jobs = [{ recordingId: 'rec-3', owner: OWNER, stage: 'needs_recovery' }];
+  await f.recorder.relay('rec-3');
+  const waitRetry2 = f.recorder.wait({ sessionId: 'sess-retry' });
+  await flush();
+  f.complete('rec-3', 'vid-3');
+  assert.deepEqual(await waitRetry2, {
+    recordingId: 'rec-3',
+    sessionId: 'sess-retry',
+    result: { videoId: 'vid-3' },
+  });
+  await assert.rejects(f.recorder.wait({ sessionId: 'sess-retry' }), { code: 'not-found' });
+
+  // 5. Permanent failure without an active waiter retires immediately.
+  await f.recorder.start({ sessionId: 'sess-perm', channels, title: 'Perm' });
+  await f.recorder.stop();
+  f.client().emit('processing-failed', { recordingId: 'rec-4', owner: OWNER, retryable: false });
+  await assert.rejects(f.recorder.wait({ sessionId: 'sess-perm' }), { code: 'not-found' });
+
+  // 6. Sign-out (shutdown) clears remaining active/retryable entries.
+  await f.recorder.start({ sessionId: 'sess-signout', channels, title: 'Leaving' });
+  await f.recorder.stop();
+  const waitLeaving = f.recorder.wait({ sessionId: 'sess-signout' });
+  await flush();
+  f.fail('rec-5');
+  await assert.rejects(waitLeaving, { code: 'unavailable' });
+  await f.recorder.start({
+    sessionId: 'sess-live-2',
+    channels,
+    live: { captureSessionId: 'cap-2', token: 'tok-2' },
+  });
+  await f.recorder.stop();
+  await f.recorder.shutdown();
+  await assert.rejects(f.recorder.wait({ sessionId: 'sess-signout' }), { code: 'not-found' });
+  await assert.rejects(f.recorder.wait({ sessionId: 'sess-live-2' }), { code: 'not-found' });
+  await f.recorder.channels();
+  assert.equal(await f.client().getRecorderToken({ sessionId: 'cap-2' }), null);
+});

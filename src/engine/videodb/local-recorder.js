@@ -41,13 +41,102 @@ function createLocalRecorder({
 }) {
   const events = new EventEmitter();
   const sessions = new Map(); // recordingId -> Record.md's session id, for this run
+  const sessionRecordings = new Map(); // Record.md's session id -> recordingId
   // Practice takes record as live sessions (no owner): VideoDB's session id -> Record.md's.
   const practice = new Map();
+  const sessionLive = new Map(); // Record.md's session id -> VideoDB's live session id
   // An event is this account's: a managed recording by its owner, a practice take by its session.
   const mine = (payload) =>
     payload?.owner ? payload.owner === owner() : practice.has(payload?.sessionId);
   const delivering = new Set(); // recordings the recorder is sending in this run
   const retrying = new Set(); // deliveries the recorder is waiting to try again
+  const waiters = new Map(); // active wait counts keyed by 'r:<recordingId>' or 'l:<liveSession>'
+  const terminal = new Set(); // job keys whose last terminal outcome has arrived
+  const recKey = (recordingId) => (recordingId ? `r:${recordingId}` : null);
+  const liveKey = (liveSession) => (liveSession ? `l:${liveSession}` : null);
+  function rememberRecording(recordingId, sessionId) {
+    if (!recordingId || !sessionId) return;
+    sessions.set(recordingId, sessionId);
+    sessionRecordings.set(sessionId, recordingId);
+  }
+  function rememberLive(liveSession, sessionId) {
+    if (!liveSession || !sessionId) return;
+    practice.set(liveSession, sessionId);
+    sessionLive.set(sessionId, liveSession);
+  }
+  function resolveIds(recordingId, liveSession) {
+    const sessionId =
+      (recordingId && sessions.get(recordingId)) ||
+      (liveSession && practice.get(liveSession)) ||
+      null;
+    const recId = recordingId || (sessionId && sessionRecordings.get(sessionId)) || null;
+    const capId = liveSession || (sessionId && sessionLive.get(sessionId)) || null;
+    return { recId, capId, sessionId };
+  }
+  function isWaiting(recId, capId) {
+    return (
+      (recId && (waiters.get(recKey(recId)) || 0) > 0) ||
+      (capId && (waiters.get(liveKey(capId)) || 0) > 0)
+    );
+  }
+  function isActiveCapture(recId, capId) {
+    return !!(
+      active &&
+      ((recId && active.recordingId === recId) || (capId && active.live === capId))
+    );
+  }
+  // Retire lookup mappings only once a terminal outcome is known and no waiter or active
+  // capture still needs them, while keeping retryable jobs intact for later recovery.
+  function tryRetire(recId, capId, sessionId) {
+    const isTerminal =
+      (recId && terminal.has(recKey(recId))) ||
+      (capId && terminal.has(liveKey(capId)));
+    if (!isTerminal || isWaiting(recId, capId) || isActiveCapture(recId, capId))
+      return;
+    if (recId) {
+      sessions.delete(recId);
+      delivering.delete(recId);
+      retrying.delete(recId);
+      terminal.delete(recKey(recId));
+    }
+    if (capId) {
+      practice.delete(capId);
+      terminal.delete(liveKey(capId));
+    }
+    if (sessionId) {
+      if (sessionRecordings.get(sessionId) === recId)
+        sessionRecordings.delete(sessionId);
+      if (sessionLive.get(sessionId) === capId)
+        sessionLive.delete(sessionId);
+    }
+  }
+  function markTerminal(recordingId, liveSession) {
+    const { recId, capId, sessionId } = resolveIds(recordingId, liveSession);
+    if (recId) terminal.add(recKey(recId));
+    if (capId) terminal.add(liveKey(capId));
+    tryRetire(recId, capId, sessionId);
+  }
+  async function withWaiter(key, work, cleanup) {
+    waiters.set(key, (waiters.get(key) || 0) + 1);
+    try {
+      return await work();
+    } finally {
+      const left = (waiters.get(key) || 1) - 1;
+      if (left > 0) waiters.set(key, left);
+      else waiters.delete(key);
+      cleanup();
+    }
+  }
+  function clearLookups() {
+    sessions.clear();
+    sessionRecordings.clear();
+    practice.clear();
+    sessionLive.clear();
+    delivering.clear();
+    retrying.clear();
+    waiters.clear();
+    terminal.clear();
+  }
   let startedAt = 0; // when the current capture began, for Stop's budget
   let client = null;
   let active = null; // { recordingId, sessionId } while capturing
@@ -122,7 +211,7 @@ function createLocalRecorder({
     });
     instance.on('local-recording-ready', (payload) => {
       if (client !== instance || !practice.has(payload?.sessionId) || !payload.recordingId) return;
-      sessions.set(payload.recordingId, practice.get(payload.sessionId));
+      rememberRecording(payload.recordingId, practice.get(payload.sessionId));
       if (active?.live === payload.sessionId) active.recordingId = payload.recordingId;
     });
     instance.on('processing-complete', (payload) => {
@@ -132,6 +221,7 @@ function createLocalRecorder({
       tell('processing-complete', payload.recordingId, {
         result: { videoId: payload.result?.videoId },
       }, payload.sessionId);
+      markTerminal(payload.recordingId, payload.sessionId);
     });
     for (const name of [
       'recording-failed',
@@ -147,16 +237,18 @@ function createLocalRecorder({
           return;
         // Still retrying: the recorder carries on by itself, and its wait stays open.
         if (payload?.retrying === true) {
-          retrying.add(id);
-          tell('recording-relay-failed', id, { permanent: false, retrying: true });
+          if (id) retrying.add(id);
+          tell('recording-relay-failed', id, { permanent: false, retrying: true }, payload?.sessionId);
           return;
         }
         delivering.delete(id);
         retrying.delete(id);
         // The recorder keeps the recording and can send it again unless it says it cannot.
-        tell('recording-relay-failed', payload.recordingId, {
-          permanent: payload?.retryable === false,
-        });
+        const permanent = payload?.retryable === false;
+        tell('recording-relay-failed', payload?.recordingId, {
+          permanent,
+        }, payload?.sessionId);
+        if (permanent) markTerminal(id, payload?.sessionId);
       });
     client = instance;
     return client;
@@ -225,7 +317,7 @@ function createLocalRecorder({
           try {
             if (!current()) return { cancelled: true };
             capture.sessionToken = live.token;
-            practice.set(live.captureSessionId, sessionId);
+            rememberLive(live.captureSessionId, sessionId);
             return await capture.startSession({
               ...size,
               sessionId: live.captureSessionId,
@@ -247,6 +339,8 @@ function createLocalRecorder({
     } catch (error) {
       if (!refusal) throw error;
       practice.delete(live.captureSessionId);
+      if (sessionLive.get(sessionId) === live.captureSessionId)
+        sessionLive.delete(sessionId);
       console.warn(
         `[record] the recorder refused a practice take: ${refusal.code || 'no code'} ${String(refusal.message || '').slice(0, 300)}`,
       );
@@ -256,9 +350,14 @@ function createLocalRecorder({
       if (reason) failure.reason = reason;
       throw failure;
     }
-    if (started?.cancelled) return started;
+    if (started?.cancelled) {
+      practice.delete(live.captureSessionId);
+      if (sessionLive.get(sessionId) === live.captureSessionId)
+        sessionLive.delete(sessionId);
+      return started;
+    }
     const recordingId = started?.recordingId || null;
-    if (recordingId) sessions.set(recordingId, sessionId);
+    if (recordingId) rememberRecording(recordingId, sessionId);
     active = {
       recordingId,
       sessionId,
@@ -459,7 +558,7 @@ function createLocalRecorder({
         throw failure;
       }
       if (started.cancelled) return started;
-      sessions.set(started.recordingId, sessionId);
+      rememberRecording(started.recordingId, sessionId);
       active = {
         recordingId: started.recordingId,
         sessionId,
@@ -526,28 +625,52 @@ function createLocalRecorder({
         tell('processing-complete', recordingId, {
           result: { videoId: job.result.videoId },
         });
+        markTerminal(recordingId);
         return;
       }
       const done = await deliver(recordingId);
-      if (done) tell('processing-complete', recordingId, done);
+      if (done) {
+        tell('processing-complete', recordingId, done);
+        markTerminal(recordingId);
+      }
     },
     // Resolves when the recording is in VideoDB. One found after a restart is handed back
     // to the recorder first: listing it does not send it.
     async wait(target) {
       const recordingId =
         target.recordingId ||
-        [...sessions].find(([, s]) => s === target.sessionId)?.[0];
-      const liveSession = [...practice].find(([, s]) => s === target.sessionId)?.[0];
+        (target.sessionId && sessionRecordings.get(target.sessionId)) ||
+        undefined;
+      const liveSession = target.sessionId
+        ? sessionLive.get(target.sessionId)
+        : undefined;
       if (!recordingId && liveSession) {
-        try {
-          const done = await ensure().waitForProcessing({
-            sessionId: liveSession,
-            timeoutMs: PROCESSING_WAIT_MS,
-          });
-          return { recordingId: done.recordingId, sessionId: target.sessionId, result: { videoId: done.result?.videoId } };
-        } catch {
-          throw new ServiceError('unavailable', 'Processing did not finish.');
-        }
+        let done;
+        return withWaiter(
+          liveKey(liveSession),
+          async () => {
+            try {
+              done = await ensure().waitForProcessing({
+                sessionId: liveSession,
+                timeoutMs: PROCESSING_WAIT_MS,
+              });
+            } catch {
+              throw new ServiceError('unavailable', 'Processing did not finish.');
+            }
+            return {
+              recordingId: done.recordingId,
+              sessionId: target.sessionId,
+              result: { videoId: done.result?.videoId },
+            };
+          },
+          () => {
+            const { recId, capId, sessionId } = resolveIds(
+              done?.recordingId,
+              liveSession,
+            );
+            tryRetire(recId, capId, sessionId);
+          },
+        );
       }
       if (!recordingId)
         throw new ServiceError(
@@ -555,32 +678,48 @@ function createLocalRecorder({
           'This recording is not known here.',
         );
       const sessionId = sessions.get(recordingId) || target.sessionId;
-      if (sessionId) sessions.set(recordingId, sessionId);
+      if (sessionId) rememberRecording(recordingId, sessionId);
       const answer = (done) => ({
         recordingId,
         sessionId,
         result: { videoId: done.result?.videoId },
       });
-      if (!delivering.has(recordingId) && active?.recordingId !== recordingId) {
-        const job = (await list()).find((j) => j.recordingId === recordingId);
-        if (!job || !STAGES[job.stage])
-          throw new ServiceError('unavailable', 'Processing did not finish.');
-        if (job.stage === 'complete') return answer(job);
-        const done = await deliver(recordingId);
-        if (done) return answer(done);
-      }
-      try {
-        return answer(
-          await ensure().waitForProcessing({
-            recordingId,
-            timeoutMs: PROCESSING_WAIT_MS,
-          }),
-        );
-      } catch (error) {
-        delivering.delete(recordingId);
-        console.warn(`[record] waiting for a recording ended: ${String(error?.message || error).slice(0, 200)}`);
-        throw new ServiceError('unavailable', 'Processing did not finish.');
-      }
+      const key = recKey(recordingId);
+      return withWaiter(
+        key,
+        async () => {
+          if (!delivering.has(recordingId) && active?.recordingId !== recordingId) {
+            const job = (await list()).find((j) => j.recordingId === recordingId);
+            if (!job || !STAGES[job.stage])
+              throw new ServiceError('unavailable', 'Processing did not finish.');
+            if (job.stage === 'complete') {
+              terminal.add(key);
+              return answer(job);
+            }
+            const done = await deliver(recordingId);
+            if (done) {
+              terminal.add(key);
+              return answer(done);
+            }
+          }
+          try {
+            return answer(
+              await ensure().waitForProcessing({
+                recordingId,
+                timeoutMs: PROCESSING_WAIT_MS,
+              }),
+            );
+          } catch (error) {
+            delivering.delete(recordingId);
+            console.warn(`[record] waiting for a recording ended: ${String(error?.message || error).slice(0, 200)}`);
+            throw new ServiceError('unavailable', 'Processing did not finish.');
+          }
+        },
+        () => {
+          const { recId, capId, sessionId: resolvedSession } = resolveIds(recordingId);
+          tryRetire(recId, capId, resolvedSession);
+        },
+      );
     },
     // Quitting or signing out never waits for a recording to reach VideoDB: the recorder
     // picks it up again on the next launch.
@@ -591,7 +730,7 @@ function createLocalRecorder({
       } finally {
         client = null;
         active = null;
-        delivering.clear();
+        clearLookups();
       }
     },
     // Quitting with a recorder that has not answered its shutdown: end its process so it
@@ -604,6 +743,8 @@ function createLocalRecorder({
         // nothing more can be done from here
       }
       client = null;
+      active = null;
+      clearLookups();
     },
   };
 }

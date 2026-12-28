@@ -651,3 +651,100 @@ test('markup made with html`` escapes every value unless it is markup already', 
   assert.match(out, /Title: “&lt;img src=x onerror=&quot;alert\(1\)&quot;&gt;”/);
   assert.doesNotMatch(out, /<img src=x/);
 });
+
+test(
+  'a playback error filled in after the redraw is still said, assertively',
+  withDom(async () => {
+    const { playbackFailed } = await import('../ui/workspace/player.js');
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      const region = element({ attrs: { role: 'status', 'data-player-error': '', 'aria-live': 'off' } });
+      playbackFailed({ querySelector: (s) => (s === '[data-player-error]' ? region : null) });
+      assert.match(region.textContent, /^Playback could not load/);
+      mock.timers.tick(100);
+      assert.match(document.getElementById('alerter').textContent, /^Playback could not load/);
+    } finally {
+      mock.timers.reset();
+    }
+  }),
+);
+
+test(
+  'the card says its stage when it changes, not every percent',
+  withDom(async () => {
+    const { watchStatus } = await import('../ui/shared/announce.js');
+    const { cornerCard } = await import('../ui/card/card.js');
+    const card = { title: 'T', jobStage: 'sending', progress: 0.43, status: 'processing' };
+    assert.match(cornerCard({ card }), /role="status" data-say="Processing"[\s\S]*Processing 43%/);
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      const say = watchStatus();
+      const at = (words, text) => rootWith(element({ attrs: { role: 'status', 'data-say': words }, text }));
+      const polite = document.getElementById('announcer');
+      say(at('Making it playable', 'Making it playable'));
+      say(at('Processing', 'Processing 43%'));
+      mock.timers.tick(100);
+      assert.equal(polite.textContent, 'Processing');
+      polite.textContent = '';
+      say(at('Processing', 'Processing 44%'));
+      mock.timers.tick(100);
+      assert.equal(polite.textContent, '', 'a new percent is not said');
+    } finally {
+      mock.timers.reset();
+    }
+  }),
+);
+
+test(
+  'alerts drawn whole are data-alert, said once from the alert region; the bar keeps role="alert"',
+  withDom(async () => {
+    const { problems } = await import('../ui/shared/dom.js');
+    const s = { problem: { message: 'No connection' }, prefError: 'Not saved' };
+    assert.doesNotMatch(problems(s), /role="alert"/);
+    assert.equal(problems(s).match(/data-alert/g).length, 2);
+    assert.equal(problems(s, { inPlace: true }).match(/role="alert"/g).length, 2);
+    const { summary } = await import('../ui/workspace/summary.js');
+    const failed = summary({ id: 'r1', status: 'ready', summaryStatus: 'error', summary: null }, true);
+    assert.match(failed, /data-alert>\s*The summary could not be made/);
+    assert.doesNotMatch(failed, /role="alert"/);
+    const { watchStatus } = await import('../ui/shared/announce.js');
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      const say = watchStatus();
+      say(rootWith());
+      say(rootWith(element({ attrs: { 'data-alert': '' }, text: 'No connection' })));
+      mock.timers.tick(100);
+      assert.equal(document.getElementById('alerter').textContent, 'No connection');
+    } finally {
+      mock.timers.reset();
+    }
+  }),
+);
+
+test(
+  'two things said within moments are both said',
+  withDom(async () => {
+    const { announce } = await import('../ui/shared/announce.js');
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      announce('Copied for AI');
+      mock.timers.tick(10);
+      announce('Ready to play');
+      mock.timers.tick(100);
+      assert.equal(document.getElementById('announcer').textContent, 'Copied for AI. Ready to play');
+      announce('Later');
+      mock.timers.tick(100);
+      assert.equal(document.getElementById('announcer').textContent, 'Later');
+    } finally {
+      mock.timers.reset();
+    }
+  }),
+);
+
+test('the names on the zoom frame and the hidden box are escaped', async () => {
+  const { focusOverlay } = await import('../ui/workspace/make-focus.js');
+  const look = { frame: false, padding: 'M', crop: null };
+  const zoom = { id: 'zoom-1', from: 0, to: 5, x: 0.5, y: 0.5, amount: '"<b>' };
+  const html = focusOverlay({ look, hides: [], zooms: [zoom], focus: 'zoom-1' });
+  assert.match(html, /aria-label="Zoom 1 · &quot;&lt;b&gt;×"/);
+});

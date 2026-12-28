@@ -125,7 +125,7 @@ test('the tab: five choices with words true to what is used; a result with Copy 
   assert.match(turnInto({ ...r, transcript: '' }, true, {}, {}), /data-turn="bug" disabled/);
   assert.match(turnInto(r, true, {}, { turn: 'bug' }), /Writing the bug report…/);
   const failed = turnInto({ ...r, turns: { bug: { status: 'error', message: 'VideoDB couldn’t write this.' } } }, true, {}, { turn: 'bug' });
-  assert.match(failed, /role="alert"[\s\S]*VideoDB couldn’t write this\.[\s\S]*Try again/);
+  assert.match(failed, /data-alert[\s\S]*VideoDB couldn’t write this\.[\s\S]*Try again/);
   const done = turnInto({ ...r, turns: { bug: { status: 'ready', markdown: '# T\n\n1. [0:12] Open **Checkout**.' } } }, true, {}, { turn: 'bug' });
   assert.match(done, /data-turn-copy="bug"/);
   assert.match(done, /Make another/);

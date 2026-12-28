@@ -272,7 +272,7 @@ export function focusOverlay(page) {
         data-drag="zoom"
         role="group"
         tabindex="0"
-        aria-label="${name(page, item)}"
+        aria-label="${esc(name(page, item))}"
         style="left:${item.x * 100 - half}%;top:${item.y * 100 - half}%;width:${half * 2}%;height:${half * 2}%"
       >
         <span>${name(page, item)}</span>
@@ -292,7 +292,7 @@ export function focusOverlay(page) {
       data-drag="hide"
       role="group"
       tabindex="0"
-      aria-label="${name(page, item)}"
+      aria-label="${esc(name(page, item))}"
       style="top:${b.top * 100}%;right:${b.right * 100}%;bottom:${b.bottom * 100}%;left:${b.left * 100}%"
     >
       ${['nw', 'ne', 'sw', 'se']

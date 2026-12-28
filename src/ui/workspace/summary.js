@@ -35,7 +35,7 @@ function body(r, signedIn) {
   if (r.summaryStatus === 'working')
     return '<p class="reading-empty" role="status">Writing the summary…</p>';
   if (r.summaryStatus === 'error')
-    return /* HTML */ `<p class="reading-empty" role="alert">
+    return /* HTML */ `<p class="reading-empty" data-alert>
       The summary could not be made.
       <button class="page-link" data-command="summarise" data-id="${esc(r.id)}">
         Try again

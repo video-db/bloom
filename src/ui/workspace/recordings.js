@@ -126,7 +126,7 @@ export function recordings(s, browse) {
     loading:
       '<div class="page-empty" role="status"><p>Loading this collection…</p></div>',
     error:
-      '<div class="page-empty" role="alert"><b>This collection could not be loaded</b><p>Check your connection and choose it again.</p></div>',
+      '<div class="page-empty" data-alert><b>This collection could not be loaded</b><p>Check your connection and choose it again.</p></div>',
   }[s.browsing?.status];
   const empty = binned
     ? '<div class="page-empty"><b>Nothing discarded</b><p>Discarded recordings stay here for 7 days.</p></div>'

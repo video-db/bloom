@@ -437,7 +437,7 @@ export function recorderBar(s, { below = false, said = '', note = null, notes: n
           ? chooserPop(s)
           : '';
   // Docked, the window shows notices itself.
-  const notes = docked ? '' : problems(s);
+  const notes = docked ? '' : problems(s, { inPlace: true });
   // Beside the bar: a note being written, what just happened, or what stops a start.
   const tip = blocked
     ? `<p class="rb-tip warn" role="status">${esc(blocked)}</p>`

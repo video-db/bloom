@@ -24,7 +24,7 @@ const STATUS = {
   searching: () =>
     '<div class="search-wait" role="status" aria-label="Searching"><span></span><span></span><span></span></div>',
   error: () =>
-    '<div class="page-empty" role="alert"><b>Search did not finish</b><p>Check your connection and try again.</p></div>',
+    '<div class="page-empty" data-alert><b>Search did not finish</b><p>Check your connection and try again.</p></div>',
   ready: ({ results }) =>
     results.length
       ? `<span class="label">Moments · ${results.length}</span><div class="card hits" data-enter="${esc(results.map((r) => `${r.id}@${r.start}`).join(','))}">${results.map(hit).join('')}</div>`

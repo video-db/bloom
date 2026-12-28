@@ -547,7 +547,7 @@ export function makePanel(r, page, signedIn) {
       </div>
       ${
         r.making?.status === 'error'
-          ? `<p class="make-problem" role="alert">${esc(r.making.message)}</p>`
+          ? `<p class="make-problem" data-alert>${esc(r.making.message)}</p>`
           : ''
       }
       <button

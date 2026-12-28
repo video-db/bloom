@@ -19,7 +19,7 @@ export function withoutTranscript(r, signedIn) {
   // A video from another collection is read as it is; Record.md does not transcribe it.
   if (r.readOnly) return '<p class="reading-empty">Not transcribed.</p>';
   if (r.transcriptStatus === 'error' || r.transcriptRequested)
-    return /* HTML */ `<p class="reading-empty" role="alert">
+    return /* HTML */ `<p class="reading-empty" data-alert>
       ${WAITING.error}
       <button
         class="page-link"

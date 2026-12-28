@@ -17,7 +17,8 @@ function status(c) {
   if (c.ready)
     return '<span class="cc-status" role="status"><span class="dot"></span>Ready to play</span>';
   const s = stage(c);
-  return /* HTML */ `<span class="cc-status" role="status"
+  // Said when the stage changes, not at every percent (the bar carries the percent).
+  return /* HTML */ `<span class="cc-status" role="status" data-say="${esc(s.label)}"
       ><span class="dot busy"></span>${esc(stageLine(c))}</span
     >${progressBar(s.progress)}`;
 }

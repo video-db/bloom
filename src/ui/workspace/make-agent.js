@@ -407,7 +407,7 @@ function thread(r, page) {
     return /* HTML */ `<div class="agent-thread">
       ${asked(a.request)}
       <div class="plan">
-        <p class="make-problem" role="alert">${esc(a.message)}</p>
+        <p class="make-problem" data-alert>${esc(a.message)}</p>
         <div class="plan-actions">
           <button class="btn" data-agent-close>Put away</button>
           <button class="btn ink" data-agent-ask="${esc(a.request)}">

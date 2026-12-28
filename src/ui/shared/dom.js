@@ -59,5 +59,9 @@ export const button = (command, label, args = '', disabled = false) =>
   >
     ${label}
   </button>`;
-export const problems = (s) =>
-  `${s.problem ? /* HTML */ `<div class="note" role="alert">${esc(s.problem.message)}</div>` : ''}${s.notice ? /* HTML */ `<div class="note" role="status">${esc(s.notice)}</div>` : ''}${s.prefError ? /* HTML */ `<div class="note" role="alert">${esc(s.prefError)}</div>` : ''}`;
+// inPlace: a page updated in place (the recorder bar) keeps role="alert"; a page drawn whole
+// marks its alerts data-alert, and the page's announcer says them (announce.js).
+export const problems = (s, { inPlace = false } = {}) => {
+  const alert = inPlace ? 'role="alert"' : 'data-alert';
+  return `${s.problem ? /* HTML */ `<div class="note" ${alert}>${esc(s.problem.message)}</div>` : ''}${s.notice ? /* HTML */ `<div class="note" role="status">${esc(s.notice)}</div>` : ''}${s.prefError ? /* HTML */ `<div class="note" ${alert}>${esc(s.prefError)}</div>` : ''}`;
+};

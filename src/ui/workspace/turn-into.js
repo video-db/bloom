@@ -40,7 +40,7 @@ function result(r, kind) {
       <p class="reading-empty" role="status">Writing ${k.writing}…</p>`;
   if (t.status === 'error')
     return /* HTML */ `<div class="doc-bar">${back}</div>
-      <p class="reading-empty" role="alert">
+      <p class="reading-empty" data-alert>
         ${esc(t.message || 'VideoDB couldn’t write this.')}
         <button class="page-link" data-turn-again="${kind}">Try again</button>
       </p>`;

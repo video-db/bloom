@@ -150,9 +150,9 @@ export function createBarController(root, { state, render, docked = false }) {
     redraw();
   }
   // wait: how long a pick stays lit before the chooser folds away.
-  function closeChooser(wait = 0, then) {
+  function closeChooser(wait = 0) {
     typeGoal(false);
-    if (chooser.isOpen()) foldChooser(root, render, wait, then);
+    if (chooser.isOpen()) foldChooser(root, render, wait);
   }
 
   // Start over was pressed: the next recording counts in as soon as one may start.
@@ -336,13 +336,8 @@ export function createBarController(root, { state, render, docked = false }) {
     }
     if (note !== null) endNote(false);
     else if (chooser.isOpen()) {
-      // Esc from inside what opened gives the keyboard back to its button, as the app's other
-      // menus do (shared/menus.js).
-      const name = chooser.current();
-      const inside = !!event.target.closest?.('.rb-pop');
-      closeChooser(0, () => {
-        if (inside) root.querySelector(`[data-chooser="${name}"]`)?.focus({ preventScroll: true });
-      });
+      event.preventDefault(); // the document handler must not close it a second time
+      closeChooser();
     }
   });
   // A press on AI Assist's goal, or on speaker notes left with Esc: the keyboard is taken, then

@@ -43,6 +43,8 @@ function element({ tag = 'div', attrs = {}, text = '', parent = null } = {}) {
       );
     },
     classList: {
+      add: (name) => el.classList.toggle(name, true),
+      remove: (name) => el.classList.toggle(name, false),
       toggle: (name, on) => {
         const list = new Set((el.attrs.class || '').split(' ').filter(Boolean));
         if (on) list.add(name);
@@ -1598,6 +1600,60 @@ test('panel Pause and Resume keep focus and announce just the phase once', withD
     draw(panel(tray({ phase: 'recording', elapsed: 20 })));
     assert.deepEqual(spoken, ['Paused', 'Recording']);
   } finally {
+    mock.timers.reset();
+  }
+}));
+
+test('the panel returns from a display pick, Switch window and Escape', withDom(async () => {
+  const { panel } = await import('../ui/panel/panel.js');
+  const { chooser } = await import('../ui/panel/sources.js');
+  const s = tray();
+  const { root, press, render } = await makePage(() => panel(s));
+  try {
+    chooser.toggle('display');
+    render();
+    press('[data-pick="screen"]');
+    assert.equal(document.activeElement.dataset.chooser, 'display');
+    s.phase = 'recording';
+    s.sources.window = 'a';
+    s.windows.list = [{ id: 'a' }, { id: 'b' }];
+    for (const escape of [false, true]) {
+      chooser.toggle('switch');
+      render();
+      const row = '[data-switch-window="b"]';
+      if (escape) {
+        root.querySelector(row).focus();
+        document.send('keydown', key(document.activeElement, 'Escape'));
+      } else press(row);
+      assert.equal(document.activeElement.dataset.chooser, 'switch');
+      assert.equal(chooser.isOpen(), false);
+    }
+  } finally {
+    chooser.close();
+  }
+}));
+
+test('a docked pick returns focus unless it moved while the chooser folded', withDom(async () => {
+  const { chooser } = await import('../ui/panel/sources.js');
+  const { root, render } = await dockPage(tray());
+  globalThis.matchMedia = () => ({ matches: false });
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    for (const [name, move] of [['display', false], ['camera', false], ['display', true]]) {
+      chooser.toggle(name);
+      render();
+      const target = root.querySelector(name === 'display' ? '[data-pick]' : '[data-camera-off]');
+      target.focus();
+      root.send('click', { target, stopPropagation() {} });
+      if (move) root.querySelector('[data-chooser="menu"]').focus();
+      mock.timers.tick(550);
+      mock.timers.tick(170);
+      assert.equal(document.activeElement.dataset.chooser, move ? 'menu' : name);
+      assert.equal(chooser.isOpen(), false);
+    }
+  } finally {
+    chooser.close();
+    delete globalThis.matchMedia;
     mock.timers.reset();
   }
 }));

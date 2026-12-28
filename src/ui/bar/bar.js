@@ -60,7 +60,7 @@ function first(s, live) {
     canStart(s) && (s.reselect || s.channels.displays.length > 1 || s.windows.supported);
   const open = chooser.current() === 'display';
   return /* HTML */ `<button
-    class="rb on first"
+    class="rb on first" data-focus="bar-display"
     ${several ? `data-chooser="display" aria-expanded="${open}" aria-controls="source-chooser"` : 'disabled'}
     aria-label="${s.reselect ? 'Choose what to record' : `Recording ${esc(name)}${several ? '. Choose what to record' : ''}`}"
     data-tip="${esc(win ? `Window: ${win.app}` : 'Screen')}"
@@ -496,16 +496,13 @@ export function recorderBar(s, { below = false, said = '', note = null, notes: n
 }
 
 // Folds the chooser away: after `wait` ms (a pick lights first), it shrinks out, then goes.
-// Clicking the display button again, a pick and a drag all close it this way. then: run once it
-// has gone (the keyboard given back to its button).
+// Clicking the display button again, a pick and a drag all close it this way.
 let folding = 0;
-export function foldChooser(root, render, wait = 0, then = () => {}) {
+export function foldChooser(root, render, wait = 0) {
   const pop = root.querySelector('.rb-pop');
   const close = () => {
     folding = 0;
-    chooser.close();
-    render(true);
-    then();
+    chooser.dismiss(root, render);
   };
   if (!pop || matchMedia('(prefers-reduced-motion: reduce)').matches) return close();
   if (folding) return;

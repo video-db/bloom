@@ -194,8 +194,7 @@ export function bindActions(
     }
     if (target.dataset.switchWindow) {
       window.bloom.command('switchWindow', { id: target.dataset.switchWindow });
-      chooser.close();
-      render(true);
+      chooser.dismiss(root, render);
     }
     if (target.dataset.sourceTab) {
       chooser.show(target.dataset.sourceTab);
@@ -209,8 +208,7 @@ export function bindActions(
           key: target.dataset.pick,
           value: target.dataset.id,
         });
-      chooser.close();
-      render(true);
+      chooser.dismiss(root, render);
     }
     if (target.dataset.record) {
       // A search result opens its recording at the moment it found.
@@ -595,7 +593,7 @@ export function bindActions(
     }
     // Tabs: the arrow keys, Home and End move between them (shared/tabs.js).
     if (tabKey(event)) return;
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' && !event.defaultPrevented) {
       // Esc closes an open menu and gives the keyboard back to its button; that needs no redraw.
       if (root.querySelector(MENUS)) {
         closeMenus(root, { refocus: true });
@@ -607,7 +605,7 @@ export function bindActions(
         if (closeOnEscape && !event.isComposing) window.bloom.ui('close-panel');
         return;
       }
-      chooser.close();
+      if (chooser.isOpen()) return chooser.dismiss(root, render);
       const tool = event.target?.closest?.('[data-draw]') && page.tool;
       page.tool = null;
       render(true);

@@ -86,14 +86,15 @@ strong {
 .btn:active {
   transform: translateY(0.5px);
 }
+/* The primary action, on every surface: the deep orange with white text (5.41:1). */
 .btn.pri {
-  background: var(--brand);
-  border-color: var(--brand);
-  color: #241006;
+  background: var(--action);
+  border-color: transparent;
+  color: var(--on-accent);
 }
 .btn.pri:hover {
-  opacity: 0.92;
-  background: var(--brand);
+  opacity: 1;
+  background: var(--action-hover);
 }
 .btn.quiet {
   border-color: var(--line);
@@ -387,6 +388,12 @@ select {
 }
 .btn.capture-start:hover {
   filter: brightness(1.06);
+}
+.btn.pri.capture-start {
+  background: var(--action);
+}
+.btn.pri.capture-start:hover {
+  background: var(--action-hover);
 }
 .btn.capture-start:active {
   transform: translateY(0.5px) scale(0.995);

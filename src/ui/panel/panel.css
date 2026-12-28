@@ -454,16 +454,6 @@ button.capture-option:not(:disabled):hover {
     outline-offset: 2px;
   }
 }
-/* One orange per state, in the Start button's deeper tone with white text. */
-.panel .btn.pri {
-  background: var(--action);
-  border-color: transparent;
-  color: var(--on-accent);
-}
-.panel .btn.pri:hover {
-  background: var(--action-hover);
-  opacity: 1;
-}
 .window-list {
   max-height: 232px;
   overflow-y: auto;

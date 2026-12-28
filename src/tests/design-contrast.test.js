@@ -80,7 +80,7 @@ test('D4: one Record gradient, the bar’s, with white text over 4.5:1 down its 
   near(WHITE, t('--rec-bottom'), 5.52, 'foot');
   assert.ok(contrast(WHITE, t('--rec-top')) >= 4.5);
   // Ready, the tray's Start stays the flat deep orange of every primary action.
-  assert.equal(rule(read('panel/panel.css'), '.panel .btn.pri').background, 'var(--action)');
+  assert.equal(rule(read('shared/base.css'), '.btn.pri.capture-start').background, 'var(--action)');
   near(WHITE, t('--action'), 5.41, 'tray ready');
 });
 
@@ -221,4 +221,23 @@ test('D15: setup’s Connecting… button keeps the full orange', () => {
   assert.equal(busy.background, 'var(--setup-action)');
   assert.equal(rule(read('onboarding/onboarding.css'), '.setup')['--setup-action'], 'var(--action)');
   for (const theme of ['light', 'dark']) near(WHITE, tokens(theme)('--action'), 5.41, theme);
+});
+
+test('A2: one primary button, the deep orange with white, written once', () => {
+  const base = read('shared/base.css');
+  assert.deepEqual(rule(base, '.btn.pri'), {
+    background: 'var(--action)',
+    'border-color': 'transparent',
+    color: 'var(--on-accent)',
+  });
+  assert.equal(rule(base, '.btn.pri:hover').background, 'var(--action-hover)');
+  assert.equal(rule(base, '.btn.pri:hover').opacity, '1');
+  for (const [name, scope] of [
+    ['panel/panel.css', '.panel'],
+    ['workspace/workspace.css', '.app'],
+    ['card/card.css', '.cc'],
+  ])
+    assert.deepEqual(rule(read(name), `${scope} .btn.pri`), {}, `${name} no longer overrides it`);
+  near(WHITE, tokens('light')('--action'), 5.41, 'Save');
+  near(WHITE, tokens('light')('--action-hover'), 6.43, 'hover');
 });

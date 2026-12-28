@@ -188,3 +188,13 @@ test('D10: the quiet focus on fields holds 3:1 against the surface', () => {
     assert.ok(near(t(focus), t('--paper'), measured, theme) >= 3, theme);
   }
 });
+
+test('D11: the Agent box shows focus with the fields’ focus border', () => {
+  const edge = rule(read('workspace/recording.css'), '.composer-box:focus-within')['box-shadow'];
+  assert.equal(edge, '0 0 0 1px color-mix(in srgb, var(--ink) 40%, var(--line2)), var(--shadow-pop)');
+  for (const [theme, measured] of [['light', 3.52], ['dark', 4.81]]) {
+    const t = tokens(theme);
+    const ring = t(/^0 0 0 1px (color-mix\(.*?\)\)),/.exec(edge)[1]);
+    assert.ok(near(ring, t('--paper'), measured, theme) >= 3, theme);
+  }
+});

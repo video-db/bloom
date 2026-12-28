@@ -1938,6 +1938,12 @@
     0 0 0 1px var(--line2),
     var(--shadow-pop);
 }
+/* Typing in the box: its edge takes the fields' focus border (3:1). */
+.composer-box:focus-within {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--ink) 40%, var(--line2)),
+    var(--shadow-pop);
+}
 .composer-box.busy {
   box-shadow:
     0 0 0 1.5px color-mix(in srgb, var(--brand) 55%, var(--paper)),

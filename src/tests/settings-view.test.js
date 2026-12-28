@@ -96,3 +96,30 @@ test('Settings has Share usage data only in a build that can send it', async () 
   assert.equal(prefs.set('usageGeneration', 'not-an-id'), false);
   assert.equal(prefs.set('usageGeneration', require('node:crypto').randomUUID()), true);
 });
+
+test('Restart to update chosen while work is under way: the button is off and the hint says Record.md restarts once it ends', async () => {
+  const { settings } = await import('../ui/settings/settings.js');
+  const page = (update, extra = {}) => settings({ ...state(), version: '3.1.0', update, ...extra });
+  const button = (html) => /<button[^>]*data-ui="install-update"[^>]*>/.exec(html)?.[0];
+  const hint = (html) => /<b>Version<\/b><small([^>]*)>([^<]*)<\/small>/.exec(html);
+  const ready = page({ state: 'ready', version: '3.1.1' });
+  assert.equal(hint(ready)[2], 'Record.md 3.1.1 is ready');
+  assert.doesNotMatch(button(ready), /disabled/, 'pressable before it is asked');
+  const waiting = page({ state: 'ready', version: '3.1.1', waiting: true });
+  assert.equal(hint(waiting)[2], 'Record.md 3.1.1 is ready · restarts when current work finishes');
+  assert.match(hint(waiting)[1], /role="status"/, 'said once, politely, when it changes');
+  // Off as Checking… is: still reached by the keyboard, so focus stays on it.
+  assert.match(button(waiting), /aria-disabled="true"/);
+  assert.doesNotMatch(button(waiting), /\sdisabled/);
+  assert.match(waiting, /data-ui="install-update" aria-disabled="true">Restart to update<\/button>/);
+  // A recording since: the updater stops waiting; until it says so, the recording's hint wins.
+  const recording = page({ state: 'ready', version: '3.1.1', waiting: true }, { phase: 'recording' });
+  assert.equal(hint(recording)[2], 'Record.md 3.1.1 is ready · after this recording');
+  assert.match(button(recording), /\sdisabled/);
+  // The wait ends without a restart (the flag goes), or the update is found broken (failed).
+  assert.equal(hint(page({ state: 'ready', version: '3.1.1' }))[2], 'Record.md 3.1.1 is ready');
+  const failed = page({ state: 'failed' });
+  assert.equal(hint(failed)[2], 'Record.md 3.1.0 · Couldn’t check');
+  assert.doesNotMatch(failed, /restarts when/);
+  assert.equal(button(failed), undefined);
+});

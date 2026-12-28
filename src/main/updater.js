@@ -386,7 +386,8 @@ function createUpdater({
   let ready = null; // { version, app, dir } once a checked update is waiting
   let busy = null; // the check in progress
   let installing = false;
-  // What Settings shows: idle | checking | current | downloading | ready | failed | unavailable
+  // What Settings shows: idle | checking | current | downloading | ready | failed | unavailable.
+  // A ready update also says waiting: true while Restart to update waits for work to end.
   let status = { state: 'idle' };
   const listeners = new Set();
   function show(next) {
@@ -711,7 +712,7 @@ function createUpdater({
   function check({ manual = false } = {}) {
     if (installing) return Promise.resolve();
     if (ready) {
-      if (manual) show({ state: 'ready', version: ready.payload.version });
+      if (manual) show(readyShown());
       return Promise.resolve();
     }
     if (manual) show({ state: 'checking' });
@@ -884,6 +885,17 @@ function createUpdater({
   let quitAskedAt = 0;
   let restartAsked = false;
   let restartAskedAt = 0;
+  const readyShown = () => ({
+    state: 'ready',
+    version: ready.payload.version,
+    ...(restartAsked ? { waiting: true } : {}),
+  });
+  // Settings says while a Restart to update waits, and stops saying it once it no longer does.
+  function waitToRestart(on) {
+    if (restartAsked === on) return;
+    restartAsked = on;
+    if (ready && status.state === 'ready') show(readyShown());
+  }
   // A recording started since Restart to update was chosen, even one that began and ended
   // between two idle checks (each record keeps when it was started): the restart waits for
   // idle again, as any update does.
@@ -896,12 +908,13 @@ function createUpdater({
     if (quitAskedAt && Date.now() - quitAskedAt >= 2 * 60 * 1000) {
       quitAskedAt = 0;
       relaunchAfter = false;
+      waitToRestart(false);
     }
     if (quitAskedAt) return;
     const now = () => {
       const state = getState();
       if (restartAsked && (!notRecording(state) || recordedSince(state, restartAskedAt)))
-        restartAsked = false;
+        waitToRestart(false);
       return restartAsked
         ? quiet({ state, busy: inUse() })
         : idle({ state, windowsOpen: windowsOpen(), systemIdleSeconds: systemIdleSeconds(), busy: inUse() });
@@ -923,6 +936,8 @@ function createUpdater({
       log(`update not installed: ${error.message}`);
       ready = null;
       relaunchAfter = false;
+      // A restart the person asked for says it did not happen; an idle one shows nothing.
+      if (restartAsked) show({ state: 'failed' });
       restartAsked = false;
       return;
     }
@@ -933,7 +948,7 @@ function createUpdater({
       quitAskedAt = 0;
       return;
     }
-    restartAsked = false;
+    // Still shown as waiting while Record.md quits; a quit called off clears it (above).
     quit();
   }
   let relaunchAfter = false; // set when Record.md quits for the update and should come back
@@ -973,8 +988,8 @@ function createUpdater({
       const state = getState();
       if (!notRecording(state)) return false;
       if (!quiet({ state, busy: inUse() })) {
-        restartAsked = true;
         restartAskedAt = Date.now();
+        waitToRestart(true);
         return false;
       }
       relaunchAfter = true;

@@ -136,6 +136,36 @@ test('an update goes in only when Record.md is not in use', () => {
   assert.equal(away(3600, false, state({ phase: 'processing-error' })), true);
 });
 
+test('an update waits for a take being joined, practice feedback, an AI request and a download', () => {
+  const quiet = (s, busy = false) =>
+    idle({ state: { phase: 'idle', pending: [], recordings: [], ...s }, windowsOpen: false, systemIdleSeconds: 3600, busy });
+  const one = (record) => ({ recordings: [{ id: 'r', status: 'ready', ...record }] });
+  for (const [why, record] of [
+    ['a take is being joined', { take: { status: 'joining', takeId: 't' } }],
+    ['a practice take’s feedback is being made', { feedback: { status: 'pending', goal: '' } }],
+    ['the Make agent is planning', { agent: { status: 'working', request: 'x', step: 'plan' } }],
+    ['a Turn into is being written', { turns: { guide: { status: 'ready' }, bug: { status: 'working' } } }],
+    ['a summary is being written', { summaryStatus: 'working' }],
+  ]) {
+    assert.equal(quiet(one(record)), false, why);
+    // The same, on a recording in a collection being looked at.
+    assert.equal(quiet({ browsing: one(record) }), false, `${why}, in a collection`);
+  }
+  assert.equal(quiet({}, true), false, 'a recording is being downloaded');
+  // Finished, failed or let go: nothing to wait for.
+  for (const record of [
+    { take: { status: 'ready' } },
+    { take: { status: 'error' } },
+    { feedback: { status: 'failed' } },
+    { feedback: { status: 'ready' } },
+    { agent: { status: 'ready' } },
+    { agent: { status: 'error' } },
+    { turns: { guide: { status: 'ready' }, bug: { status: 'error' } } },
+    { summaryStatus: 'error' },
+  ])
+    assert.equal(quiet(one(record)), true, JSON.stringify(record));
+});
+
 // A stand-in Record.md.app: right bundle id and version, signed ad hoc as Record.md's builds are.
 function fakeApp(where, version, marker, minimum = '12.0', extra = '') {
   const app = path.join(where, 'Record.md.app');
@@ -656,8 +686,32 @@ test('Linux: a signed package goes in through the helper and pkexec once Record.
   const [pk] = fs.readFileSync(s.calls, 'utf8').trim().split('\n');
   assert.equal(
     pk,
-    `pkexec ${path.join(s.appPath, 'resources', 'install-update')} ${path.join(s.root, 'updates', '2.4.1', 'unpacked', 'record.md-2.4.1-linux-x64.deb')} 2.4.1 ${s.sha}`,
+    `pkexec ${path.join(s.appPath, 'resources', 'install-update')} ${path.join(s.root, 'updates', '2.4.1', 'unpacked', 'record.md-2.4.1-linux-x64.deb')} ${path.join(s.root, 'updates', '2.4.1', 'feed.json')}`,
   );
+  // The helper is given the signed feed itself, never a hash it would have to take on trust.
+  const given = JSON.parse(fs.readFileSync(path.join(s.root, 'updates', '2.4.1', 'feed.json'), 'utf8'));
+  assert.deepEqual(Object.keys(given).sort(), ['payload', 'signature']);
+  const payload = verifiedPayload(given, publicKey, 'linux');
+  assert.equal(payload.version, '2.4.1');
+  assert.equal(payload.files.x64.packageSha256, s.sha);
+});
+
+test('Linux: a ready update does not ask Record.md to quit while a download is being saved', async (t) => {
+  const s = await linuxSetup(t);
+  let downloading = true;
+  let quits = 0;
+  const updater = s.updater({
+    systemIdleSeconds: () => 3600,
+    inUse: () => downloading,
+    quit: () => quits++,
+  });
+  await updater.check({ manual: true });
+  assert.equal(updater.shown().state, 'ready');
+  await updater.whenIdle();
+  assert.equal(quits, 0, 'the download is still being saved');
+  downloading = false;
+  await updater.whenIdle();
+  assert.equal(quits, 1);
 });
 
 test('Linux: no update without a safe helper, and never a package that is not this Record.md', async (t) => {

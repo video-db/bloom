@@ -5,7 +5,7 @@ const { Readable } = require('node:stream');
 
 function createDownloads({ engine, dialog }) {
   const active = new Set();
-  return async function download(from, id) {
+  async function download(from, id) {
     if (typeof id !== 'string' || active.has(id)) return;
     active.add(id);
     let temporary;
@@ -40,7 +40,10 @@ function createDownloads({ engine, dialog }) {
         await fs.promises.rm(temporary, { force: true }).catch(() => {});
       active.delete(id);
     }
-  };
+  }
+  // A download still being saved: the silent update waits for it (updater.js idle).
+  download.active = () => active.size > 0;
+  return download;
 }
 
 module.exports = { createDownloads };

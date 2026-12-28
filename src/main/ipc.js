@@ -14,13 +14,10 @@ const { createDownloads } = require('./downloads');
 const { findRecord, copyText, copyRecordingLink, linkFor } = require('./share');
 const { COMMANDS, openLink } = require('./links');
 const { askPrompt, forAI, collectionOf } = require('./ai-text');
+const { maySend } = require('./command-roles');
 
 const copyLink = () =>
   copyText(clipboard, 'https://example.invalid/sample-recording'); // sample data: there is no real link yet
-
-// Windows that only show something (the camera picture, AI Assist mode's tip card) may read
-// what they draw and send nothing that acts.
-const DISPLAY_ONLY = ['camera', 'coach', 'card'];
 
 function registerIpc({
   engine,
@@ -57,6 +54,8 @@ function registerIpc({
     if (role === 'camera') return floating.camera.state();
     // The corner card gets its one recording.
     if (role === 'card') return floating.card?.view() || { card: null };
+    // AI Assist's tip card gets the coach and nothing else.
+    if (role === 'coach') return floating.coachView(engine.getState());
     return appState.withPrefs(engine.getState());
   });
 
@@ -74,8 +73,9 @@ function registerIpc({
   ipcMain.on('bloom:command', (event, name, args) => {
     const from = BrowserWindow.fromWebContents(event.sender);
     const role = roleOf(from);
-    // The camera window only shows a picture.
-    if (!role || DISPLAY_ONLY.includes(role)) return;
+    // Each window sends only what its own controls do (command-roles.js); the camera picture,
+    // the tip card and the corner card send none.
+    if (!role || !maySend(role, name)) return;
     const previousSession = engine.getState().sessionId;
     engine.command(name, args);
     if (name === 'setSource' && args?.key === 'screen') rememberDisplay(args.value);
@@ -351,6 +351,11 @@ function registerIpc({
     }
     if (name === 'quit') app.quit();
   });
+
+  return {
+    // A recording is being downloaded to a file the person chose.
+    downloading: () => download.active(),
+  };
 }
 
 module.exports = { registerIpc };

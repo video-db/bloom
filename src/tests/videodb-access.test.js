@@ -132,3 +132,31 @@ test('Sign in with VideoDB says so when it cannot open a browser, and points now
   assert.equal(problem.message, 'Sign in with VideoDB isn’t available right now. Try again in a moment.');
   assert.equal(account.status, 'signed-out');
 });
+
+test('signing in again waits for capture and the local file, then can resume processing', async () => {
+  const { createAccess } = require('../engine/videodb/access');
+  const { initialState, CAPTURING_PHASES } = require('../engine/videodb/model');
+  for (const status of ['invalid', 'offline', 'signed-out', 'signed-in']) {
+    const state = {
+      ...initialState(), account: { status }, sessionId: 'session',
+      recordings: [{ sessionId: 'session' }], pending: [{ status: 'processing' }],
+    };
+    const ctx = { get: () => state, scope: () => null, set() {} };
+    const attempt = () => { throw new ServiceError('authentication', 'Try again.'); };
+    const { commands } = createAccess(ctx, {
+      service: { signIn: attempt },
+      browserSignIn: { available: () => true, pending: () => false, start: attempt },
+    });
+    for (const phase of [...CAPTURING_PHASES, 'saving']) {
+      state.phase = phase;
+      await assert.rejects(commands.signIn({ key: 'saved' }), { code: 'busy' });
+      await assert.rejects(commands.signInWithBrowser(), { code: 'busy' });
+      await assert.rejects(commands.signOut(), { code: 'busy' });
+    }
+    state.recordings[0].recordingId = 'saved';
+    const code = status === 'signed-in' ? 'busy' : 'authentication';
+    await assert.rejects(commands.signIn({ key: 'saved' }), { code });
+    await assert.rejects(commands.signInWithBrowser(), { code });
+    await assert.rejects(commands.signOut(), { code: 'busy' });
+  }
+});

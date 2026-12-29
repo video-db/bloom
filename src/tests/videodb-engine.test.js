@@ -1852,3 +1852,47 @@ test('waking keeps live progress and still counts sleep towards expiry', async (
   await passes(t, 1);
   assert.equal(f.take().status, 'error');
 });
+
+test('signing in again lets an overdue AI Assist take finish within its original ten minutes', async (t) => {
+  const { ServiceError } = require('../engine/videodb/errors');
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
+  const cache = createRecordingCache();
+  const deadline = Date.now() - liveDay;
+  cache.save('a'.repeat(64), ['finishing', 'silent'].map((id) => ({
+    id, sessionId: id, captureSessionId: `live-${id}`, recordingId: `job-${id}`,
+    title: 'Practice', status: 'processing', jobStage: 'sending', liveWaitUntil: deadline,
+  })));
+  const f = await setup(t, { cache });
+  const take = (id) => f.engine.getState().recordings.find((r) => r.id === id);
+  await passes(t, liveGrace / 2);
+  f.service.signInWithToken = async () => { throw new ServiceError('authentication', 'Sign in again.'); };
+  await f.command('signInWithBrowser');
+  assert.equal(f.engine.getState().account.status, 'invalid');
+  f.recorder.emit('recording-progress', { sessionId: 'finishing', progress: 0.5 });
+  assert.equal(f.engine.getState().pending.find((p) => p.id === 'finishing').status, 'processing');
+
+  // A wake while disconnected or waiting for sign-in leaves the timers alone.
+  const schedule = t.mock.method(globalThis, 'setTimeout');
+  f.engine.recheckLiveWaits();
+  const signIn = f.command('signIn', { key: 'saved' });
+  assert.equal(f.engine.getState().account.status, 'checking');
+  f.engine.recheckLiveWaits();
+  assert.equal(schedule.mock.callCount(), 0);
+  schedule.mock.restore();
+  await signIn;
+  assert.equal(f.engine.getState().account.status, 'signed-in');
+
+  // Restarting the recorder also keeps the first deadline.
+  f.service.signInWithToken = async () => ({ scopeId: 'b'.repeat(64) });
+  await f.command('signInWithBrowser');
+  assert.deepEqual(f.engine.getState().recordings, []);
+  await f.command('signIn', { key: 'saved' });
+  await passes(t, liveGrace / 2 - 1);
+  assert.equal(take('finishing').liveWaitUntil, deadline);
+  assert.equal(take('finishing').status, 'processing');
+  assert.equal(take('silent').status, 'processing');
+  f.recorder.finish('finishing');
+  await passes(t, 1);
+  assert.equal(take('finishing').status, 'ready');
+  assert.equal(take('silent').status, 'error');
+});

@@ -1,5 +1,5 @@
 const { ServiceError } = require('./errors');
-const { canSignOut } = require('./model');
+const { canSignOut, canStart } = require('./model');
 const { createSourceDiscovery } = require('./source-discovery');
 
 // Who is signed in, what macOS allows, and whether the recorder is ready. These are three
@@ -66,6 +66,20 @@ function createAccess(
   }
 
   async function connected(identity) {
+    if (ctx.scope() && ctx.scope() !== identity.scopeId) {
+      // A fresh recorder asks again about retained live takes at startup.
+      leave();
+      try {
+        await recorder.shutdown();
+      } catch {
+        // Sign-in succeeded. Preparing the recorder below reports any startup problem.
+        console.warn('[record] the recorder did not confirm shutdown');
+      }
+      stay();
+      ctx.set({
+        phase: 'idle', sessionId: null, elapsed: 0, upload: null, result: null, purpose: '',
+      });
+    }
     ctx.switchScope(identity.scopeId);
     restoreLive();
     recorder.restore?.(ctx.get().recordings, identity.scopeId);
@@ -93,19 +107,19 @@ function createAccess(
       },
     });
   async function bootstrap() {
-    if (checking) return;
+    if (checking || !canStart(ctx.get())) return;
     checking = true;
     try {
       const cached = service.cachedIdentity?.();
       if (!cached) return;
-      if (beforeLibrary) {
+      if (beforeLibrary && !ctx.scope()) {
         // Checking from now, so the first window waits for the answer as before; the library
         // and VideoDB's SDK are read once that window is under way.
         ctx.set({ account: { status: 'checking', label: '' } });
         await beforeLibrary();
         if (ctx.scope() || ctx.get().account.status !== 'checking') return;
       }
-      ctx.switchScope(cached.scopeId);
+      if (!ctx.scope()) ctx.switchScope(cached.scopeId);
       ctx.set({ account: { status: 'checking', label: '' } });
       let identity;
       try {
@@ -120,9 +134,12 @@ function createAccess(
       checking = false;
     }
   }
-  // The same rule as signing out: a recording that needs recovery does not block it.
+  // A saved recording may need sign-in before processing can continue.
   async function signInWith(work) {
-    if (checking || !canSignOut(ctx.get()))
+    const state = ctx.get();
+    const switching = state.account.status === 'signed-in';
+    const allowed = switching ? canSignOut(state) : canStart(state);
+    if (checking || !allowed)
       throw new ServiceError(
         'busy',
         'Changing accounts is available once the recording has been processed.',
@@ -134,9 +151,8 @@ function createAccess(
       try {
         identity = await work();
       } catch (error) {
-        // A browser sign-in that did not finish leaves the account signed out; only a lost
-        // connection reads as offline.
-        if (error.browser && error.code !== 'network')
+        if (!switching && ctx.scope()) ctx.set({ account: state.account });
+        else if (error.browser && error.code !== 'network')
           ctx.set({ account: { status: 'signed-out', label: '' } });
         else rejected(error);
         throw error;

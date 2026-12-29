@@ -27,8 +27,14 @@ function createJobs(
       RETRY_MINUTES[Math.min(attempt, RETRY_MINUTES.length - 1)] * 60 * 1000,
   },
 ) {
-  const waiting = new Set();
-  const completing = new Set();
+  // Signing in again can start new waits before earlier ones answer.
+  const newRun = () => ({ waiting: new Set(), completing: new Set() });
+  let run = newRun();
+  function forThisRun() {
+    const started = run;
+    const scope = ctx.scope();
+    return () => started === run && !disposed && !leaving && scope === ctx.scope();
+  }
   const later = new Map(); // record id -> { timer, attempt } for the next try
   const liveTimers = new Map();
   // Reconnecting replaces the timers, but must not give the same take another grace.
@@ -43,7 +49,8 @@ function createJobs(
 
   function tryLater(id) {
     // A failure is often heard twice (the event and the wait); one next try is enough.
-    if (disposed || !ctx.find(id) || later.get(id)?.pending) return;
+    if (disposed || leaving || !ctx.find(id) || later.get(id)?.pending) return;
+    const current = forThisRun();
     const attempt = later.has(id) ? later.get(id).attempt + 1 : 0;
     const timer = setTimeout(() => {
       later.get(id).pending = false;
@@ -51,7 +58,7 @@ function createJobs(
         try {
           await retry(id);
         } catch {
-          tryLater(id); // still capturing, or the connection again: the next try
+          if (current()) tryLater(id);
         }
       });
     }, retryDelay(attempt));
@@ -76,7 +83,7 @@ function createJobs(
     record?.captureSessionId && !record.videoId && !record.paused && record.status === 'processing';
   function watchLive(record, { restart = false, wake = false } = {}) {
     const { id } = record;
-    const scope = ctx.scope();
+    const stillHere = forThisRun();
     const now = Date.now();
     const until = !restart && Number.isFinite(record.liveWaitUntil)
       ? Math.min(record.liveWaitUntil, now + LIVE_WAIT_MS)
@@ -84,7 +91,7 @@ function createJobs(
     const inGrace = until <= now;
     clearLive(id);
     const expire = () => {
-      if (disposed || leaving || scope !== ctx.scope()) return;
+      if (!stillHere()) return;
       liveTimers.delete(id);
       const current = ctx.find(id);
       if (!waitingLive(current)) return;
@@ -165,12 +172,13 @@ function createJobs(
     (sessionId && forSession(sessionId));
   async function complete(payload) {
     const record = payload?.result?.videoId && forJob(payload);
-    if (!record || completing.has(record.sessionId)) return;
+    const { completing } = run;
+    if (leaving || disposed || !record || completing.has(record.sessionId)) return;
     if (record.videoId === payload.result.videoId && record.status === 'ready')
       return;
     const sessionId = record.sessionId;
     completing.add(sessionId);
-    const scope = ctx.scope();
+    const current = forThisRun();
     try {
       ctx.update(record.id, {
         videoId: payload.result.videoId,
@@ -179,7 +187,7 @@ function createJobs(
         status: 'processing',
       });
       const video = await service.getPlayback(payload.result.videoId);
-      if (scope !== ctx.scope()) return;
+      if (!current()) return;
       if (!video.streamUrl) throw new Error('playback pending');
       ctx.update(record.id, {
         status: 'ready',
@@ -213,26 +221,25 @@ function createJobs(
       if (record.requestedTitle && video.title !== record.requestedTitle) {
         try {
           await service.rename(video.id, record.requestedTitle);
-          if (scope !== ctx.scope()) return;
+          if (!current()) return;
           ctx.update(record.id, { title: record.requestedTitle });
           if (ctx.get().result?.id === record.id)
             ctx.set({
               result: { ...ctx.get().result, title: record.requestedTitle },
             });
         } catch {
-          if (scope === ctx.scope()) {
-            ctx.update(record.id, { pendingOperation: 'rename' });
-            ctx.set({
-              notice:
-                'Your video is ready to play. The requested name change needs to be checked.',
-            });
-          }
+          if (!current()) return;
+          ctx.update(record.id, { pendingOperation: 'rename' });
+          ctx.set({
+            notice:
+              'Your video is ready to play. The requested name change needs to be checked.',
+          });
         }
       }
       settled(record.id);
       onReady(record.id);
     } catch {
-      if (scope !== ctx.scope()) return;
+      if (!current()) return;
       // In VideoDB, but playback is not confirmed yet: checked again by itself.
       ctx.update(record.id, { status: 'processing', jobStage: 'playback' });
       tryLater(record.id);
@@ -330,8 +337,7 @@ function createJobs(
       if (pollAt <= Date.now() + after) return;
       clearTimeout(poll);
     }
-    const scope = ctx.scope();
-    const current = () => !disposed && !leaving && scope === ctx.scope();
+    const current = forThisRun();
     pollAt = Date.now() + after;
     poll = setTimeout(() => {
       poll = null;
@@ -361,14 +367,17 @@ function createJobs(
   }
   function wait(identity) {
     const key = identity.sessionId || identity.recordingId;
-    if (waiting.has(key) || disposed) return;
+    const { waiting } = run;
+    if (waiting.has(key) || disposed || leaving) return;
+    const current = forThisRun();
     waiting.add(key);
     ctx.run(async () => {
       try {
-        await complete(await recorder.wait(identity));
+        const result = await recorder.wait(identity);
+        if (current()) await complete(result);
       } catch (error) {
         // Quitting ends the wait; the recorder carries on and is asked again next launch.
-        if (leaving || disposed) return;
+        if (!current()) return;
         if (error?.permanent || error?.code === 'not-found')
           failed(forJob(identity)?.sessionId);
         else waitForConnection(identity);
@@ -379,10 +388,17 @@ function createJobs(
     schedule();
   }
   async function recover(startWaits = true) {
-    const scope = ctx.scope();
-    const jobs = await recorder.recover();
+    if (leaving || disposed) return;
+    const current = forThisRun();
+    let jobs;
+    try {
+      jobs = await recorder.recover();
+    } catch (error) {
+      if (current()) throw error;
+      return;
+    }
     for (const job of jobs) {
-      if (scope !== ctx.scope() || disposed) return;
+      if (!current()) return;
       let record = forJob(job);
       // A start the recorder refused, or one that never captured (the desktop's share question
       // went unanswered), leaves a failed job with nothing in it: not a recording to show.
@@ -453,7 +469,7 @@ function createJobs(
     }
     // Unfinished here but unknown to the recorder: made before the recorder sent recordings
     // itself. It will not finish by itself, so it is shown as needing recovery.
-    if (scope !== ctx.scope() || disposed) return;
+    if (!current()) return;
     const listed = new Set(jobs.map((job) => job.recordingId));
     for (const record of ctx.get().recordings)
       if (
@@ -468,6 +484,8 @@ function createJobs(
         ctx.update(record.id, { status: 'error', jobStage: 'failed' });
   }
   async function retry(id) {
+    if (leaving || disposed) return;
+    const stillHere = forThisRun();
     if (
       ['starting', 'recording', 'paused', 'stopping'].includes(ctx.get().phase)
     )
@@ -479,7 +497,7 @@ function createJobs(
     if (!record) return;
     if (record.videoId) {
       const result = await service.reconcileRecording(record.videoId);
-      if (result.reconciliationNeeded) return;
+      if (!stillHere() || result.reconciliationNeeded) return;
       await complete({
         sessionId: record.sessionId,
         recordingId: record.recordingId,
@@ -488,10 +506,9 @@ function createJobs(
       return;
     }
     if (expiredLive(record)) {
-      const scope = ctx.scope();
       if (record.recordingId) await recorder.relay(record.recordingId, record.sessionId);
       const current = ctx.find(id);
-      if (scope !== ctx.scope() || !current || current.videoId) return;
+      if (!stillHere() || !current || current.videoId) return;
       watchLive(current, { restart: true });
       if (!record.recordingId) wait({ sessionId: record.sessionId });
       return;
@@ -509,7 +526,7 @@ function createJobs(
     )
       ctx.set({ phase: 'saving', problem: null });
     await recorder.relay(record.recordingId, record.sessionId);
-    wait({ recordingId: record.recordingId });
+    if (stillHere()) wait({ recordingId: record.recordingId });
   }
   return {
     event,
@@ -521,6 +538,7 @@ function createJobs(
     // Record.md is about to stop the recorder: the waits that end are not failures.
     leave() {
       leaving = true;
+      run = newRun();
       clearLiveTimers();
       clearTimeout(poll);
       poll = null;

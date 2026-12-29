@@ -40,11 +40,17 @@ function createLocalRecorder({
   askMicrophone = null, // Record.md's own process asks for the microphone, when it can
 }) {
   const events = new EventEmitter();
-  // All forward and reverse lookups belong to one full account scope. A direct
-  // sign-in can change it without shutting down the SDK client.
+  // All forward and reverse lookups belong to one full account scope.
   const scope = () =>
     service.activeScope ? service.activeScope() : service.cachedIdentity?.()?.scopeId || null;
   let lookupScope = null;
+  let generation = 0;
+  // A delivery can outlast the recorder that began it.
+  function deliveryCurrent() {
+    if (!lookupScope) selectScope();
+    const started = generation;
+    return () => started === generation && currentLookups();
+  }
   function selectScope(id = scope()) {
     if (id !== lookupScope) clearLookups();
     lookupScope = id;
@@ -130,17 +136,21 @@ function createLocalRecorder({
     tryRetire(recId, capId, sessionId);
   }
   async function withWaiter(key, work, cleanup) {
+    const started = generation;
     waiters.set(key, (waiters.get(key) || 0) + 1);
     try {
       return await work();
     } finally {
-      const left = (waiters.get(key) || 1) - 1;
-      if (left > 0) waiters.set(key, left);
-      else waiters.delete(key);
-      cleanup();
+      if (started === generation) {
+        const left = (waiters.get(key) || 1) - 1;
+        if (left > 0) waiters.set(key, left);
+        else waiters.delete(key);
+        cleanup();
+      }
     }
   }
   function clearLookups() {
+    generation++;
     lookupScope = null;
     sessions.clear();
     sessionRecordings.clear();
@@ -200,7 +210,7 @@ function createLocalRecorder({
       // A fresh token every time it is asked for: the recorder asks when the last one failed.
       getRecorderToken: async (job) => {
         const id = lookupScope;
-        const current = () => id === lookupScope && mine(job);
+        const current = () => client === instance && id === lookupScope && mine(job);
         if (!current()) return null;
         try {
           const token = job.owner
@@ -294,34 +304,34 @@ function createLocalRecorder({
   // refuses a start that names a size, and the recording is then made at 720p instead.
   const sized = (resolution, capabilities) =>
     resolution === '1080p' && capabilities?.resolutions?.includes('1080p') ? { resolution } : {};
-  async function list() {
-    selectScope();
-    if (!owner()) return [];
+  async function list(current = deliveryCurrent()) {
+    if (!current()) return [];
     await managed();
-    return request(() => ensure().listRecordings({ owner: owner() }));
+    return request(() => current() ? ensure().listRecordings({ owner: owner() }) : []);
   }
   // Ask the recorder to send a recording it already has. Resolves with the video when it
   // was already in VideoDB, or with nothing once the recorder has taken it on.
-  async function deliver(recordingId) {
-    const { token } = await authorise();
+  async function deliver(recordingId, current) {
+    const authorization = await authorise(undefined, current);
+    if (!current()) return null;
     delivering.add(recordingId);
     try {
       const answer = await request(
         () =>
-          ensure().relayRecording({
+          current() ? ensure().relayRecording({
             recordingId,
             owner: owner(),
-            uploadToken: token,
-          }),
+            uploadToken: authorization.token,
+          }) : null,
         { mutation: true },
       );
-      if (answer?.status === 'complete' && answer.result?.videoId) {
+      if (current() && answer?.status === 'complete' && answer.result?.videoId) {
         delivering.delete(recordingId);
         return { recordingId, result: { videoId: answer.result.videoId } };
       }
       return null;
     } catch (error) {
-      delivering.delete(recordingId);
+      if (current()) delivering.delete(recordingId);
       throw error;
     }
   }
@@ -655,26 +665,28 @@ function createLocalRecorder({
       request(() => ensure().resumeTracks(tracks.map(track => active?.trackIds[track] || track)), { mutation: true }),
     // Recover: ask the recorder to send a recording again. Resolves once it has taken it on.
     async relay(recordingId, sessionId) {
+      const current = deliveryCurrent();
       const live = sessionLive.get(sessionId);
       if (live) {
         // Live recordings have no managed owner. Use the same authorisation as
         // the recorder's own token refresh, only for this account's retained take.
         const id = lookupScope;
-        const current = () => id === lookupScope && myPractice(live) &&
+        const retained = () => current() && myPractice(live) &&
           practice.get(live) === sessionId && sessions.get(recordingId) === sessionId;
-        if (!current()) return;
-        const token = await service.clientToken(owner(id), current);
-        if (!current()) return;
-        const answer = await request(() => current()
+        if (!retained()) return;
+        const token = await service.clientToken(owner(id), retained);
+        if (!retained()) return;
+        const answer = await request(() => retained()
           ? ensure().relayRecording({ recordingId, uploadToken: token })
           : null, { mutation: true });
-        if (current() && answer?.status === 'complete' && answer.result?.videoId) {
+        if (retained() && answer?.status === 'complete' && answer.result?.videoId) {
           tell('processing-complete', recordingId, { result: answer.result }, live);
           markTerminal(recordingId, live);
         }
         return;
       }
-      const job = (await list()).find((j) => j.recordingId === recordingId);
+      const job = (await list(current)).find((j) => j.recordingId === recordingId);
+      if (!current()) return;
       if (!job || FORGOTTEN.includes(job.stage))
         throw new ServiceError(
           'not-found',
@@ -687,8 +699,8 @@ function createLocalRecorder({
         markTerminal(recordingId);
         return;
       }
-      const done = await deliver(recordingId);
-      if (done) {
+      const done = await deliver(recordingId, current);
+      if (current() && done) {
         tell('processing-complete', recordingId, done);
         markTerminal(recordingId);
       }
@@ -696,7 +708,8 @@ function createLocalRecorder({
     // Resolves when the recording is in VideoDB. One found after a restart is handed back
     // to the recorder first: listing it does not send it.
     async wait(target) {
-      selectScope();
+      const current = deliveryCurrent();
+      if (!current()) return;
       const recordingId =
         target.recordingId ||
         (target.sessionId && sessionRecordings.get(target.sessionId)) ||
@@ -749,14 +762,16 @@ function createLocalRecorder({
         key,
         async () => {
           if (!delivering.has(recordingId) && active?.recordingId !== recordingId) {
-            const job = (await list()).find((j) => j.recordingId === recordingId);
+            const job = (await list(current)).find((j) => j.recordingId === recordingId);
+            if (!current()) return;
             if (!job || !STAGES[job.stage])
               throw new ServiceError('unavailable', 'Processing did not finish.');
             if (job.stage === 'complete') {
               terminal.add(key);
               return answer(job);
             }
-            const done = await deliver(recordingId);
+            const done = await deliver(recordingId, current);
+            if (!current()) return;
             if (done) {
               terminal.add(key);
               return answer(done);
@@ -770,7 +785,7 @@ function createLocalRecorder({
               }),
             );
           } catch (error) {
-            delivering.delete(recordingId);
+            if (current()) delivering.delete(recordingId);
             console.warn(`[record] waiting for a recording ended: ${String(error?.message || error).slice(0, 200)}`);
             throw new ServiceError('unavailable', 'Processing did not finish.');
           }

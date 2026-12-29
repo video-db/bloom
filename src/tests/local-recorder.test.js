@@ -1322,3 +1322,122 @@ for (const action of ['wait', 'relay']) {
     await task;
   });
 }
+
+const minute = 60 * 1000;
+const day = 24 * 60 * minute;
+
+async function waitingTake(t) {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() });
+  const h = await reopen(t, true, 'invalid');
+  await h.signIn('key', 'saved');
+  async function tick(ms) {
+    t.mock.timers.tick(ms);
+    await flush();
+  }
+  return { ...h, tick, take: () => h.state().recordings[0] };
+}
+
+test('a waiting take keeps its deadline and the recorder is ready when sign-out is refused', async (t) => {
+  const { ServiceError } = require('../engine/videodb/errors');
+  const h = await waitingTake(t);
+  const first = h.client();
+  const deadline = h.take().liveWaitUntil;
+  await h.tick(day / 2);
+  const message = 'Finish or reconcile pending work before signing out.';
+  let stopped;
+  h.service.signOut = () => {
+    stopped = h.named('shutdown').length;
+    throw new ServiceError('busy', message);
+  };
+  const order = [];
+  for (const name of ['restore', 'channels', 'recover']) {
+    const work = h.recorder[name].bind(h.recorder);
+    h.recorder[name] = (...args) => {
+      order.push(name);
+      return work(...args);
+    };
+  }
+  h.engine.command('signOut');
+  await h.engine.whenIdle();
+  await flush();
+  assert.equal(stopped, 1);
+  assert.equal(h.state().account.status, 'signed-in');
+  assert.equal(h.state().problem.message, message);
+  assert.deepEqual(order, ['restore', 'channels', 'recover']);
+  assert.notEqual(h.client(), first);
+  assert.equal(h.state().recorder.status, 'ready');
+  assert.ok(await h.client().getRecorderToken(h.job));
+  assert.equal(h.take().liveWaitUntil, deadline);
+  await h.tick(day / 2 - 1);
+  assert.equal(h.take().jobStage, 'waiting-connection');
+  await h.tick(2);
+  assert.equal(h.take().jobStage, 'failed');
+});
+
+async function refusedSignOut(t, held) {
+  const { ServiceError } = require('../engine/videodb/errors');
+  const h = await waitingTake(t);
+  const message = 'Finish or reconcile pending work before signing out.';
+  h.service.signOut = () => { throw new ServiceError('busy', message); };
+  const list = deferred();
+  const original = h.recorder[held].bind(h.recorder);
+  let asked = false;
+  h.recorder[held] = () => {
+    asked = true;
+    h.recorder[held] = original;
+    return list.promise;
+  };
+  h.engine.command('signOut');
+  await flush();
+  assert.equal(asked, true);
+  assert.equal(h.state().problem?.message, message);
+  await h.engine.whenIdle();
+  return { ...h, list, message };
+}
+
+test('a refused sign-out stays visible while the recorder checks saved recordings', async (t) => {
+  const h = await refusedSignOut(t, 'recover');
+  h.list.reject(new Error('Offline'));
+  await flush();
+  assert.equal(h.state().problem.message, h.message);
+  assert.equal(h.state().recorder.status, 'ready');
+  await h.finish();
+});
+
+test('a refused sign-out stays visible when a display is unavailable', async (t) => {
+  const h = await refusedSignOut(t, 'channels');
+  h.list.resolve({ displays: [], mics: [], systemAudio: [] });
+  await flush();
+  assert.equal(h.state().recorder.status, 'failed');
+  assert.equal(h.state().problem.message, h.message);
+});
+
+test('a refused sign-out lets the same account reconnect with its current displays', async (t) => {
+  const h = await refusedSignOut(t, 'channels');
+  await h.signIn('key', 'saved');
+  assert.equal(h.state().recorder.status, 'ready');
+  h.list.resolve({ displays: [], mics: [], systemAudio: [] });
+  await flush();
+  assert.equal(h.state().recorder.status, 'ready');
+  assert.equal(h.state().problem, null);
+  await h.finish();
+});
+
+for (const action of ['changing accounts', 'quitting']) {
+  for (const held of ['channels', 'recover']) {
+    const what = held === 'channels' ? 'displays' : 'recordings';
+    test(`a refused sign-out leaves the old ${what} behind when ${action}`, async (t) => {
+      const h = await refusedSignOut(t, held);
+      if (action === 'changing accounts') await h.signIn('key', 'other');
+      else await h.engine.shutdown();
+      const before = h.state();
+      const lists = h.named('list').length;
+      h.list.resolve(held === 'channels'
+        ? { displays: [], mics: [], systemAudio: [] }
+        : [{ recordingId: 'old', stage: 'processing' }]);
+      await flush();
+      assert.deepEqual(h.state(), before);
+      assert.equal(h.named('list').length, lists);
+    });
+  }
+}

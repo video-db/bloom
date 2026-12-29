@@ -44,12 +44,14 @@ function createSourceDiscovery(ctx, recorder) {
     ctx.get().account.status === 'signed-in' &&
     canStart(ctx.get()); // the last recording being processed is no reason to wait
 
-  function refresh({ preparing = false, fresh = false, currentStart = () => true } = {}) {
+  function refresh({
+    preparing = false, fresh = false, currentStart = () => true, keepProblem = false,
+  } = {}) {
     if (!available() || !currentStart()) return Promise.resolve(false);
     const scope = ctx.scope();
-    if (pending?.scope === scope) {
+    if (pending?.scope === scope && pending.currentStart()) {
       return fresh
-        ? pending.promise.then(() => refresh({ preparing, currentStart }))
+        ? pending.promise.then(() => refresh({ preparing, currentStart, keepProblem }))
         : pending.promise;
     }
     // A list requested before a removal cannot settle the new display set.
@@ -94,11 +96,11 @@ function createSourceDiscovery(ctx, recorder) {
                 }
               : { status: 'ready', message: '' },
             reselect,
-            ...(message
+            ...(!keepProblem && (message
               ? { problem: { kind: 'source', message } }
               : ['source', 'recorder-busy'].includes(ctx.get().problem?.kind)
                 ? { problem: null } // the recorder is free again: its warning goes
-                : {}),
+                : {})),
           });
           return !missing;
         } catch (error) {
@@ -118,7 +120,7 @@ function createSourceDiscovery(ctx, recorder) {
       .finally(() => {
         if (pending?.promise === promise) pending = null;
       });
-    pending = { scope, promise };
+    pending = { scope, promise, currentStart };
     return promise;
   }
   return {

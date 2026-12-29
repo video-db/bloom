@@ -644,6 +644,7 @@ function createVideoDBEngine({
       return service.prepareDownload(record.videoId);
     },
     async shutdown({ suspend = false } = {}) {
+      access.cancelReconnect();
       closing++;
       try {
         const cleanup = cancelStart();
@@ -681,6 +682,7 @@ function createVideoDBEngine({
     },
     // Last resort when quitting: the recorder did not stop in time and must not outlive Record.md.
     abandon() {
+      access.cancelReconnect();
       closing++;
       cancelStart();
       recorder.abandon?.();

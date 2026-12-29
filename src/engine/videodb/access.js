@@ -66,9 +66,14 @@ function createAccess(
   }
 
   async function connected(identity) {
-    if (ctx.scope() && ctx.scope() !== identity.scopeId) {
+    const changing = ctx.scope() && ctx.scope() !== identity.scopeId;
+    if (changing) leave();
+    ctx.switchScope(identity.scopeId);
+    if (changing) {
+      ctx.set({
+        phase: 'idle', sessionId: null, elapsed: 0, upload: null, result: null, purpose: '',
+      });
       // A fresh recorder asks again about retained live takes at startup.
-      leave();
       try {
         await recorder.shutdown();
       } catch {
@@ -76,11 +81,7 @@ function createAccess(
         console.warn('[record] the recorder did not confirm shutdown');
       }
       stay();
-      ctx.set({
-        phase: 'idle', sessionId: null, elapsed: 0, upload: null, result: null, purpose: '',
-      });
     }
-    ctx.switchScope(identity.scopeId);
     restoreLive();
     recorder.restore?.(ctx.get().recordings, identity.scopeId);
     ctx.set({

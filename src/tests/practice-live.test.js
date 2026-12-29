@@ -757,3 +757,45 @@ test('each take keeps its recording and feedback while updates wait for both sto
     assert.equal(record.feedback.status, 'ready');
   }
 });
+
+test('changing account keeps your library as it was (1)', async (t) => {
+  const cache = createRecordingCache();
+  const x = liveFixture({ cache });
+  const { engine, service, recorder, command, scopeId } = x.f;
+  t.after(() => engine.dispose());
+  await command('configure', { sources: {}, autoTranscribe: false });
+  await x.begin();
+  await x.time.advance(8000);
+  x.say(SPEECH, 1, 7);
+  await x.time.advance(1000);
+  let attempts = 0;
+  service.generateText = async () => {
+    if (++attempts === 1) throw answers.operationFailed();
+    return { checks: [] };
+  };
+  await command('stop');
+  recorder.finish();
+  await x.time.advance(4000);
+  assert.equal(attempts, 1);
+  assert.equal(engine.working(), true);
+  engine.flush();
+  const saved = cache.load(scopeId);
+  const closed = deferred();
+  recorder.shutdown = () => closed.promise;
+  recorder.recover = async () => [];
+  service.signInWithToken = async () => ({ scopeId: 'b'.repeat(64) });
+  service.listRecordings = async () => [];
+  service.reconcileRecording = async () => ({ reconciliationNeeded: true });
+  engine.command('signInWithBrowser');
+  await flush();
+  assert.equal(engine.getState().account.status, 'checking');
+  await x.time.advance(3000);
+  assert.equal(attempts, 1);
+  assert.equal(engine.working(), false);
+  closed.resolve();
+  await engine.whenIdle();
+  assert.deepEqual(engine.getState().recordings, []);
+  await command('signIn', { key: 'saved' });
+  assert.deepEqual(engine.getState().recordings, saved);
+  assert.deepEqual(cache.load(scopeId), saved);
+});

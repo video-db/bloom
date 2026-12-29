@@ -1269,7 +1269,23 @@ for (const live of [false, true]) {
     assert.equal(h.state().account.status, 'invalid');
     first.emit('processing-progress', { ...h.job, percent: 30 });
     assert.equal(h.state().pending[0].status, 'processing');
-    await h.visitOther('browser');
+    const closing = deferred();
+    const closed = deferred();
+    first.shutdown = () => {
+      closing.resolve();
+      return closed.promise;
+    };
+    const visit = h.visitOther('browser');
+    await closing.promise;
+    assert.equal(h.state().account.status, 'checking');
+    assert.equal(await first.getRecorderToken(h.job), null);
+    first.emit('processing-progress', { ...h.job, percent: 80 });
+    first.emit('processing-complete', { ...h.job, result: { videoId: 'done' } });
+    await flush();
+    assert.deepEqual(h.state().recordings, []);
+    assert.equal(h.client(), first);
+    closed.resolve();
+    await visit;
     const calls = h.calls.length;
     t.mock.timers.tick(61000);
     await flush();

@@ -535,6 +535,7 @@ function createJobs(
     wait,
     recover,
     retry,
+    get leaving() { return leaving; },
     // Record.md is about to stop the recorder: the waits that end are not failures.
     leave() {
       leaving = true;
@@ -549,6 +550,8 @@ function createJobs(
       if (resume) {
         restoreLive();
         if (ctx.get().recordings.some(beingSent)) schedule();
+        for (const record of ctx.get().recordings)
+          if (record.videoId && record.status === 'processing') tryLater(record.id);
       } else pollFailed = false;
     },
     dispose() {

@@ -313,6 +313,8 @@ export const makeTabs = (r, page) =>
   /* HTML */ `<div class="mode-tabs" role="tablist" aria-label="Edit or ask">
     <button
       role="tab"
+      id="make-tab-edit"
+      aria-controls="make-tab-panel"
       aria-selected="${page.panel !== 'agent'}"
       tabindex="${page.panel !== 'agent' ? 0 : -1}"
       class="${page.panel !== 'agent' ? 'on' : ''}"
@@ -322,6 +324,8 @@ export const makeTabs = (r, page) =>
     </button>
     <button
       role="tab"
+      id="make-tab-agent"
+      aria-controls="make-tab-panel"
       aria-selected="${page.panel === 'agent'}"
       tabindex="${page.panel === 'agent' ? 0 : -1}"
       class="${page.panel === 'agent' ? 'on' : ''}"
@@ -519,18 +523,25 @@ ${esc(page.agentDraft || '')}</textarea>
 export function agentPanel(r, page, { length, from, playheadText }) {
   const body =
     r.agent?.status === 'ready' ? planView(r, page) : thread(r, page);
-  return /* HTML */ `${makeTabs(r, page)}${body}${composer(r, page, playheadText)}
-    <div class="make-foot slim">
-      <span class="len"
-        ><b>${clock(length)}</b
-        ><span class="caption">from ${clock(from)}</span></span
-      >
-      <button
-        class="btn make-go"
-        data-make="${esc(r.id)}"
-        ${r.making?.status === 'working' ? 'disabled' : ''}
-      >
-        ${r.making?.status === 'working' ? 'Making…' : 'Make video'}
-      </button>
+  return /* HTML */ `${makeTabs(r, page)}<div
+      class="make-tab-panel"
+      role="tabpanel"
+      id="make-tab-panel"
+      aria-labelledby="make-tab-agent"
+    >
+      ${body}${composer(r, page, playheadText)}
+      <div class="make-foot slim">
+        <span class="len"
+          ><b>${clock(length)}</b
+          ><span class="caption">from ${clock(from)}</span></span
+        >
+        <button
+          class="btn make-go"
+          data-make="${esc(r.id)}"
+          ${r.making?.status === 'working' ? 'disabled' : ''}
+        >
+          ${r.making?.status === 'working' ? 'Making…' : 'Make video'}
+        </button>
+      </div>
     </div>`;
 }

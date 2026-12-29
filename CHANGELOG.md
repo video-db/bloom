@@ -6,6 +6,7 @@
 - In Windows High Contrast, Make’s colour swatches keep their sample colour with a selection ring distinct from focus.
 - The video player’s bottom bar reaches its full dark scrim above the controls so white text and icons remain legible over bright or white frames, including on hover.
 - Setup’s permissions step says “Nothing records until you press Record.”, and Settings’ microphone hint says “Your narration. You can turn it off for one recording in the panel.”
+- Screen readers announce how many matches Search found, the current playback speed and when you copy text in Turn into. Changes in pace no longer repeat the same AI Assist tip.
 - The Make agent’s working indicator stops spinning when reduced motion is enabled.
 - The floating camera’s Small, Medium and Large size buttons report their pressed state (`aria-pressed`).
 - Enter saves a new recording or collection name. Cancel still closes the dialog without saving.
@@ -27,7 +28,6 @@
 - Quitting while an update is being checked no longer risks reopening Record.md.
 - If the last background check of a downloaded update fails, Settings lets you check again.
 - Finding an older video during a library refresh no longer cancels Restart to update.
-
 - Settings ▸ Version says when Restart to update is waiting for work to finish: “restarts when current work finishes”, with the button off, instead of showing nothing until Record.md restarts by itself. If the update is found broken before the restart, it says “Couldn’t check”.
 - Screen readers say why Restart to update or Check for updates is held back in Settings ▸ Version, by reading the status beside it. Settings also stops saying a restart is waiting as soon as a recording starts, instead of up to a minute later.
 - Clearer contrast and one consistent style for switches, fields and buttons.

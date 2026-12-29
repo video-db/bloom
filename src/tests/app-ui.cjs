@@ -523,7 +523,7 @@ fs.mkdirSync(evidence, { recursive: true });
       await main
         .locator('.player-bar button')
         .evaluateAll((els) => els.map((el) => el.getAttribute('aria-label'))),
-      ['Play', 'Playback speed', 'Full screen'],
+      ['Play', 'Playback speed 1×', 'Full screen'],
     );
     assert.deepEqual(await main.locator('.tl-chapter').allInnerTexts(), [
       'First thought 0:00',
@@ -542,8 +542,8 @@ fs.mkdirSync(evidence, { recursive: true });
       await main.locator('.player video').getAttribute('data-kept'),
       'yes',
     );
-    // The timeline is a slider: the arrow keys move through the recording.
-    assert.equal(await main.locator('.tl').getAttribute('role'), 'slider');
+    // The timeline seek control is a slider: the arrow keys move through the recording.
+    assert.equal(await main.locator('.tl-seek').getAttribute('role'), 'slider');
     assert.equal(
       await main.locator('.watch-text .mark-row').count(),
       await main.locator('.tl-mark').count(),

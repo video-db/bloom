@@ -22,7 +22,7 @@ export function practiceSetup(s) {
   return /* HTML */ `<section class="practice" aria-label="AI Assist mode">
     <div class="practice-row">
       <div>
-        <b>AI Assist mode</b><small
+        <b>AI Assist mode</b><small id="hint-practice"
           >Live tips, only you see them</small
         >
       </div>
@@ -33,6 +33,7 @@ export function practiceSetup(s) {
         data-practice="${!on}"
         data-focus="practice"
         aria-label="AI Assist mode"
+        aria-describedby="hint-practice"
       ></button>
     </div>
     ${

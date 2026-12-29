@@ -127,11 +127,35 @@ const SIZES = [
   ['l', 'Large'],
 ];
 
+function cameraPosition(selected) {
+  const corners = [
+    ['top-left', 'Top left', 4.75, 5.75],
+    ['top-right', 'Top right', 11.25, 5.75],
+    ['bottom-left', 'Bottom left', 4.75, 10.25],
+    ['bottom-right', 'Bottom right', 11.25, 10.25],
+  ];
+  const buttons = corners.map(([corner, label, cx, cy]) => /* HTML */ `
+    <button type="button" class="rbp-pos-btn${selected === corner ? ' on' : ''}" data-cam-corner="${corner}"
+      aria-label="${label}" title="${label}" aria-pressed="${selected === corner}" aria-describedby="cam-pos-keys">
+      <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2.2"/>
+        <circle cx="${cx}" cy="${cy}" r="2" fill="currentColor" stroke="none"/>
+      </svg>
+    </button>`);
+  return /* HTML */ `<div class="rbp-field-wrap">
+    <div class="rbp-field">
+      <span>Position</span>
+      <span class="rbp-opts" role="group" aria-label="Position">${buttons.join('')}</span>
+    </div>
+    <p class="rbp-hint" id="cam-pos-keys">Arrows move · Shift moves further</p>
+  </div>`;
+}
+
 // Which camera, or none. The one in use is ticked: the one chosen, or the system's own (the
 // first) when none has been. While the camera is on, the picture's shape, size and mirroring
 // too: everything the camera offers is here, on the bar, which is kept out of recordings (the
 // picture's own window is recorded, so it opens this list rather than a menu of its own).
-function cameraPop(s) {
+function cameraPop(s, docked) {
   const on = !!s.sources.camera;
   const p = s.prefs || {};
   const list = cameras();
@@ -152,7 +176,8 @@ function cameraPop(s) {
       >
     </div>`;
   const looks = on
-    ? `<hr class="rbp-rule" />${field('camShape', 'Shape', SHAPES)}${field('camSize', 'Size', SIZES)}${row(
+    ? `<hr class="rbp-rule" />${field('camShape', 'Shape', SHAPES)}${field('camSize', 'Size', SIZES)}
+      ${docked ? cameraPosition(s.camCorner) : ''}${row(
         `data-cam-set="camMirror" data-value="${!p.camMirror}" data-focus="cam-mirror"`,
         'Mirror',
         !!p.camMirror,
@@ -433,7 +458,7 @@ export function recorderBar(s, { below = false, said = '', note = null, notes: n
     live && ASKS[popped]
       ? askPop(popped)
       : popped === 'camera'
-      ? cameraPop(s)
+      ? cameraPop(s, docked)
       : popped === 'menu'
         ? menuPop(s, { live, notesOpen })
         : popped === 'assist' && !live && s.practice

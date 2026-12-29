@@ -40,6 +40,7 @@ function createAppState({
   // What every window gets besides the engine's state.
   const extras = () => ({
     prefs: prefs.all(),
+    camCorner: floating?.camera?.corner?.() ?? null,
     prefError,
     loginSupported,
     version,

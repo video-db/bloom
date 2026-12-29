@@ -272,7 +272,8 @@ export function createBarController(root, { state, render, docked = false }) {
         else openChooser(opens);
       }
       // The picture's shape, size or mirroring: the list stays open for the next choice.
-      const { camSet, value } = target.dataset;
+      const { camSet, value, camCorner } = target.dataset;
+      if (camCorner) window.bloom.ui('camera-place', { corner: camCorner });
       if (camSet) window.bloom.ui('camera-set', { key: camSet, value: camSet === 'camMirror' ? value === 'true' : value });
       // A camera turns the picture on with that camera; "Camera off" takes it away.
       if (camera !== undefined) window.bloom.ui('camera-pick', { id: camera });
@@ -296,6 +297,20 @@ export function createBarController(root, { state, render, docked = false }) {
     event.stopPropagation();
     endNote(true);
   }, true);
+  root.addEventListener('keydown', (event) => {
+    if (!event.target.dataset?.camCorner || event.metaKey || event.ctrlKey || event.altKey) return;
+    const step = event.shiftKey ? 96 : 24;
+    const move = {
+      ArrowLeft: { dx: -step, dy: 0 },
+      ArrowRight: { dx: step, dy: 0 },
+      ArrowUp: { dx: 0, dy: -step },
+      ArrowDown: { dx: 0, dy: step },
+    }[event.key];
+    if (!move) return;
+    event.preventDefault();
+    window.bloom.ui('camera-place', move);
+  });
+
   // The ⋮ menu's rows take the arrow keys as well as Tab: Down and Up move from row to row,
   // round from the last to the first, Home and End go to either end. From ⋮ itself, with the
   // menu open, Down goes to the first row and Up to the last.

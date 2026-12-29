@@ -293,6 +293,7 @@ function start() {
           .then(({ response }) => response === 1),
       deleteRecording: (id) => engine.command('deleteRecording', { id }),
     },
+    cornerChanged: () => appState.broadcast(engine.getState()),
     cameraRefused() {
       engine.command('setCamera', { value: false });
       engine.notice?.(

@@ -163,6 +163,8 @@ function createLocalRecorder({
   }
   let startedAt = 0; // when the current capture began, for Stop's budget
   let client = null;
+  let stopping = null;
+  let abandoned = false;
   let active = null; // { recordingId, sessionId } while capturing
   let nativePermissions;
   async function refreshNativePermissions() {
@@ -202,6 +204,7 @@ function createLocalRecorder({
     );
 
   function ensure() {
+    if (abandoned) throw new ServiceError('cancelled');
     if (client) return client;
     const instance = new CaptureClient({
       apiUrl: service.apiUrl,
@@ -798,20 +801,28 @@ function createLocalRecorder({
     },
     // Quitting or signing out never waits for a recording to reach VideoDB: the recorder
     // picks it up again on the next launch.
-    async shutdown() {
-      try {
-        if (active) await this.stop().catch(() => {});
-        if (client) await client.shutdown({ waitForProcessing: false });
-      } finally {
-        client = null;
-        active = null;
-        clearLookups();
-      }
+    shutdown() {
+      // The SDK refuses a second shutdown. Keep the client reachable until
+      // the first one ends, in case quitting has to end its process.
+      if (stopping) return stopping;
+      stopping = Promise.resolve().then(async () => {
+        try {
+          if (active) await this.stop().catch(() => {});
+          if (client) await client.shutdown({ waitForProcessing: false });
+        } finally {
+          client = null;
+          active = null;
+          clearLookups();
+          stopping = null;
+        }
+      });
+      return stopping;
     },
     // Quitting with a recorder that has not answered its shutdown: end its process so it
     // cannot keep running without Record.md. The SDK has no public call for this, so this is the
     // one place that reaches past it. What the recorder keeps is untouched.
     abandon() {
+      abandoned = true;
       try {
         client?.binaryManager?.kill?.();
       } catch {

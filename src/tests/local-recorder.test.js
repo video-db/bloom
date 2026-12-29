@@ -1441,3 +1441,97 @@ for (const action of ['changing accounts', 'quitting']) {
     });
   }
 }
+
+// Let a change of account continue between the engine's last stop and the
+// lifecycle receiving its answer. Both channel discovery and recovery can
+// start the recorder in that interval.
+for (const step of ['shutdown', 'listRecordings']) {
+  for (const system of [false, true]) {
+    test(`a late recorder after ${step} ends before ${system ? 'system exit' : 'usage and update on quiet quit'}`, async (t) => {
+      const { createLifecycle } = require('../main/lifecycle');
+      const h = await waitingTake(t);
+      const gate = deferred();
+      const target = step === 'shutdown' ? h.recorder : h.service;
+      const work = target[step].bind(target);
+      target[step] = async (...args) => {
+        target[step] = work;
+        const result = await work(...args);
+        await gate.promise;
+        return result;
+      };
+      const signIn = h.signIn('key', 'other');
+      await flush();
+      assert.equal(target[step], work);
+      const earlier = h.client();
+      const order = [];
+      const stop = h.engine.shutdown;
+      h.engine.shutdown = async (options) => {
+        const result = await stop(options);
+        gate.resolve();
+        await signIn;
+        h.client().binaryManager = { kill: () => order.push('kill') };
+        return result;
+      };
+      const updater = {
+        hasUpdate: () => true,
+        applyOnQuit: async () => { order.push('update'); },
+        stop() {},
+      };
+      const lifecycle = createLifecycle({
+        app: { quit() {}, exit: () => order.push('exit') },
+        getEngine: () => h.engine,
+        getUpdater: () => updater,
+        flushUsage: () => { order.push('usage'); },
+        dispose: () => { order.push('dispose'); h.engine.dispose(); },
+      });
+      if (system) await lifecycle.signal('SIGTERM');
+      else {
+        lifecycle.beforeQuit({ preventDefault() {} });
+        await signIn;
+        await flush();
+        assert.ok(lifecycle.isQuitting());
+        lifecycle.willQuit({ preventDefault() {} });
+      }
+      assert.notEqual(h.client(), earlier, 'a recorder started after shutdown');
+      assert.deepEqual(order, system ? ['kill', 'dispose', 'exit'] : ['kill', 'usage', 'update']);
+      assert.equal(h.service.activeScope(), 'b'.repeat(64));
+      assert.equal(await h.client().getRecorderToken(h.job), null);
+      await assert.rejects(h.recorder.channels(), { code: 'cancelled' });
+    });
+  }
+}
+
+test('a normal quit never stops the same recorder twice', async (t) => {
+  const { createLifecycle } = require('../main/lifecycle');
+  const h = await waitingTake(t);
+  let kills = 0;
+  h.client().binaryManager = { kill: () => kills++ };
+  const lifecycle = createLifecycle({ app: { quit() {} }, getEngine: () => h.engine });
+  lifecycle.beforeQuit({ preventDefault() {} });
+  await flush();
+  assert.ok(lifecycle.isQuitting());
+  lifecycle.willQuit();
+  assert.equal(h.named('shutdown').length, 1);
+  assert.equal(kills, 0);
+});
+
+test('a second shutdown shares the first stop and the hung recorder can still be ended', async () => {
+  const h = fixture();
+  await h.recorder.channels();
+  const gate = deferred();
+  let stops = 0;
+  let kills = 0;
+  h.client().shutdown = () => ++stops === 1 ? gate.promise : Promise.reject(new Error('already stopping'));
+  h.client().binaryManager = { kill: () => kills++ };
+  const first = h.recorder.shutdown();
+  const second = h.recorder.shutdown();
+  const done = Promise.allSettled([first, second]);
+  await flush();
+  h.recorder.abandon();
+  gate.resolve();
+  await done;
+  assert.equal(kills, 1);
+  assert.equal(stops, 1);
+  assert.equal(first, second);
+  await assert.rejects(h.recorder.channels(), { code: 'cancelled' });
+});

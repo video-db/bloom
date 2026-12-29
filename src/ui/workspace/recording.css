@@ -2565,7 +2565,7 @@ body.resizing {
   margin-right: -3px;
 }
 .ask-ai-off .ic:last-child {
-  opacity: 0.45;
+  opacity: 0.4;
 }
 .ask-ai > div {
   position: absolute;

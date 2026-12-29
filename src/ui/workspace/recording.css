@@ -979,6 +979,7 @@
 }
 /* Drawing a crop: the frame with its handles; outside it is dimmed. */
 .crop-edit {
+  container-type: size;
   position: absolute;
   inset: 0;
   z-index: 3;
@@ -1016,6 +1017,20 @@
   white-space: nowrap;
   pointer-events: none;
 }
+.crop-min-tag {
+  position: absolute;
+  top: max(calc(-1 * var(--sp-22)), calc(-1 * var(--crop-top)));
+  left: clamp(calc(2.5em - var(--crop-left)), 50%, calc(100cqw - var(--crop-left) - 2.5em));
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  border-radius: var(--r-4);
+  background: var(--zoom-mark);
+  color: var(--zoom-mark-ink);
+  font-size: var(--t-caption);
+  font-weight: var(--w-strong);
+  white-space: nowrap;
+  pointer-events: none;
+}
 .crop-edges {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1047,7 +1062,10 @@
   padding: 0;
   border-radius: 0;
   color: var(--ink);
-  font-size: var(--t-control);
+}
+.crop-step-btn .ic {
+  width: 13px;
+  height: 13px;
 }
 .crop-step-btn[aria-disabled='true'] {
   cursor: not-allowed;

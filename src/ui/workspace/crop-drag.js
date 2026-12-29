@@ -84,18 +84,28 @@ export function editInset(root, page, field, step = 0) {
   syncCrop(root, page.cropping);
 }
 
+// The tag normally sits above the frame. Keep it inside the player near its edges.
+export const cropTagStyle = (box) =>
+  `--crop-top:${box.top * 100}cqh;--crop-left:${box.left * 100}cqw`;
+
 // Dragging and held keys defer the page redraw. Keep the open panel current meanwhile.
 export function syncCrop(root, box) {
+  const insets = cropInsets(box);
+  const limited = insets.some((edge) => edge.limited);
+  const tag = root.querySelector('.crop-min-tag');
+  if (tag) {
+    tag.hidden = !limited;
+    if (limited) tag.setAttribute('style', cropTagStyle(box));
+  }
   const panel = root.querySelector('.crop-edges');
   if (!panel) return;
-  const insets = cropInsets(box);
   for (const { side, value, max, limited } of insets) {
     const field = panel.querySelector(`[data-inset="${side}"]`);
     field.value = String(value);
     field.max = String(max);
     panel.querySelector(`[data-crop-in="${side}"]`).setAttribute('aria-disabled', limited);
   }
-  root.querySelector('.crop-limit').hidden = !insets.some((edge) => edge.limited);
+  root.querySelector('.crop-limit').hidden = !limited;
 }
 
 // now: where the original is playing; duration: the recording's length.

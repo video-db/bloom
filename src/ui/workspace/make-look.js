@@ -1,7 +1,7 @@
 // Make: how subtitles and the recording look. The Captions and Look sections of the panel,
 // and what the player shows of them before anything is made. The names of styles and
 // colours are the engine's (editing.js), which turns them into VideoDB's settings.
-import { cropInsets } from './crop-drag.js';
+import { cropInsets, cropTagStyle } from './crop-drag.js';
 import { esc } from '../shared/dom.js';
 import { toggle, group, seg, swatches, actions } from './make-controls.js';
 
@@ -127,6 +127,9 @@ export const captionChoices = (page) => {
     }`;
 };
 
+const minusSvg = `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3.5 8h9"/></svg>`;
+const plusSvg = `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9"/></svg>`;
+
 function cropFields(box) {
   const insets = cropInsets(box);
   const fields = insets.map(({ side, value, max, limited }) => {
@@ -139,12 +142,12 @@ function cropFields(box) {
     return /* HTML */ `<div class="crop-edge-item">
       <label class="crop-edge-lbl" for="crop-${side}">${name}</label>
       <div class="crop-step-field">
-        ${step('out', '−')}
+        ${step('out', minusSvg)}
         <span class="crop-step-val">
           <input type="number" id="crop-${side}" data-inset="${side}" aria-label="${name} inset, percent"
             min="0" max="${max}" step="any" value="${value}" /><span class="crop-unit">%</span>
         </span>
-        ${step('in', '+', limited)}
+        ${step('in', plusSvg, limited)}
       </div>
     </div>`;
   });
@@ -220,7 +223,7 @@ export function cropEditor(page) {
   if (!page.cropping) return '';
   const c = page.cropping;
   return /* HTML */ `<div class="crop-edit" data-crop-area>
-    <span class="sr-only" id="crop-edges-help">Arrows adjust the left and top edges. Shift+arrows adjust the right and bottom edges.</span>
+    <span class="sr-only" id="crop-edges-help">Arrows move the whole frame. Shift+arrows resize from the right and bottom edges.</span>
     <div
       class="crop-box"
       role="group"
@@ -236,6 +239,7 @@ export function cropEditor(page) {
             `<i class="crop-handle ${corner}" data-crop-handle="${corner}"></i>`,
         )
         .join('')}
+      <span class="crop-min-tag" style="${cropTagStyle(c)}" aria-hidden="true"${cropInsets(c).some((edge) => edge.limited) ? '' : ' hidden'}>10% min</span>
     </div>
     <span class="crop-hint" id="crop-keys">Arrows move · Shift+arrows resize</span>
   </div>`;

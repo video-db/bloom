@@ -1,4 +1,4 @@
-// The open zoom's frame and hidden part's box on the video, from the keyboard (they are dragged
+// The crop, open zoom and hidden part on the video, from the keyboard (they are dragged
 // with the pointer in crop-drag.js). The arrow keys move the frame or box; with Shift they
 // resize it: a box by its right or bottom edge, a zoom a step closer (←/↑) or farther (→/↓),
 // as do + and −. A move is drawn in place at once and the page once the keys stop.
@@ -63,7 +63,7 @@ export function bindFocusKeys(root, { page, render, now, duration }) {
       if (!arrow) return;
       event.preventDefault();
       const [x, y] = arrow;
-      const edge = event.shiftKey ? (x ? 'e' : 's') : (x ? 'w' : 'n');
+      const edge = event.shiftKey ? (x ? 'e' : 's') : 'move';
       page.cropping = keptBox(reshape(page.cropping, edge, x * STEP, y * STEP));
       place(event.target, page.cropping);
       syncCrop(root, page.cropping);

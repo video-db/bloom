@@ -393,3 +393,20 @@ test('disabled buttons keep a full-strength focus outline and ignore hover and p
     assert.match(off.color, /45%, transparent/);
   }
 });
+
+test('Crop minimum tag and step icons retain their colours and target sizes', () => {
+  const css = read('workspace/recording.css');
+  const tag = rule(css, '.crop-min-tag');
+  assert.equal(tag.background, 'var(--zoom-mark)');
+  assert.equal(tag.color, 'var(--zoom-mark-ink)');
+  assert.equal(tag['font-size'], 'var(--t-caption)');
+  assert.equal(tag['font-weight'], 'var(--w-strong)');
+  for (const theme of ['light', 'dark']) {
+    const t = tokens(theme);
+    assert.ok(contrast(t('--zoom-mark'), t('--zoom-mark-ink')) >= 4.5);
+  }
+  const button = rule(css, '.crop-step-btn');
+  const icon = rule(css, '.crop-step-btn .ic');
+  assert.deepEqual([button.width, button.height], ['28px', '30px']);
+  assert.deepEqual([icon.width, icon.height], ['13px', '13px']);
+});

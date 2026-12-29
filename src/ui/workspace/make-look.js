@@ -1,6 +1,7 @@
 // Make: how subtitles and the recording look. The Captions and Look sections of the panel,
 // and what the player shows of them before anything is made. The names of styles and
 // colours are the engine's (editing.js), which turns them into VideoDB's settings.
+import { cropInsets } from './crop-drag.js';
 import { esc } from '../shared/dom.js';
 import { toggle, group, seg, swatches, actions } from './make-controls.js';
 
@@ -126,6 +127,31 @@ export const captionChoices = (page) => {
     }`;
 };
 
+function cropFields(box) {
+  const insets = cropInsets(box);
+  const fields = insets.map(({ side, value, max, limited }) => {
+    const name = side[0].toUpperCase() + side.slice(1);
+    const step = (direction, sign, disabled) => {
+      const label = `Move ${side} edge ${direction}`;
+      return `<button type="button" class="icon-button crop-step-btn" data-crop-${direction}="${side}"
+        aria-label="${label}" title="${label}"${disabled ? ' aria-disabled="true"' : ''}>${sign}</button>`;
+    };
+    return /* HTML */ `<div class="crop-edge-item">
+      <label class="crop-edge-lbl" for="crop-${side}">${name}</label>
+      <div class="crop-step-field">
+        ${step('out', '−')}
+        <span class="crop-step-val">
+          <input type="number" id="crop-${side}" data-inset="${side}" aria-label="${name} inset, percent"
+            min="0" max="${max}" step="any" value="${value}" /><span class="crop-unit">%</span>
+        </span>
+        ${step('in', '+', limited)}
+      </div>
+    </div>`;
+  });
+  return `<div class="crop-edges">${fields.join('')}</div>
+    <p class="caption crop-limit" role="status"${insets.some((edge) => edge.limited) ? '' : ' hidden'}>Minimum crop size is 10%.</p>`;
+}
+
 // The Look section's summary and choices.
 export const lookSummary = (look) =>
   [
@@ -151,13 +177,14 @@ export const lookChoices = (page) => {
     ${actions(
       'Crop',
       page.cropping
-        ? 'Drag the frame on the video, or its corners.'
+        ? 'Adjust edges below, or drag or use arrows on the frame.'
         : cropped(look.crop)
           ? 'Only part of the screen is kept.'
           : 'Keep only part of the screen.',
       page.cropping
         ? '<button class="btn" data-crop="reset">Reset</button><button class="btn pri" data-crop="done">Done</button>'
         : `<button class="btn" data-crop="start">${cropped(look.crop) ? 'Change crop' : 'Crop…'}</button>${cropped(look.crop) ? '<button class="btn" data-crop="remove">Remove</button>' : ''}`,
+      page.cropping ? cropFields(page.cropping) : '',
     )}`;
 };
 
@@ -193,13 +220,13 @@ export function cropEditor(page) {
   if (!page.cropping) return '';
   const c = page.cropping;
   return /* HTML */ `<div class="crop-edit" data-crop-area>
-    <span class="sr-only" id="crop-keys">Arrows adjust the left and top edges. Shift+arrows adjust the right and bottom edges.</span>
+    <span class="sr-only" id="crop-edges-help">Arrows adjust the left and top edges. Shift+arrows adjust the right and bottom edges.</span>
     <div
       class="crop-box"
       role="group"
       tabindex="0"
-      aria-label="Crop"
-      aria-describedby="crop-keys"
+      aria-label="Crop area"
+      aria-describedby="crop-keys crop-edges-help"
       data-crop-handle="move"
       style="top:${c.top * 100}%;right:${c.right * 100}%;bottom:${c.bottom * 100}%;left:${c.left * 100}%"
     >
@@ -210,5 +237,6 @@ export function cropEditor(page) {
         )
         .join('')}
     </div>
+    <span class="crop-hint" id="crop-keys">Arrows move · Shift+arrows resize</span>
   </div>`;
 }

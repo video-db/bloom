@@ -48,6 +48,56 @@ export const keptBox = (box) =>
     Object.entries(box).map(([side, n]) => [side, Math.floor(n * 1000 + 1e-6) / 1000]),
   );
 
+export const STEP = 0.02; // a fiftieth of the picture per press
+const edges = {
+  top: ['n', 'bottom'],
+  right: ['e', 'left'],
+  bottom: ['s', 'top'],
+  left: ['w', 'right'],
+};
+const percent = (part) => Math.round(part * 1000) / 10;
+
+export function cropInsets(box) {
+  return Object.entries(edges).map(([side, [, opposite]]) => {
+    const value = percent(box[side]);
+    const max = percent(1 - MIN - box[opposite]);
+    return { side, value, max, limited: value >= max };
+  });
+}
+
+export function adjustCrop(box, side, delta) {
+  const [kind] = edges[side];
+  const dx = kind === 'w' ? delta : kind === 'e' ? -delta : 0;
+  const dy = kind === 'n' ? delta : kind === 's' ? -delta : 0;
+  return keptBox(reshape(box, kind, dx, dy));
+}
+
+// Apply a typed percentage or step from it without replacing the focused field.
+export function editInset(root, page, field, step = 0) {
+  const side = field.dataset.inset;
+  const start = page.cropping[side];
+  const typed = Number(field.value);
+  const value = field.value && Number.isFinite(typed) ? typed / 100 : start;
+  page.cropping = adjustCrop(page.cropping, side, value + step - start);
+  const frame = root.querySelector('.crop-box');
+  if (frame) place(frame, page.cropping);
+  syncCrop(root, page.cropping);
+}
+
+// Dragging and held keys defer the page redraw. Keep the open panel current meanwhile.
+export function syncCrop(root, box) {
+  const panel = root.querySelector('.crop-edges');
+  if (!panel) return;
+  const insets = cropInsets(box);
+  for (const { side, value, max, limited } of insets) {
+    const field = panel.querySelector(`[data-inset="${side}"]`);
+    field.value = String(value);
+    field.max = String(max);
+    panel.querySelector(`[data-crop-in="${side}"]`).setAttribute('aria-disabled', limited);
+  }
+  root.querySelector('.crop-limit').hidden = !insets.some((edge) => edge.limited);
+}
+
 // now: where the original is playing; duration: the recording's length.
 export function bindCropDrag(root, { page, render, now, duration }) {
   root.addEventListener('pointerdown', (event) => {
@@ -142,6 +192,7 @@ export function bindCropDrag(root, { page, render, now, duration }) {
         const to = at(e);
         result = reshape(start, kind, to.x - from.x, to.y - from.y, crop ? MIN : MIN_HIDE);
         place(frame, result);
+        if (crop) syncCrop(root, keptBox(result));
       };
       finish = () => {
         if (crop) page.cropping = keptBox(result);

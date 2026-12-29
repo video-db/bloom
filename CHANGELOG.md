@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- In Make ▸ Look, adjust each crop edge with − and + or type a percentage without dragging.
 - The Make agent’s working indicator stops spinning when reduced motion is enabled.
 - The floating camera’s Small, Medium and Large size buttons report their pressed state (`aria-pressed`).
 - Enter saves a new recording or collection name. Cancel still closes the dialog without saving.

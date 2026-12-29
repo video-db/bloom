@@ -1494,7 +1494,12 @@ async function makePage(draw, record = { id: 'r', duration: 20 }) {
   const { bindActions } = await import('../ui/actions.js');
   const root = markupRoot();
   const page = { look: {}, zooms: [], hides: [], manual: [], choices: {}, caption: {} };
-  const render = () => { root.innerHTML = draw(page); };
+  const { focusMark, findAgain } = await import('../ui/shared/keep-focus.js');
+  const render = () => {
+    const mark = focusMark(root.contains(document.activeElement) ? document.activeElement : null);
+    root.innerHTML = draw(page);
+    findAgain(root, mark)?.focus();
+  };
   bindActions(root, {
     state: () => ({ recordings: [record] }), activeId: () => record.id, page, render,
   });
@@ -1534,6 +1539,133 @@ test('drawing uses the current playhead and clips the default duration at the en
   render();
   root.send('keydown', key(root.querySelector('[data-draw]'), 'Enter'));
   assert.deepEqual(page.hides.map(({ from, to }) => [from, to]), [[17, 20]]);
+}));
+
+async function openCrop() {
+  const { lookChoices, cropEditor } = await import('../ui/workspace/make-look.js');
+  const view = await makePage((p) => cropEditor(p) + lookChoices(p));
+  view.press('[data-crop="start"]');
+  return view;
+}
+
+const edgeButton = (edge, direction) => `button[aria-label="Move ${edge} edge ${direction}"]`;
+const inset = (root, edge) =>
+  root.querySelectorAll('input').find((el) => el.attrs['aria-label'] === `${edge} inset, percent`) || null;
+
+test('Crop names the frame, its four percentages and all eight steps', withDom(async () => {
+  const { root, press } = await openCrop();
+  assert.equal(root.querySelector('.crop-box[role="group"]').getAttribute('aria-label'), 'Crop area');
+  assert.match(root.html, /Arrows move · Shift\+arrows resize/);
+  assert.match(root.html, /Adjust edges below, or drag or use arrows on the frame\./);
+  for (const name of ['Top', 'Right', 'Bottom', 'Left']) {
+    const field = inset(root, name);
+    assert.equal(field.getAttribute('type'), 'number');
+    assert.equal(field.getAttribute('value'), '10');
+    for (const direction of ['out', 'in']) {
+      const button = root.querySelector(edgeButton(name.toLowerCase(), direction));
+      assert.equal(button.getAttribute('title'), button.getAttribute('aria-label'));
+    }
+  }
+  press('[data-crop="done"]');
+  assert.equal(inset(root, 'Top'), null);
+}));
+
+test('Crop steps each edge alone by two percentage points in either direction', withDom(async () => {
+  const { root, page, press } = await openCrop();
+  const initial = { ...page.cropping };
+  for (const edge of ['top', 'right', 'bottom', 'left']) {
+    for (const [direction, expected] of [['in', 0.12], ['out', 0.1]]) {
+      const selector = edgeButton(edge, direction);
+      assert.ok(root.querySelector(selector), selector);
+      press(selector);
+      assert.deepEqual(page.cropping, { ...initial, [edge]: expected });
+      assert.match(root.querySelector('.crop-box').attrs.style, new RegExp(`${edge}:${expected * 100}%`));
+    }
+  }
+}));
+
+test('Crop disables only inward steps on the axis at 10% and explains the limit', withDom(async () => {
+  const { root, page, render, press } = await openCrop();
+  page.cropping.left = 0.39;
+  page.cropping.right = 0.5;
+  render();
+  const left = edgeButton('left', 'in');
+  assert.ok(root.querySelector(left));
+  press(left);
+  assert.equal(page.cropping.left, 0.4);
+  assert.match(root.html, /role="status">Minimum crop size is 10%\./);
+  for (const edge of ['left', 'right']) {
+    const button = root.querySelector(edgeButton(edge, 'in'));
+    assert.equal(button.attrs['aria-disabled'], 'true');
+    assert.equal(button.hasAttribute('disabled'), false);
+    press(edgeButton(edge, 'in'));
+  }
+  assert.equal(page.cropping.right, 0.5);
+  press(edgeButton('top', 'in'));
+  assert.equal(page.cropping.top, 0.12);
+  press(edgeButton('left', 'out'));
+  assert.equal(page.cropping.left, 0.38);
+  assert.notEqual(root.querySelector(left).attrs['aria-disabled'], 'true');
+  assert.doesNotMatch(root.html, /role="status">Minimum crop size/);
+}));
+
+test('Crop shows dragged percentages before release and steps from the dropped edges', withDom(async () => {
+  const { root, page, press } = await openCrop();
+  const listeners = new Map();
+  window.addEventListener = (name, fn) => listeners.set(name, fn);
+  window.removeEventListener = (name) => listeners.delete(name);
+  root.querySelector('[data-crop-area]').getBoundingClientRect = () =>
+    ({ left: 0, top: 0, width: 1000, height: 1000 });
+  const target = root.querySelector('[data-crop-handle="nw"]');
+  root.send('pointerdown', { target, clientX: 100, clientY: 100, preventDefault() {} });
+  try {
+    listeners.get('pointermove')({ clientX: 235, clientY: 800 });
+    assert.ok(inset(root, 'Left'), 'live left inset');
+    assert.equal(inset(root, 'Left').value, '23.5');
+    assert.equal(inset(root, 'Top').value, '80');
+    assert.equal(root.querySelector(edgeButton('bottom', 'in')).attrs['aria-disabled'], 'true');
+    assert.equal(root.querySelector('.crop-limit').hidden, false);
+  } finally {
+    listeners.get('pointerup')();
+  }
+  assert.equal(inset(root, 'Left').attrs.value, '23.5');
+  press(edgeButton('left', 'out'));
+  assert.equal(page.cropping.left, 0.215);
+}));
+
+test('Crop keeps focus on the same step through a redraw at the limit', withDom(async () => {
+  const { root, page, render, press } = await openCrop();
+  page.cropping.bottom = 0.78;
+  render();
+  const selector = edgeButton('top', 'in');
+  const button = root.querySelector(selector);
+  assert.ok(button, 'top inward step');
+  press(selector);
+  const found = root.querySelector(selector);
+  assert.notEqual(found, button);
+  assert.equal(document.activeElement, found);
+  assert.equal(found.attrs['aria-disabled'], 'true');
+}));
+
+test('Crop accepts a typed inset and shows frame key changes before redraw', withDom(async () => {
+  const { root, page } = await openCrop();
+  const field = inset(root, 'Left');
+  assert.ok(field, 'left percentage');
+  field.value = '21.5';
+  root.send('change', { target: field });
+  assert.equal(page.cropping.left, 0.215);
+  const frame = root.querySelector('.crop-box');
+  assert.equal(frame.style.left, '21.5%');
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    root.send('keydown', key(frame, 'ArrowRight'));
+    assert.equal(field.value, '23.5');
+    root.send('keydown', key(field, 'ArrowDown'));
+    assert.equal(field.value, '21.5');
+    assert.equal(page.cropping.left, 0.215);
+  } finally {
+    mock.timers.reset();
+  }
 }));
 
 test('Crop focuses its frame, adjusts each edge within bounds and returns after Done', withDom(async () => {

@@ -985,6 +985,99 @@
   cursor: move;
   touch-action: none;
 }
+.crop-box:focus-visible {
+  outline: 2px solid var(--zoom-mark);
+  outline-offset: 2px;
+}
+.crop-box:focus-visible::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border: 2px solid var(--always-dark);
+  pointer-events: none;
+}
+.crop-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  padding: 4px 9px;
+  border-radius: var(--r-8);
+  background: var(--glass-dark);
+  backdrop-filter: blur(8px);
+  color: var(--on-glass);
+  font-size: var(--t-caption);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.crop-edges {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 2px;
+}
+.crop-edge-item {
+  display: grid;
+  gap: 3px;
+}
+.crop-edge-lbl {
+  font-size: var(--t-caption);
+  font-weight: var(--w-medium);
+  color: var(--mid);
+}
+.crop-step-field {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 28px;
+  align-items: center;
+  height: var(--control-height);
+  border: 1px solid var(--line2);
+  border-radius: var(--r-8);
+  background: var(--paper);
+  overflow: hidden;
+}
+.crop-step-btn {
+  width: 28px;
+  height: 30px;
+  padding: 0;
+  border-radius: 0;
+  color: var(--ink);
+  font-size: var(--t-control);
+}
+.crop-step-btn[aria-disabled='true'] {
+  cursor: not-allowed;
+  color: color-mix(in srgb, var(--ink) 45%, transparent);
+}
+.crop-step-btn:focus-visible {
+  outline-offset: -2px;
+}
+.crop-step-val {
+  display: flex;
+  justify-content: center;
+  font: var(--w-medium) var(--t-label)/1 var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.crop-step-val input {
+  field-sizing: content;
+  min-width: 1ch;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: right;
+}
+.crop-step-val input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.crop-unit {
+  color: var(--soft);
+  margin-left: 1px;
+  font-weight: var(--w-text);
+}
+.crop-limit {
+  margin: 0;
+  color: var(--mid);
+  font-size: var(--t-caption);
+}
 .crop-handle {
   position: absolute;
   width: 12px;

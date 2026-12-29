@@ -22,7 +22,7 @@ import {
 } from './workspace/dialogs.js';
 import { chosen, RECIPES } from './workspace/make.js';
 import { PRESETS } from './panel/practice.js';
-import { bindCropDrag } from './workspace/crop-drag.js';
+import { adjustCrop, bindCropDrag, editInset, STEP } from './workspace/crop-drag.js';
 import { bindLaneDrag } from './workspace/lane-drag.js';
 import { bindMakeSplit } from './workspace/make-split.js';
 import { configOf, applyPlan, undoPlan, followUp } from './workspace/make-agent.js';
@@ -276,6 +276,11 @@ export function bindActions(
         page.look[key] = target.dataset[attr];
         render(true);
       }
+    const { cropIn, cropOut } = target.dataset;
+    if (page.cropping && (cropIn || cropOut)) {
+      page.cropping = adjustCrop(page.cropping, cropIn || cropOut, cropIn ? STEP : -STEP);
+      return render(true);
+    }
     if (target.dataset.crop) {
       const step = target.dataset.crop;
       const none = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -559,6 +564,7 @@ export function bindActions(
   });
   root.addEventListener('change', (event) => {
     const el = event.target;
+    if (page.cropping && el.dataset.inset) editInset(root, page, el);
     if (el.dataset.browse) {
       browse[el.dataset.browse] = el.value;
       render(true);

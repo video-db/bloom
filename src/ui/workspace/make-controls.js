@@ -62,10 +62,10 @@ export const swatches = (label, attr, colours, current) =>
   );
 
 // A setting that is done with buttons: its name and what it does, then the buttons.
-export const actions = (label, detail, buttons) =>
+export const actions = (label, detail, buttons, controls = '') =>
   group(
     label,
-    /* HTML */ `${detail ? `<span class="caption make-set-detail">${detail}</span>` : ''}<span
+    /* HTML */ `${detail ? `<span class="caption make-set-detail">${detail}</span>` : ''}${controls}<span
         class="make-set-actions"
         >${buttons}</span
       >`,

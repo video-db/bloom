@@ -3,10 +3,9 @@
 // resize it: a box by its right or bottom edge, a zoom a step closer (←/↑) or farther (→/↓),
 // as do + and −. A move is drawn in place at once and the page once the keys stop.
 import { addHide, addZoom, selected, stepAmount, panZoom } from './make-focus.js';
-import { reshape, place, keptBox, MIN_HIDE } from './crop-drag.js';
+import { editInset, reshape, place, keptBox, MIN_HIDE, STEP, syncCrop } from './crop-drag.js';
 import { settler } from '../shared/settle.js';
 
-const STEP = 0.02; // a fiftieth of the picture per press
 const tidy = (n) => Math.round(n * 1000) / 1000;
 const ARROWS = {
   ArrowLeft: [-1, 0],
@@ -52,6 +51,13 @@ export function bindFocusKeys(root, { page, render, now, duration }) {
       root.querySelector('[data-drag]')?.focus();
       return;
     }
+    const side = event.target.dataset?.inset;
+    if (page.cropping && side && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+      event.preventDefault();
+      // Native number steps snap fractional insets to a grid. Step from the actual value.
+      editInset(root, page, event.target, event.key === 'ArrowUp' ? STEP : -STEP);
+      return settle();
+    }
     if (page.cropping && event.target.matches('.crop-box')) {
       const arrow = ARROWS[event.key];
       if (!arrow) return;
@@ -60,6 +66,7 @@ export function bindFocusKeys(root, { page, render, now, duration }) {
       const edge = event.shiftKey ? (x ? 'e' : 's') : (x ? 'w' : 'n');
       page.cropping = keptBox(reshape(page.cropping, edge, x * STEP, y * STEP));
       place(event.target, page.cropping);
+      syncCrop(root, page.cropping);
       return settle();
     }
     const frame = event.target.closest?.('.zoom-frame[data-drag], .hide-box[data-drag]');

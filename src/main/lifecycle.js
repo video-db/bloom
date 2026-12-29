@@ -68,6 +68,11 @@ function createLifecycle({
         });
     });
 
+  function quitCancelled() {
+    reopen = false;
+    getUpdater()?.quitCancelled?.();
+  }
+
   // Quit with nothing being captured: the recorder gets a moment to stop, and is ended if it
   // has not, so it never outlives Record.md. Recordings on this computer are picked up on the
   // next launch.
@@ -207,7 +212,7 @@ function createLifecycle({
         const prompt = recordingQuitPrompt(engine.getState());
         if (!prompt) return quitQuietly();
         if (dialog.showMessageBoxSync(prompt) !== 1) {
-          reopen = false; // staying open: a restart that was asked for is off
+          quitCancelled();
           return;
         }
         shutdownPending = true;
@@ -219,7 +224,7 @@ function createLifecycle({
           })
           .catch(() => {
             shutdownPending = false;
-            reopen = false;
+            quitCancelled();
             dialog.showMessageBox({
               type: 'error',
               message: 'Record.md could not finish stopping safely',
@@ -233,7 +238,10 @@ function createLifecycle({
       // engine only; with the real engine, quitting never asks about processing, which goes on
       // after the next launch.
       const guard = getQuitGuard();
-      if (sample(engine) && !quitting && guard && !guard.allows()) return event.preventDefault();
+      if (sample(engine) && !quitting && guard && !guard.allows()) {
+        quitCancelled();
+        return event.preventDefault();
+      }
       quitting = true;
     },
     willQuit(event) {

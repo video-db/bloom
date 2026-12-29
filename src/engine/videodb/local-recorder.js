@@ -183,10 +183,10 @@ function createLocalRecorder({
       sessionId: sessions.get(recordingId) || practice.get(liveSession) || undefined,
       ...extra,
     });
-  const authorise = (collectionId, current = () => true) =>
+  const authorise = (collectionId, current = () => true, scopeId) =>
     request(
       () => current()
-        ? service.recorderAuthorization({ owner: owner(), collectionId, current })
+        ? service.recorderAuthorization({ owner: owner(scopeId), collectionId, current })
         : null,
       { timeoutMs: 30000 },
     );
@@ -199,12 +199,13 @@ function createLocalRecorder({
       clientName: 'record-md',
       // A fresh token every time it is asked for: the recorder asks when the last one failed.
       getRecorderToken: async (job) => {
-        if (job.owner) return job.owner === owner() ? (await authorise(job.collectionId)).token : null;
-        if (!myPractice(job.sessionId)) return null;
         const id = lookupScope;
-        const current = () => id === lookupScope && myPractice(job.sessionId);
+        const current = () => id === lookupScope && mine(job);
+        if (!current()) return null;
         try {
-          const token = await service.clientToken(owner(id), current);
+          const token = job.owner
+            ? (await authorise(job.collectionId, current, id))?.token
+            : await service.clientToken(owner(id), current);
           return current() ? token : null;
         } catch (error) {
           if (!current()) return null;

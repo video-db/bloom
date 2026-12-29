@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- When a library save fails, Restart to update keeps the save notice and retries without repeatedly unpacking the update or saying other work is in progress.
+- Restart to update is available again as soon as a quit is called off.
+- AI Assist continues to feedback if stopping the live transcript takes longer than ten seconds.
+- Recording progress resumes if the recorder fails to shut down during quit or sign-out.
+- A run of failed recording checks shows the error once, until a check succeeds.
+- The camera position selection clears when its display disappears or the picture closes.
+- After restart or sign-in, an unfinished AI Assist take shows that it is waiting until the recorder reports progress or completion.
 - In Windows High Contrast, selected sidebar items, tabs, segmented controls and window choices keep their system highlight instead of being hidden by the gliding background.
 - In Windows High Contrast, Make’s colour swatches keep their sample colour with a selection ring distinct from focus.
 - The video player’s bottom bar reaches its full dark scrim above the controls so white text and icons remain legible over bright or white frames, including on hover.

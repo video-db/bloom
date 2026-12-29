@@ -184,9 +184,12 @@ function createAccess(
       leave();
       try {
         await recorder.shutdown();
-      } finally {
-        stay();
+      } catch (error) {
+        stay({ resume: true });
+        recorder.restore?.(ctx.get().recordings, ctx.scope());
+        throw error;
       }
+      stay();
       service.signOut();
       ctx.switchScope(null);
       ctx.set({

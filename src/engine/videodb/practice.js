@@ -514,7 +514,7 @@ function createPractice(ctx, {
       try {
         timers.clearInterval(t.tick);
         const seconds = Number.isFinite(durationSeconds) ? durationSeconds : elapsed();
-        await service.stopTranscript?.(t.stream);
+        await Promise.race([service.stopTranscript?.(t.stream), sleep(STOP_WAIT_MS)]);
         await sleep(t.transcript ? FINAL_LINES_MS : 0);
         const gap = openGap(t);
         if (gap) gap.to = Math.max(gap.from, Math.min(seconds, elapsed()));

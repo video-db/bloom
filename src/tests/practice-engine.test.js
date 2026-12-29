@@ -420,3 +420,20 @@ for (const route of ['recordTake', 'recordAnotherTake']) {
     });
   }
 }
+
+test('Stop waits at most ten seconds for the live transcript to stop before collecting final lines', async (t) => {
+  const { f, time, transcript } = practiceFixture();
+  t.after(() => f.engine.dispose());
+  f.service.stopTranscript = () => new Promise(() => {});
+  await f.command('signIn', { key: 'synthetic-key' });
+  await f.command('setPractice', { on: true });
+  await f.command('start');
+  await time.advance(10);
+  assert.equal(f.engine.getState().coach.status, 'live');
+  f.engine.command('stop');
+  await time.advance(13999); // ten seconds plus four for final lines
+  assert.equal(transcript.closed, false);
+  await time.advance(1);
+  assert.equal(transcript.closed, true);
+  assert.equal(f.engine.getState().coach, null);
+});

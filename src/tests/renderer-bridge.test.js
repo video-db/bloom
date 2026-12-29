@@ -216,7 +216,7 @@ const filesIn = (folder) =>
 // (bar.js); the bar's own window moves itself (controller.js, pointer.js).
 const UI_SURFACES = {
   main: [...filesIn('workspace'), ...filesIn('settings'), 'bar/bar.js'],
-  bar: [...filesIn('bar'), 'panel/sources.js', 'panel/tray-states.js'],
+  bar: [...filesIn('bar').filter((file) => file !== 'bar/controller.js'), 'panel/sources.js', 'panel/tray-states.js'],
   panel: filesIn('panel'),
   onboarding: filesIn('onboarding'),
   camera: filesIn('camera'),
@@ -233,16 +233,22 @@ const SHARED_ASKS = {
   'dock-slot': ['main'],
 };
 // What the docked bar in the main window sends from the bar's controller.
-const DOCKED = ['bar-note', 'bar-count', 'camera-set', 'camera-pick', 'camera-place'];
+const DOCKED = ['bar-note', 'bar-count', 'camera-set', 'camera-pick'];
+const DOCKED_ONLY = ['camera-place'];
 
 test('each window may send only the window messages and preferences its own controls send', () => {
   const controller = asksBy(['bar/controller.js']);
-  for (const name of DOCKED) assert.ok(controller.has(name), `the bar sends ${name}`);
+  for (const name of [...DOCKED, ...DOCKED_ONLY]) assert.ok(controller.has(name), `the bar sends ${name}`);
   assert.ok(prefsBy(['bar/controller.js']).has('speakerNotes'));
   for (const [role, files] of Object.entries(UI_SURFACES)) {
-    const keys = prefsBy(files);
+    const keys = prefsBy(role === 'bar' ? [...files, 'bar/controller.js'] : files);
     if (role === 'main') keys.add('speakerNotes'); // the docked bar's notes
     const sent = asksBy(files);
+    // Position is drawn only in the title bar. The shared controller handles its clicks and keys.
+    if (role === 'bar')
+      for (const name of controller) if (!DOCKED_ONLY.includes(name)) sent.add(name);
+    if (role === 'main')
+      for (const name of [...DOCKED, ...DOCKED_ONLY]) sent.add(name);
     if (keys.size) sent.add('set-pref');
     // What it sends, it may send...
     for (const name of sent) assert.ok(mayAsk(role, name, { key: [...keys][0] }), `${role} sends ${name}`);
@@ -252,7 +258,7 @@ test('each window may send only the window messages and preferences its own cont
     for (const [name, roles] of Object.entries(ASKS))
       if (roles.includes(role))
         assert.ok(
-          sent.has(name) || SHARED_ASKS[name]?.includes(role) || (role === 'main' && DOCKED.includes(name)),
+          sent.has(name) || SHARED_ASKS[name]?.includes(role),
           `${role} never sends ${name}`,
         );
   }
@@ -389,12 +395,12 @@ test('reduced-motion reaches the real IPC handler for every allowed role', () =>
   assert.deepEqual(dead.motion, []);
 });
 
-test('only bar and main can send camera-place to the picture', () => {
-  assert.deepEqual(ASKS['camera-place'], ['main', 'bar']);
+test('only main can send camera-place to the picture', () => {
+  assert.deepEqual(ASKS['camera-place'], ['main']);
   for (const role of Object.keys(UI_SURFACES)) {
     const { api, acts } = bridge(role);
     const move = { corner: 'bottom-right' };
     api.ui('camera-place', move);
-    assert.deepEqual(acts, ['main', 'bar'].includes(role) ? [move] : []);
+    assert.deepEqual(acts, role === 'main' ? [move] : []);
   }
 });

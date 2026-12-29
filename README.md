@@ -27,7 +27,7 @@ Starting with 3.1.0, Record.md requires macOS 13 or later to open. The recorder 
 | Windows 10 or later, x64 | [Record.md for Windows](https://artifacts.videodb.io/record.md/v3.1.0/record.md-3.1.0-win-x64.exe) |
 | Linux, Ubuntu x64 | [Record.md for Linux](https://artifacts.videodb.io/record.md/v3.1.0/record.md-3.1.0-linux-x64.deb) |
 
-- **Mac:** open the disk image and drag Record.md to Applications. The first time, macOS may hold it back: open System Settings › Privacy & Security and click Open Anyway.
+- **Mac:** open the disk image and drag Record.md to Applications. The first time, macOS may ask whether to open an app downloaded from the internet: click Open.
 - **Windows:** open the installer; Record.md installs for you alone and opens. The installer is not code-signed yet, so Windows may say "Windows protected your PC"; choose More info, then Run anyway.
 - **Linux:** `sudo apt install ./record.md-3.1.0-linux-x64.deb`. Ubuntu asks for your password when an update installs.
 

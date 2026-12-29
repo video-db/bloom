@@ -18,7 +18,7 @@ function bridge(role) {
   const ipcRenderer = new EventEmitter();
   ipcRenderer.invoke = async (name, ...args) => handlers.get(name)({ sender }, ...args);
   ipcRenderer.send = (name, ...args) => ipcMain.emit(name, { sender }, ...args);
-  const writes = [], opened = [], commands = [], heights = [], acts = [];
+  const writes = [], opened = [], commands = [], heights = [], acts = [], motion = [];
   const clipboard = {
     writeText: async (text) => { writes.push(text); },
   };
@@ -56,10 +56,15 @@ function bridge(role) {
     windows: {
       roleOf: (window) => window && !['camera', 'coach', 'card'].includes(role) ? role : null,
       resizePanel: (height) => heights.push(height),
+      setReducedMotion: (value) => motion.push(['window', value]),
       syncBar() {},
       applyProtection() {},
       showBar() {},
       closeOnboarding: () => acts.push('onboarding-done'),
+    },
+    tray: {
+      setReducedMotion: (value) => motion.push(['tray', value]),
+      paint: (paintState) => motion.push(['paint', paintState === state]),
     },
     engine: {
       getState: () => state,
@@ -75,7 +80,7 @@ function bridge(role) {
     screenPreview: { capture: async () => 'screen' },
     sourcePreviews: { capture: async () => 'sources' },
   });
-  return { api, ipcRenderer, clipboard, writes, opened, commands, heights, acts, dispose: () => { role = null; } };
+  return { api, ipcRenderer, clipboard, writes, opened, commands, heights, acts, motion, dispose: () => { role = null; } };
 }
 
 test('the preload routes requests by live window role and strips event objects', async () => {
@@ -361,6 +366,27 @@ test('a rejected link write never announces success', async () => {
   clipboard.writeText = async () => {};
   assert.equal(await copyRecordingLink({ engine, clipboard }, 'r'), true);
   assert.equal(notices.length, 1);
+});
+
+test('reduced-motion reaches the real IPC handler for every allowed role', () => {
+  for (const role of ['main', 'bar', 'panel', 'onboarding', 'camera', 'coach', 'card']) {
+    const { api, motion } = bridge(role);
+    api.ui('reduced-motion', { value: 'yes' });
+    assert.deepEqual(motion, [], `${role} ignores non-boolean`);
+    api.ui('reduced-motion', { value: true });
+    api.ui('reduced-motion', { value: false });
+    assert.deepEqual(motion, [
+      ['window', true],
+      ['tray', true],
+      ['paint', true],
+      ['window', false],
+      ['tray', false],
+      ['paint', true],
+    ], role);
+  }
+  const dead = bridge(null);
+  dead.api.ui('reduced-motion', { value: true });
+  assert.deepEqual(dead.motion, []);
 });
 
 test('only bar and main can send camera-place to the picture', () => {

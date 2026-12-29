@@ -652,7 +652,10 @@ function createVideoDBEngine({
           await recorder.shutdown({ suspend });
         } finally {
           // Signing out or a recorder restart keeps Record.md running.
-          if (suspend) jobs.stay();
+          if (suspend) {
+            jobs.stay();
+            if (scopeId) recorder.restore?.(ctx.get().recordings, scopeId);
+          }
         }
       } catch (error) {
         closing--;

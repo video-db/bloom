@@ -303,8 +303,8 @@ test('the editor is asked for the kept ranges joined up, with subtitles and a ti
   );
 });
 
-async function recorded(t) {
-  const f = createFixture();
+async function recorded(t, options) {
+  const f = createFixture(options);
   t.after(() => f.engine.dispose());
   await f.command('signIn', { key: 'synthetic-key' });
   await f.command('start');
@@ -1264,4 +1264,54 @@ test('while a trim handle is dragged, new state waits and the page is drawn once
   } finally {
     delete globalThis.window;
   }
+});
+
+test('a finished version is available at once and after reopening when the next save succeeds', async (t) => {
+  const { createRecordingCache, SAVE_FAILED } = require('../engine/videodb/cache');
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'record-md-versions-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'library.json');
+  const cache = createRecordingCache(file);
+  const f = await recorded(t, { cache, saveDelayMs: 60000 });
+  const id = f.record().id;
+  f.engine.flush();
+  t.mock.method(cache, 'save', () => { throw new Error(); }, { times: 1 });
+  await f.command('makeVersion', { id, ...all });
+  assert.equal(f.record().making.status, 'ready');
+  const [version] = f.record().versions;
+  assert.equal(f.record().making.version, version.id);
+  assert.equal(f.engine.getState().notice, SAVE_FAILED);
+  assert.equal(cache.load(f.scopeId)[0].versions?.length || 0, 0);
+  assert.equal(f.engine.flush(), true);
+  assert.deepEqual(createRecordingCache(file).load(f.scopeId)[0].versions.map((v) => v.id), [version.id]);
+  // Make can check a fresh choice without asking for another video.
+  await f.command('makeVersion', { id, silences: false, subtitles: false, title: false, chapters: false });
+  assert.equal(f.record().making.status, 'error');
+  f.engine.dispose();
+  const reopened = createFixture({ cache: createRecordingCache(file), records: [...f.remote.values()] });
+  t.after(() => reopened.engine.dispose());
+  await reopened.command('signInWithBrowser');
+  const back = reopened.engine.getState().recordings.find((r) => r.id === id);
+  assert.deepEqual(back.versions.map((v) => v.streamUrl), [version.streamUrl]);
+  assert.equal([...f.calls, ...reopened.calls].filter(([name]) => name === 'makeVersion').length, 1);
+});
+
+test('a finished version is saved with the next change to the recording', async (t) => {
+  const { createRecordingCache } = require('../engine/videodb/cache');
+  const cache = createRecordingCache();
+  const f = await recorded(t, { cache });
+  f.engine.flush();
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.mock.method(cache, 'save', () => { throw new Error(); }, { times: 1 });
+  const { id } = f.record();
+  await f.command('makeVersion', { id, ...all });
+  await f.command('renameRecording', { id, text: 'Rehearsal' });
+  t.mock.timers.tick(250);
+  const [saved] = cache.load(f.scopeId);
+  assert.equal(saved.title, 'Rehearsal');
+  assert.equal(saved.versions?.length, 1);
+  assert.equal(saved.versions[0].id, f.record().making.version);
+  assert.equal(f.calls.filter(([name]) => name === 'makeVersion').length, 1);
 });

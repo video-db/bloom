@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A version you make still shows when your library can't be saved, and is saved with the next change.
 - AI Assist starts fresh when you sign in: switched off, with an empty goal.
 - When your sign-in runs out, you can sign in again while a recording is still unfinished.
 - Discard and Start over now stop the recording even when your library can't be saved.

@@ -174,7 +174,8 @@ function createVideoDBEngine({
       });
     },
     // durable: write before returning. Start needs that write to succeed.
-    // keepOnFailure: keep a discard or a placeholder removal for the next write instead.
+    // keepOnFailure: keep a discard, a placeholder removal or a finished version for the next
+    // write instead.
     // persist: false when nothing library.json keeps has changed.
     records(records, { durable = false, keepOnFailure = false, persist = true } = {}) {
       if (disposed || !scopeId) return;

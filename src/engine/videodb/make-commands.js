@@ -224,7 +224,7 @@ function createMakeCommands(ctx, service) {
         versions: [...(current.versions || []), version],
         making: { status: 'ready', version: version.id },
       },
-      { durable: true },
+      { durable: true, keepOnFailure: true },
     );
   }
   return {

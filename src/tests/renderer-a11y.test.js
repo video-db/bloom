@@ -2058,6 +2058,76 @@ async function dockPage(s) {
   return { root, render };
 }
 
+for (const layer of ['menu', 'dialog', 'bar menu']) {
+  test('one Escape closes the ' + layer + ' and cancels a docked count without starting', withDom(async () => {
+    const { counting, endCount } = await import('../ui/bar/countdown.js');
+    const { chooser } = await import('../ui/panel/sources.js');
+    const { root } = await dockPage(tray());
+    const commands = [];
+    window.bloom.command = (name) => commands.push(name);
+    globalThis.cancelAnimationFrame = () => {};
+    document.querySelectorAll = () => [];
+    mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+    try {
+      root.send('click', { target: root.querySelector('[data-bar="start"]') });
+      assert.equal(counting(), 3);
+      const menu = element({ tag: 'details', attrs: { class: 'record-menu' } });
+      const dialog = element({ tag: 'dialog' });
+      dialog.close = (value) => {
+        dialog.returnValue = value;
+        dialog.open = false;
+      };
+      if (layer === 'menu') {
+        const item = element({ tag: 'button' });
+        root.append(menu.append(element({ tag: 'summary' }), item));
+        item.focus();
+      } else if (layer === 'dialog') {
+        const input = element({ tag: 'input' });
+        document.body.append(dialog.append(input));
+        input.focus();
+      } else {
+        root.send('click', { target: root.querySelector('[data-chooser="menu"]'), stopPropagation() {} });
+        assert.equal(chooser.current(), 'menu');
+      }
+      document.send('keydown', key(document.activeElement, 'Escape', { stopImmediatePropagation() {} }));
+      assert.equal(counting(), 0);
+      if (layer === 'menu') assert.equal(menu.open, false);
+      if (layer === 'dialog') {
+        assert.equal(dialog.open, false);
+        assert.equal(dialog.returnValue, 'cancel');
+      }
+      assert.equal(chooser.isOpen(), false);
+      assert.equal(document.activeElement, root.querySelector('[data-bar="start"]'));
+      for (let i = 0; i < 5; i++) mock.timers.tick(800);
+      assert.deepEqual(commands, []);
+    } finally {
+      chooser.close();
+      endCount();
+      delete globalThis.cancelAnimationFrame;
+      mock.timers.reset();
+    }
+  }));
+}
+
+test('Escape from the body dismisses a docked confirmation and returns focus', withDom(async () => {
+  const { chooser } = await import('../ui/panel/sources.js');
+  const { root } = await dockPage(tray({ phase: 'recording' }));
+  globalThis.matchMedia = () => ({ matches: true });
+  try {
+    for (const name of ['discard', 'restart']) {
+      const selector = `[data-chooser="${name}"]`;
+      root.send('click', { target: root.querySelector(selector), stopPropagation() {} });
+      document.body.focus();
+      document.send('keydown', key(document.body, 'Escape', { stopImmediatePropagation() {} }));
+      assert.equal(chooser.isOpen(), false);
+      assert.equal(document.activeElement, root.querySelector(selector));
+    }
+  } finally {
+    chooser.close();
+    delete globalThis.matchMedia;
+  }
+}));
+
 for (const cancel of ['Escape', 'Space', 'Space during chime']) {
   test('docked count cancels with ' + cancel + ' and sends no start', withDom(async () => {
     const { counting, endCount } = await import('../ui/bar/countdown.js');

@@ -2564,6 +2564,9 @@ body.resizing {
   color: var(--soft);
   margin-right: -3px;
 }
+.ask-ai-off .ic:last-child {
+  opacity: 0.45;
+}
 .ask-ai > div {
   position: absolute;
   right: 0;

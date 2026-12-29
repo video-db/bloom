@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The Ask AI arrow looks faded again while the recording is processing. Its keyboard focus ring stays clear.
+- In the title bar, one press of Escape cancels the countdown and closes any open menu or dialog.
+- Escape closes Start over or Discard and returns focus to its button even if the confirmation lost focus.
 - In Windows High Contrast, selected sidebar items, tabs, segmented controls and window choices keep their system highlight instead of being hidden by the gliding background.
 - In Windows High Contrast, Make’s colour swatches keep their sample colour with a selection ring distinct from focus.
 - The video player’s bottom bar reaches its full dark scrim above the controls so white text and icons remain legible over bright or white frames, including on hover.
@@ -16,7 +19,7 @@
 - Picking a source or pressing Escape in the panel or title bar returns focus to the button that opened the list.
 - The panel keeps focus on Pause and Resume. Screen readers announce the change once without reading the clock.
 - In Make ▸ Look, adjust each crop edge with − and + or type a percentage without dragging.
-- In Make ▸ Look, Crop puts the keyboard on the frame so you can adjust all four edges. Done returns you to the crop button.
+- In Make ▸ Look, use the arrow keys to move the crop frame. Hold Shift and press an arrow key to resize it from the right or bottom. Done returns focus to Crop.
 - In Make, choose Hide or Zoom and press Enter to place a box at the playhead, ready to move or resize with the keyboard.
 - In the main window’s title bar, Escape or a second press of Space cancels the countdown, even during the chime.
 - Unfinished AI Assist uploads can resume when you sign back into the same account. Switching accounts keeps those uploads separate.

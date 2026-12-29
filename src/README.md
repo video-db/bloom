@@ -53,7 +53,7 @@ src/
     updater.js        self-update: the signed feed, background download and checks, install when idle
     update-key.js     the public key the update feed must be signed with
     update-signers.js who may sign a Mac update: Record.md's certificate and VideoDB's Apple team
-    after-update.js   after an update, clears a stale Screen Recording entry so setup can ask again
+    after-update.js   clears a stale macOS Screen Recording entry once per version, including on first setup
     floating.js       windows that float beside the recorder bar: AI Assist mode's tip card, and the wiring for the camera picture
     camera-window.js  the camera picture's window: shown while the camera is on, dragged, sized and shaped
     float-placement.js  where the camera picture goes so it is in the recording, how big its window is, and where it settles when dropped; where the tip card goes beside the bar, and on Linux the displays that are not recorded

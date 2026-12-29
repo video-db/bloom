@@ -1,27 +1,26 @@
-// Starting after an update. macOS ties Screen Recording to the signature an app had when it was
-// allowed, so an update signed differently (the move from Record.md's own certificate to the
-// Developer ID, say) loses it, while System Settings goes on showing Record.md ticked. Record.md
-// clears its own stale entry so the permissions step can ask afresh, and setup says why.
+// macOS ties Screen Recording to the app's signature. A differently signed build
+// can appear allowed but fail to record, even after the old data folder is gone.
 const { execFile } = require('node:child_process');
 
 const BUNDLE_ID = 'com.videodb.record-md';
 
-// True when this launch follows an update and Screen Recording no longer works, after
-// clearing the stale entry. The version run last is noted either way.
+// Clear a stale entry on first setup too. Only show the update notice if
+// setup was completed before.
 function afterUpdate({
   version,
   prefs,
   packaged,
+  platform = process.platform,
   screenStatus,
   reset = resetScreen,
 }) {
   const { lastVersion, onboardingComplete } = prefs.all();
-  if (lastVersion !== version) prefs.set('lastVersion', version);
-  // A version from before this was noted counts as different, once setup has been done.
-  const updated = onboardingComplete && lastVersion !== version;
-  if (!updated || !packaged || screenStatus() === 'granted') return false;
+  if (lastVersion === version) return false;
+  // Without a saved version we could clear the entry on every launch.
+  if (!prefs.set('lastVersion', version)) return false;
+  if (!packaged || platform !== 'darwin' || screenStatus() === 'granted') return false;
   reset();
-  return true;
+  return !!onboardingComplete;
 }
 
 // Only Record.md's own entry, and only Screen Recording. Needs no administrator rights.

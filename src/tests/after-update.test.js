@@ -1,75 +1,74 @@
-// Starting after an update: Record.md clears its own stale Screen Recording entry only when it
-// was updated, is installed, and can no longer record the screen; setup then says why.
+// A stale Screen Recording entry can outlast the data folder. Only people who
+// completed setup before should see the update notice.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { afterUpdate } = require('../main/after-update');
+const { createPrefs } = require('../main/prefs');
 
-const prefsWith = (values) => {
-  const saved = { ...values };
-  return {
-    all: () => ({ ...saved }),
-    set: (key, value) => (saved[key] = value),
-  };
-};
-const run = (
-  values,
-  { packaged = true, screen = 'denied', version = '2.3.10' } = {},
-) => {
-  const prefs = prefsWith(values);
+function run(prefs, { packaged = true, platform = 'darwin', screen = 'denied' } = {}) {
   let resets = 0;
   const updated = afterUpdate({
-    version,
+    version: '3.1.0',
     prefs,
     packaged,
+    platform,
     screenStatus: () => screen,
     reset: () => resets++,
   });
-  return { updated, resets, lastVersion: prefs.all().lastVersion };
-};
+  return { updated, resets };
+}
 
-test('after an update with Screen Recording gone, the stale entry is cleared once', () => {
-  assert.deepEqual(run({ onboardingComplete: true, lastVersion: '2.3.9' }), {
-    updated: true,
-    resets: 1,
-    lastVersion: '2.3.10',
+function previousVersion(complete) {
+  const prefs = createPrefs();
+  prefs.set('lastVersion', '3.0.0');
+  prefs.set('onboardingComplete', complete);
+  return prefs;
+}
+
+const unchanged = { updated: false, resets: 0 };
+for (const [name, makePrefs, updated] of [
+  ['first setup without saved data', () => createPrefs(), false],
+  ['update after unfinished setup', () => previousVersion(false), false],
+  ['update after completed setup', () => previousVersion(true), true],
+]) {
+  test(`${name} clears a stale entry once`, () => {
+    const prefs = makePrefs();
+    assert.deepEqual(run(prefs), { updated, resets: 1 });
+    assert.equal(prefs.all().lastVersion, '3.1.0');
+    assert.deepEqual(run(prefs), unchanged);
   });
-  // From a build that did not note its version: still an update, once setup was done.
-  assert.equal(
-    run({ onboardingComplete: true, lastVersion: '' }).updated,
-    true,
-  );
+
+  test(`${name} keeps working Screen Recording`, () => {
+    const prefs = makePrefs();
+    assert.deepEqual(run(prefs, { screen: 'granted' }), unchanged);
+    assert.equal(prefs.all().lastVersion, '3.1.0');
+    assert.deepEqual(run(prefs), unchanged);
+  });
+}
+
+test('completed setup counts as an update even if the old build saved no version', () => {
+  const prefs = createPrefs();
+  prefs.set('onboardingComplete', true);
+  assert.deepEqual(run(prefs), { updated: true, resets: 1 });
 });
 
-test('nothing is cleared when it is not needed', () => {
-  // Same version as last time: a restart, not an update.
-  assert.deepEqual(run({ onboardingComplete: true, lastVersion: '2.3.10' }), {
-    updated: false,
-    resets: 0,
-    lastVersion: '2.3.10',
-  });
-  // Screen Recording still works after the update.
-  assert.equal(
-    run(
-      { onboardingComplete: true, lastVersion: '2.3.9' },
-      { screen: 'granted' },
-    ).resets,
-    0,
-  );
-  // First run: setup asks anyway, and there is nothing stale.
-  const first = run({ onboardingComplete: false, lastVersion: '' });
-  assert.equal(first.resets, 0);
-  assert.equal(
-    first.lastVersion,
-    '2.3.10',
-    'the version is noted for next time',
-  );
-  // From source: never touch the permissions of the installed app.
-  assert.equal(
-    run({ onboardingComplete: true, lastVersion: '2.3.9' }, { packaged: false })
-      .resets,
-    0,
-  );
+test('a failed version write never causes repeated clears', () => {
+  const prefs = { ...previousVersion(true), set: () => false };
+  assert.deepEqual(run(prefs), unchanged);
+  assert.deepEqual(run(prefs), unchanged);
 });
+
+test('running from source leaves the installed app’s permission alone', () => {
+  assert.deepEqual(run(previousVersion(true), { packaged: false }), unchanged);
+});
+
+for (const platform of ['win32', 'linux']) {
+  test(`${platform} notes the version without clearing permissions`, () => {
+    const prefs = previousVersion(true);
+    assert.deepEqual(run(prefs, { platform }), unchanged);
+    assert.equal(prefs.all().lastVersion, '3.1.0');
+  });
+}
 
 test('setup says why the permission is needed again, until it is on', async () => {
   const { permissions } = await import('../ui/onboarding/views.js');

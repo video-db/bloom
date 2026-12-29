@@ -3,7 +3,7 @@
 ## Unreleased
 
 - The Ask AI arrow looks faded again while the recording is processing. Its keyboard focus ring stays clear.
-- During a title bar countdown, Escape closes an open menu or dialog first. Press Escape again to cancel the countdown.
+- In the title bar, one press of Escape cancels the countdown and closes any open menu or dialog.
 - Escape closes Start over or Discard and returns focus to its button even if the confirmation lost focus.
 - In Windows High Contrast, selected sidebar items, tabs, segmented controls and window choices keep their system highlight instead of being hidden by the gliding background.
 - In Windows High Contrast, Make’s colour swatches keep their sample colour with a selection ring distinct from focus.

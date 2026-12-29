@@ -6,7 +6,7 @@
 // chooser, so that is handled once, here. The floating bar's window takes the keyboard only
 // while something is being typed (main/bar-window.js); everything else is done with the
 // pointer.
-import { MENUS } from '../shared/menus.js';
+import { closeMenus } from '../shared/menus.js';
 import { chooser } from '../panel/sources.js';
 import { foldChooser, stopFolding } from './bar.js';
 import { listen, stop as stopListening } from './level.js';
@@ -329,17 +329,28 @@ export function createBarController(root, { state, render, docked = false }) {
     event.preventDefault();
     rows[(to + rows.length) % rows.length].focus();
   });
+  // cancelCount clears the start timer before we dismiss anything or redraw.
+  function cancelledByEscape() {
+    document.body.querySelector('dialog[open]')?.close('cancel');
+    closeMenus(root);
+    if (chooser.isOpen()) {
+      stopFolding(root);
+      typeGoal(false);
+      chooser.close();
+    }
+    counted();
+    root.querySelector('[data-bar="start"]')?.focus({ preventScroll: true });
+  }
   // A redraw can leave focus on the body, outside the bar's key handler.
   if (docked)
     document.addEventListener('keydown', (event) => {
-      if (event.key !== 'Escape' || document.body.querySelector('dialog[open]')) return;
-      if (event.target === document.body && ASKS.includes(chooser.current())) {
+      if (event.key !== 'Escape') return;
+      if (!cancelCount(cancelledByEscape)) {
+        if (event.target !== document.body || !ASKS.includes(chooser.current()) ||
+            document.body.querySelector('dialog[open]')) return;
         // Folding returns focus to the opener only when focus is inside the card.
         root.querySelector('[data-confirm="keep"]')?.focus({ preventScroll: true });
         closeChooser();
-      } else {
-        // Let the open menu or chooser take this Escape before the countdown.
-        if (chooser.isOpen() || root.querySelector(MENUS) || !cancelCount(counted)) return;
       }
       event.preventDefault();
       event.stopImmediatePropagation();

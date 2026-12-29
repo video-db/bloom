@@ -2058,35 +2058,53 @@ async function dockPage(s) {
   return { root, render };
 }
 
-for (const layer of ['menu', 'dialog']) {
-  test('Escape dismisses the ' + layer + ' before cancelling a docked count', withDom(async () => {
-    const { bindActions } = await import('../ui/actions.js');
-    const { counting, countIn, endCount } = await import('../ui/bar/countdown.js');
-    const { root, render } = await dockPage(tray());
-    bindActions(root, { page: {}, render });
-    const summary = element({ tag: 'summary' });
-    const menu = element({ tag: 'details', attrs: { class: 'record-menu' } }).append(summary);
-    const dialog = element({ tag: 'dialog' });
-    if (layer === 'menu') root.append(menu);
-    else document.body.append(dialog);
-    const escape = () => key(document.body, 'Escape', { stopImmediatePropagation() {} });
+for (const layer of ['menu', 'dialog', 'bar menu']) {
+  test('one Escape closes the ' + layer + ' and cancels a docked count without starting', withDom(async () => {
+    const { counting, endCount } = await import('../ui/bar/countdown.js');
+    const { chooser } = await import('../ui/panel/sources.js');
+    const { root } = await dockPage(tray());
+    const commands = [];
+    window.bloom.command = (name) => commands.push(name);
     globalThis.cancelAnimationFrame = () => {};
     document.querySelectorAll = () => [];
-    countIn(() => {}, {});
+    mock.timers.enable({ apis: ['setTimeout', 'Date'] });
     try {
-      const first = escape();
-      document.send('keydown', first);
+      root.send('click', { target: root.querySelector('[data-bar="start"]') });
       assert.equal(counting(), 3);
-      assert.equal(first.prevented, false);
+      const menu = element({ tag: 'details', attrs: { class: 'record-menu' } });
+      const dialog = element({ tag: 'dialog' });
+      dialog.close = (value) => {
+        dialog.returnValue = value;
+        dialog.open = false;
+      };
       if (layer === 'menu') {
-        assert.equal(menu.open, false);
-        assert.equal(document.activeElement, summary);
-      } else dialog.open = false; // Native Escape default.
-      document.send('keydown', escape());
+        const item = element({ tag: 'button' });
+        root.append(menu.append(element({ tag: 'summary' }), item));
+        item.focus();
+      } else if (layer === 'dialog') {
+        const input = element({ tag: 'input' });
+        document.body.append(dialog.append(input));
+        input.focus();
+      } else {
+        root.send('click', { target: root.querySelector('[data-chooser="menu"]'), stopPropagation() {} });
+        assert.equal(chooser.current(), 'menu');
+      }
+      document.send('keydown', key(document.activeElement, 'Escape', { stopImmediatePropagation() {} }));
       assert.equal(counting(), 0);
+      if (layer === 'menu') assert.equal(menu.open, false);
+      if (layer === 'dialog') {
+        assert.equal(dialog.open, false);
+        assert.equal(dialog.returnValue, 'cancel');
+      }
+      assert.equal(chooser.isOpen(), false);
+      assert.equal(document.activeElement, root.querySelector('[data-bar="start"]'));
+      for (let i = 0; i < 5; i++) mock.timers.tick(800);
+      assert.deepEqual(commands, []);
     } finally {
+      chooser.close();
       endCount();
       delete globalThis.cancelAnimationFrame;
+      mock.timers.reset();
     }
   }));
 }

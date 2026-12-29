@@ -981,6 +981,7 @@ function drawn(html) {
   for (const tag of tagsOf(html)) {
     const el = element({ tag: tag.tag, attrs: tag.attrs });
     if (tag.attrs.disabled !== undefined) el.disabled = true;
+    if (tag.attrs['data-inset']) el.value = tag.attrs.value;
     made.set(tag, el);
     (made.get(tag.ancestors.at(-1)) || root).append(el);
   }
@@ -2223,13 +2224,19 @@ async function makePage(draw, record = { id: 'r', duration: 20 }) {
   const root = markupRoot();
   const page = { look: {}, zooms: [], hides: [], manual: [], choices: {}, caption: {} };
   const { focusMark, findAgain } = await import('../ui/shared/keep-focus.js');
-  const render = () => {
+  const { shapeKey } = await import('../ui/shared/shape.js');
+  const state = { recordings: [record] };
+  let shape;
+  const render = (force = true) => {
+    const next = shapeKey('workspace', state, { page });
+    if (!force && next === shape) return;
+    shape = next;
     const mark = focusMark(root.contains(document.activeElement) ? document.activeElement : null);
     root.innerHTML = draw(page);
     findAgain(root, mark)?.focus();
   };
   bindActions(root, {
-    state: () => ({ recordings: [record] }), activeId: () => record.id, page, render,
+    state: () => state, activeId: () => record.id, page, render,
   });
   render();
   const press = (selector) => {
@@ -2237,7 +2244,11 @@ async function makePage(draw, record = { id: 'r', duration: 20 }) {
     target.focus();
     root.send('click', { target });
   };
-  return { root, page, press, render };
+  const update = (patch) => {
+    Object.assign(state, patch);
+    render(false);
+  };
+  return { root, page, press, render, update };
 }
 
 for (const tool of ['hide', 'zoom']) {
@@ -2396,6 +2407,94 @@ test('Crop accepts a typed inset and shows frame key changes before redraw', wit
     mock.timers.reset();
   }
 }));
+
+function typeInset(root, edge, value) {
+  const target = inset(root, edge);
+  target.focus();
+  target.value = value;
+  root.send('input', { target });
+  return target;
+}
+
+for (const cause of ['the previous inset settling', 'a state update']) {
+  test('Crop keeps a typed percentage through ' + cause, withDom(async () => {
+    const { root, page, update } = await openCrop();
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      root.send('change', { target: typeInset(root, 'Top', '25') });
+      const before = typeInset(root, 'Left', '42');
+      if (cause === 'a state update') update({ progress: 50 });
+      else mock.timers.tick(300);
+      const left = inset(root, 'Left');
+      assert.notEqual(left, before);
+      assert.equal(document.activeElement, left);
+      assert.equal(left.value, '42');
+      assert.equal(page.cropping.left, 0.1);
+      update({ progress: 60 });
+      const target = inset(root, 'Left');
+      assert.equal(target.value, '42');
+      root.send('change', { target });
+      assert.equal(page.cropping.left, 0.42);
+      assert.equal(page.cropping.top, 0.25);
+    } finally {
+      mock.timers.reset();
+    }
+  }));
+}
+
+test('Crop keeps an empty draft until change restores the previous inset', withDom(async () => {
+  const { root, page, render } = await openCrop();
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    typeInset(root, 'Left', '');
+    render();
+    const target = inset(root, 'Left');
+    assert.equal(target.value, '');
+    root.send('change', { target });
+    assert.equal(page.cropping.left, 0.1);
+    assert.equal(target.value, '10');
+  } finally {
+    mock.timers.reset();
+  }
+}));
+
+test('Crop follows the frame before typing and after a clamp', withDom(async () => {
+  const { root, page, render } = await openCrop();
+  const { adjustCrop } = await import('../ui/workspace/crop-drag.js');
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    inset(root, 'Left').focus();
+    page.cropping = adjustCrop(page.cropping, 'left', 0.02);
+    render();
+    assert.equal(document.activeElement, inset(root, 'Left'));
+    assert.equal(document.activeElement.value, '12');
+    root.send('change', { target: typeInset(root, 'Left', '95') });
+    render();
+    assert.equal(document.activeElement.value, '80');
+    page.cropping = adjustCrop(page.cropping, 'left', -0.02);
+    render();
+    assert.equal(document.activeElement.value, '78');
+  } finally {
+    mock.timers.reset();
+  }
+}));
+
+for (const commit of ['focusout', 'Enter']) {
+  test('Crop commits a restored percentage on ' + commit + ' without further input', withDom(async () => {
+    const { root, page, render } = await openCrop();
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      typeInset(root, 'Left', '42');
+      render();
+      const target = inset(root, 'Left');
+      if (commit === 'Enter') root.send('keydown', key(target, 'Enter'));
+      else root.send('focusout', { target });
+      assert.equal(page.cropping.left, 0.42);
+    } finally {
+      mock.timers.reset();
+    }
+  }));
+}
 
 test('Crop announces a typed clamp once without waiting for another action', withDom(async () => {
   const { watchStatus } = await import('../ui/shared/announce.js');

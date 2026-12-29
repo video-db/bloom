@@ -6,6 +6,7 @@ import {
   openCollection,
 } from './workspace/collection-actions.js';
 import { toast } from './shared/toast.js';
+import { pendingEdits } from './shared/keep-focus.js';
 import { settler } from './shared/settle.js';
 import { announce } from './shared/announce.js';
 import { chooser } from './panel/sources.js';
@@ -552,6 +553,7 @@ export function bindActions(
   });
   // The title's and the end card's words are kept as they are typed; nothing is redrawn.
   root.addEventListener('input', (event) => {
+    if (event.target.dataset.inset) pendingEdits.set(event.target, 'typed');
     if (event.target.dataset.titleText !== undefined)
       page.titleText = event.target.value;
     if (event.target.dataset.endText !== undefined)
@@ -565,8 +567,7 @@ export function bindActions(
       });
   });
   const settleInset = settler(render);
-  root.addEventListener('change', (event) => {
-    const el = event.target;
+  const commitInset = (el) => {
     if (page.cropping && el.dataset.inset) {
       const requested = Number(el.value);
       const alreadyLimited = !root.querySelector('.crop-limit').hasAttribute('hidden');
@@ -577,6 +578,23 @@ export function bindActions(
       // Let the next click land before redrawing and announcing a new minimum.
       settleInset();
     }
+  };
+  // A value restored by script doesn't fire change if no more keys are typed.
+  const commitRestored = ({ target }) => {
+    if (pendingEdits.get(target) === 'restored') commitInset(target);
+  };
+  root.addEventListener('focusout', (event) => {
+    commitRestored(event);
+    // Typing the original value again can leave the field without a change event.
+    pendingEdits.delete(event.target);
+  });
+  root.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229)
+      commitRestored(event);
+  });
+  root.addEventListener('change', (event) => {
+    const el = event.target;
+    commitInset(el);
     if (el.dataset.browse) {
       browse[el.dataset.browse] = el.value;
       render(true);

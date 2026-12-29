@@ -3,6 +3,7 @@
 // with the Zoom or Hide tool. Frames move directly while dragging; the page is redrawn once
 // the pointer is let go.
 import { selected, addDrawn, setAmount, amountFor } from './make-focus.js';
+import { pendingEdits } from '../shared/keep-focus.js';
 import { holdRedraws, releaseRedraws } from '../shared/drag-hold.js';
 
 const MIN = 0.1; // the smallest crop keeps a tenth of the picture each way
@@ -74,6 +75,7 @@ export function adjustCrop(box, side, delta) {
 
 // Apply a typed percentage or step from it without replacing the focused field.
 export function editInset(root, page, field, step = 0) {
+  pendingEdits.delete(field);
   const side = field.dataset.inset;
   const start = page.cropping[side];
   const typed = Number(field.value);
@@ -101,7 +103,7 @@ export function syncCrop(root, box) {
   if (!panel) return;
   for (const { side, value, max, limited } of insets) {
     const field = panel.querySelector(`[data-inset="${side}"]`);
-    field.value = String(value);
+    if (!pendingEdits.has(field)) field.value = String(value);
     field.max = String(max);
     panel.querySelector(`[data-crop-in="${side}"]`).setAttribute('aria-disabled', limited);
   }

@@ -618,6 +618,9 @@ function createVideoDBEngine({
         await commands.stop();
       return access.checkDisplay(() => !disposed && !closing);
     },
+    recheckLiveWaits() {
+      if (!closing && !disposed && state.account.status === 'signed-in') jobs.recheckLiveWaits();
+    },
     async whenIdle() {
       await Promise.all([...commandsInFlight]);
     },

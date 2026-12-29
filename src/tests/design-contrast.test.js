@@ -455,19 +455,20 @@ test('disabled buttons keep a full-strength focus outline and ignore hover and p
     if (selector.includes('aria-disabled') && !selector.includes(':not('))
       assert.notEqual(property, 'opacity', selector);
   }
-  for (const selector of [".btn[aria-disabled='true']", ".btn.pri[aria-disabled='true']"]) {
-    const off = rule(css, selector);
-    assert.match(off.background, /45%, transparent/);
-    assert.match(off.color, /45%, transparent/);
-  }
+  const plain = rule(css, ".btn[aria-disabled='true']");
+  const primary = rule(css, ".btn.pri[aria-disabled='true']");
+  assert.equal(plain.background, 'color-mix(in srgb, var(--paper) 40%, transparent)');
+  assert.equal(primary.background, 'color-mix(in srgb, var(--action) 40%, transparent)');
+  assert.equal(plain.color, 'color-mix(in srgb, currentColor 40%, transparent)');
+  assert.equal(primary.color, 'color-mix(in srgb, var(--on-accent) 40%, var(--paper))');
 });
 
-test('only the disabled Ask AI chevron fades its soft ink to 45%', () => {
+test('only the disabled Ask AI chevron fades its soft ink to 40%', () => {
   const css = read('workspace/recording.css');
   const chevrons = rule(css, '.ask-ai > summary .ic:last-child, .ask-ai-off .ic:last-child');
   assert.equal(chevrons.color, 'var(--soft)');
   assert.equal(chevrons.opacity, undefined);
-  assert.equal(rule(css, '.ask-ai-off .ic:last-child').opacity, '0.45');
+  assert.equal(rule(css, '.ask-ai-off .ic:last-child').opacity, '0.4');
   assert.equal(rule(css, '.ask-ai-off').opacity, undefined);
 });
 

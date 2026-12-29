@@ -557,3 +557,26 @@ test('after restart a retained AI Assist take waits for completion outside the m
   assert.equal(take.jobStage, 'waiting-connection');
   assert.equal(take.progress, null);
 });
+
+test('a recording finishes after a quit is called off', async (t) => {
+  const f = await recording(t, { retryDelay: () => 1000 });
+  await f.command('configure', { sources: {}, autoTranscribe: false });
+  await f.command('stop');
+  const first = deferred();
+  const playback = f.service.getPlayback;
+  let reads = 0;
+  f.service.getPlayback = (id) => ++reads === 1 ? first.promise : playback(id);
+  f.recorder.finish();
+  await flush();
+  assert.equal(reads, 1);
+  f.recorder.shutdown = async () => { throw new Error('still running'); };
+  await assert.rejects(f.engine.shutdown({ suspend: true }), /still running/);
+  first.resolve({ streamUrl: 'https://stream.example/first' });
+  await flush();
+  t.mock.timers.tick(1000);
+  await flush();
+  assert.equal(f.engine.getState().recordings[0].status, 'ready');
+  t.mock.timers.tick(60000);
+  await flush();
+  assert.equal(reads, 2);
+});

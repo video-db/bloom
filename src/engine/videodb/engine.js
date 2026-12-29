@@ -555,7 +555,9 @@ function createVideoDBEngine({
     },
     retryRecording: ({ id }) => jobs.retry(id),
   };
+  const changingAccount = () => jobs.leaving && state.account.status === 'checking';
   const unsubscribe = recorder.onEvent((name, payload) => {
+    if (changingAccount()) return;
     ctx.run(async () => {
       if (name === 'recording-complete')
         capture.observedStop(payload?.sessionId);
@@ -604,7 +606,7 @@ function createVideoDBEngine({
       return () => bus.off('state', listener);
     },
     command(name, args = {}) {
-      if (disposed) return false;
+      if (disposed || changingAccount()) return false;
       if (!validCommand(name, args)) {
         refused(name, args);
         return false;
@@ -629,7 +631,7 @@ function createVideoDBEngine({
       await Promise.all([...commandsInFlight]);
     },
     async prepareDownload(id) {
-      const record = ctx.find(id);
+      const record = !changingAccount() && ctx.find(id);
       if (!record?.videoId)
         throw new ServiceError(
           'not-found',

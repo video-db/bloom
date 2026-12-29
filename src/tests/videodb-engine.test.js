@@ -1708,3 +1708,113 @@ for (const recordingId of ['rec', null]) {
     assert.equal(take().status, 'ready', 'a stale deadline cannot undo completion');
   });
 }
+
+const liveDay = 24 * 60 * 60 * 1000;
+const liveGrace = 10 * 60 * 1000;
+
+async function liveWait(t, { restart = false } = {}) {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
+  const cache = createRecordingCache();
+  const record = {
+    id: 'take', sessionId: 'take-session', captureSessionId: 'live',
+    title: 'Practice', status: 'processing', jobStage: 'waiting-connection',
+  };
+  cache.save('a'.repeat(64), [record]);
+  const deadline = Date.now() + liveDay;
+  let f = await setup(t, { cache });
+  // Move only the wall clock. The scheduled timeout has not counted the time asleep.
+  const now = Date.now;
+  let offset = 0;
+  t.mock.method(Date, 'now', () => now() + offset);
+  if (restart) {
+    f.engine.dispose();
+    offset = 2 * liveDay;
+    f = await setup(t, { cache });
+  }
+  return {
+    ...f, cache, record, deadline,
+    take: () => f.engine.getState().recordings[0],
+    wake(ms) {
+      offset += ms;
+      f.engine.recheckLiveWaits();
+    },
+  };
+}
+
+async function expiresIn(t, f, ms) {
+  await passes(t, ms - 1);
+  assert.equal(f.take().jobStage, 'waiting-connection');
+  assert.equal(f.take().liveWaitUntil, f.deadline);
+  await passes(t, 1);
+  assert.equal(f.take().status, 'error');
+  assert.equal(f.take().jobStage, 'failed');
+}
+
+test('a two-day clock jump between launches leaves time for a live completion', async (t) => {
+  const f = await liveWait(t, { restart: true });
+  await passes(t, liveGrace - 1);
+  assert.equal(f.take().status, 'processing');
+  assert.equal(f.take().liveWaitUntil, f.deadline);
+  f.recorder.finish('take-session');
+  await passes(t, 1);
+  assert.equal(f.take().status, 'ready');
+});
+
+test('a silent live take expires ten minutes after a two-day clock jump between launches', async (t) => {
+  const f = await liveWait(t, { restart: true });
+  await expiresIn(t, f, liveGrace);
+  await f.command('retryRecording', { id: 'take' });
+  assert.equal(f.take().liveWaitUntil, Date.now() + liveDay);
+});
+
+test('waking past the live deadline gives the recorder ten minutes to report', async (t) => {
+  const f = await liveWait(t);
+  f.wake(liveDay + 1);
+  await expiresIn(t, f, liveGrace);
+});
+
+test('waking before the live deadline counts sleep towards the original wait', async (t) => {
+  const f = await liveWait(t);
+  f.wake(liveDay - 5000);
+  await expiresIn(t, f, 5000);
+});
+
+test('two more wakes and another sign-in cannot extend the live grace', async (t) => {
+  const f = await liveWait(t, { restart: true });
+  await passes(t, 1000);
+  f.wake(1000);
+  await f.command('signOut');
+  assert.equal(f.engine.getState().account.status, 'signed-out');
+  await f.command('signIn', { key: 'synthetic-key' });
+  f.wake(1000);
+  await expiresIn(t, f, liveGrace - 3000);
+});
+
+test('a live deadline reached while awake expires exactly on time', async (t) => {
+  const f = await liveWait(t);
+  await expiresIn(t, f, liveDay);
+});
+
+test('switching accounts during grace gives a same-id take its own grace', async (t) => {
+  const f = await liveWait(t, { restart: true });
+  assert.equal(f.take().status, 'processing');
+  await passes(t, 1000);
+  const scopeId = 'b'.repeat(64);
+  f.cache.save(scopeId, [{ ...f.record, sessionId: 'other', liveWaitUntil: f.deadline }]);
+  f.service.signIn = async () => ({ scopeId });
+  await f.command('signIn', { key: 'synthetic-key' });
+  assert.equal(f.take().sessionId, 'other');
+  await expiresIn(t, f, liveGrace);
+});
+
+test('waking keeps live progress and still counts sleep towards expiry', async (t) => {
+  const f = await liveWait(t);
+  f.recorder.emit('recording-progress', { sessionId: 'take-session', progress: 0.4 });
+  await flush();
+  f.wake(liveDay - 1000);
+  await passes(t, 999);
+  assert.equal(f.take().jobStage, 'sending');
+  assert.equal(f.take().progress, 0.4);
+  await passes(t, 1);
+  assert.equal(f.take().status, 'error');
+});

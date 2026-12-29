@@ -11,6 +11,8 @@ const POLL_MS = 3000;
 const MAX_POLL_MS = 60 * 1000;
 // Give a restored live session one full recorder retry window to report back.
 const LIVE_WAIT_MS = 24 * 60 * 60 * 1000;
+const LIVE_GRACE_MS = 10 * 60 * 1000;
+const LIVE_LATE_MS = 60 * 1000;
 // Stages this run knows more precisely than the recorder's list does.
 const KNOWN_STAGES = ['sending', 'registering', 'waiting-connection', 'playback'];
 
@@ -29,6 +31,9 @@ function createJobs(
   const completing = new Set();
   const later = new Map(); // record id -> { timer, attempt } for the next try
   const liveTimers = new Map();
+  // Reconnecting replaces the timers, but must not give the same take another grace.
+  const graceUntil = new Map();
+  const graceKey = (id) => `${ctx.scope()}:${id}`;
   let poll = null;
   let pollAt = 0; // when the next ask is due
   let pollEvery = POLL_MS;
@@ -53,6 +58,10 @@ function createJobs(
     timer.unref?.();
     later.set(id, { timer, attempt, pending: true });
   }
+  function clearRetries() {
+    for (const { timer } of later.values()) clearTimeout(timer);
+    later.clear();
+  }
   function clearLive(id) {
     clearTimeout(liveTimers.get(id));
     liveTimers.delete(id);
@@ -63,27 +72,44 @@ function createJobs(
   }
   const expiredLive = (record) =>
     record.captureSessionId && record.status === 'error' && record.liveWaitUntil <= Date.now();
-  function watchLive(record, restart = false) {
+  const waitingLive = (record) =>
+    record?.captureSessionId && !record.videoId && !record.paused && record.status === 'processing';
+  function watchLive(record, { restart = false, wake = false } = {}) {
     const { id } = record;
     const scope = ctx.scope();
     const now = Date.now();
     const until = !restart && Number.isFinite(record.liveWaitUntil)
       ? Math.min(record.liveWaitUntil, now + LIVE_WAIT_MS)
       : now + LIVE_WAIT_MS;
+    const inGrace = until <= now;
     clearLive(id);
     const expire = () => {
-      liveTimers.delete(id);
       if (disposed || leaving || scope !== ctx.scope()) return;
+      liveTimers.delete(id);
       const current = ctx.find(id);
-      if (!current || current.videoId || current.paused || current.status !== 'processing') return;
+      if (!waitingLive(current)) return;
+      // A timer that counted sleep can run before resume. Only the original
+      // deadline gets grace, even when the grace timer itself runs late.
+      if (!inGrace && Date.now() - until >= LIVE_LATE_MS)
+        return watchLive(current, { wake: true });
       settled(id);
       ctx.update(id, { status: 'error', jobStage: 'failed' });
     };
-    if (until <= now) return expire();
-    ctx.update(id, {
-      status: 'processing', jobStage: 'waiting-connection', progress: null, liveWaitUntil: until,
-    });
-    const timer = setTimeout(expire, until - now);
+    // Retry still needs the original library deadline.
+    let due = until;
+    if (inGrace) {
+      const key = graceKey(id);
+      due = graceUntil.get(key) ?? now + LIVE_GRACE_MS;
+      if (due <= now) return expire();
+      graceUntil.set(key, due);
+    } else {
+      graceUntil.delete(graceKey(id));
+    }
+    if (!wake)
+      ctx.update(id, {
+        status: 'processing', jobStage: 'waiting-connection', progress: null, liveWaitUntil: until,
+      });
+    const timer = setTimeout(expire, due - now);
     timer.unref?.();
     liveTimers.set(id, timer);
   }
@@ -92,11 +118,20 @@ function createJobs(
   function restoreLive() {
     clearLiveTimers();
     for (const record of ctx.get().recordings)
-      if (record.captureSessionId && !record.videoId && !record.paused && record.status === 'processing')
-        watchLive(record);
+      if (waitingLive(record)) watchLive(record);
+  }
+  function recheckLiveWaits() {
+    if (disposed || leaving) return;
+    // Only restored waits have timers. A wake must not start one for a new capture.
+    for (const id of [...liveTimers.keys()]) {
+      const record = ctx.find(id);
+      if (waitingLive(record)) watchLive(record, { wake: true });
+      else clearLive(id);
+    }
   }
   function settled(id) {
     clearLive(id);
+    graceUntil.delete(graceKey(id));
     clearTimeout(later.get(id)?.timer);
     later.delete(id);
   }
@@ -457,7 +492,7 @@ function createJobs(
       if (record.recordingId) await recorder.relay(record.recordingId, record.sessionId);
       const current = ctx.find(id);
       if (scope !== ctx.scope() || !current || current.videoId) return;
-      watchLive(current, true);
+      watchLive(current, { restart: true });
       if (!record.recordingId) wait({ sessionId: record.sessionId });
       return;
     }
@@ -479,6 +514,7 @@ function createJobs(
   return {
     event,
     restoreLive,
+    recheckLiveWaits,
     wait,
     recover,
     retry,
@@ -488,7 +524,7 @@ function createJobs(
       clearLiveTimers();
       clearTimeout(poll);
       poll = null;
-      for (const id of [...later.keys()]) settled(id);
+      clearRetries();
     },
     stay({ resume = false } = {}) {
       leaving = false;
@@ -500,9 +536,10 @@ function createJobs(
     dispose() {
       disposed = true;
       clearLiveTimers();
+      graceUntil.clear();
       clearTimeout(poll);
       poll = null;
-      for (const id of [...later.keys()]) settled(id);
+      clearRetries();
     },
   };
 }

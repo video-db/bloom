@@ -1085,6 +1085,22 @@ test('a signal ends Record.md without a question; Windows ending the session rea
   }
 });
 
+test('resume rechecks live waits even when idle, except while quitting', async () => {
+  const h = await mainHarness();
+  try {
+    h.powerMonitor.emit('resume'); // The sample engine has no live waits.
+    let checks = 0;
+    h.api.getEngine().recheckLiveWaits = () => checks++;
+    h.powerMonitor.emit('resume');
+    assert.equal(checks, 1);
+    await h.signals.get('SIGTERM')[0]();
+    h.powerMonitor.emit('resume');
+    assert.equal(checks, 1);
+  } finally {
+    h.dispose();
+  }
+});
+
 test('sample notes follow the recording through saving, retry and the next Start', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
   const e = createSampleEngine();

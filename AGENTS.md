@@ -15,7 +15,9 @@ Record.md is the Electron desktop recorder in `video-db/bloom`. Use `git` locall
 
 ## Branches
 
-This repository is public and is where Record.md is developed. Cut a feature branch from `stage` for each piece of work; when it is complete, open a pull request into `stage` and squash-merge it; `stage` goes into `main` for a release, and release files are built only from `main`. Delete a feature branch, locally and on GitHub, once every commit of it is in `stage`. Commit messages and pull request descriptions are public: name no people, internal machines or internal documents.
+Use one `release/<version>` branch per version, starting with `release/3.1.0`. Create feature branches from the target release branch and open pull requests back to it for squash merging. The `stage` branch is retired. Commit messages and pull request descriptions are public. Keep people’s names, internal machines and internal documents out of them.
+
+Build release files from a clean checkout at the fetched head of `origin/release/<version>`, where `<version>` matches `package.json`. Tag the exact built commit there as `v<version>`. After publishing, use documentation-only pull requests into `main` for README download links and release notes. Keep all implementation changes on the release branch.
 
 ## Documentation
 

@@ -21,10 +21,13 @@ npm start
 
 ## Submitting Changes
 
-1. Fork the repo and create a feature branch from `stage`
+1. Fork the repository and create a feature branch from the target `release/<version>` branch. The first is `release/3.1.0`.
 2. Make your changes with clear commit messages
 3. Run the [verification checks](docs/runbook.md#verify) and update code-coupled docs in the same PR.
-4. Open a Pull Request against `stage` (it is squash-merged; `stage` goes into `main` for a release).
+4. Open a pull request into that same release branch for squash merging. The `stage` branch is retired.
+5. GitHub runs `npm test` on the pull request. Fix any failure before asking for review.
+
+Release files are built from the clean, fetched head of the release branch matching `package.json`. The tag `v<version>` points to the exact commit used for the build. After publication, only documentation pull requests updating README download links and release notes go to `main`.
 
 Read [AGENTS.md](AGENTS.md) for documentation placement and contributor checks.
 

@@ -6,8 +6,17 @@
   --t-label: 12px; /* section labels, hints, secondary text */
   --t-body: 13px; /* buttons, rows, fields, navigation */
   --t-read: 15px; /* transcript and summary text */
+  --t-control: 16px; /* small icon-only action buttons */
+  --t-lead: 17px; /* countdown digits and note composer */
   --t-page: 20px; /* page titles */
   --t-hero: 26px; /* setup only */
+  /* Spacing: settings and shared layout steps. */
+  --sp-11: 11px;
+  --sp-14: 14px;
+  --sp-16: 16px;
+  --sp-22: 22px;
+  --sp-26: 26px;
+  --sp-40: 40px;
   /* One bundled font on every system, as Call.md: Figtree, at the same weights everywhere. */
   --font:
     'Figtree', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -58,6 +67,23 @@
   --zoom-mark: #ffb35c; /* a zoom's frame on the video */
   --zoom-mark-ink: #1a1a1a;
   --on-glass: #e6e6ea; /* quiet text on the dark glass over video */
+  --glass-hover: rgba(255, 255, 255, 0.12); /* hover tint on dark glass over video */
+  --glass-dark: rgba(23, 23, 28, 0.82); /* floating tools and hints over video */
+  --glass-title: rgba(23, 23, 28, 0.85); /* title card overlay over video */
+  --glass-third: rgba(23, 23, 28, 0.88); /* lower-third title overlay over video */
+  --mini-bg: #d9d9e0; /* miniature title preview frame */
+  --mark-yellow: #ffd400; /* Make caption highlight choices */
+  --mark-orange: #ff6a2b;
+  --mark-green: #38c172;
+  --mark-blue: #4d8dff;
+  --mark-pink: #ff5fa2;
+  --mark-white: #ffffff;
+  --backdrop-graphite: #2b2f3a; /* Make frame background choices */
+  --backdrop-cream: #f2efe9;
+  --backdrop-navy: #1e3a5f;
+  --backdrop-plum: #5b3b8c;
+  --backdrop-ember: #c43400;
+  --backdrop-white: #ffffff;
   --video-bg: #101014; /* behind the video, before it draws */
   --dialog-dim: #1114; /* the dim behind a dialog */
   /* Corners: the radii used most. */
@@ -75,6 +101,7 @@
   --shadow-hair: 0 1px 2px rgba(20, 20, 30, 0.06);
   --shadow-card: 0 1px 2px rgba(20, 20, 30, 0.1);
   --shadow-pop: 0 2px 8px rgba(20, 20, 30, 0.06);
+  --shadow-knob: 0 1px 2px rgba(0, 0, 0, 0.2);
   /* Motion. */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.3, 1.32, 0.5, 1);

@@ -22,7 +22,7 @@ export function mountCamera(root) {
       <span class="cam-sizes" role="group" aria-label="Camera size">
         ${SIZES.map(
           ([key, name]) =>
-            `<button data-size="${key}" aria-label="${name}" title="${name}"></button>`,
+            `<button data-size="${key}" aria-label="${name}" aria-pressed="false" title="${name}"></button>`,
         ).join('')}
       </span>
       <button
@@ -118,8 +118,11 @@ export function mountCamera(root) {
 
   return {
     receive({ prefs }) {
-      for (const button of root.querySelectorAll('[data-size]'))
-        button.classList.toggle('on', button.dataset.size === prefs.camSize);
+      for (const button of root.querySelectorAll('[data-size]')) {
+        const on = button.dataset.size === prefs.camSize;
+        button.classList.toggle('on', on);
+        button.setAttribute('aria-pressed', String(on));
+      }
       picture.dataset.shape = prefs.camShape;
       picture.classList.toggle('mirror', prefs.camMirror);
       if (!still && prefs.camDevice !== device) open(prefs.camDevice);

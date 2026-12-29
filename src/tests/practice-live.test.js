@@ -309,7 +309,7 @@ for (const signOut of [false, true]) {
   });
 }
 
-test('each finishing take holds the update until its own transcript shutdown ends', async (t) => {
+test('each finishing take holds the update through transcript shutdown or timeout and final lines', async (t) => {
   const x = liveFixture();
   const { engine, recorder, service, command } = x.f;
   t.after(() => engine.dispose());
@@ -328,11 +328,12 @@ test('each finishing take holds the update until its own transcript shutdown end
     await x.time.advance(10);
   }
   second.resolve();
-  await x.time.advance(20000);
+  // The second take gets four seconds of final lines. The first began stopping
+  // about nine seconds earlier and is still collecting lines after its timeout.
+  await x.time.advance(4500);
   assert.equal(x.reviews().length, 1);
   assert.equal(engine.working(), true);
-  first.resolve();
-  await x.time.advance(20000);
+  await x.time.advance(1000);
   assert.equal(x.reviews().length, 2);
   assert.equal(engine.working(), false);
 });

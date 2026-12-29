@@ -6,6 +6,7 @@ import {
   openCollection,
 } from './workspace/collection-actions.js';
 import { toast } from './shared/toast.js';
+import { settler } from './shared/settle.js';
 import { announce } from './shared/announce.js';
 import { chooser } from './panel/sources.js';
 import { loadPreviews } from './shared/source-previews.js';
@@ -22,7 +23,7 @@ import {
 } from './workspace/dialogs.js';
 import { chosen, RECIPES } from './workspace/make.js';
 import { PRESETS } from './panel/practice.js';
-import { bindCropDrag } from './workspace/crop-drag.js';
+import { adjustCrop, bindCropDrag, editInset, STEP } from './workspace/crop-drag.js';
 import { bindLaneDrag } from './workspace/lane-drag.js';
 import { bindMakeSplit } from './workspace/make-split.js';
 import { configOf, applyPlan, undoPlan, followUp } from './workspace/make-agent.js';
@@ -276,6 +277,11 @@ export function bindActions(
         page.look[key] = target.dataset[attr];
         render(true);
       }
+    const { cropIn, cropOut } = target.dataset;
+    if (page.cropping && (cropIn || cropOut)) {
+      page.cropping = adjustCrop(page.cropping, cropIn || cropOut, cropIn ? STEP : -STEP);
+      return render(true);
+    }
     if (target.dataset.crop) {
       const step = target.dataset.crop;
       const none = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -558,8 +564,19 @@ export function bindActions(
         text: event.target.value.slice(0, 500),
       });
   });
+  const settleInset = settler(render);
   root.addEventListener('change', (event) => {
     const el = event.target;
+    if (page.cropping && el.dataset.inset) {
+      const requested = Number(el.value);
+      const alreadyLimited = !root.querySelector('.crop-limit').hasAttribute('hidden');
+      editInset(root, page, el);
+      // A new minimum is read by watchStatus. Other clamps need their own feedback.
+      if (requested !== Number(el.value) && (requested < 0 || alreadyLimited))
+        announce(`${el.getAttribute('aria-label')}, ${el.value}`);
+      // Let the next click land before redrawing and announcing a new minimum.
+      settleInset();
+    }
     if (el.dataset.browse) {
       browse[el.dataset.browse] = el.value;
       render(true);

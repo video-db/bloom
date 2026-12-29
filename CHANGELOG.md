@@ -15,6 +15,7 @@
 - The Agent keeps keyboard focus while Send changes to Stop and back. Screen readers announce the plan’s change count once.
 - Picking a source or pressing Escape in the panel or title bar returns focus to the button that opened the list.
 - The panel keeps focus on Pause and Resume. Screen readers announce the change once without reading the clock.
+- In Make ▸ Look, adjust each crop edge with − and + or type a percentage without dragging.
 - In Make ▸ Look, Crop puts the keyboard on the frame so you can adjust all four edges. Done returns you to the crop button.
 - In Make, choose Hide or Zoom and press Enter to place a box at the playhead, ready to move or resize with the keyboard.
 - In the main window’s title bar, Escape or a second press of Space cancels the countdown, even during the chime.

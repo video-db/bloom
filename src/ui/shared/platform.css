@@ -169,6 +169,10 @@
     background: Canvas;
   }
   .swatch-chip {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
     forced-color-adjust: none;
     border: 1px solid ButtonText;
     background: var(--swatch);

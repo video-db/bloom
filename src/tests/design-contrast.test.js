@@ -384,10 +384,21 @@ test('D11: forced colors suppress glides and highlight selected controls includi
   }
 });
 
+test('Make swatches paint the button alone outside forced colors', () => {
+  const css = read('workspace/recording.css');
+  assert.equal(rule(css, '.swatch-chip').display, 'none');
+  assert.equal(rule(css, '.swatch').background, 'var(--swatch)');
+  assert.match(rule(css, '.swatch')['box-shadow'], /^inset /);
+  const selected = rule(css, '.swatch.on')['box-shadow'];
+  assert.doesNotMatch(selected, /inset/);
+  assert.match(selected, /var\(--paper\).*var\(--action\)/s);
+});
+
 test('D12 HC: swatches preserve sample chip and distinguish selection from focus in forced colors', () => {
   const css = read('shared/platform.css');
   const HC = '@media (forced-colors: active)';
   const chip = rule(css, '.swatch-chip', HC);
+  assert.equal(chip.display, 'block');
   assert.equal(chip['forced-color-adjust'], 'none');
   assert.equal(chip.background, 'var(--swatch)');
   const on = rule(css, '.swatch.on', HC);

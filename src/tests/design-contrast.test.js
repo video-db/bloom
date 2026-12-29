@@ -84,6 +84,19 @@ test('D4: one Record gradient, the bar’s, with white text over 4.5:1 down its 
   near(WHITE, t('--action'), 5.41, 'tray ready');
 });
 
+test('disabled Record in the bar paints the mark and dot without a square behind the mark', () => {
+  const css = read('bar/bar.css');
+  const background = declarations(css).findLast(([where, prop]) =>
+    prop === 'background' && where.split(', ').includes('.rb-go:disabled .rb-mark svg'),
+  );
+  assert.equal(background?.[2], 'none');
+});
+
+test('disabled Record in the tray dims like other disabled buttons', () => {
+  const css = read('shared/base.css');
+  assert.equal(rule(css, '.btn.capture-start[disabled]').opacity, rule(css, '.btn[disabled]').opacity);
+});
+
 test('D5: with captions at the top, Make’s video tools sit at the bottom left', () => {
   const moved = rule(read('workspace/recording.css'), '.player:has(.cap-preview.top) .focus-tools');
   assert.deepEqual(moved, { top: 'auto', bottom: '34px' });

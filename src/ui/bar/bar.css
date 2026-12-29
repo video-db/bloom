@@ -366,9 +366,11 @@ body.recorder #root {
     transform: scale(2.3);
   }
 }
-.rb-go:disabled .rb-mark svg,
-.rb-go:disabled .rb-dot {
+.rb-go:disabled .rb-mark svg {
   fill: var(--soft);
+  background: none;
+}
+.rb-go:disabled .rb-dot {
   background: var(--soft);
 }
 

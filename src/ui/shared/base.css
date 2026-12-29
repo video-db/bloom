@@ -385,6 +385,9 @@ select {
     transform 0.12s ease,
     filter 0.12s ease;
 }
+.btn.capture-start[disabled] {
+  opacity: 0.4;
+}
 .btn.capture-start:hover:where(:not(:disabled, [aria-disabled='true'])) {
   filter: brightness(1.06);
 }

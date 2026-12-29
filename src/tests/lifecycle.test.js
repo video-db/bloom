@@ -126,7 +126,7 @@ test('a signal while idle exits at once with code 0, no question, no update, no 
   await lifecycle.signal('SIGTERM');
   assert.deepEqual(app.exits, [0]);
   assert.ok(Date.now() - started < 2500, 'without waiting for the deadline');
-  assert.equal(engine.calls.abandon, 0, 'the recorder stopped by itself');
+  assert.equal(engine.calls.abandon, 1, 'final check for a late recorder');
   assert.equal(asked.length, 0);
   assert.equal(engine.calls.shutdown >= 1, true);
   assert.equal(updater.applied, 0, 'a waiting update is never installed by a signal');
@@ -153,7 +153,7 @@ test('a signal while recording stops and saves it without asking, then exits', a
     assert.equal(asked.length, 1, 'a signal never asks');
     assert.equal(engine.calls.stop, 1, 'one Stop');
     assert.equal(engine.getState().phase, 'saving', 'the file is kept');
-    assert.equal(engine.calls.abandon, 0);
+    assert.equal(engine.calls.abandon, 1);
     assert.deepEqual(app.exits, [0]);
   }
 });
@@ -165,7 +165,7 @@ test('a signal while starting waits for the start to settle, then saves', async 
   await lifecycle.signal('SIGTERM');
   assert.ok(engine.calls.shutdown >= 2, 'asked again once the start settled');
   assert.equal(engine.calls.stop, 1);
-  assert.equal(engine.calls.abandon, 0);
+  assert.equal(engine.calls.abandon, 1);
   assert.deepEqual(app.exits, [0]);
 });
 
@@ -203,7 +203,7 @@ test('a logout’s SIGTERM then SIGHUP: the second is ignored and the recording 
     await first;
     assert.equal(engine.calls.stop, 1, `${later}: one Stop`);
     assert.equal(engine.getState().phase, 'saving', `${later}: the file is kept`);
-    assert.equal(engine.calls.abandon, 0, `${later}: the recorder finished by itself`);
+    assert.equal(engine.calls.abandon, 1, `${later}: one final check`);
     assert.deepEqual(app.exits, [0]);
   }
 });
@@ -257,7 +257,7 @@ test('Windows: a session ending while recording is held while the recording is s
     // Processing is left for the next launch, and no update goes in.
     assert.equal(lifecycle.systemExit(), 'session-query');
     assert.equal(engine.calls.shutdown, 1);
-    assert.equal(engine.calls.abandon, 0);
+    assert.equal(engine.calls.abandon, 1);
     assert.deepEqual(app.exits, [0]);
     assert.equal(app.quits, 0);
     assert.equal(updater.applied, 0);
@@ -278,7 +278,7 @@ test('Windows: the session ends while the recording is still being saved, or wit
     await lifecycle.sessionEnd();
     assert.equal(engine.calls.stop, 1, 'no second Stop');
     assert.equal(engine.getState().phase, 'saving');
-    assert.equal(engine.calls.abandon, 0);
+    assert.equal(engine.calls.abandon, 1);
     assert.deepEqual(app.exits, [0]);
   }
   // A forced end (no question first): saved within the deadline.
@@ -462,7 +462,7 @@ test('the last usage events are sent once as a quit goes through, never on the s
     sends++;
     return new Promise((resolve) => (finish = resolve));
   };
-  const { app, lifecycle, updater } = setup({ flushUsage, updater: { ...fakeUpdater(), hasUpdate: () => false } });
+  const { app, lifecycle, updater, engine } = setup({ flushUsage, updater: { ...fakeUpdater(), hasUpdate: () => false } });
   const first = quitEvent();
   lifecycle.willQuit(first);
   assert.equal(first.prevented, true, 'the quit waits for the send');
@@ -474,6 +474,7 @@ test('the last usage events are sent once as a quit goes through, never on the s
   const second = quitEvent();
   lifecycle.willQuit(second);
   assert.equal(second.prevented, false, 'once only');
+  assert.equal(engine.calls.abandon, 1, 'one final check across both calls');
   assert.equal(sends, 1);
   assert.equal(updater.stopped, 1);
 

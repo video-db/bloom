@@ -54,6 +54,15 @@ function createLifecycle({
     interrupts = 0, // SIGINTs received (Ctrl+C)
     sessionSave = null; // Windows asked whether the session may end: the recording being saved
 
+  // An account change may have started a recorder after shutdown. Electron
+  // can ask us to quit again after the usage send or the update finishes.
+  let abandoned = false;
+  function abandonOnce() {
+    if (abandoned) return;
+    abandoned = true;
+    getEngine()?.abandon?.();
+  }
+
   const sample = (engine) => !!engine?.getState().sample;
   const sleep = (ms) => new Promise((resolve) => timers.setTimeout(resolve, ms));
   // Settles when `work` does or after `ms`, whichever is first; never rejects.
@@ -86,7 +95,7 @@ function createLifecycle({
       }),
       quietMs,
     ).then(() => {
-      if (!stopped) engine.abandon?.();
+      if (!stopped) abandonOnce();
       quitting = true;
       app.quit();
     });
@@ -121,6 +130,7 @@ function createLifecycle({
     exiting = true;
     quitting = true;
     try {
+      abandonOnce();
       getUpdater()?.stop();
       dispose();
     } catch (error) {
@@ -139,10 +149,7 @@ function createLifecycle({
     log('info', 'the system is ending Record.md', { why, phase: engine?.getState().phase || 'none' });
     if (!engine || sample(engine)) return exitNow();
     const saved = await shutDownWithin(engine, ms);
-    if (!saved) {
-      log('warn', 'not finished in time: the next launch finishes what was left', { why });
-      engine.abandon?.();
-    }
+    if (!saved) log('warn', 'not finished in time: the next launch finishes what was left', { why });
     exitNow();
   }
 
@@ -245,6 +252,7 @@ function createLifecycle({
       quitting = true;
     },
     willQuit(event) {
+      abandonOnce();
       const updater = getUpdater();
       // After the recording is stopped and saved, before an update goes in: what usage data
       // waits goes now, or with the next launch. Not on the system's exit, which has no time.
@@ -287,10 +295,7 @@ function createLifecycle({
     // after SIGTERM, and the save must not be cut short. Only Ctrl+C pressed again ends at once.
     signal(name) {
       log('info', 'signal received', { signal: name });
-      if (name === 'SIGINT' && ++interrupts > 1 && systemExit && !exiting) {
-        getEngine()?.abandon?.();
-        return exitNow();
-      }
+      if (name === 'SIGINT' && ++interrupts > 1 && systemExit && !exiting) return exitNow();
       return endForSystem('signal');
     },
     // macOS and Linux: the system is shutting down. Electron asks it to wait while Record.md

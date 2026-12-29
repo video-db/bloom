@@ -96,6 +96,8 @@ This release includes Sign in with VideoDB, OS permission rechecks, a choice of 
 
 Quitting asks first only while Record.md is capturing or the file is still being written; the engine then awaits Stop before suspending the recorder. In every other state, including a recording being processed or needing recovery, Record.md quits without a question: it gives the recorder four seconds to suspend and otherwise ends the recorder process through `recorder.abandon()`, the one place the adapter reaches past the public SDK, so the recorder never outlives the app. Retained jobs are discovered at the next launch, which does not wait for that recovery. The current native format does not guarantee recovery of an unfinished MP4 after a forced process kill. Opening the app never starts capture automatically; recording requires its Start action. Live transcript and meeting detection are not part of this release.
 
+Requests to shut down the recorder share one shutdown while it is under way. Before usage data is sent or an update is installed at quit, and before the clean-up when the system ends Record.md, Record.md ends any recorder that is still running. After that the adapter creates no new client.
+
 **Renderer bridge.** [The sandboxed preload](../../src/preload.js) exposes `window.bloom`. [registerIpc](../../src/main/ipc.js) resolves the sender through `BrowserWindow.fromWebContents` and the window managers’ `roleOf`. An unknown or closed window has no role. Below, **interactive** means main (workspace and settings), panel, bar or onboarding. All seven surfaces receive the same methods. Main enforces the roles. The preload replaces falsy command and UI arguments with an empty object.
 
 | Channel | Preload method | Main handler and checks |

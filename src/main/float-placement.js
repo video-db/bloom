@@ -112,6 +112,18 @@ function cameraCorners(area, box) {
   };
 }
 
+// Keep a preset's margin, or the same fraction of the distance the picture can
+// travel along each axis. A picture dragged partly off an edge comes back inside.
+function cameraOnDisplay(from, to, box, corner) {
+  if (corner) return cameraCorners(to, box)[corner];
+  const across = (axis, length) => {
+    const room = from[length] - box[length];
+    const fraction = room > 0 ? (box[axis] - from[axis]) / room : 0;
+    return to[axis] + fraction * (to[length] - box[length]);
+  };
+  return clampCamera(to, { ...box, x: across('x', 'width'), y: across('y', 'height') });
+}
+
 // The window after a change of size or shape: `box` is its new width and height, and the
 // picture's bottom-left corner stays where it was, as far as its display allows.
 function reboxed(area, was, box) {
@@ -170,6 +182,7 @@ function coachSpot({ state, displays, primary, bar, barDisplay, system, size }) 
 module.exports = {
   cameraBox,
   cameraCorners,
+  cameraOnDisplay,
   clampCamera,
   cameraDisplay,
   coachSpot,

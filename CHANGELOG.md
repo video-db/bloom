@@ -26,6 +26,7 @@
 - The Make agent’s working indicator stops spinning when reduced motion is enabled.
 - The floating camera’s Small, Medium and Large size buttons report their pressed state (`aria-pressed`).
 - In the docked bar’s Camera options, move the picture to a corner or use the arrow keys to adjust its position. Hold Shift to move further.
+- The camera picture moves to the display you choose to record, into the same corner.
 - Enter saves a new recording or collection name. Cancel still closes the dialog without saving.
 - In the title bar, Start over and Discard keep the keyboard inside the confirmation until you answer. Keep recording and Escape return focus to the original button.
 - The Agent keeps keyboard focus while Send changes to Stop and back. Screen readers announce the plan’s change count once.

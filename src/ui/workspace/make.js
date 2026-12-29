@@ -9,6 +9,7 @@ import { versionsNote } from './versions.js';
 import {
   captionChoices,
   captionSummary,
+  cropForMake,
   lookChoices,
   lookSummary,
 } from './make-look.js';
@@ -104,7 +105,6 @@ export function keptLength(r, cuts) {
 
 // True when the choices change something, as the engine's make-commands.js asks before it
 // makes a version: a version that only crops, frames, zooms or hides a part is one too.
-const SIDES = ['top', 'right', 'bottom', 'left'];
 export const changesSomething = (on, page) =>
   !!(
     on.silences ||
@@ -114,7 +114,7 @@ export const changesSomething = (on, page) =>
     on.title ||
     on.end ||
     page.look?.frame ||
-    SIDES.some((side) => page.look?.crop?.[side] > 0) ||
+    cropForMake(page) ||
     (page.zooms || []).length ||
     (page.hides || []).length
   );
@@ -514,7 +514,13 @@ export function makePanel(r, page, signedIn) {
           detail: 'from what was said',
         })}${on.subtitles ? captionChoices(page) : ''}`,
       )}
-      ${section(page, 'look', 'Look', lookSummary(page.look), lookChoices(page))}
+      ${section(
+        page,
+        'look',
+        'Look',
+        lookSummary({ ...page.look, crop: cropForMake(page) }),
+        lookChoices(page),
+      )}
       ${section(page, 'focus', 'Focus', focusSummary(page), focusChoices(page, r))}
       ${section(
         page,

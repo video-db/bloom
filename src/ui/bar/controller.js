@@ -176,8 +176,9 @@ export function createBarController(root, { state, render, docked = false }) {
   // the bar stays as the recording's controls. Pressed during the count, it stops the count,
   // unless that press is the second click of the one that began it.
   const DOUBLE_CLICK_MS = 300;
-  function record() {
-    if (cancelCount(counted, { notWithin: DOUBLE_CLICK_MS })) return;
+  function record(detail = 0) {
+    // Keyboard and assistive clicks have no pointer click count.
+    if (cancelCount(counted, { notWithin: detail > 0 ? DOUBLE_CLICK_MS : 0 })) return;
     countIn(counted, {
       chime() {
         stopListening(); // the microphone is the recorder's from here
@@ -214,6 +215,12 @@ export function createBarController(root, { state, render, docked = false }) {
     clearTimeout(saving);
     const value = event.target.value;
     saving = setTimeout(() => window.bloom.ui('set-pref', { key: 'speakerNotes', value }), 400);
+  });
+
+  // Enter clicks on each keydown. Space already clicks just once on release.
+  root.addEventListener('keydown', (event) => {
+    if (event.repeat && event.key === 'Enter' && event.target.dataset?.bar === 'start')
+      event.preventDefault();
   });
 
   root.addEventListener(
@@ -256,7 +263,7 @@ export function createBarController(root, { state, render, docked = false }) {
       }
       if (menu === 'notes') showNotes(!notesOpen);
       if (target.closest('.rb-pop.menu') && menu !== 'assist') closeChooser();
-      if (bar === 'start') record();
+      if (bar === 'start') record(event.detail);
       // The ask's answers: keep recording, or throw this one away (engine: discardRecording).
       // data-confirm, not data-ask: docked in the main window, data-ask is Ask AI (actions.js).
       const { confirm: answer } = target.dataset;

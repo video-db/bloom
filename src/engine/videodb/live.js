@@ -5,6 +5,7 @@
 const { ServiceError, request } = require('./errors');
 
 const SOCKET_OPEN_MS = 15000;
+const TRANSCRIPT_STOP_MS = 60000;
 const TOKEN_SECONDS = 6 * 60 * 60;
 const PING_EVERY_MS = 15000;
 const PING_DEAD_MS = 45000; // no answer for this long: the connection is gone (a Wi-Fi or VPN switch)
@@ -121,7 +122,10 @@ function micStream(streams = []) {
   return found;
 }
 
-function createLive({ account, read, assertCurrent, ensureCollection }) {
+function createLive({ account, read, assertCurrent, ensureCollection, stopTimeoutMs = TRANSCRIPT_STOP_MS }) {
+  // A take can finish after sign-out or an account switch.
+  const streamClients = new WeakMap();
+
   async function collection(scope, collectionId, current = () => true) {
     if (scope.collection?.id === collectionId && scope.collection.createCaptureSession)
       return scope.collection;
@@ -212,7 +216,9 @@ function createLive({ account, read, assertCurrent, ensureCollection }) {
         scope.conn.getCaptureSession(captureSessionId, collectionId),
       );
       await read(scope, () => session.refresh());
-      return micStream(session.rtstreams);
+      const stream = micStream(session.rtstreams);
+      if (stream) streamClients.set(stream, scope.conn.vhttp);
+      return stream;
     },
     // Opens a connection and starts transcribing the stream into it. Returns the connection;
     // the caller reads its messages and closes it.
@@ -254,8 +260,17 @@ function createLive({ account, read, assertCurrent, ensureCollection }) {
     },
     watchSocket,
     async stopTranscript(stream) {
+      const client = streamClients.get(stream);
+      if (!client) return;
       try {
-        await stream?.stopTranscript?.('graceful');
+        // SDK 0.4.3's graceful stop has no signal. Cancel the POST at the deadline
+        // and treat a processing response as accepted without polling its result.
+        await client.post(
+          ['rtstream', stream.id, 'transcription'],
+          { action: 'stop', mode: 'graceful', engine: 'assemblyai' },
+          { signal: AbortSignal.timeout(stopTimeoutMs) },
+          { wait: false },
+        );
       } catch {
         // the session may have ended already
       }

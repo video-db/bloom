@@ -493,6 +493,18 @@ test('disabled paint wins over equally specific Record styles', () => {
   }
 });
 
+test('Zoom and Hide keep the drawing focus ring inside the player', () => {
+  const ring = rule(read('workspace/recording.css'), '.draw-area:focus-visible');
+  assert.equal(ring['outline-offset'], '-4px');
+  assert.match(ring['box-shadow'], /^inset /);
+});
+
+test('a full-size crop keeps both edges of its focus ring inside the frame', () => {
+  const css = read('workspace/recording.css');
+  assert.equal(rule(css, '.crop-box:focus-visible')['outline-offset'], '-4px');
+  assert.equal(rule(css, '.crop-box:focus-visible::before').inset, '2px');
+});
+
 test('Crop minimum tag and step icons retain their colours and target sizes', () => {
   const css = read('workspace/recording.css');
   const tag = rule(css, '.crop-min-tag');

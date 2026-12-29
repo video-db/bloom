@@ -179,6 +179,7 @@ function start() {
   }
   // After an update Screen Recording may need turning on again; setup will say so.
   const updated = afterUpdate({
+    log,
     version: app.getVersion?.() || '',
     prefs,
     packaged: !!app.isPackaged,

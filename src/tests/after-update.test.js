@@ -3,9 +3,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { afterUpdate } = require('../main/after-update');
+const { exportLog } = require('../main/diagnostic-logs');
 const { createPrefs } = require('../main/prefs');
 
-function run(prefs, { packaged = true, platform = 'darwin', screen = 'denied' } = {}) {
+function run(prefs, { packaged = true, platform = 'darwin', screen = 'denied', log, execFileImpl } = {}) {
   let resets = 0;
   const updated = afterUpdate({
     version: '3.1.0',
@@ -13,7 +14,11 @@ function run(prefs, { packaged = true, platform = 'darwin', screen = 'denied' } 
     packaged,
     platform,
     screenStatus: () => screen,
-    reset: () => resets++,
+    log,
+    execFileImpl: (...args) => {
+      resets++;
+      execFileImpl?.(...args);
+    },
   });
   return { updated, resets };
 }
@@ -69,6 +74,60 @@ for (const platform of ['win32', 'linux']) {
     assert.equal(prefs.all().lastVersion, '3.1.0');
   });
 }
+
+const cleared = 'screen recording entry cleared';
+const failed = 'screen recording entry could not be cleared';
+for (const [name, code, expected] of [
+  ['success', null, { level: 'info', msg: cleared }],
+  ['exit code', 1, { level: 'warn', msg: failed, code: 1 }],
+  ['system code', 'ENOENT', { level: 'warn', msg: failed, code: 'ENOENT' }],
+  ['unexpected text in the code', 'private detail', { level: 'warn', msg: failed }],
+]) {
+  test(`Screen Recording clear logs only the result and exports it once: ${name}`, () => {
+    const lines = [];
+    let finish;
+    const options = {
+      log: (level, msg, data) => lines.push({ level, msg, ...data }),
+      execFileImpl: (_file, _args, callback) => { finish = callback; },
+    };
+    const prefs = previousVersion(true);
+    assert.deepEqual(run(prefs, options), { updated: true, resets: 1 });
+    assert.deepEqual(lines, []);
+    const error = code === null ? null : Object.assign(new Error('private message'), {
+      code, cmd: 'private command', path: '/private/file', name: 'private name',
+    });
+    finish(error, 'private stdout', 'private stderr');
+    assert.deepEqual(lines, [expected]);
+    assert.deepEqual(JSON.parse(exportLog(JSON.stringify(lines[0]))), expected);
+    assert.deepEqual(run(prefs, options), unchanged);
+    assert.deepEqual(lines, [expected]);
+  });
+}
+
+test('a failure to start the command logs only its system code', () => {
+  const lines = [];
+  const result = run(createPrefs(), {
+    execFileImpl: () => {
+      throw Object.assign(new Error('private message'), { code: 'EACCES' });
+    },
+    log: (level, msg, data) => lines.push({ level, msg, ...data }),
+  });
+  assert.deepEqual(result, { updated: false, resets: 1 });
+  assert.deepEqual(lines, [{ level: 'warn', msg: failed, code: 'EACCES' }]);
+});
+
+test('a broken log cannot interrupt startup after a Screen Recording clear', () => {
+  let calls = 0;
+  const result = run(previousVersion(true), {
+    execFileImpl: (_file, _args, callback) => callback(null),
+    log: () => {
+      calls++;
+      throw new Error('log unavailable');
+    },
+  });
+  assert.deepEqual(result, { updated: true, resets: 1 });
+  assert.equal(calls, 1);
+});
 
 test('setup says why the permission is needed again, until it is on', async () => {
   const { permissions } = await import('../ui/onboarding/views.js');

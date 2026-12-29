@@ -68,7 +68,7 @@ export function createBarController(root, { state, render, docked = false }) {
     const text = field?.value.trim() || '';
     if (sessionId && (action === 'save' || (action === 'leave' && text))) {
       const markId = crypto.randomUUID();
-      pendingNote = { markId, at, written: !!text };
+      pendingNote = { markId, sessionId, at, written: !!text };
       window.bloom.command('mark', { text, at, sessionId, markId });
     }
     keyboard();
@@ -159,8 +159,10 @@ export function createBarController(root, { state, render, docked = false }) {
     if (chooser.isOpen()) foldChooser(root, render, wait);
   }
 
-  // Start over was pressed: the next recording counts in as soon as one may start.
-  let restarting = false;
+  // Only this bar's own Discard or Start over can complete its request.
+  let pendingDiscard = null;
+  const discarded = (s, sessionId) =>
+    s.recordings.some((r) => r.sessionId === sessionId && Number.isFinite(r.discardedAt));
 
   // Closing lets the bar slide away first.
   function close() {
@@ -266,17 +268,14 @@ export function createBarController(root, { state, render, docked = false }) {
       // data-confirm, not data-ask: docked in the main window, data-ask is Ask AI (actions.js).
       const { confirm: answer } = target.dataset;
       if (answer === 'keep') closeChooser();
-      if (answer === 'discard') {
+      if (answer === 'discard' || answer === 'restart') {
         closeChooser();
-        window.bloom.command('discardRecording');
-        say('Recording discarded');
-      }
-      // Start over: discarded the same way, then counted in again with the same sources once
-      // a recording may start (stateChanged).
-      if (answer === 'restart') {
-        closeChooser();
-        restarting = true;
-        window.bloom.command('discardRecording');
+        const { sessionId, phase } = state();
+        if (sessionId && LIVE.includes(phase) && !pendingDiscard) {
+          const requestId = crypto.randomUUID();
+          pendingDiscard = { sessionId, requestId, answer };
+          window.bloom.command('discardRecording', { sessionId, requestId });
+        }
       }
       if (opens) {
         if (chooser.current() === opens) closeChooser();
@@ -506,7 +505,7 @@ export function createBarController(root, { state, render, docked = false }) {
       if (type === 'hidden') {
         if (note) endNote('leave');
         pendingNote = null;
-        restarting = false;
+        pendingDiscard = null;
         notesOpen = false;
         said = '';
         shown = false;
@@ -557,17 +556,31 @@ export function createBarController(root, { state, render, docked = false }) {
       // The recording ended while a note was open: the moment and its words are kept.
       if (note && (!LIVE.includes(s.phase) || s.sessionId !== note.sessionId)) endNote('save');
       if (pendingNote && s.lastMarkId === pendingNote.markId) {
-        const { written, at } = pendingNote;
+        const { written, at, sessionId } = pendingNote;
         pendingNote = null;
-        say(written ? `Note at ${clock(at)} saved` : `Moment at ${clock(at)} kept`);
+        if (!discarded(s, sessionId))
+          say(written ? `Note at ${clock(at)} saved` : `Moment at ${clock(at)} kept`);
       }
       // The recording ended some other way while an ask was open: there is nothing to ask.
       if (!LIVE.includes(s.phase) && ASKS.includes(chooser.current())) chooser.close();
-      // Start over: the discarded recording has stopped, so the new one counts in (after this
-      // redraw); a stop that was not confirmed starts nothing.
-      if (restarting && !busy() && (canStart(s) || s.phase === 'stopped')) {
-        restarting = false;
-        if (canStart(s)) setTimeout(record, 0);
+      if (pendingDiscard) {
+        const { sessionId, requestId, answer } = pendingDiscard;
+        const result = s.discardResult;
+        const matched = result?.requestId === requestId;
+        if (
+          s.phase === 'stopped' ||
+          (s.sessionId && s.sessionId !== sessionId) ||
+          (s.phase === 'stopping' && !discarded(s, sessionId)) ||
+          (matched && result.sessionId !== sessionId)
+        ) {
+          pendingDiscard = null;
+        } else if (matched && (answer === 'discard' || canStart(s))) {
+          pendingDiscard = null;
+          if (discarded(s, sessionId)) {
+            if (answer === 'discard') say('Recording discarded');
+            else if (!counting()) record();
+          }
+        }
       }
       if (s.reselect) endCount();
       if (busy()) {

@@ -237,7 +237,7 @@ body.recorder #root {
 .rb-count {
   display: inline-block;
   min-width: 14px;
-  font: var(--w-strong) 17px/1 var(--font);
+  font: var(--w-strong) var(--t-lead)/1 var(--font);
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -489,7 +489,7 @@ body.recorder #root {
   resize: none;
   background: none;
   color: var(--ink);
-  font: var(--w-text) 17px / 1.55 var(--font);
+  font: var(--w-text) var(--t-lead) / 1.55 var(--font);
   scrollbar-width: thin;
 }
 .rb-pad textarea::placeholder {

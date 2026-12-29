@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The Make agent’s working indicator stops spinning when reduced motion is enabled.
+- The floating camera’s Small, Medium and Large size buttons report their pressed state (`aria-pressed`).
 - Enter saves a new recording or collection name. Cancel still closes the dialog without saving.
 - In the title bar, Start over and Discard keep the keyboard inside the confirmation until you answer. Keep recording and Escape return focus to the original button.
 - The Agent keeps keyboard focus while Send changes to Stop and back. Screen readers announce the plan’s change count once.

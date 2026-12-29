@@ -775,7 +775,7 @@ test('the player shows the look the version will have', async () => {
   assert.equal(lookSummary(page.look), 'Framed · Navy · Cropped');
   const look = playerLook(page);
   assert.equal(look.cls, 'framed');
-  assert.match(look.player, /--backdrop:#1e3a5f/);
+  assert.match(look.player, /--backdrop:var\(--backdrop-navy\)/);
   assert.match(look.video, /object-view-box:inset\(10\.00% 0\.00% 0\.00% 25\.00%\)/);
   assert.match(look.video, /scale\(0\.86\)/);
   // While the crop is drawn the whole picture shows.

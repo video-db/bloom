@@ -365,6 +365,20 @@ test('Windows High Contrast: what wins the cascade for every lit source, the pan
   assert.equal(winning(number, 'color').value, 'CanvasText');
 });
 
+test('D14: the Agent spinner stops under reduced motion', () => {
+  const decls = declarations(read('workspace/recording.css'));
+  let baseIdx = -1;
+  let reducedIdx = -1;
+  decls.forEach(([where, prop, value], i) => {
+    if (prop !== 'animation') return;
+    if (where === '.spin' && value !== 'none') baseIdx = i;
+    if (where.startsWith('@media (prefers-reduced-motion: reduce)') && where.includes('.spin') && value === 'none')
+      reducedIdx = i;
+  });
+  assert.ok(baseIdx >= 0, '.spin animation declared');
+  assert.ok(reducedIdx > baseIdx, 'reduced-motion animation: none must come after .spin');
+});
+
 test('disabled buttons keep a full-strength focus outline and ignore hover and press', () => {
   const css = read('shared/base.css');
   for (const [selector, property] of declarations(css)) {

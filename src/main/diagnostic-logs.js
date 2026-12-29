@@ -3,6 +3,7 @@
 const SOURCES = new Set([
   'capture', 'capture sdk', 'app', 'engine', 'record', 'update', 'agent', 'practice',
   'transcript', 'discarded', 'take', 'turn-into', 'record.md started', 'log lines skipped',
+  'screen recording entry cleared', 'screen recording entry could not be cleared',
   'diagnostics exported', 'diagnostics export failed',
 ]);
 const VERSION = /^\d{1,5}\.\d{1,5}\.\d{1,5}$/;
@@ -14,6 +15,10 @@ const FIELDS = {
   event: EVENT, code: CODE, errorCode: CODE, version: VERSION,
   state: STATE, stage: STATE, status: STATE,
 };
+
+function isLogCode(code) {
+  return Number.isSafeInteger(code) || (typeof code === 'string' && CODE.test(code));
+}
 
 function parse(text) {
   try {
@@ -87,4 +92,4 @@ function exportLog(text) {
   return text.replace(/[^\r\n]+/g, exportLine);
 }
 
-module.exports = { exportLog };
+module.exports = { exportLog, isLogCode };

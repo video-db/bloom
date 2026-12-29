@@ -149,7 +149,7 @@ The four subscriptions pass only the payload to the listener and return an unsub
 | `setMuted`, `setPermission`, `setSource` | Boolean value for mic or systemAudio (permission uses mic or screen). Source also accepts an ID value for screen or microphone. |
 | `chooseWindow`, `switchWindow` | ID in id. Only chooseWindow allows an empty string. |
 | `configure` | Required sources object with only boolean mic, systemAudio or camera entries. Optional boolean autoTranscribe, quality 720p or 1080p, practiceGoal up to 500, lastDisplay with string id and name up to 180 and 200. |
-| `setPurpose`, `setPracticeGoal`, `search`, `mark` | Text up to 180, 500, 300 or 500 respectively. For mark, text and finite nonnegative at are optional. |
+| `setPurpose`, `setPracticeGoal`, `search`, `mark` | Text up to 180, 500, 300 or 500 respectively. For mark, text, finite nonnegative at, sessionId and markId are optional. Without sessionId the mark is for the live recording. A note sent at Stop names its session and the engine echoes its markId in lastMarkId when accepted. |
 | `restoreDiscarded`, `recordAnotherTake`, `openRecording`, `openCollection`, `deleteCollection`, `reconcileCollectionAction`, `deleteRecording`, `reconcileRecording`, `requestTranscript`, `summarise`, `useOriginal`, `closeAgent`, `prepareScreen`, `retryTake`, `retryRecording` | ID in id. |
 | `renameCollection`, `renameRecording` | ID and nonblank text up to 120 or 180 respectively. |
 | `removeVersion`, `recordTake`, `turnInto` | ID plus a version ID, finite nonnegative from with optional boolean onTake, or kind guide, bug, pr, message or agent respectively. |

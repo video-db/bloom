@@ -1,3 +1,4 @@
+const { createMarks } = require('../marks');
 const { UNAVAILABLE } = require('./source-discovery');
 const { GONE } = require('./window-source');
 const { randomUUID } = require('node:crypto');
@@ -19,6 +20,7 @@ function createCapture(
     tipsHidden = () => false,
   },
 ) {
+  const notes = createMarks();
   let clock = null;
   let startedAt = 0;
   let accumulated = 0;
@@ -192,6 +194,7 @@ function createCapture(
         began = now();
         pausedFrom = null;
         pauses = [];
+        notes.started(sessionId);
         ctx.set({ phase: 'recording' });
         tick();
         // The recorder's id is kept from the start, so a recording cut short by a crash is
@@ -417,20 +420,11 @@ function createCapture(
         muting = false;
       }
     },
-    // A note on a moment of the recording. at: the moment it is about, when the note was
-    // written a little after it (the recorder bar asks for the words after keeping the time).
-    mark({ text = '', at }) {
-      if (!['recording', 'paused'].includes(ctx.get().phase)) return;
-      const { elapsed } = ctx.get();
-      const when = Number.isFinite(at) ? Math.max(0, Math.min(at, elapsed)) : elapsed;
-      const marks = [...ctx.get().marks, { at: when, text: text.trim() || 'Note' }].sort(
-        (a, b) => a.at - b.at,
-      );
-      const record = ctx
-        .get()
-        .recordings.find((r) => r.sessionId === ctx.get().sessionId);
-      if (record) ctx.update(record.id, { marks });
-      ctx.set({ marks });
+    mark(args) {
+      const note = notes.add(ctx.get(), args, 'Note');
+      if (!note?.record) return;
+      ctx.update(note.record.id, { marks: note.marks });
+      if (Object.keys(note.patch).length) ctx.set(note.patch);
     },
     newRecording() {
       if (['finished', 'processing-error'].includes(ctx.get().phase))

@@ -2061,15 +2061,15 @@ async function dockPage(s) {
     findAgain(root, mark)?.focus();
   };
   const dock = createBarController(root, { state: () => s, render, docked: true });
+  const query = root.querySelector;
+  root.querySelector = (selector) =>
+    selector === '.rb-note input' ? query('.rb-note')?.querySelector('input') : query(selector);
   render();
   return { root, render, dock };
 }
 
 test('Escape during composition keeps the note and its text until the next Escape', withDom(async () => {
   const { root, dock } = await dockPage(tray({ phase: 'recording' }));
-  const query = root.querySelector;
-  root.querySelector = (selector) =>
-    selector === '.rb-note input' ? query('.rb-note')?.querySelector('input') : query(selector);
   dock.message({ type: 'note', at: 5 });
   const input = root.querySelector('input[name="note"]');
   input.value = 'メモ';
@@ -2933,3 +2933,122 @@ test('arrows nudge the camera, Shift moves further and focus survives a new posi
     render();
     assert.equal(document.activeElement.dataset.camCorner, 'bottom-left');
   }));
+
+function noteTest(name, run) {
+  test('recorder note: ' + name, withDom(async () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    const cancel = globalThis.cancelAnimationFrame;
+    document.querySelectorAll = () => [];
+    globalThis.cancelAnimationFrame = () => {};
+    try {
+      const s = tray({ phase: 'recording', sessionId: 'first', elapsed: 5 });
+      const { root, dock } = await dockPage(s);
+      const commands = [];
+      window.bloom.command = (name, args) => commands.push([name, args]);
+      dock.message({ type: 'note', at: 5 });
+      const field = root.querySelector('.rb-note input');
+      const save = root.querySelector('.rb-note-save');
+      const row = root.querySelector('.rb-note');
+      const stop = root.querySelector('[data-command="stop"]');
+      field.value = '  A thought  ';
+      s.elapsed = 9;
+      const tab = (target, relatedTarget, shiftKey = false) => {
+        root.send('keydown', key(target, 'Tab', { shiftKey }));
+        root.send('focusout', { target, relatedTarget });
+      };
+      const submit = () => root.send('submit', { target: row, preventDefault() {}, stopPropagation() {} });
+      function accepted(text = 'A thought') {
+        assert.equal(dock.options().said, '');
+        assert.equal(commands.length, 1);
+        const [[name, args]] = commands;
+        assert.equal(name, 'mark');
+        assert.ok(args.markId);
+        assert.deepEqual(args, { sessionId: 'first', at: 5, text, markId: args.markId });
+        s.lastMarkId = 'another';
+        dock.stateChanged();
+        assert.equal(dock.options().said, '');
+        s.lastMarkId = args.markId;
+        dock.stateChanged();
+        assert.equal(dock.options().said, text ? 'Note at 0:05 saved' : 'Moment at 0:05 kept');
+        mock.timers.tick(3300);
+        dock.stateChanged();
+        assert.equal(dock.options().said, '');
+      }
+      await run({ s, root, dock, field, save, stop, tab, submit, commands, accepted });
+      assert.equal(root.querySelector('.rb-note'), null);
+    } finally {
+      globalThis.cancelAnimationFrame = cancel;
+      mock.timers.reset();
+    }
+  }));
+}
+
+noteTest('Tab past Save', ({ tab, field, save, stop, commands, accepted }) => {
+  tab(field, save);
+  assert.deepEqual(commands, []);
+  tab(save, stop);
+  accepted();
+});
+noteTest('Shift+Tab', ({ tab, field, stop, accepted }) => {
+  tab(field, stop, true);
+  accepted();
+});
+noteTest('leaving an empty field', ({ tab, field, stop, commands }) => {
+  field.value = ' ';
+  tab(field, stop);
+  assert.deepEqual(commands, []);
+});
+for (const target of ['field', 'Save'])
+  noteTest('Escape from ' + target, ({ root, field, save, tab, commands }) => {
+    if (target === 'Save') tab(field, save);
+    root.send('keydown', key(target === 'Save' ? save : field, 'Escape'));
+    assert.deepEqual(commands, []);
+  });
+noteTest('Save by keyboard sends once', ({ root, tab, field, save, submit, accepted }) => {
+  tab(field, save);
+  root.send('keydown', key(save, 'Enter'));
+  const click = key(save, 'Enter');
+  root.send('click', click);
+  if (!click.prevented) submit();
+  root.send('focusout', { target: save });
+  accepted();
+});
+noteTest('Enter', ({ submit, accepted }) => {
+  submit();
+  accepted();
+});
+noteTest('Enter keeps a moment without words', ({ field, submit, accepted }) => {
+  field.value = '';
+  submit();
+  accepted('');
+});
+noteTest('the bar sends the words before Stop', async ({ root, s, stop, commands, accepted }) => {
+  const { bindActions } = await import('../ui/actions.js');
+  bindActions(root, { state: () => s, page: { zooms: [], hides: [] }, onRecording: () => false });
+  root.send('click', { target: stop });
+  assert.deepEqual(commands.pop(), ['stop', {}]);
+  accepted();
+});
+for (const phase of ['stopping', 'starting'])
+  noteTest('the original recording while ' + phase, ({ s, dock, accepted }) => {
+    s.phase = phase;
+    if (phase === 'starting') s.sessionId = 'second';
+    dock.stateChanged();
+    accepted();
+  });
+noteTest('hiding the bar keeps typed words', ({ dock, commands }) => {
+  dock.message({ type: 'hidden' });
+  assert.deepEqual(commands.map(([name, args]) => [name, args.text]), [['mark', 'A thought']]);
+});
+for (const text of ['', 'A thought'])
+  noteTest('Add a note again ' + (text ? 'with words' : 'while empty'), ({ dock, field, root, submit, commands }) => {
+    field.value = text;
+    dock.message({ type: 'note', at: 9 });
+    const at = text ? 5 : 9;
+    assert.equal(dock.options().note, at);
+    // The workspace restores the value after drawing the field again.
+    root.querySelector('.rb-note input').value = text;
+    submit();
+    assert.equal(commands.length, 1);
+    assert.equal(commands[0][1].at, at);
+  });

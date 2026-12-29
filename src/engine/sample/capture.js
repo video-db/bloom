@@ -1,12 +1,14 @@
 // The capture state machine: one session from Start to a saved recording, with the
 // pauses, problems and questions on the way. Nothing is recorded; timers stand in for
 // capture, upload and processing.
+const { createMarks } = require('../marks');
 const { script } = require('./data');
 
 // `initial` builds the state of a session that has not started; `sources` owns what
 // that session captures (see sources.js); `access` says whether a session may start;
 // `practice` coaches a practice recording (see practice.js).
 function createCapture(ctx, { sources, access, initial, practice }) {
+  const notes = createMarks();
   const { get, set, setQuietly, recordings, inBackground } = ctx;
   // Session timers: Pause, Stop and every reset cancel them, unlike ctx.inBackground.
   const timers = new Set();
@@ -90,6 +92,7 @@ function createCapture(ctx, { sources, access, initial, practice }) {
       finishing.id = id;
       recordings.add({
         id,
+        sessionId: get().sessionId,
         title,
         duration,
         trim,
@@ -169,6 +172,7 @@ function createCapture(ctx, { sources, access, initial, practice }) {
         phase: 'starting',
       });
       later(1200, () => {
+        notes.started(get().sessionId);
         set({ phase: 'recording' });
         practice.began();
         run();
@@ -195,12 +199,18 @@ function createCapture(ctx, { sources, access, initial, practice }) {
         run();
       }
     },
-    mark({ text, at } = {}) {
-      if (!['recording', 'paused'].includes(get().phase)) return;
-      const when = Number.isFinite(at) ? Math.max(0, Math.min(at, get().elapsed)) : get().elapsed;
-      set({
-        marks: [...get().marks, { at: when, text: (text || '').trim() }].sort((a, b) => a.at - b.at),
-      });
+    mark(args) {
+      const note = notes.add(get(), args, '');
+      if (!note) return;
+      const { record, marks, patch } = note;
+      if (record) {
+        recordings.edit(record.id, (r) => ({ ...r, marks }));
+        set({ ...recordings.view(), ...patch });
+      } else {
+        if (pendingFinish?.id) return; // The finished recording has been removed.
+        if (pendingFinish) pendingFinish.marks = marks;
+        set(patch);
+      }
     },
     setPurpose({ text }) {
       setQuietly({ purpose: (text || '').trim() });

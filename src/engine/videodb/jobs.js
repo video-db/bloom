@@ -12,6 +12,7 @@ const MAX_POLL_MS = 60 * 1000;
 // Give a restored live session one full recorder retry window to report back.
 const LIVE_WAIT_MS = 24 * 60 * 60 * 1000;
 const LIVE_GRACE_MS = 10 * 60 * 1000;
+const LIVE_LATE_MS = 60 * 1000;
 // Stages this run knows more precisely than the recorder's list does.
 const KNOWN_STAGES = ['sending', 'registering', 'waiting-connection', 'playback'];
 
@@ -57,6 +58,10 @@ function createJobs(
     timer.unref?.();
     later.set(id, { timer, attempt, pending: true });
   }
+  function clearRetries() {
+    for (const { timer } of later.values()) clearTimeout(timer);
+    later.clear();
+  }
   function clearLive(id) {
     clearTimeout(liveTimers.get(id));
     liveTimers.delete(id);
@@ -76,19 +81,23 @@ function createJobs(
     const until = !restart && Number.isFinite(record.liveWaitUntil)
       ? Math.min(record.liveWaitUntil, now + LIVE_WAIT_MS)
       : now + LIVE_WAIT_MS;
+    const inGrace = until <= now;
     clearLive(id);
     const expire = () => {
-      liveTimers.delete(id);
       if (disposed || leaving || scope !== ctx.scope()) return;
+      liveTimers.delete(id);
       const current = ctx.find(id);
       if (!waitingLive(current)) return;
+      // A timer that counted sleep can run before resume. Only the original
+      // deadline gets grace, even when the grace timer itself runs late.
+      if (!inGrace && Date.now() - until >= LIVE_LATE_MS)
+        return watchLive(current, { wake: true });
       settled(id);
       ctx.update(id, { status: 'error', jobStage: 'failed' });
     };
-    // Only a deadline already past at restore or wake gets grace. The timer itself
-    // always expires on time, and retry still sees the original library deadline.
+    // Retry still needs the original library deadline.
     let due = until;
-    if (until <= now) {
+    if (inGrace) {
       const key = graceKey(id);
       due = graceUntil.get(key) ?? now + LIVE_GRACE_MS;
       if (due <= now) return expire();
@@ -515,7 +524,7 @@ function createJobs(
       clearLiveTimers();
       clearTimeout(poll);
       poll = null;
-      for (const id of [...later.keys()]) settled(id);
+      clearRetries();
     },
     stay({ resume = false } = {}) {
       leaving = false;
@@ -530,7 +539,7 @@ function createJobs(
       graceUntil.clear();
       clearTimeout(poll);
       poll = null;
-      for (const id of [...later.keys()]) settled(id);
+      clearRetries();
     },
   };
 }

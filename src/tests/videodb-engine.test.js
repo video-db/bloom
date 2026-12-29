@@ -1773,14 +1773,48 @@ test('waking past the live deadline gives the recorder ten minutes to report', a
   await expiresIn(t, f, liveGrace);
 });
 
+test('a live timer less than a minute late still expires without grace', async (t) => {
+  const f = await liveWait(t);
+  await passes(t, liveDay + 60 * 1000 - 1);
+  assert.equal(f.take().status, 'error');
+});
+
+test('a live timer a minute late before resume starts just one grace', async (t) => {
+  const f = await liveWait(t);
+  await passes(t, liveDay + 60 * 1000);
+  assert.equal(f.take().status, 'processing');
+  await passes(t, 1000);
+  f.wake(0);
+  await expiresIn(t, f, liveGrace - 1000);
+});
+
+for (const first of ['resume', 'timer']) {
+  test(`grace ending during sleep expires with ${first} first`, async (t) => {
+    const f = await liveWait(t);
+    f.wake(liveDay + 1);
+    assert.equal(f.take().status, 'processing');
+    if (first === 'resume') f.wake(liveGrace * 2);
+    else await passes(t, liveGrace * 2);
+    assert.equal(f.take().status, 'error');
+    f.wake(0);
+    assert.equal(f.take().status, 'error');
+  });
+}
+
 test('waking before the live deadline counts sleep towards the original wait', async (t) => {
   const f = await liveWait(t);
   f.wake(liveDay - 5000);
   await expiresIn(t, f, 5000);
 });
 
-test('two more wakes and another sign-in cannot extend the live grace', async (t) => {
+test('two wakes and signing back in with a pending retry cannot extend the live grace', async (t) => {
   const f = await liveWait(t, { restart: true });
+  // A recorder restart clears the live timer. A connection failure can now queue
+  // a retry before signing back in restores the live wait.
+  await f.engine.shutdown({ suspend: true });
+  f.recorder.emit('recording-token-error', { sessionId: 'take-session' });
+  await flush();
+  await f.command('signIn', { key: 'synthetic-key' });
   await passes(t, 1000);
   f.wake(1000);
   await f.command('signOut');

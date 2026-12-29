@@ -457,17 +457,17 @@ test('disabled buttons keep a full-strength focus outline and ignore hover and p
   }
   for (const selector of [".btn[aria-disabled='true']", ".btn.pri[aria-disabled='true']"]) {
     const off = rule(css, selector);
-    assert.match(off.background, /45%, transparent/);
-    assert.match(off.color, /45%, transparent/);
+    assert.match(off.background, /40%, transparent/);
+    assert.match(off.color, /40%, transparent/);
   }
 });
 
-test('only the disabled Ask AI chevron fades its soft ink to 45%', () => {
+test('only the disabled Ask AI chevron fades its soft ink to 40%', () => {
   const css = read('workspace/recording.css');
   const chevrons = rule(css, '.ask-ai > summary .ic:last-child, .ask-ai-off .ic:last-child');
   assert.equal(chevrons.color, 'var(--soft)');
   assert.equal(chevrons.opacity, undefined);
-  assert.equal(rule(css, '.ask-ai-off .ic:last-child').opacity, '0.45');
+  assert.equal(rule(css, '.ask-ai-off .ic:last-child').opacity, '0.4');
   assert.equal(rule(css, '.ask-ai-off').opacity, undefined);
 });
 

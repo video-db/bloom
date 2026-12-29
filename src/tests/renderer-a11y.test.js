@@ -2482,3 +2482,67 @@ test('Version announces the wait once, by focus description or by status', withD
     mock.timers.reset();
   }
 }));
+
+function cameraOptions(run) {
+  return withDom(async () => {
+    const { chooser } = await import('../ui/panel/sources.js');
+    const s = tray({ camCorner: 'bottom-left' });
+    s.sources.camera = true;
+    chooser.toggle('camera');
+    try {
+      const { root, render } = await dockPage(s);
+      const sent = [];
+      window.bloom.ui = (...args) => sent.push(args);
+      run({ root, render, s, sent });
+    } finally {
+      chooser.close();
+    }
+  });
+}
+
+test('Position names and describes the four corners and marks only the current preset',
+  cameraOptions(({ root, render, s }) => {
+    const group = root.querySelector('[role="group"][aria-label="Position"]');
+    assert.ok(group);
+    const buttons = group.querySelectorAll('button');
+    const labels = ['Top left', 'Top right', 'Bottom left', 'Bottom right'];
+    assert.deepEqual(buttons.map((b) => b.getAttribute('aria-label')), labels);
+    assert.deepEqual(buttons.map((b) => b.getAttribute('title')), labels);
+    assert.deepEqual(buttons.map((b) => b.getAttribute('aria-pressed')), ['false', 'false', 'true', 'false']);
+    for (const b of buttons) assert.equal(b.getAttribute('aria-describedby'), 'cam-pos-keys');
+    assert.ok(root.querySelector('[id="cam-pos-keys"]'));
+    assert.match(root.innerHTML, /id="cam-pos-keys">Arrows move · Shift moves further<\/p>/);
+    s.camCorner = null;
+    render();
+    assert.equal(root.querySelector('[data-cam-corner][aria-pressed="true"]'), null);
+  }));
+
+test('a corner click asks main to place the camera and keeps the list open',
+  cameraOptions(({ root, sent }) => {
+    const target = root.querySelector('[aria-label="Top right"]');
+    assert.ok(target);
+    root.send('click', { target });
+    assert.deepEqual(sent, [['camera-place', { corner: 'top-right' }]]);
+    assert.ok(root.contains(target));
+  }));
+
+test('arrows nudge the camera, Shift moves further and focus survives a new position',
+  cameraOptions(({ root, render, s, sent }) => {
+    const target = root.querySelector('[aria-label="Bottom left"]');
+    assert.ok(target);
+    target.focus();
+    for (const [name, x, y] of [['Left', -1, 0], ['Right', 1, 0], ['Up', 0, -1], ['Down', 0, 1]]) {
+      for (const step of [24, 96]) {
+        const event = key(target, 'Arrow' + name, { shiftKey: step === 96 });
+        root.send('keydown', event);
+        assert.ok(event.prevented);
+        assert.deepEqual(sent.shift(), ['camera-place', { dx: x * step, dy: y * step }]);
+        assert.equal(document.activeElement, target);
+      }
+    }
+    root.send('keydown', key(root.querySelector('[data-cam-set]'), 'ArrowRight'));
+    assert.deepEqual(sent, []);
+    s.camCorner = null;
+    render();
+    assert.equal(document.activeElement.dataset.camCorner, 'bottom-left');
+  }));

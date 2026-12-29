@@ -71,7 +71,7 @@ function bridge(role) {
       all: () => ({ openAtLogin: true }),
     },
     usage: { share() {}, askAI() {}, consentChanged() {} },
-    floating: { roleOf: (window) => window && role, camera: { state: () => 'camera' }, card: { view: () => 'card' }, coachView: () => 'coach' },
+    floating: { roleOf: (window) => window && role, camera: { state: () => 'camera', place: (args) => acts.push(args) }, card: { view: () => 'card' }, coachView: () => 'coach' },
     screenPreview: { capture: async () => 'screen' },
     sourcePreviews: { capture: async () => 'sources' },
   });
@@ -228,7 +228,7 @@ const SHARED_ASKS = {
   'dock-slot': ['main'],
 };
 // What the docked bar in the main window sends from the bar's controller.
-const DOCKED = ['bar-note', 'bar-count', 'camera-set', 'camera-pick'];
+const DOCKED = ['bar-note', 'bar-count', 'camera-set', 'camera-pick', 'camera-place'];
 
 test('each window may send only the window messages and preferences its own controls send', () => {
   const controller = asksBy(['bar/controller.js']);
@@ -361,4 +361,14 @@ test('a rejected link write never announces success', async () => {
   clipboard.writeText = async () => {};
   assert.equal(await copyRecordingLink({ engine, clipboard }, 'r'), true);
   assert.equal(notices.length, 1);
+});
+
+test('only bar and main can send camera-place to the picture', () => {
+  assert.deepEqual(ASKS['camera-place'], ['main', 'bar']);
+  for (const role of Object.keys(UI_SURFACES)) {
+    const { api, acts } = bridge(role);
+    const move = { corner: 'bottom-right' };
+    api.ui('camera-place', move);
+    assert.deepEqual(acts, ['main', 'bar'].includes(role) ? [move] : []);
+  }
 });

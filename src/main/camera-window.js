@@ -4,6 +4,8 @@
 // seen. Closing the window is what releases the camera.
 const {
   cameraBox,
+  cameraCorners,
+  clampCamera,
   cameraDisplay,
   placeOn,
   reboxed,
@@ -19,6 +21,7 @@ function createCameraWindow({
   still = false, // automated runs: draw the picture without opening the camera
   allowCamera = async () => true, // asks macOS for the camera; false when refused
   cameraRefused = () => {},
+  cornerChanged = () => {},
 }) {
   let camera = null;
   let asking = false; // macOS is being asked for the camera
@@ -70,10 +73,23 @@ function createCameraWindow({
       camera.setPosition(at.x, at.y);
     }
     camera.showInactive();
+    updateCorner();
+  }
+  // Only a change of preset needs a redraw, even when an arrow is held down.
+  let corner = null;
+  function updateCorner() {
+    const box = camera.getBounds();
+    const corners = cameraCorners(screen.getDisplayMatching(box).workArea, box);
+    const next = Object.keys(corners).find((key) =>
+      corners[key].x === box.x && corners[key].y === box.y) || null;
+    if (next === corner) return;
+    corner = next;
+    cornerChanged();
   }
   const remember = () => {
     const [x, y] = camera.getPosition();
     prefs.set('camAt', { x, y });
+    updateCorner();
   };
   // A new size or shape keeps the picture's bottom-left corner where it is.
   function rebox() {
@@ -99,6 +115,7 @@ function createCameraWindow({
       if (!wanted(appState)) {
         if (alive()) camera.destroy();
         camera = null;
+        corner = null;
         return;
       }
       if (alive() || asking) return;
@@ -130,9 +147,30 @@ function createCameraWindow({
           Math.min(at.y + at.height, area.y + area.height) - y > 40
         );
       });
-      if (visible) return;
+      if (visible) return updateCorner();
       camera.destroy();
       camera = null;
+    },
+    corner: () => corner,
+    place(args) {
+      if (!alive()) return;
+      const box = camera.getBounds();
+      const area = screen.getDisplayMatching(box).workArea;
+      const keys = Object.keys(args);
+      let at;
+      if (keys.length === 1 && keys[0] === 'corner') {
+        const corners = cameraCorners(area, box);
+        if (typeof args.corner !== 'string' || !Object.hasOwn(corners, args.corner)) return;
+        at = corners[args.corner];
+      } else {
+        if (keys.length !== 2 || !keys.includes('dx') || !keys.includes('dy')) return;
+        const { dx, dy } = args;
+        const step = (n) => [24, -24, 96, -96].includes(n);
+        if (!(dx === 0 && step(dy)) && !(dy === 0 && step(dx))) return;
+        at = clampCamera(area, { ...box, x: box.x + dx, y: box.y + dy });
+      }
+      camera.setPosition(at.x, at.y);
+      remember();
     },
     // The picture follows the pointer while it is dragged.
     drag(dx, dy) {

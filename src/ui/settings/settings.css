@@ -1,7 +1,7 @@
 /* Settings: grouped cards of rows with switches, segmented choices and chips. */
 /* settings */
 .set {
-  padding: 22px 26px 40px;
+  padding: var(--sp-22) var(--sp-26) var(--sp-40);
   max-width: 760px;
   margin: auto;
 }
@@ -21,8 +21,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 16px;
-  padding: 11px 14px;
+  gap: var(--sp-16);
+  padding: var(--sp-11) var(--sp-14);
   border-top: 1px solid var(--line);
 }
 .srow:first-child {

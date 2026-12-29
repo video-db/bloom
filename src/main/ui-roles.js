@@ -72,6 +72,7 @@ const ASKS = {
   'bar-reach': ['bar'],
   'bar-note': ['main', 'bar'],
   'bar-count': ['main', 'bar'],
+  'camera-place': ['main', 'bar'],
   'camera-set': ['main', 'bar'],
   'camera-pick': ['main', 'bar'],
   // The camera picture moves and sizes itself; the corner card's buttons.

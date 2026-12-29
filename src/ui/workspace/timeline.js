@@ -25,23 +25,31 @@ export function parts(r) {
   }));
 }
 
+// One second must remain between trim ends; accessible bounds reflect that constraint.
+export const trimBounds = (from, to, total) => ({
+  startMax: Math.max(0, Math.round(to - 1)),
+  endMin: Math.min(Math.round(total), Math.round(from + 1)),
+});
+
 // cuts: [{ from, to }] to draw as hatched stretches (Make mode). trim: Make's { from, to },
 // or true for none yet: a handle at each end, dragged to trim the start and the end.
 export function timeline(r, { cuts = [], trim = null } = {}) {
   const total = length(r);
+  const laneTotal = Math.max(r.duration || 0, 1);
   const list = parts(r);
   const span = (p) =>
     `style="flex:${p.to - p.from} 1 0" data-from="${p.from}" data-to="${p.to}"`;
-  return /* HTML */ `<div
-      class="tl"
-      data-timeline
-      role="slider"
-      tabindex="0"
-      aria-label="Position in the recording"
-      aria-valuemin="0"
-      aria-valuemax="${Math.round(total)}"
-      aria-valuenow="0"
-    >
+  return /* HTML */ `<div class="tl" data-timeline>
+      <div
+        class="tl-seek"
+        data-timeline-seek
+        role="slider"
+        tabindex="0"
+        aria-label="Position in the recording"
+        aria-valuemin="0"
+        aria-valuemax="${Math.round(total)}"
+        aria-valuenow="0"
+      ></div>
       <div class="tl-track">
         ${list.map((p) => `<span class="tl-part" ${span(p)}></span>`).join('')}
       </div>
@@ -62,8 +70,11 @@ export function timeline(r, { cuts = [], trim = null } = {}) {
         trim
           ? (() => {
               const from = trim === true ? 0 : trim.from;
-              const to = trim === true ? total : trim.to;
-              return `<span class="tl-trim-out" style="left:0;width:${(from / total) * 100}%"></span><span class="tl-trim-out" style="left:${(to / total) * 100}%;right:0"></span><span class="tl-trim l" data-trim="l" role="slider" tabindex="0" aria-label="Trim the start" aria-valuemin="0" aria-valuemax="${Math.round(total)}" aria-valuenow="${Math.round(from)}" aria-valuetext="${clock(from)}" style="left:${(from / total) * 100}%"></span><span class="tl-trim r" data-trim="r" role="slider" tabindex="0" aria-label="Trim the end" aria-valuemin="0" aria-valuemax="${Math.round(total)}" aria-valuenow="${Math.round(to)}" aria-valuetext="${clock(to)}" style="left:${(to / total) * 100}%"></span>`;
+              const to = trim === true ? laneTotal : trim.to;
+              const { startMax, endMin } = trimBounds(from, to, laneTotal);
+              const left = (from / laneTotal) * 100;
+              const right = (to / laneTotal) * 100;
+              return `<span class="tl-trim-out" style="left:0;width:${left}%"></span><span class="tl-trim-out" style="left:${right}%;right:0"></span><span class="tl-trim l" data-trim="l" role="slider" tabindex="0" aria-label="Trim the start" aria-valuemin="0" aria-valuemax="${startMax}" aria-valuenow="${Math.round(from)}" aria-valuetext="${clock(from)}" style="left:${left}%"></span><span class="tl-trim r" data-trim="r" role="slider" tabindex="0" aria-label="Trim the end" aria-valuemin="${endMin}" aria-valuemax="${Math.round(laneTotal)}" aria-valuenow="${Math.round(to)}" aria-valuetext="${clock(to)}" style="left:${right}%"></span>`;
             })()
           : ''
       }

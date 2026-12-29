@@ -201,6 +201,7 @@ function registerIpc({
     // opens its field; without one on screen the moment is marked.
     if (name === 'bar-note' && ['bar', 'main'].includes(role))
       windows.noteOnBar() || engine.command('mark');
+    if (name === 'camera-place') floating.camera.place(args);
     // The camera picture's shape, size or mirroring, chosen in the bar's camera list.
     if (
       name === 'camera-set' &&

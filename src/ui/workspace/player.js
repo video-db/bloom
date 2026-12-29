@@ -139,6 +139,7 @@ function wire(record, video) {
   const { signal } = bound;
   const box = video.closest('.player');
   const line = document.querySelector('[data-timeline]');
+  const slider = line?.querySelector('[data-timeline-seek]') || line;
   const time = box?.querySelector('[data-player-time]');
   const speed = box?.querySelector('[data-player-speed]');
   const toggle = box?.querySelector('[data-player-toggle]');
@@ -156,11 +157,15 @@ function wire(record, video) {
     box?.classList.toggle('at-start', at < 2.5);
     if (toggle)
       toggle.setAttribute('aria-label', video.paused ? 'Play' : 'Pause');
-    if (speed) speed.textContent = `${rate}×`;
+    const speedLabel = `Playback speed ${rate}×`;
+    if (speed && speed.getAttribute('aria-label') !== speedLabel) {
+      speed.textContent = `${rate}×`;
+      speed.setAttribute('aria-label', speedLabel);
+    }
     if (!line || !length) return;
-    line.setAttribute('aria-valuemax', String(Math.round(length)));
-    line.setAttribute('aria-valuenow', String(Math.round(at)));
-    line.setAttribute('aria-valuetext', `${clock(at)} of ${clock(length)}`);
+    slider.setAttribute('aria-valuemax', String(Math.round(length)));
+    slider.setAttribute('aria-valuenow', String(Math.round(at)));
+    slider.setAttribute('aria-valuetext', `${clock(at)} of ${clock(length)}`);
     line.style.setProperty('--at', `${Math.min(100, (at / length) * 100)}%`);
     // In Make the playhead runs down through the lanes too, as in other editors.
     document
@@ -218,6 +223,7 @@ function wire(record, video) {
     () => {
       rate = RATES[(RATES.indexOf(rate) + 1) % RATES.length];
       video.playbackRate = rate;
+      paint();
     },
     { signal },
   );
@@ -264,6 +270,8 @@ function wire(record, video) {
     'pointerdown',
     (event) => {
       if (event.target.closest('button')) return; // a mark is its own button
+      if (!event.target.closest('[data-trim]'))
+        slider.focus?.({ preventScroll: true });
       dragging = true;
       line.setPointerCapture(event.pointerId);
       to(event);
@@ -278,7 +286,7 @@ function wire(record, video) {
   line.addEventListener(
     'keydown',
     (event) => {
-      if (event.target !== line) return; // a mark on the timeline has its own keys
+      if (event.target !== slider) return; // a mark or trim handle has its own keys
       const to = {
         ArrowLeft: video.currentTime - 5,
         ArrowRight: video.currentTime + 5,

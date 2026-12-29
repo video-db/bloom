@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Screen readers announce how many matches Search found, the current playback speed and when you copy text in Turn into. Changes in pace no longer repeat the same AI Assist tip.
+- The Make agent’s working indicator stops spinning when reduced motion is enabled.
+- The floating camera’s Small, Medium and Large size buttons report their pressed state (`aria-pressed`).
+- In the docked bar’s Camera options, move the picture to a corner or use the arrow keys to adjust its position. Hold Shift to move further.
 - Enter saves a new recording or collection name. Cancel still closes the dialog without saving.
 - In the title bar, Start over and Discard keep the keyboard inside the confirmation until you answer. Keep recording and Escape return focus to the original button.
 - The Agent keeps keyboard focus while Send changes to Stop and back. Screen readers announce the plan’s change count once.
@@ -22,7 +26,6 @@
 - Quitting while an update is being checked no longer risks reopening Record.md.
 - If the last background check of a downloaded update fails, Settings lets you check again.
 - Finding an older video during a library refresh no longer cancels Restart to update.
-
 - Settings ▸ Version says when Restart to update is waiting for work to finish: “restarts when current work finishes”, with the button off, instead of showing nothing until Record.md restarts by itself. If the update is found broken before the restart, it says “Couldn’t check”.
 - Screen readers say why Restart to update or Check for updates is held back in Settings ▸ Version, by reading the status beside it. Settings also stops saying a restart is waiting as soon as a recording starts, instead of up to a minute later.
 - Clearer contrast and one consistent style for switches, fields and buttons.

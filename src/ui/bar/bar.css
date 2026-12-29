@@ -237,7 +237,7 @@ body.recorder #root {
 .rb-count {
   display: inline-block;
   min-width: 14px;
-  font: var(--w-strong) 17px/1 var(--font);
+  font: var(--w-strong) var(--t-lead)/1 var(--font);
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -489,7 +489,7 @@ body.recorder #root {
   resize: none;
   background: none;
   color: var(--ink);
-  font: var(--w-text) 17px / 1.55 var(--font);
+  font: var(--w-text) var(--t-lead) / 1.55 var(--font);
   scrollbar-width: thin;
 }
 .rb-pad textarea::placeholder {
@@ -894,6 +894,27 @@ body.bar-region .rbar input {
   background: var(--paper);
   box-shadow: 0 0 0 1px var(--line);
   color: var(--ink);
+}
+.rbp-field-wrap {
+  display: grid;
+  gap: 2px;
+}
+.rbp-opts .rbp-pos-btn {
+  min-width: 28px;
+  padding: 0 6px;
+  display: inline-grid;
+  place-items: center;
+}
+.rbp-pos-btn .ic {
+  width: var(--sp-14);
+  height: var(--sp-14);
+}
+.rbp-hint {
+  margin: 0;
+  padding: 0 6px 4px 10px;
+  font-size: var(--t-caption);
+  color: var(--soft);
+  text-align: right;
 }
 .rbp-rows {
   display: grid;

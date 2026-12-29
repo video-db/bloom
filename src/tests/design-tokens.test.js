@@ -30,8 +30,33 @@ const FIXED = {
   '--zoom-mark': '#ffb35c',
   '--zoom-mark-ink': '#1a1a1a',
   '--on-glass': '#e6e6ea',
+  '--glass-hover': 'rgba(255, 255, 255, 0.12)',
+  '--glass-dark': 'rgba(23, 23, 28, 0.82)',
+  '--glass-title': 'rgba(23, 23, 28, 0.85)',
+  '--glass-third': 'rgba(23, 23, 28, 0.88)',
+  '--mini-bg': '#d9d9e0',
+  '--mark-yellow': '#ffd400',
+  '--mark-orange': '#ff6a2b',
+  '--mark-green': '#38c172',
+  '--mark-blue': '#4d8dff',
+  '--mark-pink': '#ff5fa2',
+  '--mark-white': '#ffffff',
+  '--backdrop-graphite': '#2b2f3a',
+  '--backdrop-cream': '#f2efe9',
+  '--backdrop-navy': '#1e3a5f',
+  '--backdrop-plum': '#5b3b8c',
+  '--backdrop-ember': '#c43400',
+  '--backdrop-white': '#ffffff',
   '--video-bg': '#101014',
   '--dialog-dim': '#1114',
+  '--t-control': '16px',
+  '--t-lead': '17px',
+  '--sp-11': '11px',
+  '--sp-14': '14px',
+  '--sp-16': '16px',
+  '--sp-22': '22px',
+  '--sp-26': '26px',
+  '--sp-40': '40px',
   '--r-4': '4px',
   '--r-5': '5px',
   '--r-6': '6px',
@@ -45,6 +70,7 @@ const FIXED = {
   '--shadow-hair': '0 1px 2px rgba(20, 20, 30, 0.06)',
   '--shadow-card': '0 1px 2px rgba(20, 20, 30, 0.1)',
   '--shadow-pop': '0 2px 8px rgba(20, 20, 30, 0.06)',
+  '--shadow-knob': '0 1px 2px rgba(0, 0, 0, 0.2)',
   '--ease-out': 'cubic-bezier(0.22, 1, 0.36, 1)',
   '--ease-spring': 'cubic-bezier(0.3, 1.32, 0.5, 1)',
   '--ease-rise': 'cubic-bezier(0.2, 0.8, 0.2, 1)',
@@ -113,13 +139,57 @@ test('the unused tokens are gone, and nothing under src uses them', () => {
 
 test('no stylesheet writes out a literal a fixed token stands for', () => {
   const unique = Object.entries(FIXED).filter(
-    ([name]) => !/^--(r-|on-accent|dur-fast)/.test(name), // short values used in other senses
+    ([name]) => !/^--(r-|sp-|t-|on-accent|dur-fast)/.test(name), // short values used in other senses
   );
   for (const file of cssFiles()) {
     if (file.endsWith('tokens.css')) continue;
     const css = read(file).replace(/\/\*[\s\S]*?\*\//g, '');
     for (const [name, literal] of unique)
       assert.ok(!css.includes(literal), `${path.relative(UI, file)} has ${literal}; use var(${name})`);
+    // Type scale literals 16px and 17px are only used as tokens outside clamp() previews.
+    for (const [where, prop, value] of declarations(css)) {
+      if (prop !== 'font-size' && prop !== 'font') continue;
+      if (/clamp\(/.test(value)) continue;
+      for (const [name, px] of [['--t-control', '16px'], ['--t-lead', '17px']])
+        assert.ok(!new RegExp(`\\b${px}\\b`).test(value), `${path.relative(UI, file)} ${where} has ${px}; use var(${name})`);
+    }
+  }
+  // Settings row and page spacing come from spacing tokens.
+  const settings = read(path.join(UI, 'settings', 'settings.css'));
+  for (const [where, prop, value] of declarations(settings)) {
+    if (where === '.set' && prop === 'padding')
+      assert.equal(value, 'var(--sp-22) var(--sp-26) var(--sp-40)');
+    if (where === '.srow' && prop === 'gap') assert.equal(value, 'var(--sp-16)');
+    if (where === '.srow' && prop === 'padding') assert.equal(value, 'var(--sp-11) var(--sp-14)');
+  }
+});
+
+test('JS-generated preview styles use fixed tokens while keeping exported colours unchanged', async () => {
+  const { HIGHLIGHTS, BACKDROPS, captionChoices, lookChoices, playerLook, captionPreview, freshCaption, freshLook } =
+    await import('../ui/workspace/make-look.js');
+  const { light } = themes(read(path.join(UI, 'shared', 'tokens.css')));
+  for (const [id, hex] of Object.entries(HIGHLIGHTS)) assert.equal(light[`--mark-${id}`], hex);
+  for (const [id, [, hex]] of Object.entries(BACKDROPS)) assert.equal(light[`--backdrop-${id}`], hex);
+
+  const unique = Object.entries(FIXED).filter(
+    ([name]) => !/^--(r-|sp-|t-|on-accent|dur-fast)/.test(name),
+  );
+  const checkStyle = (text, label) => {
+    for (const [, style] of text.matchAll(/\bstyle="([^"]*)"/g))
+      for (const [name, literal] of unique)
+        assert.ok(!style.includes(literal), `${label} style="${style}" has ${literal}; use var(${name})`);
+  };
+  for (const colour of Object.keys(HIGHLIGHTS)) {
+    const page = { caption: { ...freshCaption(), style: 'highlight', colour }, look: freshLook(), cropping: null };
+    checkStyle(captionChoices(page), `captionChoices(${colour})`);
+    checkStyle(captionPreview({ transcript: 'One two three' }, page, true), `captionPreview(${colour})`);
+  }
+  for (const background of Object.keys(BACKDROPS)) {
+    const page = { caption: freshCaption(), look: { ...freshLook(), frame: true, background }, cropping: null };
+    checkStyle(lookChoices(page), `lookChoices(${background})`);
+    const { player } = playerLook(page);
+    for (const [name, literal] of unique)
+      assert.ok(!player.includes(literal), `playerLook(${background}) has ${literal}; use var(${name})`);
   }
 });
 

@@ -54,7 +54,8 @@ test('the signer config is the release certificate and VideoDB’s Apple team, a
   assert.match(SIGNERS.releaseCertificateSha1, /^[A-F0-9]{40}$/);
   const identity = require('../../build/release-identity.json');
   const line = require('../../package.json').version.split('.').slice(0, 2).join('.');
-  assert.ok(identity[line].signingSha1.includes(SIGNERS.releaseCertificateSha1));
+  assert.deepEqual(identity['3.0'].signingSha1, [SIGNERS.releaseCertificateSha1]);
+  assert.deepEqual(identity[line].signingSha1, ['0F19B9C2117CEDAC309308BC49CAB7FCCC51A16A']);
   assert.equal(require('../../package.json').build.appId, SIGNERS.bundleId);
 });
 

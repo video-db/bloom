@@ -74,10 +74,10 @@ test('the Mac fuses are written to the Electron framework, before the app is sig
   fakeElectron(framework);
   assert.equal((await applyFuses(app, 'mac')).RunAsNode, false);
   assert.equal(wireOf(framework), '000011011');
-  // Writing a fuse changes the binary, so it must come before signAsync seals the bundle.
+  // Writing a fuse changes the binary, so it must come before finishApp seals the bundle.
   const hook = fs.readFileSync(require.resolve('../../build/afterPack'), 'utf8');
   assert.ok(hook.indexOf('await fuses(appPath)') > 0);
-  assert.ok(hook.indexOf('await fuses(appPath)') < hook.indexOf('signAsync({'));
+  assert.ok(hook.indexOf('await fuses(appPath)') < hook.indexOf('await finishApp(appPath'));
 });
 
 test('a packaged binary whose fuses did not take fails the build', async (t) => {

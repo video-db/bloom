@@ -282,7 +282,7 @@ function target(payload, installed) {
 // app's own designated requirement.
 const developerIdRequirement = (id, team) =>
   `identifier "${id}" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "${team}"`;
-// What codesign states for an app signed with Record.md's own certificate (3.0 and 3.1).
+// What codesign states for an app signed with Record.md's own certificate (3.0).
 const releaseRequirement = (id, sha1) =>
   `identifier "${id}" and certificate root = H"${sha1.toLowerCase()}"`;
 // codesign writes "exists" as a comment and may leave a team unquoted.

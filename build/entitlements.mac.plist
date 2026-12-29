@@ -7,11 +7,9 @@
   - audio-input and camera: the microphone and camera, asked for by Record.md and its recorder.
   No DYLD environment variables, no unsigned executable memory and no exception to library
   validation: with them a hardened copy could be made to load another process's code and use
-  Record.md's Microphone, Camera and Screen Recording access. The release certificate signs
-  without the hardened runtime, so these entitlements change nothing it runs. A Developer ID build
-  signs the recorder's librecorder.dylib with the same team as its capture program, which library
-  validation accepts. A hardened build with no team (ad hoc, or the self-signed certificate) would
-  refuse to load that library: never ship one.
+  Record.md's Microphone, Camera and Screen Recording access.
+  Developer ID signs capture and librecorder.dylib with the same team, so library validation
+  accepts the recorder. Ad hoc builds have no team and must leave the hardened runtime off.
 -->
 <plist version="1.0">
 <dict>

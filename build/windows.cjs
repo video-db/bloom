@@ -17,7 +17,7 @@ const root = path.resolve(__dirname, '..');
 async function build() {
   const release = require('./preflight').preflight('windows');
   if (process.platform !== 'darwin')
-    throw Error('The Windows installer is built on the Mac that holds the release signing folder.');
+    throw Error('The Windows installer is built on the release Mac.');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'record-md-windows-build-'));
   const run = (cmd, args, env = process.env) =>
     execFileSync(cmd, args, { cwd: dir, stdio: 'inherit', env });

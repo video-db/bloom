@@ -1,5 +1,5 @@
 // Prepare all platforms locally. Upload and read-back are separate steps in the runbook.
-const { preflight, checkAttemptSource, HOST } = require('./preflight');
+const { preflight, expectedSigner, checkAttemptSource, HOST } = require('./preflight');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -85,20 +85,30 @@ async function checkReleaseFuses(release, { root = ROOT, read } = {}) {
   }
 }
 
+function checkOutput(folder, verifyFeed) {
+  refuseTestFolder(folder);
+  // A rehearsal copied without its marker still cannot be a release.
+  for (const [os, names] of Object.entries(feedFiles)) for (const name of names) {
+    const file = path.join(folder, name);
+    if (fs.existsSync(file) && !verifyFeed(JSON.parse(fs.readFileSync(file)), undefined, feeds[os]))
+      throw new Error('Invalid signed feed: ' + name);
+  }
+}
+
 function prepare(release, {
-  root = ROOT, git, verify = verifyDelivery, run = execFileSync, sign = writeFeed,
+  root = ROOT, git, verify = verifyDelivery, run = execFileSync, sign = writeFeed, verifyFeed = verifiedPayload,
 } = {}) {
   const { version, signer, test, only } = release;
   const host = test ? localBase(release.host) : HOST;
   if (test) {
-    if (!['linux', 'win'].includes(only)) throw new Error('Choose a test platform.');
+    if (!['mac', 'linux', 'win'].includes(only)) throw new Error('Choose a test platform.');
     release = { ...release, ...require('./test-identity').testIdentity(root) };
   }
   const plan = inventory(version);
   const steps = test ? [] : macSteps(root, version);
   const dist = outputRoot(root, release);
   const output = path.join(dist, test ? 'test-feed' : 'release');
-  if (!test) refuseTestFolder(output);
+  if (!test) checkOutput(output, verifyFeed);
   const folder = fs.mkdtempSync(path.join(dist, 'preparing-'));
   try {
     if (test) fs.writeFileSync(path.join(folder, testMarker), 'Never publish this folder.\n');
@@ -110,14 +120,20 @@ function prepare(release, {
       const source = path.join(input, path.basename(installer));
       const file = path.join(folder, installer);
       const archive = path.join(folder, zip);
+      if (test && os === 'mac' && !fs.existsSync(source)) continue;
       fs.copyFileSync(source, file);
       const reason = unfit(source, root, release, file);
       if (reason) throw new Error(reason);
       if (os === 'mac') {
         const app = macApp(input, arch);
-        run('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', app, archive]);
-        const options = { version, arch, signer };
-        if (verify(file, options) !== verify(archive, options))
+        const options = { version, arch, signer: test ? expectedSigner(require('../package.json').version) : signer };
+        const hash = verify(file, options);
+        try {
+          run('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', app, archive], { stdio: 'pipe' });
+        } catch {
+          throw new Error('Cannot archive the Mac app for ' + arch);
+        }
+        if (hash !== verify(archive, options))
           throw new Error('DMG and ZIP contain different Mac apps for ' + arch);
       } else {
         checkHeader(file, os === 'win' ? 'MZ' : '!<arch>\ndebian-binary');
@@ -130,6 +146,7 @@ function prepare(release, {
         ...(os === 'mac' ? {} : { packageSha256 }),
       };
     }
+    if (test && !updates[only]) throw new Error('No test installer for this version.');
     // The branch may have advanced during the delivery checks.
     if (!test) checkAttemptSource(root, release, git);
     for (const [os, files] of Object.entries(updates)) sign(folder, os, files, release, os === 'mac' ? steps : []);
@@ -137,7 +154,7 @@ function prepare(release, {
     if (!test) recordAttempt(folder, release);
     fs.rmSync(output, { recursive: true, force: true });
     fs.renameSync(folder, output);
-    console.log((test ? 'TEST ONLY — never publish ' : 'Prepared ') + output);
+    console.log(test ? 'TEST ONLY — never publish this feed.' : 'Release prepared.');
   } finally {
     fs.rmSync(folder, { recursive: true, force: true });
   }

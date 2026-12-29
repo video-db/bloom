@@ -344,7 +344,7 @@ export function createBarController(root, { state, render, docked = false }) {
   // A redraw can leave focus on the body, outside the bar's key handler.
   if (docked)
     document.addEventListener('keydown', (event) => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229) return;
       if (!cancelCount(cancelledByEscape)) {
         if (event.target !== document.body || !ASKS.includes(chooser.current()) ||
             document.body.querySelector('dialog[open]')) return;
@@ -369,7 +369,7 @@ export function createBarController(root, { state, render, docked = false }) {
       buttons[(at + step + buttons.length) % buttons.length].focus();
       return;
     }
-    if (event.key !== 'Escape') return;
+    if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229) return;
     if (!docked && event.target.dataset?.speakerNotes !== undefined) {
       notesKeys = false;
       keyboard();

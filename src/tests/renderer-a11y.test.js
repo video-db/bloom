@@ -114,6 +114,7 @@ function rootWith(...kids) {
   root.ownerDocument = globalThis.document;
   return root;
 }
+const composing = [{ isComposing: true }, { keyCode: 229 }];
 const key = (target, name, extra = {}) => ({
   key: name,
   target,
@@ -305,11 +306,17 @@ test(
       render() {},
       closeOnEscape: true,
     });
+    for (const signal of composing) {
+      document.send('keydown', key(document.body, 'Escape', signal));
+      assert.equal(menu.open, true, 'an input method keeps the menu open');
+    }
     document.send('keydown', key(document.body, 'Escape'));
     assert.equal(menu.open, false);
     assert.deepEqual(sent, [], 'the menu, not the panel');
-    document.send('keydown', { ...key(document.body, 'Escape'), isComposing: true });
-    assert.deepEqual(sent, [], 'an input method keeps its Esc');
+    for (const signal of composing) {
+      document.send('keydown', key(document.body, 'Escape', signal));
+      assert.deepEqual(sent, [], 'an input method keeps its Esc');
+    }
     document.send('keydown', key(document.body, 'Escape'));
     assert.deepEqual(sent, ['close-panel']);
   }),
@@ -2055,8 +2062,24 @@ async function dockPage(s) {
   };
   const dock = createBarController(root, { state: () => s, render, docked: true });
   render();
-  return { root, render };
+  return { root, render, dock };
 }
+
+test('Escape during composition keeps the note and its text until the next Escape', withDom(async () => {
+  const { root, dock } = await dockPage(tray({ phase: 'recording' }));
+  const query = root.querySelector;
+  root.querySelector = (selector) =>
+    selector === '.rb-note input' ? query('.rb-note')?.querySelector('input') : query(selector);
+  dock.message({ type: 'note', at: 5 });
+  const input = root.querySelector('input[name="note"]');
+  input.value = 'メモ';
+  for (const signal of composing) {
+    root.send('keydown', key(input, 'Escape', signal));
+    assert.equal(root.querySelector('input[name="note"]')?.value, 'メモ');
+  }
+  root.send('keydown', key(input, 'Escape'));
+  assert.equal(root.querySelector('.rb-note'), null);
+}));
 
 for (const layer of ['menu', 'dialog', 'bar menu']) {
   test('one Escape closes the ' + layer + ' and cancels a docked count without starting', withDom(async () => {
@@ -2089,6 +2112,19 @@ for (const layer of ['menu', 'dialog', 'bar menu']) {
         root.send('click', { target: root.querySelector('[data-chooser="menu"]'), stopPropagation() {} });
         assert.equal(chooser.current(), 'menu');
       }
+      for (const signal of composing) {
+        const event = key(document.activeElement, 'Escape', { ...signal, stopImmediatePropagation() {} });
+        document.send('keydown', event);
+        assert.equal(counting(), 3);
+        assert.equal(event.prevented, false);
+        if (layer === 'menu') assert.equal(menu.open, true);
+        if (layer === 'dialog') assert.equal(dialog.open, true);
+        if (layer === 'bar menu') assert.equal(chooser.current(), 'menu');
+      }
+      if (layer === 'dialog') {
+        mock.timers.tick(800);
+        assert.equal(counting(), 2);
+      }
       document.send('keydown', key(document.activeElement, 'Escape', { stopImmediatePropagation() {} }));
       assert.equal(counting(), 0);
       if (layer === 'menu') assert.equal(menu.open, false);
@@ -2109,24 +2145,36 @@ for (const layer of ['menu', 'dialog', 'bar menu']) {
   }));
 }
 
-test('Escape from the body dismisses a docked confirmation and returns focus', withDom(async () => {
-  const { chooser } = await import('../ui/panel/sources.js');
-  const { root } = await dockPage(tray({ phase: 'recording' }));
-  globalThis.matchMedia = () => ({ matches: true });
-  try {
-    for (const name of ['discard', 'restart']) {
-      const selector = `[data-chooser="${name}"]`;
-      root.send('click', { target: root.querySelector(selector), stopPropagation() {} });
-      document.body.focus();
-      document.send('keydown', key(document.body, 'Escape', { stopImmediatePropagation() {} }));
-      assert.equal(chooser.isOpen(), false);
-      assert.equal(document.activeElement, root.querySelector(selector));
+for (const motion of ['reduced', 'normal']) {
+  test('Escape from the body dismisses a docked confirmation and returns focus with ' + motion + ' motion', withDom(async () => {
+    const { chooser } = await import('../ui/panel/sources.js');
+    const { root } = await dockPage(tray({ phase: 'recording' }));
+    const commands = [];
+    window.bloom.command = (name) => commands.push(name);
+    globalThis.matchMedia = () => ({ matches: motion === 'reduced' });
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      for (const name of ['discard', 'restart']) {
+        const selector = `[data-chooser="${name}"]`;
+        root.send('click', { target: root.querySelector(selector), stopPropagation() {} });
+        document.body.focus();
+        document.send('keydown', key(document.body, 'Escape', { stopImmediatePropagation() {} }));
+        if (motion === 'normal') {
+          mock.timers.tick(0);
+          assert.equal(chooser.current(), name);
+          mock.timers.tick(170);
+        }
+        assert.equal(chooser.isOpen(), false);
+        assert.deepEqual(commands, []);
+        assert.equal(document.activeElement, root.querySelector(selector));
+      }
+    } finally {
+      chooser.close();
+      mock.timers.reset();
+      delete globalThis.matchMedia;
     }
-  } finally {
-    chooser.close();
-    delete globalThis.matchMedia;
-  }
-}));
+  }));
+}
 
 for (const cancel of ['Escape', 'Space', 'Space during chime']) {
   test('docked count cancels with ' + cancel + ' and sends no start', withDom(async () => {

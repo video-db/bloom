@@ -615,7 +615,7 @@ export function bindActions(
     }
     // Tabs: the arrow keys, Home and End move between them (shared/tabs.js).
     if (tabKey(event)) return;
-    if (event.key === 'Escape' && !event.defaultPrevented) {
+    if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing && event.keyCode !== 229) {
       // Esc closes an open menu and gives the keyboard back to its button; that needs no redraw.
       if (root.querySelector(MENUS)) {
         closeMenus(root, { refocus: true });
@@ -624,7 +624,7 @@ export function bindActions(
       // Esc puts a Zoom or Hide tool down, and closes the chooser. With neither open there is
       // nothing to redraw, and the tray panel closes, as a popover does.
       if (!chooser.isOpen() && !page.tool) {
-        if (closeOnEscape && !event.isComposing) window.bloom.ui('close-panel');
+        if (closeOnEscape) window.bloom.ui('close-panel');
         return;
       }
       if (chooser.isOpen()) return chooser.dismiss(root, render);

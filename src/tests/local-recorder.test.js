@@ -1098,3 +1098,227 @@ test('manual retry of a restored live take uses a fresh session token without a 
   assert.deepEqual(f.named('relay'), [['relay', { recordingId: 'rec', uploadToken: 'fresh' }]]);
   assert.equal(f.named('list').length, 0);
 });
+
+async function reopen(t, live, status) {
+  const { newRecord } = require('../engine/videodb/model');
+  const { ServiceError } = require('../engine/videodb/errors');
+  const saved = 'a'.repeat(64);
+  const other = 'b'.repeat(64);
+  const record = {
+    ...newRecord({ id: 'draft', sessionId: 'session', title: 'Unfinished demo' }),
+    recordingId: 'rec',
+    jobStage: 'sending',
+    ...(live ? { captureSessionId: 'take' } : {}),
+  };
+  const cache = createRecordingCache();
+  cache.save(saved, [record]);
+  const job = { recordingId: 'rec', ...(live ? { sessionId: 'take' } : { owner: OWNER }) };
+  const f = fixture({ jobs: live ? [] : [{ ...job, stage: 'ready' }] });
+  const base = createFixture();
+  t.after(() => base.engine.dispose());
+  let active = null;
+  const connect = async (choice) => {
+    if (choice === 'refused') throw new ServiceError('authentication', 'Try again.');
+    active = choice === 'other' ? other : saved;
+    return { scopeId: active };
+  };
+  Object.assign(f.service, base.service, {
+    cachedIdentity: () => ({ scopeId: saved }),
+    activeScope: () => active,
+    async restore() {
+      throw new ServiceError(status === 'invalid' ? 'authentication' : 'network', 'Try again.');
+    },
+    signIn: connect,
+    signInWithToken: ({ userId }) => connect(userId),
+    clientToken(owner) {
+      f.calls.push(['authorise', owner]);
+      return 'approved';
+    },
+    getPlayback: async () => ({ title: record.title, streamUrl: 'https://stream.example/demo' }),
+  });
+  let browser;
+  const engine = createVideoDBEngine({
+    service: f.service, recorder: f.recorder, cache,
+    beforeLibrary: async () => {},
+    browserSignIn: {
+      available: () => true,
+      pending: () => !!browser,
+      start: () => (browser = deferred()).promise,
+      cancel() {
+        browser?.reject(Object.assign(new ServiceError('cancelled', 'Cancelled.'), { browser: true }));
+        browser = null;
+      },
+    },
+  });
+  t.after(() => engine.dispose());
+  await engine.ready;
+  const state = engine.getState;
+  assert.equal(state().account.status, status);
+  assert.equal(state().pending[0].status, 'processing');
+  async function signIn(method, choice) {
+    if (method === 'browser') {
+      engine.command('signInWithBrowser');
+      if (choice === 'cancel') engine.command('cancelSignIn');
+      else {
+        browser?.resolve({ userId: choice });
+        browser = null;
+      }
+    } else engine.command('signIn', { key: choice });
+    await engine.whenIdle();
+    await flush();
+  }
+  async function finish() {
+    assert.equal(active, saved);
+    assert.equal(state().account.status, 'signed-in');
+    assert.equal(state().pending[0].id, record.id);
+    assert.ok(await f.client().getRecorderToken(job));
+    if (live) f.client().emit('processing-complete', { ...job, result: { videoId: 'video' } });
+    else {
+      assert.equal(f.named('relay').at(-1)[1].owner, OWNER);
+      f.complete(job.recordingId);
+    }
+    await flush();
+    assert.equal(state().recordings[0].id, record.id);
+    assert.equal(state().recordings[0].status, 'ready');
+    assert.equal(state().pending.length, 0);
+  }
+  async function visitOther(method) {
+    const { panel } = await import('../ui/panel/panel.js');
+    const before = f.calls.length;
+    const states = [];
+    engine.onState((s) => {
+      if (active === other && s.account.status === 'signed-in') states.push(s);
+    });
+    await signIn(method, 'other');
+    assert.equal(active, other);
+    assert.equal(await f.client().getRecorderToken(job), null);
+    f.client().emit('processing-complete', { ...job, result: { videoId: 'video' } });
+    await flush();
+    assert.deepEqual(f.calls.slice(before).filter(([name]) => ['authorise', 'relay'].includes(name)), []);
+    assert.ok(states.length);
+    for (const s of states) {
+      assert.deepEqual(s.recordings, []);
+      assert.deepEqual(s.pending, []);
+      assert.deepEqual(s.recent, []);
+      assert.equal(s.sessionId, null);
+      assert.equal(s.result, null);
+      assert.equal(s.phase, 'idle');
+      assert.doesNotMatch(panel(s), /Unfinished demo/);
+    }
+    assert.equal(cache.load(saved)[0].id, record.id);
+  }
+  return { ...f, job, engine, state, signIn, finish, visitOther };
+}
+
+for (const live of [false, true]) {
+  const kind = live ? 'an AI Assist take' : 'a recording';
+
+  test(`Try again resumes ${kind} after starting offline`, async (t) => {
+    const h = await reopen(t, live, 'offline');
+    h.service.restore = () => h.service.signIn('saved');
+    h.engine.command('checkConnection');
+    await h.engine.whenIdle();
+    await flush();
+    await h.finish();
+  });
+
+  for (const status of ['invalid', 'offline']) {
+    for (const method of ['browser', 'key']) {
+      test(`signing in again by ${method} resumes ${kind} after reopening (${status})`, async (t) => {
+        const h = await reopen(t, live, status);
+        const before = h.state();
+        const { connect } = await import('../ui/onboarding/views.js');
+        const { panel } = await import('../ui/panel/panel.js');
+        assert.match(connect(before, {}), /data-act="(browser|retry)">/);
+        assert.match(panel(before), /data-(ui="open-onboarding"|command="checkConnection")>/);
+        await h.signIn(method, method === 'browser' ? 'cancel' : 'refused');
+        assert.equal(h.state().problem.kind, method === 'browser' ? 'cancelled' : 'authentication');
+        assert.deepEqual(h.state().account, before.account);
+        assert.deepEqual(h.state().recordings, before.recordings);
+        assert.equal(h.client(), null);
+        await h.signIn(method, 'saved');
+        await h.finish();
+      });
+
+      test(`an unfinished ${live ? 'AI Assist take' : 'recording'} waits for its own account (${method}, ${status})`, async (t) => {
+        const h = await reopen(t, live, status);
+        await h.visitOther(method);
+        await h.signIn(method, 'saved');
+        await h.finish();
+      });
+    }
+  }
+
+  test(`${kind} resumes after signing in again while the recorder is running`, async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
+    const h = await reopen(t, live, 'invalid');
+    await h.signIn('key', 'saved');
+    assert.equal(h.state().account.status, 'signed-in');
+    const first = h.client();
+    const oldWait = h.waits.get(h.job.recordingId);
+    first.emit('processing-progress', { ...h.job, percent: 20 });
+    for (const method of ['browser', 'key']) {
+      await h.signIn(method, 'other');
+      assert.equal(h.state().problem.kind, 'busy');
+    }
+    h.engine.command('signOut');
+    await h.engine.whenIdle();
+    assert.equal(h.state().account.status, 'signed-in');
+    first.emit('recording-token-error', { ...h.job, retryable: true });
+    await h.signIn('key', 'refused');
+    assert.equal(h.state().account.status, 'invalid');
+    first.emit('processing-progress', { ...h.job, percent: 30 });
+    assert.equal(h.state().pending[0].status, 'processing');
+    const closing = deferred();
+    const closed = deferred();
+    first.shutdown = () => {
+      closing.resolve();
+      return closed.promise;
+    };
+    const visit = h.visitOther('browser');
+    await closing.promise;
+    assert.equal(h.state().account.status, 'checking');
+    assert.equal(await first.getRecorderToken(h.job), null);
+    first.emit('processing-progress', { ...h.job, percent: 80 });
+    first.emit('processing-complete', { ...h.job, result: { videoId: 'done' } });
+    await flush();
+    assert.deepEqual(h.state().recordings, []);
+    assert.equal(h.client(), first);
+    closed.resolve();
+    await visit;
+    const calls = h.calls.length;
+    t.mock.timers.tick(61000);
+    await flush();
+    assert.equal(h.calls.length, calls);
+    await h.signIn('key', 'saved');
+    assert.equal(await first.getRecorderToken(h.job), null);
+    if (!live) {
+      assert.notEqual(h.waits.get(h.job.recordingId), oldWait);
+      oldWait.resolve({ ...h.job, result: { videoId: 'earlier' } });
+      await flush();
+      assert.equal(h.state().pending[0].id, 'draft');
+      const lists = h.named('list').length;
+      t.mock.timers.tick(3000);
+      await flush();
+      assert.ok(h.named('list').length > lists);
+    }
+    await h.finish();
+  });
+}
+
+for (const action of ['wait', 'relay']) {
+  test(`recovery carries on after signing in again (${action})`, async () => {
+    const f = fixture({ jobs: [{ recordingId: 'rec', owner: OWNER, stage: 'ready' }] });
+    const answer = deferred();
+    f.service.recorderAuthorization = () => answer.promise;
+    const task = action === 'wait' ? f.recorder.wait({ recordingId: 'rec' }) : f.recorder.relay('rec');
+    await flush();
+    f.service.scopeId = 'b'.repeat(64);
+    f.recorder.restore([]);
+    answer.resolve({ token: 'approved' });
+    await flush();
+    assert.deepEqual(f.named('relay'), []);
+    assert.deepEqual(f.named('wait'), []);
+    await task;
+  });
+}

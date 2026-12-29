@@ -1708,3 +1708,288 @@ for (const recordingId of ['rec', null]) {
     assert.equal(take().status, 'ready', 'a stale deadline cannot undo completion');
   });
 }
+
+const liveDay = 24 * 60 * 60 * 1000;
+const liveGrace = 10 * 60 * 1000;
+
+async function liveWait(t, { restart = false } = {}) {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
+  const cache = createRecordingCache();
+  const record = {
+    id: 'take', sessionId: 'take-session', captureSessionId: 'live',
+    title: 'Practice', status: 'processing', jobStage: 'waiting-connection',
+  };
+  cache.save('a'.repeat(64), [record]);
+  const deadline = Date.now() + liveDay;
+  let f = await setup(t, { cache });
+  // Move only the wall clock. The scheduled timeout has not counted the time asleep.
+  const now = Date.now;
+  let offset = 0;
+  t.mock.method(Date, 'now', () => now() + offset);
+  if (restart) {
+    f.engine.dispose();
+    offset = 2 * liveDay;
+    f = await setup(t, { cache });
+  }
+  return {
+    ...f, cache, record, deadline,
+    take: () => f.engine.getState().recordings[0],
+    wake(ms) {
+      offset += ms;
+      f.engine.recheckLiveWaits();
+    },
+  };
+}
+
+async function expiresIn(t, f, ms) {
+  await passes(t, ms - 1);
+  assert.equal(f.take().jobStage, 'waiting-connection');
+  assert.equal(f.take().liveWaitUntil, f.deadline);
+  await passes(t, 1);
+  assert.equal(f.take().status, 'error');
+  assert.equal(f.take().jobStage, 'failed');
+}
+
+test('a two-day clock jump between launches leaves time for a live completion', async (t) => {
+  const f = await liveWait(t, { restart: true });
+  await passes(t, liveGrace - 1);
+  assert.equal(f.take().status, 'processing');
+  assert.equal(f.take().liveWaitUntil, f.deadline);
+  f.recorder.finish('take-session');
+  await passes(t, 1);
+  assert.equal(f.take().status, 'ready');
+});
+
+test('a silent live take expires ten minutes after a two-day clock jump between launches', async (t) => {
+  const f = await liveWait(t, { restart: true });
+  await expiresIn(t, f, liveGrace);
+  await f.command('retryRecording', { id: 'take' });
+  assert.equal(f.take().liveWaitUntil, Date.now() + liveDay);
+});
+
+test('waking past the live deadline gives the recorder ten minutes to report', async (t) => {
+  const f = await liveWait(t);
+  f.wake(liveDay + 1);
+  await expiresIn(t, f, liveGrace);
+});
+
+test('a live timer less than a minute late still expires without grace', async (t) => {
+  const f = await liveWait(t);
+  await passes(t, liveDay + 60 * 1000 - 1);
+  assert.equal(f.take().status, 'error');
+});
+
+test('a live timer a minute late before resume starts just one grace', async (t) => {
+  const f = await liveWait(t);
+  await passes(t, liveDay + 60 * 1000);
+  assert.equal(f.take().status, 'processing');
+  await passes(t, 1000);
+  f.wake(0);
+  await expiresIn(t, f, liveGrace - 1000);
+});
+
+for (const first of ['resume', 'timer']) {
+  test(`grace ending during sleep expires with ${first} first`, async (t) => {
+    const f = await liveWait(t);
+    f.wake(liveDay + 1);
+    assert.equal(f.take().status, 'processing');
+    if (first === 'resume') f.wake(liveGrace * 2);
+    else await passes(t, liveGrace * 2);
+    assert.equal(f.take().status, 'error');
+    f.wake(0);
+    assert.equal(f.take().status, 'error');
+  });
+}
+
+test('waking before the live deadline counts sleep towards the original wait', async (t) => {
+  const f = await liveWait(t);
+  f.wake(liveDay - 5000);
+  await expiresIn(t, f, 5000);
+});
+
+test('two wakes and signing back in with a pending retry cannot extend the live grace', async (t) => {
+  const f = await liveWait(t, { restart: true });
+  // A recorder restart clears the live timer. A connection failure can now queue
+  // a retry before signing back in restores the live wait.
+  await f.engine.shutdown({ suspend: true });
+  f.recorder.emit('recording-token-error', { sessionId: 'take-session' });
+  await flush();
+  await f.command('signIn', { key: 'synthetic-key' });
+  await passes(t, 1000);
+  f.wake(1000);
+  await f.command('signOut');
+  assert.equal(f.engine.getState().account.status, 'signed-out');
+  await f.command('signIn', { key: 'synthetic-key' });
+  f.wake(1000);
+  await expiresIn(t, f, liveGrace - 3000);
+});
+
+test('a live deadline reached while awake expires exactly on time', async (t) => {
+  const f = await liveWait(t);
+  await expiresIn(t, f, liveDay);
+});
+
+test('switching accounts during grace gives a same-id take its own grace', async (t) => {
+  const f = await liveWait(t, { restart: true });
+  assert.equal(f.take().status, 'processing');
+  await passes(t, 1000);
+  const scopeId = 'b'.repeat(64);
+  f.cache.save(scopeId, [{ ...f.record, sessionId: 'other', liveWaitUntil: f.deadline }]);
+  f.service.signIn = async () => ({ scopeId });
+  await f.command('signIn', { key: 'synthetic-key' });
+  assert.equal(f.take().sessionId, 'other');
+  await expiresIn(t, f, liveGrace);
+});
+
+test('waking keeps live progress and still counts sleep towards expiry', async (t) => {
+  const f = await liveWait(t);
+  f.recorder.emit('recording-progress', { sessionId: 'take-session', progress: 0.4 });
+  await flush();
+  f.wake(liveDay - 1000);
+  await passes(t, 999);
+  assert.equal(f.take().jobStage, 'sending');
+  assert.equal(f.take().progress, 0.4);
+  await passes(t, 1);
+  assert.equal(f.take().status, 'error');
+});
+
+test('a note arriving during Stop stays with the recording through saving', async (t) => {
+  const f = await setup(t);
+  await f.command('start');
+  const { sessionId } = f.engine.getState();
+  f.advance(8000);
+  await f.command('pause');
+  const stop = deferred();
+  f.recorder.stop = () => stop.promise;
+  f.engine.command('stop');
+  assert.equal(f.engine.getState().phase, 'stopping');
+  f.engine.command('mark', { sessionId, at: 5, text: 'Five', markId: 'first' });
+  stop.resolve();
+  await f.engine.whenIdle();
+  const s = f.engine.getState();
+  assert.equal(s.phase, 'saving');
+  assert.deepEqual(s.recordings[0].marks, [{ at: 5, text: 'Five' }]);
+  assert.deepEqual(s.marks, s.recordings[0].marks);
+  assert.equal(s.lastMarkId, 'first');
+});
+
+for (const ending of ['saving', 'finished', 'idle', 'waiting for connection', 'stopped']) {
+  test('a note keeps its moment after Stop while ' + ending, async (t) => {
+    const f = await setup(t);
+    await f.command('start');
+    const { sessionId } = f.engine.getState();
+    f.advance(8000);
+    if (ending === 'saving') f.recorder.emit('recording-complete', { sessionId });
+    else {
+      if (ending === 'stopped') f.recorder.stop = async () => { throw new Error(); };
+      await f.command('stop');
+      if (ending === 'waiting for connection')
+        f.recorder.emit('recording-relay-failed', { sessionId, permanent: false });
+      if (ending === 'finished' || ending === 'idle') {
+        f.recorder.finish();
+        await flush();
+        if (ending === 'idle') await f.command('newRecording');
+      }
+    }
+    await flush();
+    assert.equal(f.engine.getState().phase, ending === 'waiting for connection' ? 'idle' : ending);
+    await f.command('mark', { text: 'No session' });
+    await f.command('mark', { sessionId, at: 4, text: 'Four' });
+    if (ending === 'stopped') {
+      f.recorder.stop = async () => {};
+      await f.command('stop');
+    }
+    assert.deepEqual(f.engine.getState().recordings[0].marks, [{ at: 4, text: 'Four' }]);
+  });
+}
+
+test('a note sent during the next Start belongs to the first recording alone', async (t) => {
+  const f = await setup(t);
+  await f.command('start');
+  const { sessionId } = f.engine.getState();
+  f.advance(8000);
+  await f.command('stop');
+  const start = deferred();
+  f.recorder.start = () => start.promise;
+  f.engine.command('start');
+  await flush();
+  const next = f.engine.getState();
+  assert.equal(next.phase, 'starting');
+  f.engine.command('mark', { sessionId: next.sessionId, text: 'Too early' });
+  f.engine.command('mark', { sessionId, at: 3, text: 'First' });
+  start.resolve({ recordingId: 'second' });
+  await f.engine.whenIdle();
+  await f.command('mark', { sessionId, at: 2, text: 'Earlier', markId: 'late' });
+  await f.command('mark', { sessionId: 'unknown', text: 'Other', markId: 'unknown' });
+  const s = f.engine.getState();
+  assert.deepEqual(s.recordings[1].marks, [
+    { at: 2, text: 'Earlier' }, { at: 3, text: 'First' },
+  ]);
+  assert.deepEqual(s.recordings[0].marks, []);
+  assert.deepEqual(s.marks, []);
+  assert.equal(s.lastMarkId, 'late');
+});
+
+test('a note needs a recording that started, even while checking an uncertain Start', async (t) => {
+  const f = await setup(t);
+  f.recorder.start = async () => { throw new Error(); };
+  await f.command('start');
+  const { sessionId } = f.engine.getState();
+  const note = { sessionId, text: 'Words', markId: 'missing' };
+  f.recorder.stop = async () => {
+    f.engine.command('mark', note);
+    return { nothing: true };
+  };
+  await f.command('stop');
+  await f.command('mark', note);
+  assert.equal(f.engine.getState().recordings.length, 0);
+  assert.notEqual(f.engine.getState().lastMarkId, note.markId);
+  for (const value of ['', 4, null, 'x'.repeat(181)]) {
+    assert.equal(f.engine.command('mark', { sessionId: value }), false);
+    assert.equal(f.engine.command('mark', { markId: value }), false);
+  }
+});
+
+test('signing in again lets an overdue AI Assist take finish within its original ten minutes', async (t) => {
+  const { ServiceError } = require('../engine/videodb/errors');
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
+  const cache = createRecordingCache();
+  const deadline = Date.now() - liveDay;
+  cache.save('a'.repeat(64), ['finishing', 'silent'].map((id) => ({
+    id, sessionId: id, captureSessionId: `live-${id}`, recordingId: `job-${id}`,
+    title: 'Practice', status: 'processing', jobStage: 'sending', liveWaitUntil: deadline,
+  })));
+  const f = await setup(t, { cache });
+  const take = (id) => f.engine.getState().recordings.find((r) => r.id === id);
+  await passes(t, liveGrace / 2);
+  f.service.signInWithToken = async () => { throw new ServiceError('authentication', 'Sign in again.'); };
+  await f.command('signInWithBrowser');
+  assert.equal(f.engine.getState().account.status, 'invalid');
+  f.recorder.emit('recording-progress', { sessionId: 'finishing', progress: 0.5 });
+  assert.equal(f.engine.getState().pending.find((p) => p.id === 'finishing').status, 'processing');
+
+  // A wake while disconnected or waiting for sign-in leaves the timers alone.
+  const schedule = t.mock.method(globalThis, 'setTimeout');
+  f.engine.recheckLiveWaits();
+  const signIn = f.command('signIn', { key: 'saved' });
+  assert.equal(f.engine.getState().account.status, 'checking');
+  f.engine.recheckLiveWaits();
+  assert.equal(schedule.mock.callCount(), 0);
+  schedule.mock.restore();
+  await signIn;
+  assert.equal(f.engine.getState().account.status, 'signed-in');
+
+  // Restarting the recorder also keeps the first deadline.
+  f.service.signInWithToken = async () => ({ scopeId: 'b'.repeat(64) });
+  await f.command('signInWithBrowser');
+  assert.deepEqual(f.engine.getState().recordings, []);
+  await f.command('signIn', { key: 'saved' });
+  await passes(t, liveGrace / 2 - 1);
+  assert.equal(take('finishing').liveWaitUntil, deadline);
+  assert.equal(take('finishing').status, 'processing');
+  assert.equal(take('silent').status, 'processing');
+  f.recorder.finish('finishing');
+  await passes(t, 1);
+  assert.equal(take('finishing').status, 'ready');
+  assert.equal(take('silent').status, 'error');
+});

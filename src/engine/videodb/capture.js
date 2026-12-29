@@ -1,3 +1,4 @@
+const { createMarks } = require('../marks');
 const { UNAVAILABLE } = require('./source-discovery');
 const { GONE } = require('./window-source');
 const { randomUUID } = require('node:crypto');
@@ -19,6 +20,7 @@ function createCapture(
     tipsHidden = () => false,
   },
 ) {
+  const notes = createMarks();
   let clock = null;
   let startedAt = 0;
   let accumulated = 0;
@@ -120,7 +122,8 @@ function createCapture(
       let record = null;
       function removePlaceholder() {
         ctx.records(ctx.get().recordings.filter((r) => r.id !== record.id), {
-          removingPlaceholder: true,
+          durable: true,
+          keepOnFailure: true,
         });
       }
       function cancelled() {
@@ -192,6 +195,7 @@ function createCapture(
         began = now();
         pausedFrom = null;
         pauses = [];
+        notes.started(sessionId);
         ctx.set({ phase: 'recording' });
         tick();
         // The recorder's id is kept from the start, so a recording cut short by a crash is
@@ -250,7 +254,7 @@ function createCapture(
         transitioning = false;
       }
     },
-    async stop() {
+    async stop({ discard = false } = {}) {
       if (
         transitioning ||
         !['recording', 'paused', 'stopped'].includes(ctx.get().phase)
@@ -258,8 +262,14 @@ function createCapture(
         return;
       transitioning = true;
       let confirmed = false;
-      ctx.set({ phase: 'stopping', problem: null });
       try {
+        if (discard) {
+          const { recordings, sessionId } = ctx.get();
+          const record = recordings.find((r) => r.sessionId === sessionId);
+          if (record)
+            ctx.update(record.id, { discardedAt: Date.now() }, { durable: true, keepOnFailure: true });
+        }
+        ctx.set({ phase: 'stopping', problem: null });
         const stopped = await recorder.stop();
         // Asked to stop when nothing was being recorded (a Start that never took): there
         // is no file to wait for. The recording that never began is dropped.
@@ -305,7 +315,7 @@ function createCapture(
               stage: 0,
             },
           });
-          return;
+          return true;
         }
         if (record)
           ctx.update(record.id, {
@@ -319,6 +329,7 @@ function createCapture(
           upload: { stage: 'finalizing', progress: null },
         });
         jobs.wait({ sessionId: ctx.get().sessionId });
+        return true;
       } catch (error) {
         freeze();
         if (confirmed) {
@@ -329,7 +340,7 @@ function createCapture(
             problem: { kind: safe.code, message: safe.message },
           });
           jobs.wait({ sessionId: ctx.get().sessionId });
-          return;
+          return true;
         }
         ctx.set({
           phase: 'stopped',
@@ -417,20 +428,11 @@ function createCapture(
         muting = false;
       }
     },
-    // A note on a moment of the recording. at: the moment it is about, when the note was
-    // written a little after it (the recorder bar asks for the words after keeping the time).
-    mark({ text = '', at }) {
-      if (!['recording', 'paused'].includes(ctx.get().phase)) return;
-      const { elapsed } = ctx.get();
-      const when = Number.isFinite(at) ? Math.max(0, Math.min(at, elapsed)) : elapsed;
-      const marks = [...ctx.get().marks, { at: when, text: text.trim() || 'Note' }].sort(
-        (a, b) => a.at - b.at,
-      );
-      const record = ctx
-        .get()
-        .recordings.find((r) => r.sessionId === ctx.get().sessionId);
-      if (record) ctx.update(record.id, { marks });
-      ctx.set({ marks });
+    mark(args) {
+      const note = notes.add(ctx.get(), args, 'Note');
+      if (!note?.record) return;
+      ctx.update(note.record.id, { marks: note.marks });
+      if (Object.keys(note.patch).length) ctx.set(note.patch);
     },
     newRecording() {
       if (['finished', 'processing-error'].includes(ctx.get().phase))

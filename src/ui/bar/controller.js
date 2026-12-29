@@ -58,16 +58,19 @@ export function createBarController(root, { state, render, docked = false }) {
     }, ms);
     redraw();
   }
-  // The moment a note is being written for (seconds into the recording), or null.
+  // The session and moment belong to the field, even if Stop has already moved on.
   let note = null;
-  function endNote(save) {
-    if (note === null) return;
-    const text = root.querySelector('.rb-note input')?.value.trim() || '';
-    if (save) {
-      window.bloom.command('mark', { text, at: note });
-      say(text ? `Note at ${clock(note)} saved` : `Moment at ${clock(note)} kept`);
-    }
+  let pendingNote = null;
+  function endNote(action, field = root.querySelector('.rb-note input')) {
+    if (!note) return;
+    const { at, sessionId } = note;
     note = null;
+    const text = field?.value.trim() || '';
+    if (sessionId && (action === 'save' || (action === 'leave' && text))) {
+      const markId = crypto.randomUUID();
+      pendingNote = { markId, sessionId, at, written: !!text };
+      window.bloom.command('mark', { text, at, sessionId, markId });
+    }
     keyboard();
     redraw();
   }
@@ -156,8 +159,10 @@ export function createBarController(root, { state, render, docked = false }) {
     if (chooser.isOpen()) foldChooser(root, render, wait);
   }
 
-  // Start over was pressed: the next recording counts in as soon as one may start.
-  let restarting = false;
+  // Only this bar's own Discard or Start over can complete its request.
+  let pendingDiscard = null;
+  const discarded = (s, sessionId) =>
+    s.recordings.some((r) => r.sessionId === sessionId && Number.isFinite(r.discardedAt));
 
   // Closing lets the bar slide away first.
   function close() {
@@ -171,8 +176,9 @@ export function createBarController(root, { state, render, docked = false }) {
   // the bar stays as the recording's controls. Pressed during the count, it stops the count,
   // unless that press is the second click of the one that began it.
   const DOUBLE_CLICK_MS = 300;
-  function record() {
-    if (cancelCount(counted, { notWithin: DOUBLE_CLICK_MS })) return;
+  function record(detail = 0) {
+    // Keyboard and assistive clicks have no pointer click count.
+    if (cancelCount(counted, { notWithin: detail > 0 ? DOUBLE_CLICK_MS : 0 })) return;
     countIn(counted, {
       chime() {
         stopListening(); // the microphone is the recorder's from here
@@ -211,6 +217,12 @@ export function createBarController(root, { state, render, docked = false }) {
     saving = setTimeout(() => window.bloom.ui('set-pref', { key: 'speakerNotes', value }), 400);
   });
 
+  // Enter clicks on each keydown. Space already clicks just once on release.
+  root.addEventListener('keydown', (event) => {
+    if (event.repeat && event.key === 'Enter' && event.target.dataset?.bar === 'start')
+      event.preventDefault();
+  });
+
   root.addEventListener(
     'click',
     (event) => {
@@ -221,14 +233,14 @@ export function createBarController(root, { state, render, docked = false }) {
       if (bar === 'close') close();
       if (target.dataset.pad === 'close') showNotes(false);
       // Stop with a note open: the note is saved first (commands arrive in order).
-      if (target.dataset.command === 'stop') endNote(true);
+      if (target.dataset.command === 'stop') endNote('save');
       // AI Assist's sparkle: off before a recording; during one, what it is doing.
       const { assist } = target.dataset;
       if (assist === 'status')
         say('AI Assist is listening: tips appear here as you speak', 4200);
       if (target.closest('.rb-note-save')) {
         event.preventDefault();
-        endNote(true);
+        endNote('save');
       }
       // The ⋮ menu's own rows; Open Home, Settings and Quit are actions.js's.
       const { menu } = target.dataset;
@@ -251,22 +263,19 @@ export function createBarController(root, { state, render, docked = false }) {
       }
       if (menu === 'notes') showNotes(!notesOpen);
       if (target.closest('.rb-pop.menu') && menu !== 'assist') closeChooser();
-      if (bar === 'start') record();
+      if (bar === 'start') record(event.detail);
       // The ask's answers: keep recording, or throw this one away (engine: discardRecording).
       // data-confirm, not data-ask: docked in the main window, data-ask is Ask AI (actions.js).
       const { confirm: answer } = target.dataset;
       if (answer === 'keep') closeChooser();
-      if (answer === 'discard') {
+      if (answer === 'discard' || answer === 'restart') {
         closeChooser();
-        window.bloom.command('discardRecording');
-        say('Recording discarded');
-      }
-      // Start over: discarded the same way, then counted in again with the same sources once
-      // a recording may start (stateChanged).
-      if (answer === 'restart') {
-        closeChooser();
-        restarting = true;
-        window.bloom.command('discardRecording');
+        const { sessionId, phase } = state();
+        if (sessionId && LIVE.includes(phase) && !pendingDiscard) {
+          const requestId = crypto.randomUUID();
+          pendingDiscard = { sessionId, requestId, answer };
+          window.bloom.command('discardRecording', { sessionId, requestId });
+        }
       }
       if (opens) {
         if (chooser.current() === opens) closeChooser();
@@ -296,7 +305,7 @@ export function createBarController(root, { state, render, docked = false }) {
     if (event.target.dataset.form !== 'bar-note') return;
     event.preventDefault();
     event.stopPropagation();
-    endNote(true);
+    endNote('save');
   }, true);
   root.addEventListener('keydown', (event) => {
     if (!event.target.dataset?.camCorner || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -376,7 +385,7 @@ export function createBarController(root, { state, render, docked = false }) {
       event.target.blur();
       return;
     }
-    if (note !== null && !ASKS.includes(chooser.current())) endNote(false);
+    if (note !== null && !ASKS.includes(chooser.current())) endNote('cancel');
     else if (chooser.isOpen()) {
       event.preventDefault(); // the document handler must not close it a second time
       closeChooser();
@@ -405,10 +414,11 @@ export function createBarController(root, { state, render, docked = false }) {
     if (event.target.dataset?.practiceGoal !== undefined) typeGoal(false);
   });
   root.addEventListener('focusout', (event) => {
-    if (!event.target.closest?.('.rb-note') || note === null) return;
+    const row = event.target.closest?.('.rb-note');
+    if (!row || !note) return;
     // Focus moving within the field's own row is not leaving it.
-    if (event.relatedTarget?.closest?.('.rb-note')) return;
-    endNote(!!event.target.value?.trim());
+    if (event.relatedTarget?.closest?.('.rb-note') === row) return;
+    endNote('leave', row.querySelector('input'));
   });
 
   // The ask's card points at its button: its right end a little past it, inside the window.
@@ -432,7 +442,7 @@ export function createBarController(root, { state, render, docked = false }) {
     options: () => ({
       below: docked || roomAbove() < ROOM,
       said,
-      note,
+      note: note?.at ?? null,
       notes: notesOpen,
       docked,
     }),
@@ -460,7 +470,8 @@ export function createBarController(root, { state, render, docked = false }) {
       if (type === 'cameras' && chooser.current() !== 'camera') openChooser('camera');
       // Add a note: the moment is kept from now; the field opens and takes the keyboard.
       if (type === 'note' && Number.isFinite(at)) {
-        note = at;
+        if (!note || !root.querySelector('.rb-note input')?.value.trim())
+          note = { at, sessionId: state().sessionId };
         redraw();
         root.querySelector('.rb-note input')?.focus();
       }
@@ -492,8 +503,9 @@ export function createBarController(root, { state, render, docked = false }) {
       }
       // Hidden, the page is left at rest, so nothing stale shows when it next appears.
       if (type === 'hidden') {
-        note = null;
-        restarting = false;
+        if (note) endNote('leave');
+        pendingNote = null;
+        pendingDiscard = null;
         notesOpen = false;
         said = '';
         shown = false;
@@ -543,14 +555,33 @@ export function createBarController(root, { state, render, docked = false }) {
       const s = state();
       if (!s.practice?.on) typeGoal(false);
       // The recording ended while a note was open: the moment and its words are kept.
-      if (note !== null && !['recording', 'paused'].includes(s.phase)) endNote(true);
+      if (note && (!LIVE.includes(s.phase) || s.sessionId !== note.sessionId)) endNote('save');
+      if (pendingNote && s.lastMarkId === pendingNote.markId) {
+        const { written, at, sessionId } = pendingNote;
+        pendingNote = null;
+        if (!discarded(s, sessionId))
+          say(written ? `Note at ${clock(at)} saved` : `Moment at ${clock(at)} kept`);
+      }
       // The recording ended some other way while an ask was open: there is nothing to ask.
       if (!LIVE.includes(s.phase) && ASKS.includes(chooser.current())) chooser.close();
-      // Start over: the discarded recording has stopped, so the new one counts in (after this
-      // redraw); a stop that was not confirmed starts nothing.
-      if (restarting && !busy() && (canStart(s) || s.phase === 'stopped')) {
-        restarting = false;
-        if (canStart(s)) setTimeout(record, 0);
+      if (pendingDiscard) {
+        const { sessionId, requestId, answer } = pendingDiscard;
+        const result = s.discardResult;
+        const matched = result?.requestId === requestId;
+        if (
+          s.phase === 'stopped' ||
+          (s.sessionId && s.sessionId !== sessionId) ||
+          (s.phase === 'stopping' && !discarded(s, sessionId)) ||
+          (matched && result.sessionId !== sessionId)
+        ) {
+          pendingDiscard = null;
+        } else if (matched && (answer === 'discard' || canStart(s))) {
+          pendingDiscard = null;
+          if (discarded(s, sessionId)) {
+            if (answer === 'discard') say('Recording discarded');
+            else if (!counting()) record();
+          }
+        }
       }
       if (s.reselect) endCount();
       if (busy()) {

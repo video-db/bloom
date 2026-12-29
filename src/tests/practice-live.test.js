@@ -5,7 +5,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createFixture, deferred, flush } = require('./helpers/fixture');
 const { manualTime, socket } = require('./helpers/practice');
-const { watchSocket, storedLinesOf } = require('../engine/videodb/live');
+const { createLive, watchSocket, storedLinesOf } = require('../engine/videodb/live');
 const answers = require('./helpers/videodb-answers');
 const { createRecordingCache } = require('../engine/videodb/cache');
 const { ServiceError } = require('../engine/videodb/errors');
@@ -627,4 +627,175 @@ test('stored lines are read from the SDK\'s answer shape, in seconds or millisec
     { text: 'first line', start: base + 1, end: base + 3 },
     { text: 'later line', start: base + 5, end: base + 7 },
   ]);
+});
+
+// Use the SDK for the stream and every stop request. Only session discovery is local.
+async function transcriptServer(t, respond) {
+  const { connect, RTStream } = require('videodb-capture');
+  const requests = [];
+  const firstRequest = deferred();
+  const server = require('node:http').createServer((req, res) => {
+    const closed = deferred();
+    req.socket.once('close', () => closed.resolve(performance.now()));
+    const request = { method: req.method, path: req.url, closed: closed.promise, body: '' };
+    requests.push(request);
+    firstRequest.resolve(request);
+    req.on('data', (chunk) => { request.body += chunk; });
+    req.on('end', () => respond(res, req));
+  });
+  server.listen(0, '127.0.0.1');
+  await require('node:events').once(server, 'listening');
+  t.after(() => new Promise((resolve) => {
+    server.close(resolve);
+    server.closeAllConnections();
+  }));
+  const conn = connect({ apiKey: 'test', baseUrl: `http://127.0.0.1:${server.address().port}` });
+  conn.getCaptureSession = async () => ({
+    refresh: async () => {},
+    rtstreams: [new RTStream(conn.vhttp, { id: 'mic', channelId: 'mic:1' })],
+  });
+  return { conn, requests, firstRequest: firstRequest.promise };
+}
+
+function transcriptService(account, stopTimeoutMs) {
+  return createLive({ account, read: (_, run) => run(), stopTimeoutMs });
+}
+
+for (const trickle of [false, true]) {
+  test(`transcript stop cancels a ${trickle ? 'trickling' : 'silent'} response at its total limit`, { timeout: 15000 }, async (t) => {
+    const server = await transcriptServer(t, (res) => {
+      if (!trickle) return;
+      res.write('{');
+      const timer = setInterval(() => res.write(' '), 10);
+      res.on('close', () => clearInterval(timer));
+    });
+    const limit = 200;
+    const live = transcriptService(() => server, limit);
+    const stream = await live.liveMic({});
+    const start = performance.now();
+    await live.stopTranscript(stream);
+    const elapsed = performance.now() - start;
+    assert.ok(elapsed >= limit - 10 && elapsed < 5000, `stop took ${elapsed} ms`);
+    assert.equal(server.requests.length, 1);
+    const closed = await server.requests[0].closed;
+    assert.ok(closed - start < 5000, 'the server saw the connection close');
+  });
+}
+
+test('a processing answer accepts the graceful stop without polling', { timeout: 15000 }, async (t) => {
+  const server = await transcriptServer(t, (res, req) => {
+    res.end(JSON.stringify(req.method === 'POST'
+      ? { status: 'processing', data: { output_url: '/result' } }
+      : { success: true, data: {} }));
+  });
+  const live = transcriptService(() => server, 2000);
+  await live.stopTranscript(await live.liveMic({}));
+  assert.equal(server.requests.length, 1);
+  const { method, path, body } = server.requests[0];
+  assert.equal(method, 'POST');
+  assert.equal(path, '/rtstream/mic/transcription');
+  assert.deepEqual(JSON.parse(body), { action: 'stop', mode: 'graceful', engine: 'assemblyai' });
+});
+
+test('transcript stops keep the connection that read each stream across account changes', async (t) => {
+  const answer = (res) => res.end('{}');
+  const first = await transcriptServer(t, answer);
+  const second = await transcriptServer(t, answer);
+  let current = first;
+  const live = transcriptService(() => current, 500);
+  const oldStream = await live.liveMic({});
+  current = second;
+  const newStream = await live.liveMic({});
+  await live.stopTranscript(oldStream);
+  assert.equal(first.requests.length, 1);
+  assert.equal(second.requests.length, 0);
+  current = null;
+  await live.stopTranscript(newStream);
+  assert.equal(second.requests.length, 1);
+});
+
+test('each take keeps its recording and feedback while updates wait for both stop limits', { timeout: 15000 }, async (t) => {
+  const x = liveFixture();
+  const { engine, recorder, service, command } = x.f;
+  t.after(() => engine.dispose());
+  await command('configure', { sources: {}, autoTranscribe: false });
+  async function finishTake(limit, begin) {
+    const server = await transcriptServer(t, () => {});
+    const live = transcriptService(() => server, limit);
+    service.liveMic = live.liveMic;
+    service.stopTranscript = live.stopTranscript;
+    await begin();
+    await x.time.advance(8000);
+    x.say(SPEECH, 1, 7);
+    await x.time.advance(1000);
+    const start = performance.now();
+    await command('stop');
+    recorder.finish();
+    await x.time.advance(20000);
+    const { closed } = await server.firstRequest;
+    return { start, limit, closed };
+  }
+  const first = await finishTake(200, x.begin);
+  const second = await finishTake(2000, () => command('start'));
+  const canUpdate = () => idle({
+    state: engine.getState(), busy: engine.working(), windowsOpen: false, systemIdleSeconds: 3600,
+  });
+  assert.equal(x.reviews().length, 2);
+  assert.equal(canUpdate(), false);
+  assert.ok((await first.closed) - first.start >= first.limit - 10);
+  await flush();
+  assert.equal(canUpdate(), false, 'the second take still has time left');
+  assert.ok((await second.closed) - second.start >= second.limit - 10);
+  await flush();
+  assert.equal(canUpdate(), true);
+  const { phase, recordings } = engine.getState();
+  assert.equal(phase, 'finished');
+  assert.equal(recordings.length, 2);
+  for (const record of recordings) {
+    assert.ok(record.videoId);
+    assert.equal(record.practice.goal, 'Talk practice in under two minutes');
+    assert.equal(record.feedback.status, 'ready');
+  }
+});
+
+test('changing account keeps your library as it was (1)', async (t) => {
+  const cache = createRecordingCache();
+  const x = liveFixture({ cache });
+  const { engine, service, recorder, command, scopeId } = x.f;
+  t.after(() => engine.dispose());
+  await command('configure', { sources: {}, autoTranscribe: false });
+  await x.begin();
+  await x.time.advance(8000);
+  x.say(SPEECH, 1, 7);
+  await x.time.advance(1000);
+  let attempts = 0;
+  service.generateText = async () => {
+    if (++attempts === 1) throw answers.operationFailed();
+    return { checks: [] };
+  };
+  await command('stop');
+  recorder.finish();
+  await x.time.advance(4000);
+  assert.equal(attempts, 1);
+  assert.equal(engine.working(), true);
+  engine.flush();
+  const saved = cache.load(scopeId);
+  const closed = deferred();
+  recorder.shutdown = () => closed.promise;
+  recorder.recover = async () => [];
+  service.signInWithToken = async () => ({ scopeId: 'b'.repeat(64) });
+  service.listRecordings = async () => [];
+  service.reconcileRecording = async () => ({ reconciliationNeeded: true });
+  engine.command('signInWithBrowser');
+  await flush();
+  assert.equal(engine.getState().account.status, 'checking');
+  await x.time.advance(3000);
+  assert.equal(attempts, 1);
+  assert.equal(engine.working(), false);
+  closed.resolve();
+  await engine.whenIdle();
+  assert.deepEqual(engine.getState().recordings, []);
+  await command('signIn', { key: 'saved' });
+  assert.deepEqual(engine.getState().recordings, saved);
+  assert.deepEqual(cache.load(scopeId), saved);
 });

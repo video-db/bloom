@@ -426,6 +426,9 @@ function start() {
   engine.onState((state) => afterStop.observe(state));
   const keepAwake = createKeepAwake({ blocker: powerSaveBlocker });
   engine.onState((state) => keepAwake.observe(state));
+  powerMonitor.on('resume', () => {
+    if (!lifecycle.closing()) engine.recheckLiveWaits?.();
+  });
   // A long sleep during a recording stops and saves it on waking (lifecycle.js).
   watchSleep({
     powerMonitor,

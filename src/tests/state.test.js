@@ -1084,3 +1084,55 @@ test('a signal ends Record.md without a question; Windows ending the session rea
     win.dispose();
   }
 });
+
+test('resume rechecks live waits even when idle, except while quitting', async () => {
+  const h = await mainHarness();
+  try {
+    h.powerMonitor.emit('resume'); // The sample engine has no live waits.
+    let checks = 0;
+    h.api.getEngine().recheckLiveWaits = () => checks++;
+    h.powerMonitor.emit('resume');
+    assert.equal(checks, 1);
+    await h.signals.get('SIGTERM')[0]();
+    h.powerMonitor.emit('resume');
+    assert.equal(checks, 1);
+  } finally {
+    h.dispose();
+  }
+});
+
+test('sample notes follow the recording through saving, retry and the next Start', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  const e = createSampleEngine();
+  t.after(() => e.dispose());
+  e.command('start');
+  t.mock.timers.tick(1200);
+  t.mock.timers.tick(6000);
+  const { sessionId } = e.getState();
+  e.command('mark', { sessionId: 'unknown', text: 'Other' });
+  e.command('mark', { at: 1, text: 'First' });
+  e.command('stop');
+  e.command('mark', { sessionId, at: 4, text: 'Last', markId: 'saved' });
+  assert.equal(e.getState().lastMarkId, 'saved');
+  e.command('simulate', { kind: 'processing-error' });
+  e.command('retryProcessing');
+  t.mock.timers.tick(1800);
+  assert.equal(e.getState().phase, 'finished');
+  e.command('mark', { sessionId, at: 2, text: 'Second' });
+  e.command('deleteRecording', { id: e.getState().result.id });
+  e.command('mark', { sessionId, at: 2, text: 'Second', markId: 'missing' });
+  assert.equal(e.getState().lastMarkId, 'saved');
+  e.command('restoreRecording');
+  e.command('start');
+  e.command('mark', { sessionId, at: 3, text: 'Third' });
+  assert.deepEqual(e.getState().recordings[0].marks, [
+    { at: 1, text: 'First' }, { at: 2, text: 'Second' },
+    { at: 3, text: 'Third' }, { at: 4, text: 'Last' },
+  ]);
+  assert.deepEqual(e.getState().marks, []);
+  for (const value of ['', 4, null, 'x'.repeat(181)]) {
+    assert.equal(e.command('mark', { sessionId: value }), false);
+    assert.equal(e.command('mark', { markId: value }), false);
+  }
+  assert.equal(e.command('mark', { at: -1 }), false);
+});

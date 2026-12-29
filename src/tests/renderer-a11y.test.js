@@ -2176,6 +2176,113 @@ for (const motion of ['reduced', 'normal']) {
   }));
 }
 
+function dockPresses(run) {
+  return withDom(async () => {
+    const { counting, endCount } = await import('../ui/bar/countdown.js');
+    const { root, dock } = await dockPage(tray());
+    globalThis.cancelAnimationFrame = () => {};
+    document.querySelectorAll = () => [];
+    const commands = [];
+    window.bloom.command = (name) => commands.push(name);
+    root.querySelector('[data-bar="start"]').focus();
+    const click = (detail) => {
+      const target = document.activeElement;
+      assert.equal(target.dataset.bar, 'start');
+      assert.ok(!target.disabled);
+      root.send('click', { target, detail });
+    };
+    mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+    try {
+      run({ root, dock, click, counting, commands });
+    } finally {
+      endCount();
+      delete globalThis.cancelAnimationFrame;
+      mock.timers.reset();
+    }
+  });
+}
+
+function pastChime() {
+  for (let i = 0; i < 5; i++) mock.timers.tick(800);
+}
+
+function secondPress(first, second, ms, cancels) {
+  const name = (detail) => detail ? 'pointer click ' + detail : 'keyboard press';
+  const action = name(first) + ' then ' + name(second) + ' at ' + ms + ' ms';
+  const outcome = cancels ? 'cancels' : 'starts once';
+  test('Record: ' + action + ' ' + outcome, dockPresses(({ click, counting, commands }) => {
+    click(first);
+    assert.equal(counting(), 3);
+    mock.timers.tick(ms);
+    click(second);
+    assert.equal(counting(), cancels ? 0 : 3);
+    pastChime();
+    assert.deepEqual(commands, cancels ? [] : ['start']);
+  }));
+}
+
+for (const ms of [0, 240, 299, 300, 301]) secondPress(0, 0, ms, true);
+for (const detail of [1, 2])
+  for (const ms of [299, 300, 301]) secondPress(1, detail, ms, ms >= 300);
+secondPress(0, 1, 240, false);
+secondPress(1, 0, 240, true);
+
+for (const cancel of [false, true]) {
+  test('held Enter on ' + (cancel ? 'the count cancels once' : 'Record starts once'),
+    dockPresses(({ root, click, counting, commands }) => {
+      // Enter activates on each keydown unless its default action is prevented.
+      const enter = (repeat) => {
+        const event = key(document.activeElement, 'Enter', { repeat });
+        root.send('keydown', event);
+        if (!event.prevented) click(0);
+      };
+      if (cancel) {
+        click(0);
+        mock.timers.tick(400);
+      }
+      enter(false);
+      assert.equal(counting(), cancel ? 0 : 3);
+      for (let i = 0; i < 7; i++) {
+        mock.timers.tick(400);
+        enter(true);
+        assert.equal(counting() === 0, cancel);
+      }
+      mock.timers.tick(800);
+      assert.deepEqual(commands, cancel ? [] : ['start']);
+    }));
+}
+
+test('held Space on Record activates once on release', dockPresses(({ root, click, counting, commands }) => {
+  const target = document.activeElement;
+  for (const repeat of [false, true, true]) {
+    const event = key(target, ' ', { repeat });
+    root.send('keydown', event);
+    if (!repeat) assert.equal(event.prevented, false);
+    mock.timers.tick(400);
+    assert.equal(counting(), 0);
+  }
+  const release = key(target, ' ');
+  root.send('keyup', release);
+  if (!release.prevented) click(0);
+  pastChime();
+  assert.deepEqual(commands, ['start']);
+}));
+
+test('repeat Enter on the bar menu button is left alone', withDom(async () => {
+  const { root } = await dockPage(tray());
+  const event = key(root.querySelector('[data-chooser="menu"]'), 'Enter', { repeat: true });
+  root.send('keydown', event);
+  assert.equal(event.prevented, false);
+}));
+
+test('cancel-count stops Record immediately', dockPresses(({ dock, click, counting, commands }) => {
+  click(1);
+  dock.message({ type: 'cancel-count' });
+  assert.equal(counting(), 0);
+  pastChime();
+  assert.deepEqual(commands, []);
+}));
+
 for (const cancel of ['Escape', 'Space', 'Space during chime']) {
   test('docked count cancels with ' + cancel + ' and sends no start', withDom(async () => {
     const { counting, endCount } = await import('../ui/bar/countdown.js');

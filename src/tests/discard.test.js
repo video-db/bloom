@@ -4,7 +4,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createFixture, flush, deferred } = require('./helpers/fixture');
-const { createRecordingCache } = require('../engine/videodb/cache');
+const { createRecordingCache, SAVE_FAILED } = require('../engine/videodb/cache');
 const { KEEP_DISCARDED_MS } = require('../engine/videodb/model');
 
 const setup = async (t, options) => {
@@ -226,4 +226,76 @@ test('a recording restored while older ones are being deleted is kept', async (t
   assert.equal(f.remote.has('video-first'), false);
   assert.ok(f.remote.has('video-second'), 'not deleted from VideoDB');
   assert.deepEqual(f.engine.getState().recordings.map((r) => r.id), ['second']);
+});
+
+for (const [writes, failures] of [['available', 0], ['available on retry', 1], ['unavailable', Infinity]]) {
+  test('Discard with library writes ' + writes, async (t) => {
+    const cache = createRecordingCache();
+    const f = await setup(t, { cache });
+    await f.command('start');
+    const save = cache.save.bind(cache);
+    let attempts = 0;
+    cache.save = (...args) => {
+      if (++attempts <= failures) throw new Error();
+      save(...args);
+    };
+    const saved = () => cache.load(f.scopeId)[0].discardedAt;
+    const stop = f.recorder.stop.bind(f.recorder);
+    let before;
+    f.recorder.stop = () => {
+      before = { attempts, saved: saved() };
+      return stop();
+    };
+    await f.command('discardRecording');
+    const s = f.engine.getState();
+    const { discardedAt } = s.recordings[0];
+    assert.ok(Number.isFinite(discardedAt));
+    assert.deepEqual(before, { attempts: 1, saved: failures ? undefined : discardedAt });
+    assert.equal(s.phase, 'idle');
+    if (failures) assert.equal(s.notice, SAVE_FAILED);
+    if (failures === Infinity) {
+      assert.equal(f.engine.flush(), false);
+      cache.save = save;
+    }
+    assert.equal(f.engine.flush(), true);
+    assert.equal(saved(), discardedAt);
+  });
+}
+
+test('sample Discard keeps the selected sources and the discarded recording', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  const e = require('../engine/sample').createSampleEngine();
+  t.after(() => e.dispose());
+  e.command('setSource', { key: 'mic', value: false });
+  e.command('start');
+  t.mock.timers.tick(1200);
+  const { sessionId } = e.getState();
+  e.command('pause');
+  e.command('discardRecording', { sessionId: 'other', requestId: 'first' });
+  assert.equal(e.getState().phase, 'paused');
+  e.command('discardRecording', { sessionId, requestId: 'second' });
+  const s = e.getState();
+  assert.equal(s.phase, 'idle');
+  assert.equal(s.recordings[0].sessionId, sessionId);
+  assert.ok(Number.isFinite(s.recordings[0].discardedAt));
+  assert.equal(s.sources.mic, false);
+  e.command('start');
+  t.mock.timers.tick(1200);
+  assert.equal(e.getState().phase, 'recording');
+  assert.equal(e.getState().sources.mic, false);
+});
+
+test('the bar identifies both the recording and its Discard request', () => {
+  const { validCommand } = require('../engine/videodb/validate');
+  const { validArgs } = require('../engine/sample/validate');
+  for (const valid of [validCommand, validArgs]) {
+    const args = { sessionId: 'one', requestId: 'two' };
+    assert.ok(valid('discardRecording', {}));
+    assert.ok(valid('discardRecording', args));
+    for (const key of Object.keys(args)) {
+      assert.equal(valid('discardRecording', { [key]: args[key] }), false);
+      for (const value of ['', 2, null, 'x'.repeat(181)])
+        assert.equal(valid('discardRecording', { ...args, [key]: value }), false);
+    }
+  }
 });

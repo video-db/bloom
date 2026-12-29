@@ -143,9 +143,10 @@ The four subscriptions pass only the payload to the listener and return an unsub
 
 | Handler names | Checked fields |
 |---|---|
-| `signInWithBrowser`, `cancelSignIn`, `signOut`, `checkConnection`, `refresh`, `checkPermission`, `prepareRecorder`, `refreshSources`, `refreshWindows`, `start`, `stop`, `pause`, `resume`, `newRecording`, `discardRecording`, `showLastTip`, `seenCoach`, `closeCollection` | Empty object. |
+| `signInWithBrowser`, `cancelSignIn`, `signOut`, `checkConnection`, `refresh`, `checkPermission`, `prepareRecorder`, `refreshSources`, `refreshWindows`, `start`, `stop`, `pause`, `resume`, `newRecording`, `showLastTip`, `seenCoach`, `closeCollection` | Empty object. |
 | `signIn` | Nonblank key up to 4,096. |
 | `setCamera`, `setWindowHidden`, `muteCoach`, `setPractice` | Boolean value, or boolean on for setPractice. |
+| `discardRecording` | Empty object for the current recording, or IDs in sessionId and requestId. The bar uses discardResult to match the completed request to its recording. A discard is written immediately or kept for the next library write. |
 | `setMuted`, `setPermission`, `setSource` | Boolean value for mic or systemAudio (permission uses mic or screen). Source also accepts an ID value for screen or microphone. |
 | `chooseWindow`, `switchWindow` | ID in id. Only chooseWindow allows an empty string. |
 | `configure` | Required sources object with only boolean mic, systemAudio or camera entries. Optional boolean autoTranscribe, quality 720p or 1080p, practiceGoal up to 500, lastDisplay with string id and name up to 180 and 200. |

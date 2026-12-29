@@ -122,7 +122,8 @@ function createCapture(
       let record = null;
       function removePlaceholder() {
         ctx.records(ctx.get().recordings.filter((r) => r.id !== record.id), {
-          removingPlaceholder: true,
+          durable: true,
+          keepOnFailure: true,
         });
       }
       function cancelled() {
@@ -253,7 +254,7 @@ function createCapture(
         transitioning = false;
       }
     },
-    async stop() {
+    async stop({ discard = false } = {}) {
       if (
         transitioning ||
         !['recording', 'paused', 'stopped'].includes(ctx.get().phase)
@@ -261,8 +262,14 @@ function createCapture(
         return;
       transitioning = true;
       let confirmed = false;
-      ctx.set({ phase: 'stopping', problem: null });
       try {
+        if (discard) {
+          const { recordings, sessionId } = ctx.get();
+          const record = recordings.find((r) => r.sessionId === sessionId);
+          if (record)
+            ctx.update(record.id, { discardedAt: Date.now() }, { durable: true, keepOnFailure: true });
+        }
+        ctx.set({ phase: 'stopping', problem: null });
         const stopped = await recorder.stop();
         // Asked to stop when nothing was being recorded (a Start that never took): there
         // is no file to wait for. The recording that never began is dropped.
@@ -308,7 +315,7 @@ function createCapture(
               stage: 0,
             },
           });
-          return;
+          return true;
         }
         if (record)
           ctx.update(record.id, {
@@ -322,6 +329,7 @@ function createCapture(
           upload: { stage: 'finalizing', progress: null },
         });
         jobs.wait({ sessionId: ctx.get().sessionId });
+        return true;
       } catch (error) {
         freeze();
         if (confirmed) {
@@ -332,7 +340,7 @@ function createCapture(
             problem: { kind: safe.code, message: safe.message },
           });
           jobs.wait({ sessionId: ctx.get().sessionId });
-          return;
+          return true;
         }
         ctx.set({
           phase: 'stopped',

@@ -48,6 +48,9 @@ const valid = {
   resumeUpload: (a) => id(a.id),
   discardUpload: (a) => id(a.id),
   setPurpose: (a) => text(a.text),
+  discardRecording: (a) =>
+    Object.keys(a).length === 0 ||
+    (Object.keys(a).length === 2 && id(a.sessionId) && id(a.requestId)),
   mark: (a) =>
     (a.text === undefined || (text(a.text) && a.text.length <= 500)) &&
     (a.at === undefined || (Number.isFinite(a.at) && a.at >= 0)) &&

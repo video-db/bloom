@@ -2055,7 +2055,10 @@ async function dockPage(s) {
   const root = markupRoot();
   const render = () => {
     const mark = focusMark(document.activeElement);
+    const words = root.querySelector('.rb-note input')?.value;
     root.innerHTML = recorderBar(s, dock.options()) + '<main><button>Other</button></main>';
+    const field = root.querySelector('.rb-note input');
+    if (field) field.value = words ?? '';
     dock.drawn();
     document.body.focus();
     findAgain(root, mark)?.focus();
@@ -3046,9 +3049,170 @@ for (const text of ['', 'A thought'])
     dock.message({ type: 'note', at: 9 });
     const at = text ? 5 : 9;
     assert.equal(dock.options().note, at);
-    // The workspace restores the value after drawing the field again.
-    root.querySelector('.rb-note input').value = text;
+    assert.equal(root.querySelector('.rb-note input').value, text);
     submit();
     assert.equal(commands.length, 1);
     assert.equal(commands[0][1].at, at);
   });
+
+// Deliver commands and states separately, as the two sides of the bridge do.
+function discardTest(name, run, { waitingForId = false } = {}) {
+  test('recorder discard: ' + name, withDom(async () => {
+    const { createFixture, flush } = require('./helpers/fixture');
+    const { createRecordingCache } = require('../engine/videodb/cache');
+    const { counting, endCount } = await import('../ui/bar/countdown.js');
+    const { chooser } = await import('../ui/panel/sources.js');
+    const cache = createRecordingCache();
+    const f = createFixture({ cache });
+    const cancel = globalThis.cancelAnimationFrame;
+    globalThis.cancelAnimationFrame = () => {};
+    globalThis.matchMedia = () => ({ matches: true });
+    document.querySelectorAll = () => [];
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      await f.command('signInWithBrowser');
+      if (waitingForId) {
+        f.recorder.start = async () => ({ recordingId: null });
+        f.recorder.stop = async () => {};
+      }
+      await f.command('start');
+      const s = tray({ ...f.engine.getState(), prefs: { startChime: false } });
+      assert.equal(s.phase, 'recording');
+      const { root, dock } = await dockPage(s);
+      const states = [], commands = [];
+      f.engine.onState((next) => states.push(next));
+      window.bloom.command = (name, args) => commands.push([name, args]);
+      const press = (action) => root.send('click', {
+        target: element({ tag: 'button', attrs: { 'data-confirm': action } }),
+      });
+      async function deliver() {
+        while (commands.length || states.length) {
+          for (const [name, args] of commands.splice(0)) f.engine.command(name, args);
+          await flush();
+          for (const next of states.splice(0)) {
+            Object.assign(s, next);
+            dock.stateChanged();
+          }
+        }
+        mock.timers.tick(0);
+      }
+      await run({ f, cache, s, dock, root, commands, press, deliver, counting });
+    } finally {
+      endCount();
+      chooser.close();
+      f.engine.dispose();
+      mock.timers.reset();
+      globalThis.cancelAnimationFrame = cancel;
+      delete globalThis.matchMedia;
+    }
+  }));
+}
+
+for (const action of ['discard', 'restart']) {
+  for (const writes of ['available', 'available on retry', 'unavailable']) {
+    discardTest(action + ' with library writes ' + writes, async ({ f, cache, s, dock, press, deliver, counting, commands }) => {
+      const save = cache.save.bind(cache);
+      cache.save = (...args) => {
+        if (writes === 'available') return save(...args);
+        if (writes === 'available on retry') cache.save = save;
+        throw new Error();
+      };
+      const gate = require('./helpers/fixture').deferred();
+      f.recorder.stop = () => gate.promise;
+      press(action);
+      await deliver();
+      assert.equal(s.phase, 'stopping');
+      assert.equal(dock.options().said, '');
+      assert.equal(counting(), 0);
+      gate.resolve();
+      await f.engine.whenIdle();
+      await deliver();
+      assert.equal(s.phase, 'idle');
+      assert.ok(Number.isFinite(s.recordings[0].discardedAt));
+      assert.equal(dock.options().said, action === 'discard' ? 'Recording discarded' : '');
+      assert.equal(counting(), action === 'restart' ? 3 : 0);
+      for (let i = 0; i < 3; i++) mock.timers.tick(800);
+      mock.timers.tick(0);
+      assert.deepEqual(commands.map(([name]) => name), action === 'restart' ? ['start'] : []);
+      const discardedAt = s.recordings[0].discardedAt;
+      await deliver();
+      if (action === 'restart') {
+        // Every fresh Start first saves its own place in the library.
+        assert.equal(s.phase, writes === 'unavailable' ? 'idle' : 'recording');
+        assert.equal(counting(), 0);
+      }
+      cache.save = save;
+      assert.equal(f.engine.flush(), true);
+      assert.ok(cache.load(f.scopeId).some((r) => r.discardedAt === discardedAt));
+    });
+  }
+
+  discardTest(action + ' leaves a shortcut Stop in charge', async ({ f, s, press, deliver, dock, counting }) => {
+    press(action);
+    await f.command('stop');
+    await deliver();
+    assert.equal(s.phase, 'saving');
+    assert.equal(s.recordings[0].discardedAt, undefined);
+    assert.equal(dock.options().said, '');
+    assert.equal(counting(), 0);
+  });
+
+  discardTest(action + ' keeps the attention message until manual Stop', async ({ f, s, press, deliver, dock, counting }) => {
+    const stop = f.recorder.stop;
+    f.recorder.stop = async () => { throw new Error(); };
+    press(action);
+    await deliver();
+    assert.equal(s.phase, 'stopped');
+    assert.ok(s.problem);
+    assert.equal(dock.options().said, '');
+    f.recorder.stop = stop;
+    await f.command('stop');
+    await deliver();
+    assert.equal(dock.options().said, '');
+    assert.equal(counting(), 0);
+  });
+}
+
+discardTest('Start over belongs to the recording that asked for it', async ({ f, s, press, deliver, counting }) => {
+  press('restart');
+  await f.command('stop');
+  await f.command('start');
+  await deliver();
+  assert.equal(s.phase, 'recording');
+  assert.equal(s.recordings[0].discardedAt, undefined);
+  await f.command('stop');
+  await deliver();
+  assert.equal(counting(), 0);
+});
+
+discardTest('Discard with an open note keeps the words and shows Recording discarded', async ({ s, root, dock, press, deliver }) => {
+  dock.message({ type: 'note', at: 0 });
+  root.querySelector('.rb-note input').value = 'Opening';
+  press('discard');
+  await deliver();
+  assert.deepEqual(s.recordings[0].marks, [{ at: 0, text: 'Opening' }]);
+  assert.equal(dock.options().said, 'Recording discarded');
+});
+
+discardTest('Start over respects a pause already in progress', async ({ f, s, press, deliver, counting }) => {
+  const pause = require('./helpers/fixture').deferred();
+  f.recorder.pause = () => pause.promise;
+  f.engine.command('pause');
+  press('restart');
+  await deliver();
+  pause.resolve();
+  await f.engine.whenIdle();
+  await deliver();
+  assert.equal(s.phase, 'paused');
+  assert.equal(s.recordings[0].discardedAt, undefined);
+  await f.command('stop');
+  await deliver();
+  assert.equal(counting(), 0);
+});
+
+discardTest('Discard is shown while the saved recording awaits its ID', async ({ s, press, dock, deliver }) => {
+  press('discard');
+  await deliver();
+  assert.equal(s.phase, 'saving');
+  assert.equal(dock.options().said, 'Recording discarded');
+}, { waitingForId: true });

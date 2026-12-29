@@ -1852,3 +1852,100 @@ test('waking keeps live progress and still counts sleep towards expiry', async (
   await passes(t, 1);
   assert.equal(f.take().status, 'error');
 });
+
+test('a note arriving during Stop stays with the recording through saving', async (t) => {
+  const f = await setup(t);
+  await f.command('start');
+  const { sessionId } = f.engine.getState();
+  f.advance(8000);
+  await f.command('pause');
+  const stop = deferred();
+  f.recorder.stop = () => stop.promise;
+  f.engine.command('stop');
+  assert.equal(f.engine.getState().phase, 'stopping');
+  f.engine.command('mark', { sessionId, at: 5, text: 'Five', markId: 'first' });
+  stop.resolve();
+  await f.engine.whenIdle();
+  const s = f.engine.getState();
+  assert.equal(s.phase, 'saving');
+  assert.deepEqual(s.recordings[0].marks, [{ at: 5, text: 'Five' }]);
+  assert.deepEqual(s.marks, s.recordings[0].marks);
+  assert.equal(s.lastMarkId, 'first');
+});
+
+for (const ending of ['saving', 'finished', 'idle', 'waiting for connection', 'stopped']) {
+  test('a note keeps its moment after Stop while ' + ending, async (t) => {
+    const f = await setup(t);
+    await f.command('start');
+    const { sessionId } = f.engine.getState();
+    f.advance(8000);
+    if (ending === 'saving') f.recorder.emit('recording-complete', { sessionId });
+    else {
+      if (ending === 'stopped') f.recorder.stop = async () => { throw new Error(); };
+      await f.command('stop');
+      if (ending === 'waiting for connection')
+        f.recorder.emit('recording-relay-failed', { sessionId, permanent: false });
+      if (ending === 'finished' || ending === 'idle') {
+        f.recorder.finish();
+        await flush();
+        if (ending === 'idle') await f.command('newRecording');
+      }
+    }
+    await flush();
+    assert.equal(f.engine.getState().phase, ending === 'waiting for connection' ? 'idle' : ending);
+    await f.command('mark', { text: 'No session' });
+    await f.command('mark', { sessionId, at: 4, text: 'Four' });
+    if (ending === 'stopped') {
+      f.recorder.stop = async () => {};
+      await f.command('stop');
+    }
+    assert.deepEqual(f.engine.getState().recordings[0].marks, [{ at: 4, text: 'Four' }]);
+  });
+}
+
+test('a note sent during the next Start belongs to the first recording alone', async (t) => {
+  const f = await setup(t);
+  await f.command('start');
+  const { sessionId } = f.engine.getState();
+  f.advance(8000);
+  await f.command('stop');
+  const start = deferred();
+  f.recorder.start = () => start.promise;
+  f.engine.command('start');
+  await flush();
+  const next = f.engine.getState();
+  assert.equal(next.phase, 'starting');
+  f.engine.command('mark', { sessionId: next.sessionId, text: 'Too early' });
+  f.engine.command('mark', { sessionId, at: 3, text: 'First' });
+  start.resolve({ recordingId: 'second' });
+  await f.engine.whenIdle();
+  await f.command('mark', { sessionId, at: 2, text: 'Earlier', markId: 'late' });
+  await f.command('mark', { sessionId: 'unknown', text: 'Other', markId: 'unknown' });
+  const s = f.engine.getState();
+  assert.deepEqual(s.recordings[1].marks, [
+    { at: 2, text: 'Earlier' }, { at: 3, text: 'First' },
+  ]);
+  assert.deepEqual(s.recordings[0].marks, []);
+  assert.deepEqual(s.marks, []);
+  assert.equal(s.lastMarkId, 'late');
+});
+
+test('a note needs a recording that started, even while checking an uncertain Start', async (t) => {
+  const f = await setup(t);
+  f.recorder.start = async () => { throw new Error(); };
+  await f.command('start');
+  const { sessionId } = f.engine.getState();
+  const note = { sessionId, text: 'Words', markId: 'missing' };
+  f.recorder.stop = async () => {
+    f.engine.command('mark', note);
+    return { nothing: true };
+  };
+  await f.command('stop');
+  await f.command('mark', note);
+  assert.equal(f.engine.getState().recordings.length, 0);
+  assert.notEqual(f.engine.getState().lastMarkId, note.markId);
+  for (const value of ['', 4, null, 'x'.repeat(181)]) {
+    assert.equal(f.engine.command('mark', { sessionId: value }), false);
+    assert.equal(f.engine.command('mark', { markId: value }), false);
+  }
+});

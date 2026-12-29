@@ -98,7 +98,9 @@ const commandArgs = {
   recordAnotherTake: (a) => id(a.id),
   mark: (a) =>
     (a.text === undefined || text(a.text, 500)) &&
-    (a.at === undefined || (Number.isFinite(a.at) && a.at >= 0)),
+    (a.at === undefined || (Number.isFinite(a.at) && a.at >= 0)) &&
+    (a.sessionId === undefined || id(a.sessionId)) &&
+    (a.markId === undefined || id(a.markId)),
   openRecording: (a) => id(a.id),
   openCollection: (a) => id(a.id),
   closeCollection: none,

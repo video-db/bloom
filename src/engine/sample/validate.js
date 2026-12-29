@@ -48,7 +48,11 @@ const valid = {
   resumeUpload: (a) => id(a.id),
   discardUpload: (a) => id(a.id),
   setPurpose: (a) => text(a.text),
-  mark: (a) => a.text === undefined || text(a.text),
+  mark: (a) =>
+    (a.text === undefined || (text(a.text) && a.text.length <= 500)) &&
+    (a.at === undefined || (Number.isFinite(a.at) && a.at >= 0)) &&
+    (a.sessionId === undefined || id(a.sessionId)) &&
+    (a.markId === undefined || id(a.markId)),
   answerAsk: (a) => typeof a.stop === 'boolean',
   setPermission: (a) =>
     ['screen', 'mic', 'camera'].includes(a.key) && typeof a.value === 'boolean',

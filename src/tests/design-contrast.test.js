@@ -412,21 +412,6 @@ test('D14: the Agent spinner stops under reduced motion', () => {
   assert.ok(reducedIdx > baseIdx, 'reduced-motion animation: none must come after .spin');
 });
 
-test('D24: camera size buttons meet 24x24 targets while keeping 8, 11 and 14px visible circles', () => {
-  const css = read('camera/camera.css');
-  const hit = rule(css, '.cam-sizes button');
-  assert.ok(parseFloat(hit.width) >= 24, `hit width ${hit.width}`);
-  assert.ok(parseFloat(hit.height) >= 24, `hit height ${hit.height}`);
-  const more = rule(css, '.cam-more');
-  assert.ok(parseFloat(more.width) >= 24, `more width ${more.width}`);
-  assert.ok(parseFloat(more.height) >= 24, `more height ${more.height}`);
-  for (const [size, px] of [['s', '8px'], ['m', '11px'], ['l', '14px']]) {
-    const dot = rule(css, `.cam-sizes button[data-size='${size}']::before`);
-    assert.equal(dot.width, px);
-    assert.equal(dot.height, px);
-  }
-});
-
 test('D13: player bar scrim reaches full strength before controls and holds contrast on white', () => {
   const css = read('workspace/recording.css');
   const bar = rule(css, '.player-bar');

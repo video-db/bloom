@@ -57,11 +57,11 @@ body.camera {
 .cam-controls {
   position: absolute;
   left: 50%;
-  bottom: max(14%, 26px); /* a round picture is narrow at its foot */
+  bottom: 14%; /* a round picture is narrow at its foot */
   display: flex;
   align-items: center;
-  gap: 0;
-  padding: 2px 4px;
+  gap: 8px;
+  padding: 5px 9px;
   border-radius: var(--r-pill);
   background: rgba(22, 22, 26, 0.72);
   transform: translateX(-50%);
@@ -78,48 +78,37 @@ body.camera {
 .cam-sizes {
   display: flex;
   align-items: center;
-  gap: 0;
+  gap: 7px;
 }
 .cam-controls button {
   padding: 0;
   background: none;
 }
 .cam-sizes button {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border: 0;
-  border-radius: var(--r-pill);
-}
-.cam-sizes button::before {
-  content: '';
-  box-sizing: border-box;
   border: 1.5px solid rgba(255, 255, 255, 0.85);
   border-radius: 50%;
 }
-.cam-sizes button.on::before {
+.cam-sizes button.on {
   background: var(--on-accent);
 }
-.cam-sizes button[data-size='s']::before {
+.cam-sizes button[data-size='s'] {
   width: 8px;
   height: 8px;
 }
-.cam-sizes button[data-size='m']::before {
+.cam-sizes button[data-size='m'] {
   width: 11px;
   height: 11px;
 }
-.cam-sizes button[data-size='l']::before {
+.cam-sizes button[data-size='l'] {
   width: 14px;
   height: 14px;
 }
 .cam-more {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 16px;
+  height: 14px;
   border: 0;
-  border-radius: var(--r-pill);
 }
 .cam-more svg {
   width: 14px;

@@ -384,6 +384,11 @@ test('D11: forced colors suppress glides and highlight selected controls includi
   }
 });
 
+test('Watch clears the selected tab underline when forced colors start without a glide', () => {
+  const tab = [{ tag: 'div', classes: ['tabs'] }, { tag: 'button', classes: ['tab', 'on'] }];
+  assert.equal(winning(tab, 'border-bottom-color')?.value, 'transparent');
+});
+
 test('Make swatches paint the button alone outside forced colors', () => {
   const css = read('workspace/recording.css');
   assert.equal(rule(css, '.swatch-chip').display, 'none');

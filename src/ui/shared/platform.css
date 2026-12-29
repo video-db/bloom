@@ -93,6 +93,9 @@
     color: HighlightText;
     box-shadow: none;
   }
+  .tabs > .tab.on {
+    border-bottom-color: transparent;
+  }
   .sidebar > .place.on .ic,
   .sidebar > .place.on .place-count,
   .mode-tabs > button.on svg,

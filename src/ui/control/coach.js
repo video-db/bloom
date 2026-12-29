@@ -44,7 +44,8 @@ export function coachCard(s) {
   }
   if (showing.id !== c.tip.id) showing = { id: c.tip.id, since: Date.now() };
   const gone = Math.min(SHOWN, (Date.now() - showing.since) / 1000);
-  return /* HTML */ `<div class="coach-card" role="status">
+  const say = [c.tip.text, c.tip.reason].filter(Boolean).join('. ');
+  return /* HTML */ `<div class="coach-card" role="status" data-say="${esc(say)}">
       <span class="coach-head"
         ><span class="coach-live"></span>Coach · ${clock(c.tip.at)}</span
       >

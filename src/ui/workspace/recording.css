@@ -220,7 +220,12 @@
   cursor: pointer;
   touch-action: none;
 }
-.tl:focus-visible {
+.tl-seek {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.tl-seek:focus-visible {
   outline: 2px solid var(--ev);
   outline-offset: 2px;
 }
@@ -232,6 +237,7 @@
   height: 8px;
   border-radius: var(--r-pill);
   overflow: hidden;
+  pointer-events: none;
 }
 .tl-part {
   --done: 0%;
@@ -1063,8 +1069,15 @@
   margin: 0;
 }
 /* Not ready, or no transcript: the message alone. */
-.make-panel > :not(.make-choices):not(.make-foot):not(.make-divider) {
+.make-panel > :not(.make-choices):not(.make-foot):not(.make-divider):not(.make-tab-panel),
+.make-tab-panel > :not(.make-choices):not(.make-foot) {
   margin: 16px 16px 0;
+}
+.make-tab-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 /* The cards scroll; the length and the button stay in view under them. Each card keeps
    its height: the column scrolls rather than squeezing one. */

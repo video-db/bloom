@@ -503,6 +503,7 @@ export function bindActions(
     }
     if (target.dataset.turnCopy) {
       if (!(await window.bloom.ui('copy-turn', { id: target.dataset.id, kind: target.dataset.turnCopy }))) return;
+      announce('Copied');
       const label = target.querySelector('span');
       if (label) {
         label.textContent = 'Copied';

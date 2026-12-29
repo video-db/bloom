@@ -464,7 +464,8 @@ export function createBarController(root, { state, render, docked = false }) {
       if (type === 'cameras' && chooser.current() !== 'camera') openChooser('camera');
       // Add a note: the moment is kept from now; the field opens and takes the keyboard.
       if (type === 'note' && Number.isFinite(at)) {
-        note ??= { at, sessionId: state().sessionId };
+        if (!note || !root.querySelector('.rb-note input')?.value.trim())
+          note = { at, sessionId: state().sessionId };
         redraw();
         root.querySelector('.rb-note input')?.focus();
       }

@@ -3040,3 +3040,15 @@ noteTest('hiding the bar keeps typed words', ({ dock, commands }) => {
   dock.message({ type: 'hidden' });
   assert.deepEqual(commands.map(([name, args]) => [name, args.text]), [['mark', 'A thought']]);
 });
+for (const text of ['', 'A thought'])
+  noteTest('Add a note again ' + (text ? 'with words' : 'while empty'), ({ dock, field, root, submit, commands }) => {
+    field.value = text;
+    dock.message({ type: 'note', at: 9 });
+    const at = text ? 5 : 9;
+    assert.equal(dock.options().note, at);
+    // The workspace restores the value after drawing the field again.
+    root.querySelector('.rb-note input').value = text;
+    submit();
+    assert.equal(commands.length, 1);
+    assert.equal(commands[0][1].at, at);
+  });

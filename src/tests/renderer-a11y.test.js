@@ -2025,6 +2025,21 @@ test('Agent tabpanel preserves 16 px margins on thread, composer and plan bar, a
   assert.equal(endTrim.attrs['aria-valuenow'], '20');
 });
 
+test('a late mark keeps trim handles and shading on the recording duration', async () => {
+  const { timeline } = await import('../ui/workspace/timeline.js');
+  const recording = { duration: 60, marks: [{ at: 60.6 }] };
+  for (const [trim, start, end] of [[true, 0, 100], [{ from: 15, to: 45 }, 25, 75]]) {
+    const tags = tagsOf(timeline(recording, { trim }));
+    const handles = tags.filter((el) => el.attrs['data-trim']);
+    const shades = tags.filter((el) => el.attrs.class === 'tl-trim-out');
+    assert.equal(handles[1].attrs.style, `left:${end}%`);
+    assert.equal(handles[0].attrs.style, `left:${start}%`);
+    assert.equal(shades[0].attrs.style, `left:0;width:${start}%`);
+    assert.equal(shades[1].attrs.style, `left:${end}%;right:0`);
+    assert.equal(handles[1].attrs['aria-valuemax'], '60');
+  }
+});
+
 // Redraw the dock as the workspace does, replacing the focused button on every tick.
 async function dockPage(s) {
   const { createBarController } = await import('../ui/bar/controller.js');

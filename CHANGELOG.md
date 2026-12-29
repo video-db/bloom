@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Screen readers no longer re-announce the same AI Assist coach tip on pace updates, hear Search result counts and empty results, hear playback speed with its current rate, hear Turn into copy confirmations, and get linked AI Assist hints, option-only Make switch labels, stable bar microphone names, Make Edit/Agent tab panels, and sibling timeline sliders with one-second trim bounds.
+- Screen readers announce how many matches Search found, the current playback speed and when you copy text in Turn into. Changes in pace no longer repeat the same AI Assist tip.
 - The Make agent’s working indicator stops spinning when reduced motion is enabled.
 - The floating camera’s Small, Medium and Large size buttons report their pressed state (`aria-pressed`).
 - Enter saves a new recording or collection name. Cancel still closes the dialog without saving.

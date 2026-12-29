@@ -30,6 +30,7 @@
 - In Make ▸ Look, use the arrow keys to move the crop frame. Hold Shift and press an arrow key to resize it from the right or bottom. Done returns focus to Crop.
 - In Make, choose Hide or Zoom and press Enter to place a box at the playhead, ready to move or resize with the keyboard.
 - In the main window’s title bar, Escape or a second press of Space cancels the countdown, even during the chime.
+- A quick second key press on Record cancels the countdown; a held key counts once.
 - Unfinished AI Assist uploads can resume when you sign back into the same account. Switching accounts keeps those uploads separate.
 - Restart to update waits for AI Assist feedback even when playback is ready first. Signing out while the live transcript closes prevents a new review request.
 - Returning to an account whose library could not be saved no longer lets an abandoned Turn into request block updates.

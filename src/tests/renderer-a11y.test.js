@@ -2350,6 +2350,119 @@ async function makePage(draw, record = { id: 'r', duration: 20 }) {
   return { root, page, press, render };
 }
 
+function withMakePlayer(check) {
+  return withDom(async () => {
+    const player = await import('../ui/workspace/player.js');
+    const record = { id: 'make-player', duration: 20, streamUrl: 'https://video.example/1.m3u8' };
+    const { root, render, press } = await makePage(() => `
+      <div class="player"><video data-player></video><span data-player-time></span></div>
+      <div data-timeline><div data-timeline-seek></div></div>
+      <button data-take-record></button>`, record);
+    document.querySelector = (sel) => root.querySelector(sel);
+    document.querySelectorAll = (sel) => root.querySelectorAll(sel);
+    globalThis.cancelAnimationFrame = () => {};
+    const commands = [];
+    window.bloom.command = (name, args) => commands.push([name, args]);
+    const video = root.querySelector('[data-player]');
+    const events = rootWith();
+    Object.assign(video, {
+      addEventListener(name, fn, { signal } = {}) {
+        events.addEventListener(name, () => {
+          if (!signal?.aborted) fn();
+        });
+      },
+      emit: events.send,
+      canPlayType: () => 'probably',
+      paused: true, currentTime: 0, duration: record.duration,
+      pause() {}, removeAttribute() {}, load() {},
+    });
+    function mount() {
+      const placeholder = root.querySelector('[data-player]');
+      placeholder.replaceWith = (kept) => placeholder.parent.append(kept);
+      const line = root.querySelector('[data-timeline]');
+      const slider = line.querySelector('[data-timeline-seek]');
+      line.style.setProperty = () => {};
+      const listeners = rootWith();
+      line.addEventListener = listeners.addEventListener;
+      player.mountPlayer(record);
+      return { slider, time: root.querySelector('[data-player-time]'), send: listeners.send };
+    }
+    try {
+      await check({ player, record, video, mount, render, press, commands });
+    } finally {
+      player.releasePlayer();
+      player.mountPlayer(null);
+      delete globalThis.cancelAnimationFrame;
+    }
+  });
+}
+
+for (const method of ['Home', 'seek']) {
+  test(`Make re-records from the beginning after ${method} returns a redrawn player to zero`,
+    withMakePlayer(({ player, video, mount, render, press, commands }) => {
+      mount();
+      video.emit('loadedmetadata');
+      video.currentTime = 12;
+      player.releasePlayer();
+      render();
+      const { slider, time, send } = mount();
+      slider.focus();
+      if (method === 'Home') send('keydown', key(slider, 'Home'));
+      else player.seek(0);
+      video.emit('seeked');
+      assert.equal(video.currentTime, 0);
+      press('[data-take-record]');
+      assert.deepEqual({
+        commands,
+        position: slider.getAttribute('aria-valuenow'),
+        label: slider.getAttribute('aria-valuetext'),
+        time: time.textContent,
+      }, {
+        commands: [['recordTake', { id: 'make-player', from: 0, onTake: false }]],
+        position: '0',
+        label: '0:00 of 0:20',
+        time: '0:00 / 0:20',
+      });
+    }));
+}
+
+test('Make shows a pending seek even if the video reports a different time before metadata',
+  withMakePlayer(({ player, video, mount }) => {
+    const { slider, time } = mount();
+    video.currentTime = 3;
+    player.seek(12);
+    video.emit('durationchange');
+    assert.equal(player.playhead(), 12);
+    assert.equal(slider.getAttribute('aria-valuetext'), '0:12 of 0:20');
+    assert.equal(time.textContent, '0:12 / 0:20');
+    video.emit('loadedmetadata');
+    assert.equal(video.currentTime, 12);
+  }));
+
+test('Make keeps the requested position until the video has applied it',
+  withMakePlayer(({ player, record, video, mount }) => {
+    player.startAt(record.id, 12);
+    let current = 0;
+    const readings = [];
+    const { slider, time } = mount();
+    const read = () => [player.playhead(), slider.getAttribute('aria-valuetext'), time.textContent];
+    const expected = [12, '0:12 of 0:20', '0:12 / 0:20'];
+    assert.deepEqual(read(), expected);
+    Object.defineProperty(video, 'currentTime', {
+      get: () => current,
+      set(value) {
+        // Observe the handoff before the media element reflects the seek.
+        video.emit('timeupdate');
+        readings.push(read());
+        current = value;
+      },
+    });
+    video.emit('loadedmetadata');
+    assert.deepEqual(readings, [expected]);
+    assert.equal(video.currentTime, 12);
+    assert.deepEqual(read(), expected);
+  }));
+
 for (const tool of ['hide', 'zoom']) {
   test('Enter places the first ' + tool + ' and focuses its frame', withDom(async () => {
     const { focusTools, focusOverlay, selected } = await import('../ui/workspace/make-focus.js');
@@ -3323,3 +3436,28 @@ discardTest('Discard is shown while the saved recording awaits its ID', async ({
   assert.equal(s.phase, 'saving');
   assert.equal(dock.options().said, 'Recording discarded');
 }, { waitingForId: true });
+
+test(
+  'a fresh AI Assist setup ends an open goal edit before focus is restored',
+  withDom(async () => {
+    const { resetGoal, typedGoal } = await import('../ui/shared/typed-goal.js');
+    const { bindActions } = await import('../ui/actions.js');
+    const field = element({ tag: 'input', attrs: { 'data-practice-goal': '' } });
+    const root = rootWith(field);
+    field.remove = () => { field.parent = null; root.children = []; };
+    const sent = [];
+    window.bloom.command = (...args) => sent.push(args);
+    const state = { practiceRevision: 1 };
+    bindActions(root, { state: () => state, page: { zooms: [], hides: [], manual: [] } });
+    field.focus();
+    field.value = 'Draft';
+    root.send('input', { target: field });
+    resetGoal(root);
+    state.practiceRevision++;
+    assert.equal(field.value, '');
+    assert.equal(typedGoal(root, ''), false);
+    field.value = 'Late edit';
+    root.send('input', { target: field });
+    assert.deepEqual(sent, [['setPracticeGoal', { revision: 1, text: 'Draft' }]]);
+  }),
+);

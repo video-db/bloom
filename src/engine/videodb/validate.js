@@ -86,7 +86,6 @@ const commandArgs = {
     ) &&
     (a.autoTranscribe === undefined || typeof a.autoTranscribe === 'boolean') &&
     (a.quality === undefined || ['720p', '1080p'].includes(a.quality)) &&
-    (a.practiceGoal === undefined || text(a.practiceGoal, 500)) &&
     (a.lastDisplay === undefined ||
       (!!a.lastDisplay &&
         text(a.lastDisplay.id, 180) &&

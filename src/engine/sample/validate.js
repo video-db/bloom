@@ -63,8 +63,7 @@ const valid = {
     object(a.sources) &&
     Object.keys(a.sources).every(
       (k) => booleanSources.includes(k) && typeof a.sources[k] === 'boolean',
-    ) &&
-    (a.practiceGoal === undefined || goal(a.practiceGoal)),
+    ),
   setPractice: (a) => typeof a.on === 'boolean',
   setPracticeGoal: (a) => goal(a.text),
   muteCoach: (a) => typeof a.value === 'boolean',

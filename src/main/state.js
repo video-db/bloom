@@ -33,13 +33,16 @@ function createAppState({
       autoTranscribe: p.autoTranscribe,
       quality: p.recordingQuality,
       lastDisplay: p.lastDisplay,
-      ...(typeof p.practiceGoal === 'string' ? { practiceGoal: p.practiceGoal } : {}),
     });
   }
 
   // What every window gets besides the engine's state.
+  function windowPrefs() {
+    const { practiceGoal, ...settings } = prefs.all();
+    return settings;
+  }
   const extras = () => ({
-    prefs: prefs.all(),
+    prefs: windowPrefs(),
     camCorner: floating?.camera?.corner?.() ?? null,
     prefError,
     loginSupported,

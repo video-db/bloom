@@ -81,12 +81,12 @@ function registerIpc({
     // Each window sends only what its own controls do (command-roles.js); the camera picture,
     // the tip card and the corner card send none.
     if (!role || !maySend(role, name)) return;
-    const previousSession = engine.getState().sessionId;
+    const { sessionId: previousSession, practiceRevision } = engine.getState();
+    if (name === 'setPractice' || name === 'setPracticeGoal') {
+      if (!Number.isSafeInteger(practiceRevision) || args?.revision !== practiceRevision) return;
+    }
     fromWindow(role, () => engine.command(name, args));
     if (name === 'setSource' && args?.key === 'screen') rememberDisplay(args.value);
-    // The goal is kept for the next take, after a restart too.
-    if (name === 'setPracticeGoal' && typeof args?.text === 'string')
-      prefs.set('practiceGoal', args.text.slice(0, 500));
     if (
       role === 'onboarding' &&
       name === 'start' &&

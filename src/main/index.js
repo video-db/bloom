@@ -188,12 +188,14 @@ function start() {
   if (flags.flag('fixture') && !app.isPackaged)
     fixture = require('../tests/helpers/fixture').createFixture({
       browserSignIn: flags.flag('fixture-browser'),
+      practiceOptions: { goals: prefs.goals },
       tipsHidden,
     });
   engine =
     fixture?.engine ||
     createEngine({
       mode: 'videodb',
+      goals: prefs.goals,
       dataDir: app.getPath('userData'),
       permissionStatus: (kind) =>
         systemPreferences.getMediaAccessStatus?.(kind) === 'granted',

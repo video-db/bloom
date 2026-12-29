@@ -48,7 +48,7 @@ function bridge(role) {
   runInNewContext(readFileSync(file, 'utf8'), {
     module: mod, require: (name) => name === 'electron' ? load(name) : local(name),
   });
-  const state = { account: { status: 'signed-in' }, permissions: { screen: true, mic: true }, sources: { mic: true }, recordings: [{
+  const state = { practiceRevision: 3, account: { status: 'signed-in' }, permissions: { screen: true, mic: true }, sources: { mic: true }, recordings: [{
     id: 'r', status: 'ready', videoId: 'v',
     turns: { guide: { status: 'ready', markdown: 'guide text' } },
   }] };
@@ -402,5 +402,17 @@ test('only main can send camera-place to the picture', () => {
     const move = { corner: 'bottom-right' };
     api.ui('camera-place', move);
     assert.deepEqual(acts, role === 'main' ? [move] : []);
+  }
+});
+
+test('AI Assist accepts edits from the current controls only', () => {
+  for (const role of ['bar', 'panel', 'main']) {
+    const { api, commands, acts } = bridge(role);
+    for (const revision of [undefined, 2, 3]) {
+      api.command('setPractice', { on: true, revision });
+      api.command('setPracticeGoal', { text: 'Pitch', revision });
+    }
+    assert.deepEqual(commands, ['setPractice', 'setPracticeGoal']);
+    assert.deepEqual(acts, []);
   }
 });

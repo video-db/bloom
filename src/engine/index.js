@@ -48,6 +48,7 @@ function createEngine(options = {}) {
       browserSignIn,
       cache: createRecordingCache(path.join(directory, 'library.json')),
       tipsHidden: options.tipsHidden,
+      practiceOptions: { goals: options.goals },
       // The saved library is read, and the SDK loaded, once the first window is under way.
       beforeLibrary: () => new Promise((resolve) => setImmediate(resolve)),
     });

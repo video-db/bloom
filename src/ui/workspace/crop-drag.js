@@ -73,14 +73,18 @@ export function adjustCrop(box, side, delta) {
   return keptBox(reshape(box, kind, dx, dy));
 }
 
+export function withInset(box, field, step = 0) {
+  const side = field.dataset.inset;
+  const start = box[side];
+  const typed = Number(field.value);
+  const value = field.value && Number.isFinite(typed) ? typed / 100 : start;
+  return adjustCrop(box, side, value + step - start);
+}
+
 // Apply a typed percentage or step from it without replacing the focused field.
 export function editInset(root, page, field, step = 0) {
   pendingEdits.delete(field);
-  const side = field.dataset.inset;
-  const start = page.cropping[side];
-  const typed = Number(field.value);
-  const value = field.value && Number.isFinite(typed) ? typed / 100 : start;
-  page.cropping = adjustCrop(page.cropping, side, value + step - start);
+  page.cropping = withInset(page.cropping, field, step);
   const frame = root.querySelector('.crop-box');
   if (frame) place(frame, page.cropping);
   syncCrop(root, page.cropping);

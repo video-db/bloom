@@ -2219,10 +2219,10 @@ for (const cancel of ['Escape', 'Space', 'Space during chime']) {
   }));
 }
 
-async function makePage(draw, record = { id: 'r', duration: 20 }) {
+async function makePage(draw, record = { id: 'r', duration: 20 }, initial = {}) {
   const { bindActions } = await import('../ui/actions.js');
   const root = markupRoot();
-  const page = { look: {}, zooms: [], hides: [], manual: [], choices: {}, caption: {} };
+  const page = { look: {}, zooms: [], hides: [], manual: [], choices: {}, caption: {}, ...initial };
   const { focusMark, findAgain } = await import('../ui/shared/keep-focus.js');
   const { shapeKey } = await import('../ui/shared/shape.js');
   const state = { recordings: [record] };
@@ -2290,6 +2290,118 @@ async function openCrop() {
 const edgeButton = (edge, direction) => `button[aria-label="Move ${edge} edge ${direction}"]`;
 const inset = (root, edge) =>
   root.querySelectorAll('input').find((el) => el.attrs['aria-label'] === `${edge} inset, percent`) || null;
+
+async function makeWithCrop(subtitles = true) {
+  const { makePanel } = await import('../ui/workspace/make.js');
+  const { cropEditor, freshLook, freshCaption } = await import('../ui/workspace/make-look.js');
+  const record = {
+    id: 'r', duration: 20, title: 'Test', transcript: 'hello', status: 'ready', videoId: 'v',
+  };
+  const view = await makePage((p) => cropEditor(p) + makePanel(record, p, true), record, {
+    mode: 'make', open: 'look', recipe: 'walkthrough', choices: { subtitles },
+    look: freshLook(), caption: freshCaption(), kept: [],
+  });
+  const versions = [];
+  window.bloom.command = (name, args) => {
+    if (name === 'makeVersion') versions.push(args);
+  };
+  view.press('[data-crop="start"]');
+  return { ...view, record, versions };
+}
+
+for (const scenario of ['subtitles', 'an earlier crop', 'the Agent tab', 'crop alone']) {
+  test('Make video uses the open crop with ' + scenario, withDom(async () => {
+    const subtitles = scenario !== 'crop alone';
+    const { root, page, press, versions } = await makeWithCrop(subtitles);
+    if (scenario === 'an earlier crop') {
+      press('[data-crop="done"]');
+      press('[data-crop="start"]');
+    }
+    press(edgeButton('left', 'in'));
+    if (scenario === 'the Agent tab') press('[data-make-panel="agent"]');
+    assert.ok(!root.querySelector('[data-make]').disabled);
+    press('[data-make]');
+    assert.equal(versions.length, 1);
+    assert.equal(versions[0].subtitles, subtitles);
+    assert.deepEqual(versions[0].crop, { top: 0.1, left: 0.12, right: 0.1, bottom: 0.1 });
+    assert.deepEqual(page.look.crop, versions[0].crop);
+    assert.equal(page.cropping, null);
+    assert.equal(root.querySelector('.crop-box'), null);
+    assert.equal(document.activeElement, root.querySelector('[data-make]'));
+  }));
+}
+
+test('Make video drops an earlier crop when the open insets are zero', withDom(async () => {
+  const { page, press, versions } = await makeWithCrop();
+  press('[data-crop="done"]');
+  press('[data-crop="start"]');
+  press('[data-crop="reset"]');
+  press('[data-make]');
+  assert.ok(!('crop' in versions[0]));
+  assert.equal(page.look.crop, null);
+  assert.equal(page.cropping, null);
+}));
+
+test('Make video availability and Look summary follow the open crop', withDom(async () => {
+  const { root, press } = await makeWithCrop(false);
+  assert.match(root.html, />Cropped</);
+  press('[data-crop="done"]');
+  press('[data-crop="start"]');
+  press('[data-crop="reset"]');
+  assert.ok(root.querySelector('[data-make]').disabled);
+  assert.doesNotMatch(root.html, />Cropped</);
+  press(edgeButton('left', 'in'));
+  assert.ok(!root.querySelector('[data-make]').disabled);
+  assert.match(root.html, />Cropped</);
+}));
+
+test('Make video accepts a typed crop alone immediately after Reset', withDom(async () => {
+  const { root, press, versions } = await makeWithCrop(false);
+  press('[data-crop="reset"]');
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const button = root.querySelector('[data-make]');
+    assert.ok(button.disabled);
+    const target = typeInset(root, 'Left', '42');
+    assert.ok(!button.disabled);
+    root.send('change', { target });
+    press('[data-make]');
+    assert.equal(versions[0].crop.left, 0.42);
+  } finally {
+    mock.timers.reset();
+  }
+}));
+
+for (const activation of ['click', 'Enter']) {
+  test('Make video includes the last typed inset on ' + activation, withDom(async () => {
+    const { root, page, record, update, versions } = await makeWithCrop();
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      const button = root.querySelector('[data-make]');
+      const field = typeInset(root, 'Left', '42');
+      root.send('change', { target: field });
+      button.focus();
+      if (activation === 'Enter') {
+        const enter = key(button, 'Enter');
+        root.send('keydown', enter);
+        document.send('keydown', enter);
+        assert.ok(!enter.prevented);
+      }
+      // Native buttons dispatch click for both pointer and Enter.
+      root.send('click', { target: button, detail: activation === 'Enter' ? 0 : 1 });
+      assert.equal(versions[0].crop?.left, 0.42);
+      assert.equal(page.look.crop.left, 0.42);
+      record.making = { status: 'error', message: 'Failed' };
+      update({});
+      mock.timers.tick(300);
+      assert.equal(page.look.crop.left, 0.42);
+      assert.equal(page.cropping, null);
+      assert.equal(document.activeElement, root.querySelector('[data-make]'));
+    } finally {
+      mock.timers.reset();
+    }
+  }));
+}
 
 test('Crop names the frame, its four percentages and all eight steps', withDom(async () => {
   const { root, press } = await openCrop();

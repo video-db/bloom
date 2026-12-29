@@ -22,9 +22,10 @@ import {
   confirmRecordingAction,
   confirmRemoveVersion,
 } from './workspace/dialogs.js';
-import { chosen, RECIPES } from './workspace/make.js';
+import { cropForMake } from './workspace/make-look.js';
+import { changesSomething, chosen, RECIPES } from './workspace/make.js';
 import { PRESETS } from './panel/practice.js';
-import { adjustCrop, bindCropDrag, editInset, STEP } from './workspace/crop-drag.js';
+import { adjustCrop, bindCropDrag, editInset, withInset, STEP } from './workspace/crop-drag.js';
 import { bindLaneDrag } from './workspace/lane-drag.js';
 import { bindMakeSplit } from './workspace/make-split.js';
 import { configOf, applyPlan, undoPlan, followUp } from './workspace/make-agent.js';
@@ -54,6 +55,10 @@ export function bindActions(
   const duration = () => {
     const r = openRecord();
     return (r?.take?.status === 'ready' ? r.take.duration : r?.duration) || 0;
+  };
+  const finishCrop = () => {
+    page.look.crop = cropForMake(page);
+    page.cropping = null;
   };
   bindCropDrag(root, { page, render, now: playhead, duration });
   bindMakeSplit(root, { render });
@@ -294,11 +299,7 @@ export function bindActions(
           left: 0.1,
         };
       if (step === 'reset') page.cropping = none;
-      if (step === 'done') {
-        const c = page.cropping;
-        page.look.crop = Object.values(c).some((part) => part > 0) ? c : null;
-        page.cropping = null;
-      }
+      if (step === 'done') finishCrop();
       if (step === 'remove') page.look.crop = null;
       render(true);
       if (step === 'start') root.querySelector('.crop-box')?.focus();
@@ -431,6 +432,10 @@ export function bindActions(
       render(true);
     }
     if (target.dataset.make) {
+      if (page.cropping) {
+        finishCrop();
+        render(true);
+      }
       const record = openRecord();
       if (record) {
         const on = chosen(record, page);
@@ -551,9 +556,23 @@ export function bindActions(
       note.value = ''; // the note became a mark
     }
   });
+  // After Reset a typed crop can be the only edit. Enable Make before the click
+  // that commits the field, including when focus returns after a redraw.
+  const previewInset = ({ target }) => {
+    if (!target.dataset.inset || !page.cropping) return;
+    const button = root.querySelector('[data-make]');
+    const record = openRecord();
+    if (!button || !record || record.making?.status === 'working') return;
+    const cropping = withInset(page.cropping, target);
+    button.disabled = !changesSomething(chosen(record, page), { ...page, cropping });
+  };
+  root.addEventListener('focusin', previewInset);
   // The title's and the end card's words are kept as they are typed; nothing is redrawn.
   root.addEventListener('input', (event) => {
-    if (event.target.dataset.inset) pendingEdits.set(event.target, 'typed');
+    if (event.target.dataset.inset) {
+      pendingEdits.set(event.target, 'typed');
+      previewInset(event);
+    }
     if (event.target.dataset.titleText !== undefined)
       page.titleText = event.target.value;
     if (event.target.dataset.endText !== undefined)

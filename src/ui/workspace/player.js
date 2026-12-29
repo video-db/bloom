@@ -149,7 +149,7 @@ function wire(record, video) {
       : record.duration || 0;
 
   function paint() {
-    const at = video.currentTime || positions.get(record.id) || 0;
+    const at = playhead();
     const length = total();
     if (time) time.textContent = `${clock(at)} / ${clock(length)}`;
     box?.classList.toggle('playing', !video.paused && !video.ended);
@@ -321,8 +321,10 @@ export function pausePlayer() {
 
 // Where the original is now, for Make's "Here".
 // Before the video has loaded, the place kept for it is where it will start.
-export const playhead = () =>
-  kept?.video?.currentTime || (kept && positions.get(kept.id)) || 0;
+export function playhead() {
+  if (!kept) return 0;
+  return kept.ready ? kept.video.currentTime : positions.get(kept.id) ?? 0;
+}
 
 // Play from a moment of the original: Make's "Play around it".
 export function playFrom(seconds) {

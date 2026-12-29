@@ -654,7 +654,26 @@ function createLocalRecorder({
     resume: (tracks) =>
       request(() => ensure().resumeTracks(tracks.map(track => active?.trackIds[track] || track)), { mutation: true }),
     // Recover: ask the recorder to send a recording again. Resolves once it has taken it on.
-    async relay(recordingId) {
+    async relay(recordingId, sessionId) {
+      const live = sessionLive.get(sessionId);
+      if (live) {
+        // Live recordings have no managed owner. Use the same authorisation as
+        // the recorder's own token refresh, only for this account's retained take.
+        const id = lookupScope;
+        const current = () => id === lookupScope && myPractice(live) &&
+          practice.get(live) === sessionId && sessions.get(recordingId) === sessionId;
+        if (!current()) return;
+        const token = await service.clientToken(owner(id), current);
+        if (!current()) return;
+        const answer = await request(() => current()
+          ? ensure().relayRecording({ recordingId, uploadToken: token })
+          : null, { mutation: true });
+        if (current() && answer?.status === 'complete' && answer.result?.videoId) {
+          tell('processing-complete', recordingId, { result: answer.result }, live);
+          markTerminal(recordingId, live);
+        }
+        return;
+      }
       const job = (await list()).find((j) => j.recordingId === recordingId);
       if (!job || FORGOTTEN.includes(job.stage))
         throw new ServiceError(

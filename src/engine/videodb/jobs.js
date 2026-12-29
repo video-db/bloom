@@ -9,6 +9,8 @@ const RETRY_MINUTES = [1, 5, 15, 30];
 // waits for a better connection, or listing fails, the wait doubles up to a minute.
 const POLL_MS = 3000;
 const MAX_POLL_MS = 60 * 1000;
+// Give a restored live session one full recorder retry window to report back.
+const LIVE_WAIT_MS = 24 * 60 * 60 * 1000;
 // Stages this run knows more precisely than the recorder's list does.
 const KNOWN_STAGES = ['sending', 'registering', 'waiting-connection', 'playback'];
 
@@ -26,6 +28,7 @@ function createJobs(
   const waiting = new Set();
   const completing = new Set();
   const later = new Map(); // record id -> { timer, attempt } for the next try
+  const liveTimers = new Map();
   let poll = null;
   let pollAt = 0; // when the next ask is due
   let pollEvery = POLL_MS;
@@ -50,7 +53,50 @@ function createJobs(
     timer.unref?.();
     later.set(id, { timer, attempt, pending: true });
   }
+  function clearLive(id) {
+    clearTimeout(liveTimers.get(id));
+    liveTimers.delete(id);
+  }
+  function clearLiveTimers() {
+    for (const timer of liveTimers.values()) clearTimeout(timer);
+    liveTimers.clear();
+  }
+  const expiredLive = (record) =>
+    record.captureSessionId && record.status === 'error' && record.liveWaitUntil <= Date.now();
+  function watchLive(record, restart = false) {
+    const { id } = record;
+    const scope = ctx.scope();
+    const now = Date.now();
+    const until = !restart && Number.isFinite(record.liveWaitUntil)
+      ? Math.min(record.liveWaitUntil, now + LIVE_WAIT_MS)
+      : now + LIVE_WAIT_MS;
+    clearLive(id);
+    const expire = () => {
+      liveTimers.delete(id);
+      if (disposed || leaving || scope !== ctx.scope()) return;
+      const current = ctx.find(id);
+      if (!current || current.videoId || current.paused || current.status !== 'processing') return;
+      settled(id);
+      ctx.update(id, { status: 'error', jobStage: 'failed' });
+    };
+    if (until <= now) return expire();
+    ctx.update(id, {
+      status: 'processing', jobStage: 'waiting-connection', progress: null, liveWaitUntil: until,
+    });
+    const timer = setTimeout(expire, until - now);
+    timer.unref?.();
+    liveTimers.set(id, timer);
+  }
+  // Live sessions never appear in the managed list. Start their deadlines even
+  // if listing fails, before the recorder can deliver any fresh events.
+  function restoreLive() {
+    clearLiveTimers();
+    for (const record of ctx.get().recordings)
+      if (record.captureSessionId && !record.videoId && !record.paused && record.status === 'processing')
+        watchLive(record);
+  }
   function settled(id) {
+    clearLive(id);
     clearTimeout(later.get(id)?.timer);
     later.delete(id);
   }
@@ -58,7 +104,7 @@ function createJobs(
   // `recorderRetrying`: the recorder is trying again by itself, so Record.md only shows it.
   function waitForConnection(identity, { recorderRetrying = false } = {}) {
     const record = forJob(identity);
-    if (!record || record.paused) return;
+    if (!record || record.paused || expiredLive(record)) return;
     const { sessionId } = record;
     ctx.update(record.id, {
       status: 'processing',
@@ -70,7 +116,7 @@ function createJobs(
       ['saving', 'processing-error'].includes(ctx.get().phase)
     )
       ctx.set({ phase: 'idle', problem: null, upload: null });
-    if (!recorderRetrying) tryLater(record.id);
+    if (!recorderRetrying && !liveTimers.has(record.id)) tryLater(record.id);
   }
 
   function forSession(sessionId) {
@@ -206,6 +252,7 @@ function createJobs(
     const record = forJob(payload);
     if (!record) return;
     if (name === 'processing-complete') return complete(payload);
+    if (expiredLive(record)) return;
     if (name === 'recording-progress') {
       const waited = record.jobStage === 'waiting-connection';
       const patch = progressPatch(record, payload.progress);
@@ -380,15 +427,10 @@ function createJobs(
         record.status !== 'error' &&
         !record.paused &&
         !listed.has(record.recordingId) &&
-        record.sessionId !== ctx.get().sessionId
-      ) {
-        // Live sessions never appear in the owner list. On account return, wait for
-        // the recorder's events without overwriting progress on later polls.
-        if (record.captureSessionId) {
-          if (startWaits && !waiting.has(record.sessionId))
-            ctx.update(record.id, { status: 'processing', jobStage: 'waiting-connection', progress: null });
-        } else ctx.update(record.id, { status: 'error', jobStage: 'failed' });
-      }
+        record.sessionId !== ctx.get().sessionId &&
+        !record.captureSessionId
+      )
+        ctx.update(record.id, { status: 'error', jobStage: 'failed' });
   }
   async function retry(id) {
     if (
@@ -410,6 +452,15 @@ function createJobs(
       });
       return;
     }
+    if (expiredLive(record)) {
+      const scope = ctx.scope();
+      if (record.recordingId) await recorder.relay(record.recordingId, record.sessionId);
+      const current = ctx.find(id);
+      if (scope !== ctx.scope() || !current || current.videoId) return;
+      watchLive(current, true);
+      if (!record.recordingId) wait({ sessionId: record.sessionId });
+      return;
+    }
     if (!record.recordingId) return recover();
     ctx.update(id, {
       paused: false,
@@ -427,23 +478,28 @@ function createJobs(
   }
   return {
     event,
+    restoreLive,
     wait,
     recover,
     retry,
     // Record.md is about to stop the recorder: the waits that end are not failures.
     leave() {
       leaving = true;
+      clearLiveTimers();
       clearTimeout(poll);
       poll = null;
       for (const id of [...later.keys()]) settled(id);
     },
     stay({ resume = false } = {}) {
       leaving = false;
-      if (resume && ctx.get().recordings.some(beingSent)) schedule();
-      if (!resume) pollFailed = false;
+      if (resume) {
+        restoreLive();
+        if (ctx.get().recordings.some(beingSent)) schedule();
+      } else pollFailed = false;
     },
     dispose() {
       disposed = true;
+      clearLiveTimers();
       clearTimeout(poll);
       poll = null;
       for (const id of [...later.keys()]) settled(id);

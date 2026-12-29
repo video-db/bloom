@@ -315,6 +315,7 @@ function createVideoDBEngine({
     recorder,
     library,
     recover: jobs.recover,
+    restoreLive: jobs.restoreLive,
     leave: jobs.leave,
     stay: jobs.stay,
     browserSignIn,

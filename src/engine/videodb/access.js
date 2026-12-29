@@ -12,6 +12,7 @@ function createAccess(
     recorder,
     library,
     recover,
+    restoreLive = () => {},
     leave = () => {},
     stay = () => {},
     browserSignIn = null,
@@ -66,6 +67,7 @@ function createAccess(
 
   async function connected(identity) {
     ctx.switchScope(identity.scopeId);
+    restoreLive();
     recorder.restore?.(ctx.get().recordings, identity.scopeId);
     ctx.set({
       account: { status: 'signed-in', label: 'VideoDB account' },

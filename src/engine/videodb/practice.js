@@ -60,6 +60,7 @@ function createPractice(ctx, {
   let take = null; // the practice take recording now, and what is known about it
   let savedGoal = ''; // the goal from preferences, used when none was written this session
   const waiting = new Map(); // recordId -> a finished take waiting for its recording's transcript
+  let closingTranscripts = 0;
   let finishing = 0; // takes gathering their last lines before review or handoff
   let reviewing = 0; // paid reviews being asked for now
 
@@ -514,7 +515,14 @@ function createPractice(ctx, {
       try {
         timers.clearInterval(t.tick);
         const seconds = Number.isFinite(durationSeconds) ? durationSeconds : elapsed();
-        await Promise.race([service.stopTranscript?.(t.stream), sleep(STOP_WAIT_MS)]);
+        // Feedback has a deadline. Restart must still wait for each SDK shutdown
+        // even when its review has finished or a newer take has started.
+        const shutdown = Promise.resolve(service.stopTranscript?.(t.stream));
+        closingTranscripts += 1;
+        await Promise.race([
+          shutdown.finally(() => { closingTranscripts -= 1; }),
+          sleep(STOP_WAIT_MS),
+        ]);
         await sleep(t.transcript ? FINAL_LINES_MS : 0);
         const gap = openGap(t);
         if (gap) gap.to = Math.max(gap.from, Math.min(seconds, elapsed()));
@@ -555,7 +563,7 @@ function createPractice(ctx, {
     transcriptReady,
     // Delivery can finish before the last live lines arrive. Hold the update from Stop
     // through any transcript wait and the review, even while rules feedback reads 'ready'.
-    owed: () => finishing > 0 || waiting.size > 0 || reviewing > 0,
+    owed: () => closingTranscripts > 0 || finishing > 0 || waiting.size > 0 || reviewing > 0,
     commands: {
       setPractice({ on }) {
         if (!canStart(ctx.get())) return; // whenever a recording may start

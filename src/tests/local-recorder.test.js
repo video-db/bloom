@@ -1084,3 +1084,17 @@ for (const during of [false, true]) {
     if (during) assert.equal(current(), false);
   });
 }
+
+test('manual retry of a restored live take uses a fresh session token without a managed owner', async () => {
+  const f = fixture();
+  const take = { sessionId: 'take', recordingId: 'rec', captureSessionId: 'live' };
+  f.recorder.restore([take]);
+  f.service.clientToken = async (owner, current) => {
+    assert.equal(owner, OWNER);
+    assert.equal(current(), true);
+    return 'fresh';
+  };
+  await f.recorder.relay(take.recordingId, take.sessionId);
+  assert.deepEqual(f.named('relay'), [['relay', { recordingId: 'rec', uploadToken: 'fresh' }]]);
+  assert.equal(f.named('list').length, 0);
+});

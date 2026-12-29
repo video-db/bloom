@@ -309,11 +309,11 @@ for (const signOut of [false, true]) {
   });
 }
 
-test('each finishing take holds the update through transcript shutdown or timeout and final lines', async (t) => {
+test('reviews can finish at the deadline but each closing transcript still holds the update', async (t) => {
   const x = liveFixture();
   const { engine, recorder, service, command } = x.f;
   t.after(() => engine.dispose());
-  await command('configure', { autoTranscribe: false });
+  await command('configure', { sources: {}, autoTranscribe: false });
   await x.begin();
   const first = deferred();
   const second = deferred();
@@ -327,15 +327,18 @@ test('each finishing take holds the update through transcript shutdown or timeou
     recorder.finish();
     await x.time.advance(10);
   }
+  const canUpdate = () => idle({
+    state: engine.getState(), busy: engine.working(), windowsOpen: false, systemIdleSeconds: 3600,
+  });
+  await x.time.advance(20000);
+  assert.equal(x.reviews().length, 2, 'both deadlines and final lines windows passed');
+  assert.equal(canUpdate(), false, 'both shutdowns are still outstanding');
   second.resolve();
-  // The second take gets four seconds of final lines. The first began stopping
-  // about nine seconds earlier and is still collecting lines after its timeout.
-  await x.time.advance(4500);
-  assert.equal(x.reviews().length, 1);
-  assert.equal(engine.working(), true);
-  await x.time.advance(1000);
-  assert.equal(x.reviews().length, 2);
-  assert.equal(engine.working(), false);
+  await x.time.advance(10);
+  assert.equal(canUpdate(), false, 'the earlier shutdown is still outstanding');
+  first.resolve();
+  await x.time.advance(10);
+  assert.equal(canUpdate(), true);
 });
 
 test('a take waiting for its recording\'s transcript holds back a silent update until its review is written, and no longer than the wait', async (t) => {

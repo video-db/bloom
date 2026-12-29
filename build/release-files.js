@@ -1,8 +1,10 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { digest } = require('./source-stamp.cjs');
+const { MAC_FEED_PLATFORM } = require('../src/main/updater');
 
-const feeds = { mac: 'darwin', win: 'win32', linux: 'linux' };
+const systems = { mac: 'darwin', win: 'win32', linux: 'linux' };
+const feeds = { ...systems, mac: MAC_FEED_PLATFORM };
 // Each platform's signed feed file, as src/main/updater.js reads it, in upload order.
 const feedFiles = {
   mac: ['latest-mac.json'],
@@ -10,6 +12,11 @@ const feedFiles = {
   linux: ['latest-linux.json'],
 };
 const pointer = 'latest-version.txt';
+
+function checkMacFeed(feed, name) {
+  if (JSON.parse(feed.payload)?.platform !== feeds.mac)
+    throw new Error(`${name} must have platform ${feeds.mac}.`);
+}
 
 const testMarker = 'TEST-ONLY';
 function refuseTestFolder(folder) {
@@ -49,4 +56,4 @@ function recordAttempt(root, { version, attempt, branch, sha, signer, dir }) {
   for (const folder of [dir, root]) fs.writeFileSync(path.join(folder, 'attempt.json'), data, { flag: 'wx' });
 }
 
-module.exports = { refuseTestFolder, testMarker, inventory, feeds, feedFiles, recordAttempt };
+module.exports = { refuseTestFolder, testMarker, inventory, systems, feeds, feedFiles, checkMacFeed, recordAttempt };

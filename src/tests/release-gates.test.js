@@ -7,7 +7,7 @@ const crypto = require('node:crypto');
 const { preflight, expectedSigner, checkKey, reserve, HOST } = require('../../build/preflight');
 const { selectIdentity } = require('../../build/signing-identity');
 const { verifyDelivery, verifyMacSignature } = require('../../build/verify-mac-signature');
-const { inventory, feedFiles } = require('../../build/release-files');
+const { inventory } = require('../../build/release-files');
 const { writeStamp, digest, buildFolder, stageBuild } = require('../../build/source-stamp.cjs');
 const { prepare, writeFeed, macSteps } = require('../../build/publish-update');
 const { verifyLive } = require('../../build/verify-live');
@@ -174,6 +174,8 @@ function rehearsal(t, omit, before = () => {}) {
     writeStamp(source, { root, ...release });
   }
   const events = [];
+  const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519');
+  const verifyFeed = (feed, _, system) => verifiedPayload(feed, publicKey, system);
   const fake = {
     root, git: options.git,
     run(cmd, args) {
@@ -183,10 +185,10 @@ function rehearsal(t, omit, before = () => {}) {
     verify(file) { events.push(path.basename(file)); return 'same'; },
     sign(folder, os, files, _release, steps) {
       events.push(os);
-      for (const name of feedFiles[os]) fs.writeFileSync(path.join(folder, name), JSON.stringify({ version, files, steps }));
+      writeFeed(folder, os, files, { version, test: true, key: privateKey, publicKey }, steps);
     },
   };
-  return { release, plan, events, fake, output: path.join(root, 'dist/release') };
+  return { release, plan, events, fake, verifyFeed, privateKey, output: path.join(root, 'dist/release') };
 }
 
 test('even the last Mac delivery can block all feed signing', t => {
@@ -252,7 +254,7 @@ test('no GET precedes matching the selected archive, approval and all attempt me
   const { release, fake, output, plan } = rehearsal(t);
   prepare(release, fake);
   const env = approval(release);
-  const local = { root: output, git: fake.git, get: assert.fail, verify: feed => feed, env };
+  const local = { root: output, git: fake.git, get: assert.fail, env };
   const check = overrides => verifyLive(version, 'files', { ...local, env: { ...env, ...overrides } });
   for (const name of Object.keys(env)) await assert.rejects(check({ [name]: '' }), /Supply the approved/);
   await assert.rejects(check({ RECORD_MD_APPROVED_SHA: 'b'.repeat(40) }), /release commit/);
@@ -281,10 +283,64 @@ test('no GET precedes matching the selected archive, approval and all attempt me
   await assert.rejects(check({ RECORD_MD_ATTEMPT: '2' }), /attempt or release/);
 });
 
+const macName = 'latest-mac.json';
+function signedMac(folder, privateKey, platform) {
+  const feed = JSON.parse(fs.readFileSync(path.join(folder, macName)));
+  const payload = JSON.stringify({ ...JSON.parse(feed.payload), platform });
+  const signature = crypto.sign(null, Buffer.from(payload), privateKey).toString('base64');
+  return JSON.stringify({ payload, signature }, null, 2) + '\n';
+}
+
+test('preparation refuses a Mac feed signed with platform darwin', t => {
+  const { release, fake, privateKey, output } = rehearsal(t);
+  assert.throws(() => prepare(release, { ...fake, sign(folder, os, ...args) {
+    fake.sign(folder, os, ...args);
+    if (os === 'mac') fs.writeFileSync(path.join(folder, macName), signedMac(folder, privateKey, 'darwin'));
+  } }), /latest-mac\.json.*darwin-2/);
+  assert.equal(fs.existsSync(output), false);
+  assert.equal(fs.existsSync(path.join(release.dir, 'attempt.json')), false);
+});
+
+test('an earlier prepared release can be replaced only when its Mac feed has platform darwin-2', t => {
+  const { release, fake, privateKey, verifyFeed, output } = rehearsal(t);
+  prepare(release, fake);
+  const again = () => {
+    fs.rmSync(path.join(release.dir, 'attempt.json'));
+    prepare(release, { ...fake, verifyFeed });
+  };
+  again();
+  fs.writeFileSync(path.join(output, macName), signedMac(output, privateKey, 'darwin'));
+  assert.throws(again, /Invalid signed feed: latest-mac\.json/);
+});
+
+test('live verification requires darwin-2 on the server and in the approved local release', async t => {
+  const { release, fake, privateKey, verifyFeed, output } = rehearsal(t);
+  prepare(release, fake);
+  const old = signedMac(output, privateKey, 'darwin');
+  const local = { root: output, git: fake.git, verify: verifyFeed, env: approval(release) };
+  const get = async url => {
+    const name = url.slice(HOST.length + 1);
+    return new Response(name === macName ? old : fs.readFileSync(path.join(output, name)));
+  };
+  await assert.rejects(verifyLive(version, 'feeds', { ...local, get }), /latest-mac\.json.*darwin-2/);
+
+  const file = path.join(output, macName);
+  fs.writeFileSync(file, old);
+  const manifest = path.join(output, 'attempt.json');
+  const record = JSON.parse(fs.readFileSync(manifest));
+  Object.assign(record.files[macName], { size: fs.statSync(file).size, sha256: digest(file) });
+  fs.writeFileSync(manifest, JSON.stringify(record));
+  fs.copyFileSync(manifest, path.join(release.dir, 'attempt.json'));
+  await assert.rejects(verifyLive(version, 'files', { ...local, get: assert.fail, env: approval(release) }),
+    /latest-mac\.json.*darwin-2/);
+});
+
 test('records the full set and reads back 16 files, three feeds and pointer in order', async t => {
-  const { release, plan, events, fake, output } = rehearsal(t);
+  const { release, plan, events, fake, verifyFeed, output } = rehearsal(t);
   prepare(release, fake);
   assert.deepEqual(events.slice(4), ['mac', 'win', 'linux']);
+  const mac = JSON.parse(fs.readFileSync(path.join(output, macName)));
+  assert.equal(verifyFeed(mac, undefined, 'darwin').platform, 'darwin-2');
   const record = JSON.parse(fs.readFileSync(path.join(output, 'attempt.json')));
   assert.equal(record.branch, branch);
   assert.equal(record.sha, sha);
@@ -309,7 +365,7 @@ test('records the full set and reads back 16 files, three feeds and pointer in o
     seen.push(name);
     return new Response(fs.readFileSync(path.join(output, name)));
   };
-  const local = { root: output, git: fake.git, get, verify: feed => feed, env: approval(release) };
+  const local = { root: output, git: fake.git, get, verify: verifyFeed, env: approval(release) };
   for (const [through, count] of [['files', 16], ['feeds', 19], [undefined, 20]]) {
     seen.length = 0;
     await verifyLive(version, through, local);
@@ -344,6 +400,7 @@ test('the Mac feed holds the payload signed with the update key, with the commit
   writeFeed(folder, 'mac', files, signing, steps);
   const mac = fs.readFileSync(path.join(folder, 'latest-mac.json'), 'utf8');
   const payload = verifiedPayload(JSON.parse(mac), keys.publicKey, 'darwin');
+  assert.equal(payload.platform, 'darwin-2');
   assert.deepEqual(payload.steps, steps);
   assert.deepEqual(payload.files, files);
   // Without steps the payload has none; Windows and Linux never carry them.
@@ -368,10 +425,11 @@ test('steps come from build/update-steps.json, without the version being publish
   const write = data => fs.writeFileSync(path.join(root, 'build', 'update-steps.json'), JSON.stringify(data));
   write([]);
   assert.deepEqual(macSteps(root, '3.1.0'), []);
-  const stone = { below: '3.0.3', version: '3.0.3', files: {} };
+  const file = { url: HOST + '/step.zip', sha256: 'a'.repeat(64), size: 10 };
+  const stone = { below: '3.0.1', version: '3.0.1', files: { arm64: file, x64: file } };
   write([stone]);
   assert.deepEqual(macSteps(root, '3.1.0'), [stone]);
-  assert.deepEqual(macSteps(root, '3.0.3'), [], 'a step is not in its own feed');
+  assert.deepEqual(macSteps(root, stone.version), [], 'a step is not in its own feed');
   write({ steps: [stone] });
   assert.throws(() => macSteps(root, '3.1.0'), /list of steps/);
   // The committed file has none yet.

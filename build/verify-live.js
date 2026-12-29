@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { checkAttemptSource, HOST } = require('./preflight');
-const { inventory, feeds, feedFiles, refuseTestFolder } = require('./release-files');
+const { inventory, systems, feeds, feedFiles, checkMacFeed, refuseTestFolder } = require('./release-files');
 const { digest } = require('./source-stamp.cjs');
 const { verifiedPayload } = require('../src/main/updater');
 
@@ -49,8 +49,10 @@ async function verifyLive(version, through = 'pointer', {
         throw new Error('Invalid checksum: ' + name);
     }
   }
-  for (const [os, platform] of Object.entries(feeds)) for (const feed of feedFiles[os]) {
-    const payload = verify(JSON.parse(read(feed)), undefined, platform);
+  for (const [os, platform] of Object.entries(systems)) for (const feed of feedFiles[os]) {
+    const signed = JSON.parse(read(feed));
+    if (os === 'mac') checkMacFeed(signed, feed);
+    const payload = verify(signed, undefined, platform);
     const packages = plan.packages.filter(p => p.os === os);
     if (payload?.version !== version || Object.keys(payload.files).length !== packages.length)
       throw new Error('Invalid signed feed: ' + feed);
@@ -69,16 +71,17 @@ async function verifyLive(version, through = 'pointer', {
       method: 'GET', credentials: 'omit', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(300000),
     });
     if (response.status !== 200) throw new Error(name + ' returned HTTP ' + response.status);
+    const label = feedFiles.mac.includes(name) ? `${name} (expected the approved ${feeds.mac} feed)` : name;
     const expected = attempt.files[name];
     const hash = crypto.createHash('sha256');
     let size = 0;
     for await (const bytes of response.body) {
       size += bytes.length;
-      if (size > expected.size) throw new Error('Oversized live file: ' + name);
+      if (size > expected.size) throw new Error('Oversized live file: ' + label);
       hash.update(bytes);
     }
     if (size !== expected.size || hash.digest('hex') !== expected.sha256)
-      throw new Error('Live file mismatch: ' + name);
+      throw new Error('Live file mismatch: ' + label);
   }
   for (const name of plan.files) await compare(name);
   if (through === 'files') return;

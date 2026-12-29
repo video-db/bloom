@@ -150,6 +150,7 @@ function createCameraWindow({
       if (visible) return updateCorner();
       camera.destroy();
       camera = null;
+      corner = null;
     },
     corner: () => corner,
     place(args) {
@@ -202,6 +203,7 @@ function createCameraWindow({
     dispose() {
       if (alive()) camera.destroy();
       camera = null;
+      corner = null;
     },
   };
 }

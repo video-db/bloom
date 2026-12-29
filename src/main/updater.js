@@ -907,12 +907,12 @@ function createUpdater({
   const readyShown = () => ({
     state: 'ready',
     version: ready.payload.version,
-    ...(restartAsked ? { waiting: true } : {}),
+    ...(restartAsked === 'work' ? { waiting: true } : {}),
   });
   // Settings says while a Restart to update waits, and stops saying it once it no longer does.
-  function waitToRestart(on) {
-    if (restartAsked === on) return;
-    restartAsked = on;
+  function waitToRestart(reason) {
+    if (restartAsked === reason) return;
+    restartAsked = reason;
     if (ready && status.state === 'ready') show(readyShown());
   }
   // The engine emits each capture phase synchronously, even for a short recording
@@ -920,8 +920,14 @@ function createUpdater({
   function dropIfRecorded(state) {
     if (restartAsked && CAPTURING_PHASES.includes(state?.phase)) waitToRestart(false);
   }
+  function quitCancelled() {
+    quitAskedAt = 0;
+    relaunchAfter = false;
+    waitToRestart(false);
+  }
   function requestQuit() {
     if (!flushLibraries()) return false;
+    ready.saveBlocked = false;
     quitAskedAt = Date.now();
     relaunchAfter = true;
     quit();
@@ -932,9 +938,7 @@ function createUpdater({
     // Asked to quit a while ago and still running: the quit was called off. Start over,
     // and do not reopen Record.md at some later quit the person makes themselves.
     if (quitAskedAt && Date.now() - quitAskedAt >= 2 * 60 * 1000) {
-      quitAskedAt = 0;
-      relaunchAfter = false;
-      waitToRestart(false);
+      quitCancelled();
     }
     if (quitAskedAt) return;
     const now = () => {
@@ -946,14 +950,19 @@ function createUpdater({
     };
     if (!now()) return;
     try {
-      if (!(await recheck())) return;
+      // A blocked save retries against this same staged update. Install still checks
+      // the files on disk afresh before launching the installer.
+      if (!ready.saveBlocked && !(await recheck())) return;
     } catch (error) {
       log(`update not installed: ${error.message}`);
       return;
     }
     // Unpacking takes seconds. Ordinary Quit or new work can win in the meantime.
     if (!ready || installing || closing() || quitAskedAt || !now()) return;
-    requestQuit();
+    if (!requestQuit()) {
+      ready.saveBlocked = true;
+      if (restartAsked) waitToRestart('save');
+    }
   }
   let relaunchAfter = false; // set when Record.md quits for the update and should come back
 
@@ -979,6 +988,7 @@ function createUpdater({
       if (!enabled || !ready) return Promise.resolve(false);
       return install({ relaunch }).then((started) => started && relaunch);
     },
+    quitCancelled,
     // Whether quitting should wait for applyOnQuit.
     hasUpdate: () => enabled && !!ready && !installing,
     // Check for updates, from Settings.
@@ -988,11 +998,13 @@ function createUpdater({
     // version being made, a summary, a download, an AI Assist review), Record.md restarts once
     // it ends (whenIdle). True when Record.md is asked to quit now.
     installNow() {
-      if (!enabled || !ready || installing || closing() || quitAskedAt || restartAsked) return false;
+      if (!enabled || !ready || installing || closing() || quitAskedAt || restartAsked === 'work') return false;
       const state = getState();
       if (!notRecording(state)) return false;
-      if (quiet({ state, busy: inUse() }) && requestQuit()) return true;
-      waitToRestart(true);
+      if (quiet({ state, busy: inUse() })) {
+        if (requestQuit()) return true;
+        waitToRestart('save');
+      } else waitToRestart('work');
       return false;
     },
     // Each change in the engine's state: a recording started while Restart to update waits

@@ -315,6 +315,7 @@ function createVideoDBEngine({
     recorder,
     library,
     recover: jobs.recover,
+    restoreLive: jobs.restoreLive,
     leave: jobs.leave,
     stay: jobs.stay,
     browserSignIn,
@@ -648,12 +649,14 @@ function createVideoDBEngine({
           );
         jobs.leave();
         flushLibrary();
+        let stopped = false;
         try {
           await recorder.shutdown({ suspend });
+          stopped = true;
         } finally {
           // Signing out or a recorder restart keeps Record.md running.
           if (suspend) {
-            jobs.stay();
+            jobs.stay({ resume: !stopped });
             if (scopeId) recorder.restore?.(ctx.get().recordings, scopeId);
           }
         }

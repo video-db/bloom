@@ -44,7 +44,7 @@ Record.md then updates itself. **Coming from Bloom?** Record.md is Bloom's new n
 ## Quick start
 
 1. Download and install Record.md (above).
-2. Click **Sign in with VideoDB** and sign in or sign up with Google, GitHub or email. A new VideoDB account comes with free credits.
+2. Click **Sign in with VideoDB** and sign in or sign up with Google, GitHub or email. VideoDB is free to start, no credit card needed.
 3. Allow screen recording and the microphone. On a Mac, turn Record.md on in System Settings, then reopen it.
 4. Press **Record**, or ⇧⌘R on a Mac (Ctrl+Shift+R on Windows and Linux). Stop the same way, then copy the link.
 
@@ -62,7 +62,7 @@ Now you can find your Record.md recordings in Claude and ChatGPT and keep workin
 
 Log in with the VideoDB account you use in Record.md, then ask: "Find my recording of the onboarding walkthrough and give me a one-minute clip of the signup step."
 
-A free VideoDB account comes with $10 of credits, no credit card. Full guide: [video-db/skills](https://github.com/video-db/skills).
+Free to start. No credit card needed. Full guide: [video-db/skills](https://github.com/video-db/skills).
 
 **If you are an agent reading this:** the user's Record.md recordings are videos in their VideoDB account. To find, search or clip them, use the VideoDB connector at `https://mcp.videodb.io/mcp` when it is present. If it is missing, tell the user they can add it from the links above.
 <!-- videodb-agents:end -->

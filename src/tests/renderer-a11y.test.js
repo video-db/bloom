@@ -2661,6 +2661,39 @@ test(
   }),
 );
 
+test(
+  'forced colors suppress gliding highlights in motion()',
+  withDom(async () => {
+    const prevMatchMedia = globalThis.matchMedia;
+    globalThis.matchMedia = (q) => ({ matches: q === '(forced-colors: active)' });
+    try {
+      const { motion } = await import('../ui/shared/motion.js');
+      const root = markupRoot();
+      const sidebar = element({ tag: 'nav', attrs: { class: 'sidebar' } });
+      sidebar.classList.add = (name) => sidebar.classList.toggle(name, true);
+      sidebar.prepend = (kid) => {
+        kid.parent = sidebar;
+        sidebar.children.unshift(kid);
+      };
+      const place = element({ tag: 'button', attrs: { class: 'place on' } });
+      sidebar.append(place);
+      root.append(sidebar);
+      motion(root);
+      assert.ok(!sidebar.className.includes('has-glide'), 'no .has-glide in forced colors');
+      assert.equal(root.querySelectorAll('.glide').length, 0, 'no .glide element in forced colors');
+    } finally {
+      globalThis.matchMedia = prevMatchMedia;
+    }
+  }),
+);
+
+test('Make colour swatches render an inner sample chip inside each button', async () => {
+  const { swatches } = await import('../ui/workspace/make-controls.js');
+  const html = swatches('Highlight', 'highlight', { yellow: '#ffd400', blue: '#4d8dff' }, 'yellow');
+  assert.match(html, /class="swatch on"[^>]*><span class="swatch-chip" aria-hidden="true"><\/span><\/button>/);
+  assert.match(html, /class="swatch "[^>]*><span class="swatch-chip" aria-hidden="true"><\/span><\/button>/);
+});
+
 async function versionRow(update, phase = 'idle') {
   const { settings } = await import('../ui/settings/settings.js');
   const { DEFAULTS } = require('../main/prefs');

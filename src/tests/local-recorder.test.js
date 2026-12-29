@@ -6,8 +6,12 @@ const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const { Channels, AudioChannel, VideoChannel } = require('videodb-capture');
 const { createLocalRecorder } = require('../engine/videodb/local-recorder');
+const { createVideoDBEngine } = require('../engine/videodb/engine');
+const { createRecordingCache } = require('../engine/videodb/cache');
+const { canSignOut } = require('../engine/videodb/model');
 
 const { createFixture, deferred } = require('./helpers/fixture');
+const { manualTime, socket } = require('./helpers/practice');
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 const OWNER = `bloom-${'a'.repeat(24)}`;
@@ -130,11 +134,19 @@ function fixture({ managed = true, jobs = [], resolutions } = {}) {
           }
         : { recordingId: options.recordingId, status: 'accepted' };
     }
-    waitForProcessing({ recordingId }) {
-      calls.push(['wait', recordingId]);
+    waitForProcessing({ recordingId, sessionId }) {
+      const key = recordingId || sessionId;
+      calls.push(['wait', key]);
       return new Promise((resolve, reject) =>
-        waits.set(recordingId, { resolve, reject }),
+        waits.set(key, { resolve, reject }),
       );
+    }
+    async startSession(options) {
+      calls.push(['startSession', options]);
+      return { sessionId: options.sessionId };
+    }
+    async stopSession() {
+      calls.push(['stopSession']);
     }
     async pauseTracks(tracks) {
       calls.push(['pause', tracks]);
@@ -174,6 +186,7 @@ function fixture({ managed = true, jobs = [], resolutions } = {}) {
     service,
     calls,
     events,
+    waits,
     client: () => client,
     named: (name) => calls.filter(([n]) => n === name),
     failStart(error) {
@@ -728,5 +741,318 @@ for (const live of [false, true]) {
       assert.equal(native.named('start').length, 1);
       assert.equal(f.engine.getState().phase, 'recording');
     }
+  });
+}
+
+test('lookup tables retire completed and permanently failed takes, keep retryable ones, and clear on sign-out', async () => {
+  const f = fixture();
+  f.service.clientToken = (owner) => (owner ? 'live-token' : null);
+
+  // 1. Repeated completed managed sessions: terminal event before waiter finishes.
+  await f.recorder.start({ sessionId: 'sess-1', channels, title: 'One' });
+  await f.recorder.stop();
+  const wait1 = f.recorder.wait({ sessionId: 'sess-1' });
+  await flush();
+  f.complete('rec-1', 'vid-1');
+  assert.equal((await wait1).result.videoId, 'vid-1');
+  await assert.rejects(f.recorder.wait({ sessionId: 'sess-1' }), { code: 'not-found' });
+  const eventsBeforeRetired = f.events.length;
+  f.client().emit('processing-failed', { recordingId: 'rec-1', owner: OWNER, retryable: false });
+  assert.equal(f.events.length, eventsBeforeRetired);
+
+  // 2. Managed session where waiter resolves before terminal event: event still gets sessionId, then retires.
+  await f.recorder.start({ sessionId: 'sess-2', channels, title: 'Two' });
+  await f.recorder.stop();
+  const wait2 = f.recorder.wait({ sessionId: 'sess-2' });
+  await flush();
+  f.waits.get('rec-2').resolve({ recordingId: 'rec-2', result: { videoId: 'vid-2' } });
+  assert.equal((await wait2).sessionId, 'sess-2');
+  f.client().emit('processing-complete', { recordingId: 'rec-2', owner: OWNER, result: { videoId: 'vid-2' } });
+  assert.deepEqual(f.events.at(-1), [
+    'processing-complete',
+    { recordingId: 'rec-2', sessionId: 'sess-2', result: { videoId: 'vid-2' } },
+  ]);
+  await assert.rejects(f.recorder.wait({ sessionId: 'sess-2' }), { code: 'not-found' });
+
+  // 3. Practice live session: retires both sessions and practice lookups after event and waiter.
+  await f.recorder.start({
+    sessionId: 'sess-live',
+    channels,
+    live: { captureSessionId: 'cap-1', token: 'tok-1' },
+  });
+  await f.recorder.stop();
+  const waitLive = f.recorder.wait({ sessionId: 'sess-live' });
+  await flush();
+  f.client().emit('local-recording-ready', { sessionId: 'cap-1', recordingId: 'rec-live' });
+  f.client().emit('processing-complete', {
+    recordingId: 'rec-live',
+    sessionId: 'cap-1',
+    result: { videoId: 'vid-live' },
+  });
+  // Still waiting on waitForProcessing; token lookup remains active until the waiter finishes.
+  assert.equal(await f.client().getRecorderToken({ sessionId: 'cap-1' }), 'live-token');
+  f.waits.get('cap-1').resolve({ recordingId: 'rec-live', result: { videoId: 'vid-live' } });
+  assert.equal((await waitLive).sessionId, 'sess-live');
+  assert.equal(await f.client().getRecorderToken({ sessionId: 'cap-1' }), null);
+  await assert.rejects(f.recorder.wait({ sessionId: 'sess-live' }), { code: 'not-found' });
+
+  // 4. Retryable failure retains lookup mappings until retry succeeds.
+  await f.recorder.start({ sessionId: 'sess-retry', channels, title: 'Retry' });
+  await f.recorder.stop();
+  const waitRetry = f.recorder.wait({ sessionId: 'sess-retry' });
+  await flush();
+  f.fail('rec-3');
+  await assert.rejects(waitRetry, { code: 'unavailable' });
+  f.client().jobs = [{ recordingId: 'rec-3', owner: OWNER, stage: 'needs_recovery' }];
+  await f.recorder.relay('rec-3');
+  const waitRetry2 = f.recorder.wait({ sessionId: 'sess-retry' });
+  await flush();
+  f.complete('rec-3', 'vid-3');
+  assert.deepEqual(await waitRetry2, {
+    recordingId: 'rec-3',
+    sessionId: 'sess-retry',
+    result: { videoId: 'vid-3' },
+  });
+  await assert.rejects(f.recorder.wait({ sessionId: 'sess-retry' }), { code: 'not-found' });
+
+  // 5. Permanent failure without an active waiter retires immediately.
+  await f.recorder.start({ sessionId: 'sess-perm', channels, title: 'Perm' });
+  await f.recorder.stop();
+  f.client().emit('processing-failed', { recordingId: 'rec-4', owner: OWNER, retryable: false });
+  await assert.rejects(f.recorder.wait({ sessionId: 'sess-perm' }), { code: 'not-found' });
+
+  // 6. Sign-out (shutdown) clears remaining active/retryable entries.
+  await f.recorder.start({ sessionId: 'sess-signout', channels, title: 'Leaving' });
+  await f.recorder.stop();
+  const waitLeaving = f.recorder.wait({ sessionId: 'sess-signout' });
+  await flush();
+  f.fail('rec-5');
+  await assert.rejects(waitLeaving, { code: 'unavailable' });
+  await f.recorder.start({
+    sessionId: 'sess-live-2',
+    channels,
+    live: { captureSessionId: 'cap-2', token: 'tok-2' },
+  });
+  await f.recorder.stop();
+  await f.recorder.shutdown();
+  await assert.rejects(f.recorder.wait({ sessionId: 'sess-signout' }), { code: 'not-found' });
+  await assert.rejects(f.recorder.wait({ sessionId: 'sess-live-2' }), { code: 'not-found' });
+  await f.recorder.channels();
+  assert.equal(await f.client().getRecorderToken({ sessionId: 'cap-2' }), null);
+});
+
+function createPracticeRecoveryHarness({ withRecordingId }) {
+  const time = manualTime();
+  const base = createFixture();
+  const waits = new Map();
+  let currentScope = null;
+  let client = null;
+  class Client extends EventEmitter {
+    constructor(options) {
+      super();
+      this.getRecorderToken = options.getRecorderToken;
+      client = this;
+    }
+    async getCapabilities() {
+      return { managedDeferredRecording: true };
+    }
+    async listChannels() {
+      const audio = (channelId, name) => new AudioChannel({ channelId, name, type: 'audio' });
+      return new Channels(
+        [audio('mic:default', 'Default')],
+        [new VideoChannel({ channelId: 'display:1', type: 'video', name: 'Built-in display' })],
+        [],
+      );
+    }
+    async listRecordings() {
+      return [];
+    }
+    async startSession(options) {
+      return {
+        sessionId: options.sessionId,
+        ...(withRecordingId ? { recordingId: 'rec-live-1' } : {}),
+      };
+    }
+    async stopSession() {}
+    waitForProcessing({ recordingId, sessionId }) {
+      const key = recordingId || sessionId;
+      return new Promise((resolve, reject) => waits.set(key, { resolve, reject }));
+    }
+    async shutdown() {
+      for (const [key, wait] of waits) {
+        wait.reject(new Error('Recorder exited before processing completed'));
+        waits.delete(key);
+      }
+    }
+  }
+  const scopes = {
+    'key-a': 'a'.repeat(64),
+    'key-b': 'b'.repeat(64),
+  };
+  const service = {
+    ...base.service,
+    apiUrl: 'https://api.example.test',
+    cachedIdentity: () => (currentScope ? { scopeId: currentScope } : null),
+    signIn: async (key) => {
+      currentScope = scopes[key] || scopes['key-a'];
+      return { scopeId: currentScope };
+    },
+    signOut() {
+      currentScope = null;
+    },
+    clientToken: (owner) => (owner ? `client-token-${owner}` : null),
+    recorderAuthorization: async () => ({ token: 'upload-tok', collectionId: 'collection-1' }),
+    practiceSession: async () => ({
+      collectionId: 'collection-1',
+      captureSessionId: 'cap-1',
+      token: 'client-token',
+      socket: socket(),
+    }),
+    listRecordings: async () => [],
+    getPlayback: async (id) => ({
+      id,
+      title: 'Practice take',
+      duration: 12,
+      streamUrl: `https://stream.example/${id}.m3u8`,
+      playerUrl: `https://player.example/${id}`,
+    }),
+  };
+  const recorder = createLocalRecorder({
+    CaptureClient: Client,
+    service,
+    permissionStatus: () => true,
+  });
+  const engine = createVideoDBEngine({
+    service,
+    recorder,
+    cache: createRecordingCache(),
+    autoRestore: false,
+    practiceOptions: { clock: time.clock, timers: time.timers },
+    saveDelayMs: 0,
+  });
+  async function command(name, args = {}) {
+    engine.command(name, args);
+    await engine.whenIdle();
+  }
+  return { engine, recorder, command, waits, client: () => client };
+}
+
+for (const withRecordingId of [false, true]) {
+  test(`retryable AI Assist upload recovers after sign-out and same-account sign-in (${withRecordingId ? 'with' : 'without'} recordingId at start)`, async (t) => {
+    const h = createPracticeRecoveryHarness({ withRecordingId });
+    t.after(() => h.engine.dispose());
+
+    await h.command('signIn', { key: 'key-a' });
+    await h.command('setPractice', { on: true });
+    await h.command('start');
+    await h.command('stop');
+    await flush();
+
+    // Token refresh / delivery fails retryably while waiting for a connection.
+    const waitKey = withRecordingId ? 'rec-live-1' : 'cap-1';
+    h.client().emit('recording-token-error', {
+      ...(withRecordingId ? { recordingId: 'rec-live-1' } : {}),
+      sessionId: 'cap-1',
+      retryable: true,
+    });
+    h.waits.get(waitKey)?.reject(new CaptureCommandError('TOKEN_FAILED'));
+    await flush();
+    assert.equal(canSignOut(h.engine.getState()), true);
+
+    await h.command('signOut');
+    assert.equal(h.engine.getState().account.status, 'signed-out');
+
+    await h.command('signIn', { key: 'key-a' });
+    assert.equal(h.engine.getState().account.status, 'signed-in');
+
+    // SDK asks for a fresh client token for the retained practice take and then finishes it.
+    assert.equal(
+      await h.client().getRecorderToken({ sessionId: 'cap-1' }),
+      `client-token-bloom-${'a'.repeat(24)}`,
+    );
+    h.client().emit('processing-complete', {
+      recordingId: 'rec-live-1',
+      sessionId: 'cap-1',
+      result: { videoId: 'video-live-1' },
+    });
+    await flush();
+    await h.engine.whenIdle();
+    await flush();
+
+    const record = h.engine.getState().recordings[0];
+    assert.equal(record.status, 'ready');
+    assert.equal(record.videoId, 'video-live-1');
+  });
+}
+
+test('a change of connection blocks stale callbacks even before the next restore', async () => {
+  const f = fixture();
+  let connected = f.service.scopeId;
+  f.service.activeScope = () => connected;
+  let requests = 0;
+  f.service.clientToken = async () => {
+    requests++;
+    return 'live-token';
+  };
+  const take = { sessionId: 'cap-1', recordingId: 'rec-live' };
+  f.recorder.restore([{ sessionId: 'take', captureSessionId: take.sessionId, recordingId: take.recordingId }]);
+  await f.recorder.channels();
+  const client = f.client();
+  const pending = client.getRecorderToken(take);
+  connected = 'b'.repeat(64);
+  assert.equal(await pending, null);
+  assert.equal(await client.getRecorderToken(take), null);
+  assert.equal(requests, 1);
+  client.emit('processing-complete', take);
+  client.emit('recording-failed', { recordingId: take.recordingId });
+  assert.deepEqual(f.events, []);
+  f.recorder.restore([]);
+  await assert.rejects(f.recorder.wait({ sessionId: 'take' }), { code: 'not-found' });
+});
+
+for (const { direct, withRecordingId } of [
+  { direct: false, withRecordingId: false },
+  { direct: true, withRecordingId: false },
+  { direct: true, withRecordingId: true },
+]) {
+  const how = direct ? 'directly' : 'after sign-out';
+  test(`AI Assist isolates retained sessions when switching accounts ${how} (${withRecordingId ? 'with' : 'without'} recordingId)`, async (t) => {
+    const h = createPracticeRecoveryHarness({ withRecordingId });
+    t.after(() => h.engine.dispose());
+
+    await h.command('signIn', { key: 'key-a' });
+    await h.command('setPractice', { on: true });
+    await h.command('start');
+    await h.command('stop');
+    await flush();
+
+    const session = { sessionId: 'cap-1' };
+    const take = { ...session, recordingId: 'rec-live-1' };
+    h.client().emit('recording-token-error', { ...(withRecordingId ? take : session), retryable: true });
+    const waitKey = withRecordingId ? take.recordingId : session.sessionId;
+    h.waits.get(waitKey).reject(new CaptureCommandError('TOKEN_FAILED'));
+    await flush();
+
+    await h.command('signOut');
+    if (direct) {
+      await h.command('signIn', { key: 'key-a' });
+      assert.equal(await h.client().getRecorderToken(session), `client-token-bloom-${'a'.repeat(24)}`);
+    }
+    await h.command('signIn', { key: 'key-b' });
+    assert.equal(h.engine.getState().account.status, 'signed-in');
+    assert.equal(await h.client().getRecorderToken(session), null);
+
+    const events = [];
+    h.recorder.onEvent((name) => events.push(name));
+    h.client().emit('recording-live', session);
+    h.client().emit('local-recording-ready', take);
+    h.client().emit('processing-progress', { ...take, percent: 50 });
+    h.client().emit('recording-token-error', { recordingId: take.recordingId, retryable: true });
+    h.client().emit('processing-complete', { ...take, result: { videoId: 'video-live-1' } });
+    await flush();
+    await h.engine.whenIdle();
+
+    assert.deepEqual(events, []);
+    assert.deepEqual(h.engine.getState().recordings, []);
   });
 }

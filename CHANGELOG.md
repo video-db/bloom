@@ -2,7 +2,10 @@
 
 ## Unreleased
 
-- In Make ▸ Look, adjust each crop edge with − and + or type a percentage without dragging.
+- In Windows High Contrast, selected sidebar items, tabs, segmented controls and window choices keep their system highlight instead of being hidden by the gliding background.
+- In Windows High Contrast, Make’s colour swatches keep their sample colour with a selection ring distinct from focus.
+- The video player’s bottom bar reaches its full dark scrim above the controls so white text and icons remain legible over bright or white frames, including on hover.
+- Setup’s permissions step says “Nothing records until you press Record.”, and Settings’ microphone hint says “Your narration. You can turn it off for one recording in the panel.”
 - Screen readers announce how many matches Search found, the current playback speed and when you copy text in Turn into. Changes in pace no longer repeat the same AI Assist tip.
 - The Make agent’s working indicator stops spinning when reduced motion is enabled.
 - The floating camera’s Small, Medium and Large size buttons report their pressed state (`aria-pressed`).
@@ -12,9 +15,11 @@
 - The Agent keeps keyboard focus while Send changes to Stop and back. Screen readers announce the plan’s change count once.
 - Picking a source or pressing Escape in the panel or title bar returns focus to the button that opened the list.
 - The panel keeps focus on Pause and Resume. Screen readers announce the change once without reading the clock.
+- In Make ▸ Look, adjust each crop edge with − and + or type a percentage without dragging.
 - In Make ▸ Look, Crop puts the keyboard on the frame so you can adjust all four edges. Done returns you to the crop button.
 - In Make, choose Hide or Zoom and press Enter to place a box at the playhead, ready to move or resize with the keyboard.
 - In the main window’s title bar, Escape or a second press of Space cancels the countdown, even during the chime.
+- Unfinished AI Assist uploads can resume when you sign back into the same account. Switching accounts keeps those uploads separate.
 - Restart to update waits for AI Assist feedback even when playback is ready first. Signing out while the live transcript closes prevents a new review request.
 - Returning to an account whose library could not be saved no longer lets an abandoned Turn into request block updates.
 - Large libraries refresh less often during uploads when the displayed percentage stays the same.

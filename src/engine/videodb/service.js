@@ -136,6 +136,8 @@ function createVideoDBService({
 
   const api = {
     apiUrl,
+    // Recorder callbacks must match the connection that would issue the token.
+    activeScope: () => current?.id || null,
     cachedIdentity() {
       const saved = credentials?.readCredential
         ? credentials.readCredential()

@@ -59,7 +59,7 @@ export const swatches = (label, attr, colours, current) =>
       ${Object.entries(colours)
         .map(([id, value]) => {
           const [name, hex] = Array.isArray(value) ? value : [id, value];
-          return `<button class="swatch ${current === id ? 'on' : ''}" style="--swatch:${hex}" aria-pressed="${current === id}" aria-label="${esc(name)}" title="${esc(name)}" data-${attr}="${id}"></button>`;
+          return `<button class="swatch ${current === id ? 'on' : ''}" style="--swatch:${hex}" aria-pressed="${current === id}" aria-label="${esc(name)}" title="${esc(name)}" data-${attr}="${id}"><span class="swatch-chip" aria-hidden="true"></span></button>`;
         })
         .join('')}
     </span>`,

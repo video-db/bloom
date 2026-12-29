@@ -61,7 +61,7 @@ const recording = (s) =>
     <div class="card">
       ${row(
         'Microphone on by default',
-        'Your narration. You can still turn it off for one recording in the tray panel.',
+        'Your narration. You can turn it off for one recording in the panel.',
         toggle(s, 'defaultMic', 'Microphone on by default'),
       )}
       ${row(

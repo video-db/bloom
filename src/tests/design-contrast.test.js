@@ -462,6 +462,23 @@ test('disabled buttons keep a full-strength focus outline and ignore hover and p
   }
 });
 
+test('only the disabled Ask AI chevron fades its soft ink to 45%', () => {
+  const css = read('workspace/recording.css');
+  const chevrons = rule(css, '.ask-ai > summary .ic:last-child, .ask-ai-off .ic:last-child');
+  assert.equal(chevrons.color, 'var(--soft)');
+  assert.equal(chevrons.opacity, undefined);
+  assert.equal(rule(css, '.ask-ai-off .ic:last-child').opacity, '0.45');
+  assert.equal(rule(css, '.ask-ai-off').opacity, undefined);
+});
+
+test('disabled paint wins over equally specific Record styles', () => {
+  const css = read('shared/base.css');
+  for (const button of ['.btn', '.btn.pri']) {
+    const start = css.indexOf(button + '.capture-start {');
+    assert.ok(start >= 0 && css.indexOf(button + "[aria-disabled='true'] {") > start, button);
+  }
+});
+
 test('Crop minimum tag and step icons retain their colours and target sizes', () => {
   const css = read('workspace/recording.css');
   const tag = rule(css, '.crop-min-tag');

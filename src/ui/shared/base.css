@@ -331,18 +331,6 @@ button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
-/* These buttons keep keyboard focus. Fade the paint without fading the outline. */
-.btn[aria-disabled='true'] {
-  cursor: not-allowed;
-  background: color-mix(in srgb, var(--paper) 45%, transparent);
-  border-color: color-mix(in srgb, var(--line2) 45%, transparent);
-  color: color-mix(in srgb, currentColor 45%, transparent);
-}
-.btn.pri[aria-disabled='true'] {
-  background: color-mix(in srgb, var(--action) 45%, transparent);
-  border-color: transparent;
-  color: color-mix(in srgb, var(--on-accent) 45%, transparent);
-}
 button:focus-visible,
 a:focus-visible,
 select:focus-visible,
@@ -409,6 +397,18 @@ select {
 .btn.capture-start:active:where(:not(:disabled, [aria-disabled='true'])) {
   transform: translateY(0.5px) scale(0.995);
   filter: brightness(0.97);
+}
+/* These buttons keep keyboard focus. Fade the paint without fading the outline. */
+.btn[aria-disabled='true'] {
+  cursor: not-allowed;
+  background: color-mix(in srgb, var(--paper) 45%, transparent);
+  border-color: color-mix(in srgb, var(--line2) 45%, transparent);
+  color: color-mix(in srgb, currentColor 45%, transparent);
+}
+.btn.pri[aria-disabled='true'] {
+  background: color-mix(in srgb, var(--action) 45%, transparent);
+  border-color: transparent;
+  color: color-mix(in srgb, var(--on-accent) 45%, transparent);
 }
 .btn.danger {
   background: var(--badbg);

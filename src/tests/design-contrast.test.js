@@ -455,11 +455,12 @@ test('disabled buttons keep a full-strength focus outline and ignore hover and p
     if (selector.includes('aria-disabled') && !selector.includes(':not('))
       assert.notEqual(property, 'opacity', selector);
   }
-  for (const selector of [".btn[aria-disabled='true']", ".btn.pri[aria-disabled='true']"]) {
-    const off = rule(css, selector);
-    assert.match(off.background, /40%, transparent/);
-    assert.match(off.color, /40%, transparent/);
-  }
+  const plain = rule(css, ".btn[aria-disabled='true']");
+  const primary = rule(css, ".btn.pri[aria-disabled='true']");
+  assert.equal(plain.background, 'color-mix(in srgb, var(--paper) 40%, transparent)');
+  assert.equal(primary.background, 'color-mix(in srgb, var(--action) 40%, transparent)');
+  assert.equal(plain.color, 'color-mix(in srgb, currentColor 40%, transparent)');
+  assert.equal(primary.color, 'color-mix(in srgb, var(--on-accent) 40%, var(--paper))');
 });
 
 test('only the disabled Ask AI chevron fades its soft ink to 40%', () => {

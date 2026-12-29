@@ -408,7 +408,7 @@ select {
 .btn.pri[aria-disabled='true'] {
   background: color-mix(in srgb, var(--action) 40%, transparent);
   border-color: transparent;
-  color: color-mix(in srgb, var(--on-accent) 40%, transparent);
+  color: color-mix(in srgb, var(--on-accent) 40%, var(--paper));
 }
 .btn.danger {
   background: var(--badbg);

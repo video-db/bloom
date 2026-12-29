@@ -17,7 +17,7 @@ const { validArgs } = require('./validate');
 
 // scope: which capabilities to report (see ../capabilities.js).
 // signedIn: whether the app opens with an account, as it does after onboarding.
-function createSampleEngine({ scope = 'full', signedIn = true } = {}) {
+function createSampleEngine({ scope = 'full', signedIn = true, goals } = {}) {
   const bus = new EventEmitter();
   const backgroundTimers = new Set();
   let state;
@@ -45,15 +45,18 @@ function createSampleEngine({ scope = 'full', signedIn = true } = {}) {
   };
 
   const sources = createSources(ctx);
-  const access = createAccess(ctx, { signedIn });
   const uploads = createUploads(ctx);
   const capabilities = capabilitiesFor(scope);
   // Practice mode: its goal between recordings and its coach while one runs.
   const practice = createPractice({
+    goals,
+    signedIn,
     publish: () => state && ctx.set(practice.view()),
     start: () => commands.start(),
     find: (id) => ctx.recordings.all().find((r) => r.id === id),
   });
+
+  const access = createAccess(ctx, { signedIn, resetPractice: practice.reset });
 
   // The state before a session starts, over everything that outlives a session.
   const initial = () => ({
@@ -85,10 +88,6 @@ function createSampleEngine({ scope = 'full', signedIn = true } = {}) {
   const capture = createCapture(ctx, { sources, access, initial, practice });
   const commands = {
     ...sources.commands,
-    configure(args) {
-      sources.commands.configure(args);
-      practice.configure(args);
-    },
     ...access.commands,
     ...capture.commands,
     ...uploads.commands,

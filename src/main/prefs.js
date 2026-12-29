@@ -48,10 +48,14 @@ const CHOICES = {
 // file: where to persist, or null to keep preferences in memory only (used by automation).
 function createPrefs(file) {
   let values = { ...DEFAULTS };
+  let goalScope = '';
+  let activeScope = '';
   if (file) pinFolder(path.dirname(file));
   if (file) {
     try {
       const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (typeof saved.practiceGoalScope === 'string' && /^(?:[a-f0-9]{64}|sample)$/.test(saved.practiceGoalScope))
+        goalScope = saved.practiceGoalScope;
       for (const key of Object.keys(DEFAULTS))
         if (valid(key, saved[key])) values[key] = saved[key];
     } catch {
@@ -84,28 +88,48 @@ function createPrefs(file) {
     return typeof value === typeof DEFAULTS[key];
   }
 
-  return {
-    all: () => ({ ...values }),
+  const prefs = {
+    all: () => ({ ...values, practiceGoal: activeScope ? values.practiceGoal : '' }),
+    goals: {
+      open(scope) {
+        activeScope = scope || '';
+        if (activeScope && activeScope === goalScope) return values.practiceGoal;
+        if (values.practiceGoal || goalScope) {
+          // A failed clear is retried with the next preference write.
+          values.practiceGoal = '';
+          goalScope = '';
+          prefs.set('practiceGoal', '');
+        }
+        return '';
+      },
+      save: (text) => prefs.set('practiceGoal', text),
+    },
     set(key, value) {
       if (!valid(key, value)) return false;
+      if (key === 'practiceGoal' && value && !activeScope) return false;
       if ((key === 'camAt' || key === 'barAt') && value)
         value = { x: value.x, y: value.y };
       if (key === 'lastDisplay') value = { id: value.id, name: value.name };
       const next = { ...values, [key]: value };
+      const scope = key === 'practiceGoal' ? (value ? activeScope : '') : goalScope;
       // Written as the sign-in and library are (engine/videodb/files.js): a unique temporary
       // file only this user can read, synced and renamed into place, never through a link
       // left at a fixed name, and never into a data folder replaced while Record.md runs.
       if (file) {
         try {
-          atomicWrite(file, JSON.stringify(next, null, 2));
+          const saved = scope ? { ...next, practiceGoalScope: scope } : next;
+          atomicWrite(file, JSON.stringify(saved, null, 2));
         } catch {
           return false;
         }
       }
+      goalScope = scope;
       values = next;
       return true;
     },
   };
+  if (values.practiceGoal && !goalScope) prefs.goals.open(null);
+  return prefs;
 }
 
 module.exports = { createPrefs, DEFAULTS, CHOICES };

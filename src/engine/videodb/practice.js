@@ -32,8 +32,6 @@ const AI_BACKOFF_MS = 5 * 60 * 1000;
 const AI_TIMEOUT_MS = 30 * 1000;
 const FINAL_LINES_MS = 4000; // after Stop, the last lines VideoDB is still sending
 
-const blank = () => ({ on: false, goal: '' });
-
 // A goal's first sentence, short enough to be a title.
 function titleFrom(goal) {
   const first = String(goal || '').split(/(?<=[.!?])\s/)[0].trim();
@@ -53,12 +51,13 @@ const outOfCredit = (error) => safeError(error).code === 'insufficient-credit';
 function createPractice(ctx, {
   service,
   recorder,
+  goals,
   clock = () => Date.now(),
   timers = globalThis,
   willTranscribe = () => true, // whether a finished recording gets its transcript by itself
 }) {
   let take = null; // the practice take recording now, and what is known about it
-  let savedGoal = ''; // the goal from preferences, used when none was written this session
+  let practiceRevision = 0;
   const waiting = new Map(); // recordId -> a finished take waiting for its recording's transcript
   let closingTranscripts = 0;
   let finishing = 0; // takes gathering their last lines before review or handoff
@@ -99,7 +98,7 @@ function createPractice(ctx, {
     if ((data.is_final ?? msg.is_final) !== true) return;
     const text = String(data.text ?? '').replace(/\s+/g, ' ').trim();
     if (!text) return;
-    const now = elapsed();
+    const now = into(t, clock());
     const begins = toSeconds(data.start);
     const ends = toSeconds(data.end);
     const base = t.startedAt / 1000;
@@ -525,7 +524,7 @@ function createPractice(ctx, {
         ]);
         await sleep(t.transcript ? FINAL_LINES_MS : 0);
         const gap = openGap(t);
-        if (gap) gap.to = Math.max(gap.from, Math.min(seconds, elapsed()));
+        if (gap) gap.to = Math.max(gap.from, Math.min(seconds, into(t, clock())));
         // What VideoDB stored for the gaps, for a few seconds at most.
         const stored = inLibrary(t.recordId, t.scope)
           ? t.gaps.filter((g) => !g.stored).map((g) => fillStored(t, g))
@@ -566,13 +565,13 @@ function createPractice(ctx, {
     owed: () => closingTranscripts > 0 || finishing > 0 || waiting.size > 0 || reviewing > 0,
     commands: {
       setPractice({ on }) {
-        if (!canStart(ctx.get())) return; // whenever a recording may start
-        const current = ctx.get().practice || blank();
-        ctx.set({ practice: { ...current, on, goal: current.goal || savedGoal } });
+        if (!canStart(ctx.get()) || ctx.scope() === null) return;
+        ctx.set({ practice: { ...ctx.get().practice, on } });
       },
       setPracticeGoal({ text }) {
-        if (!canStart(ctx.get())) return; // whenever a recording may start
-        ctx.set({ practice: { ...(ctx.get().practice || blank()), goal: text } });
+        if (!canStart(ctx.get()) || ctx.scope() === null) return;
+        goals?.save(text);
+        ctx.set({ practice: { ...ctx.get().practice, goal: text } });
       },
       muteCoach({ value }) {
         if (!take) return;
@@ -593,11 +592,15 @@ function createPractice(ctx, {
         if (take && ctx.get().coach?.fresh) coachState({ fresh: false });
       },
     },
-    configure({ practiceGoal }) {
-      if (typeof practiceGoal !== 'string') return;
-      savedGoal = practiceGoal;
-      const current = ctx.get().practice || blank();
-      if (!current.goal) ctx.set({ practice: { ...current, goal: savedGoal } });
+    reset(scope) {
+      // Stop still owns the final lines after the coach is dismissed.
+      if (take && !take.finishing) close(take);
+      take = null;
+      return {
+        practiceRevision: ++practiceRevision,
+        practice: { on: false, goal: goals?.open(scope) || '' },
+        coach: null,
+      };
     },
     // The goal a finished take had, for Record another take.
     goalOf(id) {

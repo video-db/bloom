@@ -249,10 +249,10 @@ export function createBarController(root, { state, render, docked = false }) {
       // presets open to choose from.
       if (menu === 'assist') {
         if (state()?.practice?.on) {
-          window.bloom.command('setPractice', { on: false });
+          window.bloom.command('setPractice', { revision: state().practiceRevision, on: false });
           closeChooser();
         } else {
-          window.bloom.command('setPractice', { on: true });
+          window.bloom.command('setPractice', { revision: state().practiceRevision, on: true });
           openChooser('assist');
         }
       }
@@ -553,6 +553,7 @@ export function createBarController(root, { state, render, docked = false }) {
     // Called with each new state, before it is drawn.
     stateChanged() {
       const s = state();
+      if (!s.practice?.on) typeGoal(false);
       // The recording ended while a note was open: the moment and its words are kept.
       if (note && (!LIVE.includes(s.phase) || s.sessionId !== note.sessionId)) endNote('save');
       if (pendingNote && s.lastMarkId === pendingNote.markId) {

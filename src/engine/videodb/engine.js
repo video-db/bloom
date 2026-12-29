@@ -36,7 +36,7 @@ function createVideoDBEngine({
   autoRestore = true,
   now,
   retryDelay, // how long before a recording the connection let down is tried again
-  practiceOptions = {}, // { clock, timers } for tests of Practice mode
+  practiceOptions = {}, // saved goals, and the clock and timers for tests
   busyRetryMs, // how soon a recorder held by another app is tried again
   tipsHidden, // (state) => whether AI Assist's tips would be in the recording (capture.js)
   saveDelayMs = SAVE_DELAY_MS,
@@ -141,7 +141,10 @@ function createVideoDBEngine({
       // The account being left keeps what was waiting to be written. A write that fails is kept,
       // apart from the next account's, and tried again.
       if (!flushLibrary()) retryLeft();
+      const reset = !id || id !== scopeId;
+      if (reset && pendingStart) pendingStart.cancelled = true;
       scopeId = id;
+      const assist = reset ? practice.reset(id) : {};
       // An account whose last changes are still waiting gets them back, not the older file, and
       // they are written as its own changes are. Feedback still being made comes back settled,
       // as the file would give it: a review that goes on writes over it as it ends.
@@ -156,6 +159,7 @@ function createVideoDBEngine({
         saveTimer.unref?.();
       }
       ctx.set({
+        ...assist,
         recordings: records,
         recent: records.slice(0, 3),
         pending: pending(records),
@@ -455,8 +459,7 @@ function createVideoDBEngine({
         },
       });
     },
-    configure({ sources, autoTranscribe: auto, quality: height, lastDisplay: last, practiceGoal }) {
-      practice.configure({ practiceGoal });
+    configure({ sources, autoTranscribe: auto, quality: height, lastDisplay: last }) {
       if (auto !== undefined) autoTranscribe = auto;
       if (height) quality = height; // read when a recording starts, never during one
       // Used when displays are next found; a choice made this session is left alone.

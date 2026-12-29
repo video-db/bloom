@@ -1,6 +1,6 @@
 // Whether Record.md can reach VideoDB and who is signed in. A key is checked and then
 // dropped: it never enters the state that windows read. Timers stand in for VideoDB.
-function createAccess(ctx, { signedIn }) {
+function createAccess(ctx, { signedIn, resetPractice }) {
   const { get, set, inBackground } = ctx;
   // Outlives capture sessions, so it is kept here and republished by view().
   let status = signedIn ? 'signed-in' : 'signed-out'; // signed-out | checking | signed-in | invalid | offline
@@ -32,7 +32,7 @@ function createAccess(ctx, { signedIn }) {
       inBackground(700, () => {
         if (status !== 'checking') return;
         status = check(key);
-        publish();
+        publish(status === 'signed-in' ? resetPractice(true) : {});
       });
     },
     // Stands in for the browser: the person signs in there a moment later.
@@ -43,7 +43,7 @@ function createAccess(ctx, { signedIn }) {
       inBackground(1500, () => {
         if (status !== 'checking') return;
         status = 'signed-in';
-        publish();
+        publish(resetPractice(true));
       });
     },
     cancelSignIn() {
@@ -54,7 +54,7 @@ function createAccess(ctx, { signedIn }) {
     signOut() {
       if (status !== 'signed-in' || !betweenSessions()) return;
       status = 'signed-out';
-      publish();
+      publish(resetPractice(false));
     },
     checkConnection() {
       online = true;

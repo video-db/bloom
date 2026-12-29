@@ -4,6 +4,14 @@
 // rebuild the page under the keyboard on every key.
 import { PRESETS } from '../panel/practice.js';
 
+// End the edit before a redraw can preserve the focused field or its typed value.
+export function resetGoal(root) {
+  for (const field of root.querySelectorAll('[data-practice-goal]')) {
+    field.value = '';
+    field.remove();
+  }
+}
+
 // True when it was done: the goal field has the keyboard and shows this goal.
 export function typedGoal(root, goal) {
   if (typeof goal !== 'string') return false;

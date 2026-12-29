@@ -304,11 +304,11 @@ test('a practice take still being sent is not marked failed when the next record
   assert.equal(take().status, 'ready');
 });
 
-test('the saved goal fills an empty one, and the commands check their arguments', async (t) => {
+test('AI Assist waits for sign-in and checks its arguments', async (t) => {
   const { f } = practiceFixture();
   t.after(() => f.engine.dispose());
   await f.command('configure', { sources: {}, practiceGoal: 'Saved goal' });
-  assert.equal(f.engine.getState().practice.goal, 'Saved goal');
+  assert.equal(f.engine.getState().practice.goal, '');
   assert.equal(f.engine.command('setPracticeGoal', { text: 'x'.repeat(501) }), false);
   assert.equal(f.engine.command('setPractice', { on: 'yes' }), false);
   assert.equal(f.engine.command('recordAnotherTake', { id: '' }), false);
@@ -436,4 +436,32 @@ test('Stop waits at most ten seconds for the live transcript to stop before coll
   await time.advance(1);
   assert.equal(transcript.closed, true);
   assert.equal(f.engine.getState().coach, null);
+});
+
+test('a finishing take keeps its goal and tips end at sign-out', async (t) => {
+  const { f, time, transcript } = practiceFixture();
+  t.after(() => f.engine.dispose());
+  await f.command('signInWithBrowser');
+  await f.command('setPractice', { on: true });
+  await f.command('setPracticeGoal', { text: 'Pitch' });
+  await f.command('start');
+  await time.advance(10);
+  const base = time.now() / 1000;
+  transcript.say(line('So um this is um the um intro to our product', base + 1, base + 5));
+  await time.advance(6000);
+  assert.ok(f.engine.getState().coach.tip);
+  await f.command('stop');
+  f.recorder.finish();
+  await time.advance(10);
+  assert.ok(f.engine.getState().coach);
+  await f.command('signOut');
+  assert.equal(f.engine.getState().account.status, 'signed-out');
+  await f.command('showLastTip');
+  assert.equal(f.engine.getState().coach, null);
+  await time.advance(5000);
+  await f.command('signInWithBrowser');
+  const record = f.engine.getState().recordings.find((r) => r.practice);
+  assert.equal(record.practice.goal, 'Pitch');
+  assert.equal(record.feedback.goal, 'Pitch');
+  assert.equal(record.feedback.status, 'failed');
 });

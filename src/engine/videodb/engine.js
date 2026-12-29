@@ -169,10 +169,10 @@ function createVideoDBEngine({
         windowHidden: false,
       });
     },
-    // durable: written before this returns, and a failure throws, for the steps a crash must
-    // not lose (a recording's placeholder before the recorder starts, its recorder id).
+    // durable: write before returning. Start needs that write to succeed.
+    // keepOnFailure: keep a discard or a placeholder removal for the next write instead.
     // persist: false when nothing library.json keeps has changed.
-    records(records, { removingPlaceholder = false, durable = removingPlaceholder, persist = true } = {}) {
+    records(records, { durable = false, keepOnFailure = false, persist = true } = {}) {
       if (disposed || !scopeId) return;
       let notice;
       if (durable || persist) {
@@ -183,8 +183,7 @@ function createVideoDBEngine({
             cache.save(scopeId, records);
             if (unsaved.get(scopeId) === records) unsaved.delete(scopeId);
           } catch (error) {
-            // A failed cache update cannot make a known non-start into a recording.
-            if (!removingPlaceholder) {
+            if (!keepOnFailure) {
               if (before) unsaved.set(scopeId, before);
               else unsaved.delete(scopeId);
               throw error;
@@ -209,7 +208,7 @@ function createVideoDBEngine({
     find: (id) =>
       state.recordings.find((r) => r.id === id) ||
       state.browsing?.recordings.find((r) => r.id === id),
-    update(id, patch, { durable = false } = {}) {
+    update(id, patch, { durable = false, keepOnFailure = false } = {}) {
       const apply = (r) => (r.id === id ? { ...r, ...patch } : r);
       const keys = Object.keys(patch);
       // A patch that changes nothing is neither written nor sent (the recorder's poll repeats
@@ -220,6 +219,7 @@ function createVideoDBEngine({
         if (same(own) && !durable) return;
         ctx.records(state.recordings.map(apply), {
           durable,
+          keepOnFailure,
           persist: keys.some((key) => persisted(key) && own[key] !== patch[key]),
         });
       } else if (state.browsing) {
@@ -508,20 +508,23 @@ function createVideoDBEngine({
     // on to VideoDB in the background (the recorder is told nothing new); Record.md marks it
     // discarded, hides it, and deletes it from VideoDB 7 days on (clearDiscarded). The next
     // recording can start at once, with the same sources.
-    async discardRecording() {
-      if (!['recording', 'paused'].includes(state.phase)) return;
-      const session = state.sessionId;
-      const record = state.recordings.find((r) => r.sessionId === session);
-      // On disk at once: the mark exists only here, and without it the recording would come
-      // back after a crash and never be cleaned up.
-      if (record) ctx.update(record.id, { discardedAt: Date.now() }, { durable: true });
-      await capture.commands.stop();
+    async discardRecording({ sessionId = state.sessionId, requestId }) {
+      const stopped =
+        sessionId === state.sessionId &&
+        ['recording', 'paused'].includes(state.phase) &&
+        await capture.commands.stop({ discard: true });
+      const done = stopped && state.recordings.some((r) => r.sessionId === sessionId && discarded(r));
+      const result = requestId
+        ? { discardResult: { requestId, sessionId: done ? sessionId : null } }
+        : {};
       if (
-        state.sessionId === session &&
+        done &&
+        state.sessionId === sessionId &&
         ['saving', 'finished'].includes(state.phase) &&
         canStart(state)
       )
         ctx.set({
+          ...result,
           phase: 'idle',
           sessionId: null,
           result: null,
@@ -530,6 +533,7 @@ function createVideoDBEngine({
           marks: [],
           problem: null,
         });
+      else if (requestId) ctx.set(result);
     },
     // Back from the Discarded filter: it shows again, and gets the transcript it waited for.
     restoreDiscarded({ id }) {

@@ -1,12 +1,14 @@
 // The capture state machine: one session from Start to a saved recording, with the
 // pauses, problems and questions on the way. Nothing is recorded; timers stand in for
 // capture, upload and processing.
+const { createMarks } = require('../marks');
 const { script } = require('./data');
 
 // `initial` builds the state of a session that has not started; `sources` owns what
 // that session captures (see sources.js); `access` says whether a session may start;
 // `practice` coaches a practice recording (see practice.js).
 function createCapture(ctx, { sources, access, initial, practice }) {
+  const notes = createMarks();
   const { get, set, setQuietly, recordings, inBackground } = ctx;
   // Session timers: Pause, Stop and every reset cancel them, unlike ctx.inBackground.
   const timers = new Set();
@@ -48,7 +50,7 @@ function createCapture(ctx, { sources, access, initial, practice }) {
     }, 1000);
   }
 
-  function finish(duration, trim = 0, snapshot = null) {
+  function finish(duration, trim = 0, snapshot = null, discard = null) {
     pendingFinish = snapshot || {
       duration,
       trim,
@@ -67,6 +69,7 @@ function createCapture(ctx, { sources, access, initial, practice }) {
         recordings.settle(finishing.id, (r) => ({ ...r, feedback }));
         set(recordings.view());
       });
+    if (discard) return save();
     set({
       phase: 'saving',
       elapsed: duration,
@@ -82,7 +85,8 @@ function createCapture(ctx, { sources, access, initial, practice }) {
         set({ upload: { stage: 'uploading', progress: step / steps } }),
       );
     later(1500, () => set({ upload: { stage: 'processing', progress: 1 } }));
-    later(1800, () => {
+    later(1800, save);
+    function save() {
       const title =
         finishing.title ||
         `Recording · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
@@ -90,10 +94,12 @@ function createCapture(ctx, { sources, access, initial, practice }) {
       finishing.id = id;
       recordings.add({
         id,
+        sessionId: get().sessionId,
         title,
         duration,
         trim,
-        status: 'processing',
+        status: discard ? 'ready' : 'processing',
+        ...(discard ? { discardedAt: Date.now() } : {}),
         createdAt: Date.now(),
         meta: `Today · ${Math.floor(duration / 60)}:${String(duration % 60).padStart(2, '0')}`,
         transcript: finishing.transcript,
@@ -103,6 +109,11 @@ function createCapture(ctx, { sources, access, initial, practice }) {
         chips: ['New recording'],
         ...finishing.take,
       });
+      if (discard) {
+        pendingFinish = null;
+        set({ ...initial(), sources: get().sources, discardResult: discard });
+        return;
+      }
       set({
         phase: 'finished',
         upload: null,
@@ -139,7 +150,7 @@ function createCapture(ctx, { sources, access, initial, practice }) {
             : {}),
         });
       });
-    });
+    }
   }
 
   function reset() {
@@ -169,6 +180,7 @@ function createCapture(ctx, { sources, access, initial, practice }) {
         phase: 'starting',
       });
       later(1200, () => {
+        notes.started(get().sessionId);
         set({ phase: 'recording' });
         practice.began();
         run();
@@ -179,6 +191,13 @@ function createCapture(ctx, { sources, access, initial, practice }) {
         clearAll();
         set({ phase: 'idle' });
       }
+    },
+    discardRecording({ sessionId = get().sessionId, requestId }) {
+      if (sessionId !== get().sessionId || !['recording', 'paused'].includes(get().phase)) {
+        if (requestId) set({ discardResult: { requestId, sessionId: null } });
+        return;
+      }
+      finish(get().elapsed, 0, null, { sessionId, requestId });
     },
     stop() {
       if (['recording', 'paused'].includes(get().phase)) finish(get().elapsed);
@@ -195,12 +214,18 @@ function createCapture(ctx, { sources, access, initial, practice }) {
         run();
       }
     },
-    mark({ text, at } = {}) {
-      if (!['recording', 'paused'].includes(get().phase)) return;
-      const when = Number.isFinite(at) ? Math.max(0, Math.min(at, get().elapsed)) : get().elapsed;
-      set({
-        marks: [...get().marks, { at: when, text: (text || '').trim() }].sort((a, b) => a.at - b.at),
-      });
+    mark(args) {
+      const note = notes.add(get(), args, '');
+      if (!note) return;
+      const { record, marks, patch } = note;
+      if (record) {
+        recordings.edit(record.id, (r) => ({ ...r, marks }));
+        set({ ...recordings.view(), ...patch });
+      } else {
+        if (pendingFinish?.id) return; // The finished recording has been removed.
+        if (pendingFinish) pendingFinish.marks = marks;
+        set(patch);
+      }
     },
     setPurpose({ text }) {
       setQuietly({ purpose: (text || '').trim() });

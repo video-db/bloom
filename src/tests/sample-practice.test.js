@@ -162,7 +162,11 @@ test('sample AI Assist remembers a goal on restart and starts fresh after sign-o
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const { goals } = createPrefs();
   const first = createSampleEngine({ goals });
+  first.command('simulate', { kind: 'offline' });
+  assert.equal(first.getState().online, false);
+  first.command('setPractice', { on: true });
   first.command('setPracticeGoal', { text: GOAL });
+  assert.deepEqual(first.getState().practice, { on: true, goal: GOAL });
   first.dispose();
   const e = createSampleEngine({ goals });
   t.after(() => e.dispose());
@@ -171,6 +175,10 @@ test('sample AI Assist remembers a goal on restart and starts fresh after sign-o
   e.command('signOut');
   e.command('configure', { sources: {}, practiceGoal: GOAL });
   e.command('signInWithBrowser');
+  assert.equal(e.getState().account.status, 'checking');
+  e.command('setPractice', { on: true });
+  e.command('setPracticeGoal', { text: GOAL });
+  assert.deepEqual(e.getState().practice, { on: false, goal: '' });
   t.mock.timers.tick(1500);
   assert.deepEqual(e.getState().practice, { on: false, goal: '' });
   assert.equal(goals.open('sample'), '');

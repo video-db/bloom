@@ -104,9 +104,9 @@ const TIPS = [
   },
 ];
 
-function createPractice({ publish, start, find, hidden = () => false, goals, signedIn = true }) {
+function createPractice({ publish, start, find, hidden = () => false, goals, signedIn: libraryOpen = true }) {
   let practiceRevision = 0;
-  let practice = { on: false, goal: signedIn ? goals?.open('sample') || '' : '' };
+  let practice = { on: false, goal: libraryOpen ? goals?.open('sample') || '' : '' };
   let coach = null;
   let serial = 0;
   let failNext = false;
@@ -161,7 +161,7 @@ function createPractice({ publish, start, find, hidden = () => false, goals, sig
     return tip;
   }
 
-  const between = () => signedIn && !coach;
+  const between = () => libraryOpen && !coach;
   const commands = {
     setPractice({ on }) {
       if (!between()) return;
@@ -198,9 +198,9 @@ function createPractice({ publish, start, find, hidden = () => false, goals, sig
   return {
     commands,
     view: () => ({ practice, coach, practiceRevision }),
-    reset(connected) {
-      signedIn = connected;
-      practice = { on: false, goal: goals?.open(connected ? 'sample' : null) || '' };
+    reset(open) {
+      libraryOpen = open;
+      practice = { on: false, goal: goals?.open(libraryOpen ? 'sample' : null) || '' };
       coach = null;
       timers.forEach(clearTimeout);
       timers.clear();

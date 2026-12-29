@@ -216,7 +216,7 @@ function createPractice(ctx, {
   // Reads the lines VideoDB stored for a gap. When the sound reached it while the connection was
   // down they are there; when the internet was off they are not, and the recording has them.
   async function fillStored(t, gap) {
-    if (ctx.scope() !== t.scope || !service.storedLines || !t.stream || gap.stored) return;
+    if (!service.storedLines || !t.stream || gap.stored) return;
     const base = t.startedAt / 1000;
     try {
       const lines = await service.storedLines(t.stream, { from: base + gap.from, to: base + gap.to });
@@ -322,9 +322,10 @@ function createPractice(ctx, {
       } catch (error) {
         console.warn(`[practice] the feedback was not made: ${safeError(error).code}`);
       }
+      // Another account's take is left to that account's library, which never keeps 'pending'
+      // (cache.js, and settled() as an account comes back).
       try {
         if (here()) ctx.update(recordId, { feedback });
-        else ctx.saveFeedback(done.scope, recordId, feedback);
       } finally {
         reviewing -= 1; // also when the write throws: a count left up would hold back updates
       }
@@ -536,9 +537,9 @@ function createPractice(ctx, {
           take = null;
           ctx.set({ coach: null });
         }
+        if (!inLibrary(t.recordId, t.scope)) return;
         const holes = t.gaps.filter((g) => !g.stored && g.to > g.from);
         const done = { scope: t.scope, goal: t.goal, segments: t.segments, seconds, tips: t.tips, gaps: t.gaps };
-        if (!inLibrary(t.recordId, t.scope)) return await reviewed(t.recordId, done);
         // Lines still missing: the recording's transcript has them. Until it comes the feedback is
         // the rules' on what was heard, and the paid review waits for the whole take.
         if (holes.length && willTranscribe() && !discarded(ctx.find(t.recordId))) {
@@ -564,11 +565,11 @@ function createPractice(ctx, {
     owed: () => closingTranscripts > 0 || finishing > 0 || waiting.size > 0 || reviewing > 0,
     commands: {
       setPractice({ on }) {
-        if (!canStart(ctx.get()) || ctx.get().account.status !== 'signed-in') return;
+        if (!canStart(ctx.get()) || ctx.scope() === null) return;
         ctx.set({ practice: { ...ctx.get().practice, on } });
       },
       setPracticeGoal({ text }) {
-        if (!canStart(ctx.get()) || ctx.get().account.status !== 'signed-in') return;
+        if (!canStart(ctx.get()) || ctx.scope() === null) return;
         goals?.save(text);
         ctx.set({ practice: { ...ctx.get().practice, goal: text } });
       },
@@ -592,7 +593,7 @@ function createPractice(ctx, {
       },
     },
     reset(scope) {
-      // Stop owns the final lines and feedback even after the coach is dismissed.
+      // Stop still owns the final lines after the coach is dismissed.
       if (take && !take.finishing) close(take);
       take = null;
       return {

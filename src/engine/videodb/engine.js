@@ -237,14 +237,6 @@ function createVideoDBEngine({
         });
       }
     },
-    // Final lines can arrive after sign-out. Keep the feedback with the saved take.
-    saveFeedback(scope, id, feedback) {
-      if (disposed || !scope || scope === scopeId || feedback.status !== 'ready') return;
-      const records = unsaved.get(scope) || cache.load(scope);
-      if (!records.some((r) => r.id === id && r.practice)) return;
-      unsaved.set(scope, records.map((r) => r.id === id ? { ...r, feedback } : r));
-      if (writeLibrary({ othersOnly: true })) retryLeft();
-    },
     run(work) {
       try {
         return Promise.resolve(work()).catch((error) => {

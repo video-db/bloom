@@ -141,3 +141,21 @@ test('an older preference without a scope is cleared at launch', async (t) => {
   await f.command('signIn', key);
   assert.deepEqual(f.view().practice, fresh);
 });
+
+for (const status of ['checking', 'offline']) {
+  test(`AI Assist stays editable with the library open while ${status}`, async (t) => {
+    const f = launch(t, preferences(t));
+    f.service.cachedIdentity = () => ({ scopeId: f.scopeId });
+    f.service.restore = async () => { throw Object.assign(new Error(), { code: 'network' }); };
+    f.engine.command('checkConnection');
+    if (status === 'offline') await f.engine.whenIdle();
+    assert.equal(f.view().account.status, status);
+    f.engine.command('setPractice', { on: true });
+    f.engine.command('setPracticeGoal', { text: goal });
+    await f.engine.whenIdle();
+    assert.deepEqual(f.view().practice, { on: true, goal });
+    assert.equal(f.prefs.all().practiceGoal, goal);
+    await f.command('signIn', key);
+    assert.deepEqual(f.view().practice, { on: true, goal });
+  });
+}

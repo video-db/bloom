@@ -568,8 +568,7 @@ test('a review that ends part-way never leaves the take\'s feedback pending, and
   await x.f.command('signIn', { key: 'synthetic-key' });
   await settle(x);
   const state = x.f.engine.getState();
-  assert.equal(state.recordings[0].feedback.status, 'ready', 'the take keeps its rules feedback');
-  assert.equal(state.recordings[0].feedback.goal, state.recordings[0].practice.goal);
+  assert.equal(state.recordings[0].feedback.status, 'failed', 'not shown as still coming');
   assert.equal(idle({ state, windowsOpen: false, systemIdleSeconds: 3600 }), true, 'a silent update is not held back');
 });
 

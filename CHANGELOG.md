@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- AI Assist starts fresh when you sign in: switched off, with an empty goal.
 - Escape while typing with an input method no longer closes menus or discards your note.
 - When a library save fails, Restart to update keeps the save notice and retries without repeatedly unpacking the update or saying other work is in progress.
 - Restart to update is available again as soon as a quit is called off.

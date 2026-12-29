@@ -997,12 +997,12 @@
 }
 .crop-box:focus-visible {
   outline: 2px solid var(--zoom-mark);
-  outline-offset: 2px;
+  outline-offset: -4px;
 }
 .crop-box:focus-visible::before {
   content: '';
   position: absolute;
-  inset: -4px;
+  inset: 2px;
   border: 2px solid var(--always-dark);
   pointer-events: none;
 }
@@ -1538,7 +1538,13 @@
 /* Drawing: the picture takes a crosshair; the box shows what it will be. */
 .draw-area {
   cursor: crosshair;
+  border-radius: inherit;
   background: rgba(10, 10, 14, 0.18);
+}
+.draw-area:focus-visible {
+  outline: 2px solid var(--zoom-mark);
+  outline-offset: -4px;
+  box-shadow: inset 0 0 0 6px var(--always-dark);
 }
 .drawn {
   position: absolute;

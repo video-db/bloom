@@ -16,6 +16,7 @@
 - The camera position selection clears when its display disappears or the picture closes.
 - After restart or sign-in, an unfinished AI Assist take waits up to 24 hours for the recorder before showing “Can’t be processed”.
 - The Ask AI arrow looks faded again while the recording is processing. Its keyboard focus ring stays clear.
+- When Record can’t start yet, its button looks dimmed and keeps its logo.
 - In the title bar, one press of Escape cancels the countdown and closes any open menu or dialog.
 - Escape closes Start over or Discard and returns focus to its button even if the confirmation lost focus.
 - In Windows High Contrast, selected sidebar items, tabs, segmented controls and window choices keep their system highlight instead of being hidden by the gliding background.

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- In Windows High Contrast, selected sidebar items, tabs, segmented controls and window choices keep their system highlight instead of being hidden by the gliding background.
+- In Windows High Contrast, Make’s colour swatches keep their sample colour with a selection ring distinct from focus.
+- The video player’s bottom bar reaches its full dark scrim above the controls so white text and icons remain legible over bright or white frames, including on hover.
+- Setup’s permissions step says “Nothing records until you press Record.”, and Settings’ microphone hint says “Your narration. You can turn it off for one recording in the panel.”
 - Screen readers announce how many matches Search found, the current playback speed and when you copy text in Turn into. Changes in pace no longer repeat the same AI Assist tip.
 - The Make agent’s working indicator stops spinning when reduced motion is enabled.
 - The floating camera’s Small, Medium and Large size buttons report their pressed state (`aria-pressed`).

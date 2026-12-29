@@ -92,6 +92,7 @@ test('Connect offers only Sign in with VideoDB', async () => {
   );
   assert.match(step2, /data-act="change-account">Change account</);
   assert.doesNotMatch(words(step2), /key/i);
+  assert.match(step2, /Nothing records until you press Record\./);
 });
 
 // Setup's Ready step as drawn on a platform: navigator.platform is read once, as the module loads.

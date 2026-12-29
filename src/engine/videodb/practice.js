@@ -32,8 +32,6 @@ const AI_BACKOFF_MS = 5 * 60 * 1000;
 const AI_TIMEOUT_MS = 30 * 1000;
 const FINAL_LINES_MS = 4000; // after Stop, the last lines VideoDB is still sending
 
-const blank = () => ({ on: false, goal: '' });
-
 // A goal's first sentence, short enough to be a title.
 function titleFrom(goal) {
   const first = String(goal || '').split(/(?<=[.!?])\s/)[0].trim();
@@ -53,12 +51,13 @@ const outOfCredit = (error) => safeError(error).code === 'insufficient-credit';
 function createPractice(ctx, {
   service,
   recorder,
+  goals,
   clock = () => Date.now(),
   timers = globalThis,
   willTranscribe = () => true, // whether a finished recording gets its transcript by itself
 }) {
   let take = null; // the practice take recording now, and what is known about it
-  let savedGoal = ''; // the goal from preferences, used when none was written this session
+  let practiceRevision = 0;
   const waiting = new Map(); // recordId -> a finished take waiting for its recording's transcript
   let closingTranscripts = 0;
   let finishing = 0; // takes gathering their last lines before review or handoff
@@ -99,7 +98,7 @@ function createPractice(ctx, {
     if ((data.is_final ?? msg.is_final) !== true) return;
     const text = String(data.text ?? '').replace(/\s+/g, ' ').trim();
     if (!text) return;
-    const now = elapsed();
+    const now = into(t, clock());
     const begins = toSeconds(data.start);
     const ends = toSeconds(data.end);
     const base = t.startedAt / 1000;
@@ -217,7 +216,7 @@ function createPractice(ctx, {
   // Reads the lines VideoDB stored for a gap. When the sound reached it while the connection was
   // down they are there; when the internet was off they are not, and the recording has them.
   async function fillStored(t, gap) {
-    if (!service.storedLines || !t.stream || gap.stored) return;
+    if (ctx.scope() !== t.scope || !service.storedLines || !t.stream || gap.stored) return;
     const base = t.startedAt / 1000;
     try {
       const lines = await service.storedLines(t.stream, { from: base + gap.from, to: base + gap.to });
@@ -323,10 +322,9 @@ function createPractice(ctx, {
       } catch (error) {
         console.warn(`[practice] the feedback was not made: ${safeError(error).code}`);
       }
-      // Another account's take is left to that account's library, which never keeps 'pending'
-      // (cache.js, and settled() as an account comes back).
       try {
         if (here()) ctx.update(recordId, { feedback });
+        else ctx.saveFeedback(done.scope, recordId, feedback);
       } finally {
         reviewing -= 1; // also when the write throws: a count left up would hold back updates
       }
@@ -525,7 +523,7 @@ function createPractice(ctx, {
         ]);
         await sleep(t.transcript ? FINAL_LINES_MS : 0);
         const gap = openGap(t);
-        if (gap) gap.to = Math.max(gap.from, Math.min(seconds, elapsed()));
+        if (gap) gap.to = Math.max(gap.from, Math.min(seconds, into(t, clock())));
         // What VideoDB stored for the gaps, for a few seconds at most.
         const stored = inLibrary(t.recordId, t.scope)
           ? t.gaps.filter((g) => !g.stored).map((g) => fillStored(t, g))
@@ -538,9 +536,9 @@ function createPractice(ctx, {
           take = null;
           ctx.set({ coach: null });
         }
-        if (!inLibrary(t.recordId, t.scope)) return;
         const holes = t.gaps.filter((g) => !g.stored && g.to > g.from);
         const done = { scope: t.scope, goal: t.goal, segments: t.segments, seconds, tips: t.tips, gaps: t.gaps };
+        if (!inLibrary(t.recordId, t.scope)) return await reviewed(t.recordId, done);
         // Lines still missing: the recording's transcript has them. Until it comes the feedback is
         // the rules' on what was heard, and the paid review waits for the whole take.
         if (holes.length && willTranscribe() && !discarded(ctx.find(t.recordId))) {
@@ -566,13 +564,13 @@ function createPractice(ctx, {
     owed: () => closingTranscripts > 0 || finishing > 0 || waiting.size > 0 || reviewing > 0,
     commands: {
       setPractice({ on }) {
-        if (!canStart(ctx.get())) return; // whenever a recording may start
-        const current = ctx.get().practice || blank();
-        ctx.set({ practice: { ...current, on, goal: current.goal || savedGoal } });
+        if (!canStart(ctx.get()) || ctx.get().account.status !== 'signed-in') return;
+        ctx.set({ practice: { ...ctx.get().practice, on } });
       },
       setPracticeGoal({ text }) {
-        if (!canStart(ctx.get())) return; // whenever a recording may start
-        ctx.set({ practice: { ...(ctx.get().practice || blank()), goal: text } });
+        if (!canStart(ctx.get()) || ctx.get().account.status !== 'signed-in') return;
+        goals?.save(text);
+        ctx.set({ practice: { ...ctx.get().practice, goal: text } });
       },
       muteCoach({ value }) {
         if (!take) return;
@@ -593,11 +591,15 @@ function createPractice(ctx, {
         if (take && ctx.get().coach?.fresh) coachState({ fresh: false });
       },
     },
-    configure({ practiceGoal }) {
-      if (typeof practiceGoal !== 'string') return;
-      savedGoal = practiceGoal;
-      const current = ctx.get().practice || blank();
-      if (!current.goal) ctx.set({ practice: { ...current, goal: savedGoal } });
+    reset(scope) {
+      // Stop owns the final lines and feedback even after the coach is dismissed.
+      if (take && !take.finishing) close(take);
+      take = null;
+      return {
+        practiceRevision: ++practiceRevision,
+        practice: { on: false, goal: goals?.open(scope) || '' },
+        coach: null,
+      };
     },
     // The goal a finished take had, for Record another take.
     goalOf(id) {

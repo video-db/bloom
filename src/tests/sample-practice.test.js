@@ -31,11 +31,11 @@ test('practice mode is off by default and its goal is set between recordings onl
   assert.equal(e.command('muteCoach', {}), false);
   assert.equal(e.command('recordAnotherTake', {}), false);
   e.command('configure', { sources: { mic: true }, practiceGoal: 'Saved goal' });
-  assert.equal(e.getState().practice.goal, 'Saved goal');
+  assert.equal(e.getState().practice.goal, '');
   e.command('setPractice', { on: true });
   e.command('setPracticeGoal', { text: GOAL });
   e.command('configure', { sources: { mic: true }, practiceGoal: 'Older goal' });
-  assert.equal(e.getState().practice.goal, GOAL, 'the saved goal only fills an empty one');
+  assert.equal(e.getState().practice.goal, GOAL);
   e.command('start');
   seconds(2);
   e.command('setPracticeGoal', { text: 'Changed mid-recording' });
@@ -149,10 +149,29 @@ test('practice preferences: where tips show, and the goal for the next take', ()
     assert.equal(p.set('practiceTips', 'floating'), false);
     assert(p.set('practiceTips', 'panel'));
     assert.equal(p.set('practiceGoal', 'x'.repeat(501)), false);
+    p.goals.open('sample');
     assert(p.set('practiceGoal', GOAL));
     assert.equal(createPrefs(file).all().practiceTips, 'panel');
-    assert.equal(createPrefs(file).all().practiceGoal, GOAL);
+    assert.equal(createPrefs(file).goals.open('sample'), GOAL);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('sample AI Assist remembers a goal on restart and starts fresh after sign-out', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { goals } = createPrefs();
+  const first = createSampleEngine({ goals });
+  first.command('setPracticeGoal', { text: GOAL });
+  first.dispose();
+  const e = createSampleEngine({ goals });
+  t.after(() => e.dispose());
+  assert.deepEqual(e.getState().practice, { on: false, goal: GOAL });
+  e.command('setPractice', { on: true });
+  e.command('signOut');
+  e.command('configure', { sources: {}, practiceGoal: GOAL });
+  e.command('signInWithBrowser');
+  t.mock.timers.tick(1500);
+  assert.deepEqual(e.getState().practice, { on: false, goal: '' });
+  assert.equal(goals.open('sample'), '');
 });

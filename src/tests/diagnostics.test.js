@@ -105,6 +105,7 @@ test('exported diagnostics exclude recording content, short user text, device la
   assert(prefs.set('futureText', 'future-marker'));
   assert.equal(prefs.all().futureText, 'future-marker');
   assert(prefs.set('speakerNotes', 'notes-marker'));
+  prefs.goals.open('b'.repeat(64));
   assert(prefs.set('practiceGoal', 'goal-marker'));
   assert(prefs.set('lastDisplay', { id: 'display:1', name: 'display-marker' }));
   assert(prefs.set('camDevice', 'camera-marker'));
@@ -146,6 +147,7 @@ test('exported diagnostics exclude recording content, short user text, device la
   for (const [name, bytes] of Object.entries(files)) {
     assert(!String(bytes).includes('futureText'), name);
     assert(!String(bytes).includes('-marker'), name);
+    assert(!String(bytes).includes('b'.repeat(64)), name);
   }
 });
 

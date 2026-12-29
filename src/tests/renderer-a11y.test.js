@@ -2933,3 +2933,28 @@ test('arrows nudge the camera, Shift moves further and focus survives a new posi
     render();
     assert.equal(document.activeElement.dataset.camCorner, 'bottom-left');
   }));
+
+test(
+  'a fresh AI Assist setup ends an open goal edit before focus is restored',
+  withDom(async () => {
+    const { resetGoal, typedGoal } = await import('../ui/shared/typed-goal.js');
+    const { bindActions } = await import('../ui/actions.js');
+    const field = element({ tag: 'input', attrs: { 'data-practice-goal': '' } });
+    const root = rootWith(field);
+    field.remove = () => { field.parent = null; root.children = []; };
+    const sent = [];
+    window.bloom.command = (...args) => sent.push(args);
+    const state = { practiceRevision: 1 };
+    bindActions(root, { state: () => state, page: { zooms: [], hides: [], manual: [] } });
+    field.focus();
+    field.value = 'Draft';
+    root.send('input', { target: field });
+    resetGoal(root);
+    state.practiceRevision++;
+    assert.equal(field.value, '');
+    assert.equal(typedGoal(root, ''), false);
+    field.value = 'Late edit';
+    root.send('input', { target: field });
+    assert.deepEqual(sent, [['setPracticeGoal', { revision: 1, text: 'Draft' }]]);
+  }),
+);

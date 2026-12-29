@@ -104,8 +104,9 @@ const TIPS = [
   },
 ];
 
-function createPractice({ publish, start, find, hidden = () => false }) {
-  let practice = { on: false, goal: '' };
+function createPractice({ publish, start, find, hidden = () => false, goals, signedIn = true }) {
+  let practiceRevision = 0;
+  let practice = { on: false, goal: signedIn ? goals?.open('sample') || '' : '' };
   let coach = null;
   let serial = 0;
   let failNext = false;
@@ -160,7 +161,7 @@ function createPractice({ publish, start, find, hidden = () => false }) {
     return tip;
   }
 
-  const between = () => !coach;
+  const between = () => signedIn && !coach;
   const commands = {
     setPractice({ on }) {
       if (!between()) return;
@@ -170,6 +171,7 @@ function createPractice({ publish, start, find, hidden = () => false }) {
     setPracticeGoal({ text }) {
       if (!between()) return;
       practice = { ...practice, goal: text.slice(0, GOAL_MAX) };
+      goals?.save(practice.goal);
       publish();
     },
     muteCoach({ value }) {
@@ -195,12 +197,14 @@ function createPractice({ publish, start, find, hidden = () => false }) {
 
   return {
     commands,
-    view: () => ({ practice, coach }),
-    // Main passes the goal saved last time; it fills an empty goal.
-    configure({ practiceGoal }) {
-      if (typeof practiceGoal !== 'string' || practice.goal) return;
-      practice = { ...practice, goal: practiceGoal.slice(0, GOAL_MAX) };
-      publish();
+    view: () => ({ practice, coach, practiceRevision }),
+    reset(connected) {
+      signedIn = connected;
+      practice = { on: false, goal: goals?.open(connected ? 'sample' : null) || '' };
+      coach = null;
+      timers.forEach(clearTimeout);
+      timers.clear();
+      return { practice, coach, practiceRevision: ++practiceRevision };
     },
     // The title a practice recording gets when it has none: the goal's first sentence.
     title: () =>

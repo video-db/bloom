@@ -176,10 +176,12 @@ export function bindActions(
     // Practice mode: the switch, and a preset that fills the goal.
     if (target.dataset.practice)
       window.bloom.command('setPractice', {
+        revision: state().practiceRevision,
         on: target.dataset.practice === 'true',
       });
     if (target.dataset.preset && PRESETS[target.dataset.preset])
       window.bloom.command('setPracticeGoal', {
+        revision: state().practiceRevision,
         text: PRESETS[target.dataset.preset][1],
       });
     // (The recorder bar opens, folds and picks from its own chooser: bar/controller.js.)
@@ -559,8 +561,9 @@ export function bindActions(
     if (event.target.dataset.agentInput !== undefined)
       page.agentDraft = event.target.value;
     // The goal is the engine's, so the next take and the coach use what was typed.
-    if (event.target.dataset.practiceGoal !== undefined)
+    if (event.target.dataset.practiceGoal !== undefined && root.contains(event.target))
       window.bloom.command('setPracticeGoal', {
+        revision: state().practiceRevision,
         text: event.target.value.slice(0, 500),
       });
   });

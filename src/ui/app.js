@@ -18,7 +18,7 @@ import { canStart } from './panel/tray-states.js';
 import { morph } from './shared/morph.js';
 import { redrawHeld } from './shared/drag-hold.js';
 import { watchStatus } from './shared/announce.js';
-import { typedGoal } from './shared/typed-goal.js';
+import { resetGoal, typedGoal } from './shared/typed-goal.js';
 import { shapeKey, readingsKey } from './shared/shape.js';
 import { readings as coachReadings } from './panel/practice.js';
 import { land, menuOf } from './shared/landing.js';
@@ -342,6 +342,7 @@ const receive = (next) => {
     state = next;
     return render();
   }
+  if (state && state.practiceRevision !== next.practiceRevision) resetGoal(root);
   // A version that has just been made: back to Watch, with it playing.
   const made = (s) =>
     s?.recordings.find((r) => r.id === activeId)?.making || null;

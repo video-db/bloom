@@ -275,7 +275,8 @@ export function focusOverlay(page) {
     .join('');
   const playing = `<div class="focus-live" style="${place}">${live}</div><div class="zbadge" data-zoom-badge></div>`;
   if (page.tool)
-    return `${playing}<div class="focus-pic draw-area" style="${place}" data-drag-area data-draw></div>`;
+    return `${playing}<div class="focus-pic draw-area" style="${place}" data-drag-area data-draw
+      role="button" tabindex="0" aria-label="Place ${page.tool === 'zoom' ? 'Zoom' : 'Hide'} at the playhead"></div>`;
   const item = selected(page);
   if (!item) return playing;
   if (isZoom(item)) {

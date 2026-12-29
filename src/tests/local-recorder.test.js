@@ -934,7 +934,7 @@ function createPracticeRecoveryHarness({ withRecordingId }) {
     engine.command(name, args);
     await engine.whenIdle();
   }
-  return { engine, command, waits, client: () => client };
+  return { engine, recorder, command, waits, client: () => client };
 }
 
 for (const withRecordingId of [false, true]) {
@@ -985,34 +985,74 @@ for (const withRecordingId of [false, true]) {
   });
 }
 
-test('signing into a different account after sign-out does not expose prior AI Assist session tokens or completions', async (t) => {
-  const h = createPracticeRecoveryHarness({ withRecordingId: false });
-  t.after(() => h.engine.dispose());
-
-  await h.command('signIn', { key: 'key-a' });
-  await h.command('setPractice', { on: true });
-  await h.command('start');
-  await h.command('stop');
-  await flush();
-
-  h.client().emit('recording-token-error', {
-    sessionId: 'cap-1',
-    retryable: true,
-  });
-  h.waits.get('cap-1')?.reject(new CaptureCommandError('TOKEN_FAILED'));
-  await flush();
-
-  await h.command('signOut');
-  await h.command('signIn', { key: 'key-b' });
-
-  assert.equal(await h.client().getRecorderToken({ sessionId: 'cap-1' }), null);
-  h.client().emit('processing-complete', {
-    recordingId: 'rec-live-1',
-    sessionId: 'cap-1',
-    result: { videoId: 'video-live-1' },
-  });
-  await flush();
-  await h.engine.whenIdle();
-
-  assert.deepEqual(h.engine.getState().recordings, []);
+test('a change of connection blocks stale callbacks even before the next restore', async () => {
+  const f = fixture();
+  let connected = f.service.scopeId;
+  f.service.activeScope = () => connected;
+  let requests = 0;
+  f.service.clientToken = async () => {
+    requests++;
+    return 'live-token';
+  };
+  const take = { sessionId: 'cap-1', recordingId: 'rec-live' };
+  f.recorder.restore([{ sessionId: 'take', captureSessionId: take.sessionId, recordingId: take.recordingId }]);
+  await f.recorder.channels();
+  const client = f.client();
+  const pending = client.getRecorderToken(take);
+  connected = 'b'.repeat(64);
+  assert.equal(await pending, null);
+  assert.equal(await client.getRecorderToken(take), null);
+  assert.equal(requests, 1);
+  client.emit('processing-complete', take);
+  client.emit('recording-failed', { recordingId: take.recordingId });
+  assert.deepEqual(f.events, []);
+  f.recorder.restore([]);
+  await assert.rejects(f.recorder.wait({ sessionId: 'take' }), { code: 'not-found' });
 });
+
+for (const { direct, withRecordingId } of [
+  { direct: false, withRecordingId: false },
+  { direct: true, withRecordingId: false },
+  { direct: true, withRecordingId: true },
+]) {
+  const how = direct ? 'directly' : 'after sign-out';
+  test(`AI Assist isolates retained sessions when switching accounts ${how} (${withRecordingId ? 'with' : 'without'} recordingId)`, async (t) => {
+    const h = createPracticeRecoveryHarness({ withRecordingId });
+    t.after(() => h.engine.dispose());
+
+    await h.command('signIn', { key: 'key-a' });
+    await h.command('setPractice', { on: true });
+    await h.command('start');
+    await h.command('stop');
+    await flush();
+
+    const session = { sessionId: 'cap-1' };
+    const take = { ...session, recordingId: 'rec-live-1' };
+    h.client().emit('recording-token-error', { ...(withRecordingId ? take : session), retryable: true });
+    const waitKey = withRecordingId ? take.recordingId : session.sessionId;
+    h.waits.get(waitKey).reject(new CaptureCommandError('TOKEN_FAILED'));
+    await flush();
+
+    await h.command('signOut');
+    if (direct) {
+      await h.command('signIn', { key: 'key-a' });
+      assert.equal(await h.client().getRecorderToken(session), `client-token-bloom-${'a'.repeat(24)}`);
+    }
+    await h.command('signIn', { key: 'key-b' });
+    assert.equal(h.engine.getState().account.status, 'signed-in');
+    assert.equal(await h.client().getRecorderToken(session), null);
+
+    const events = [];
+    h.recorder.onEvent((name) => events.push(name));
+    h.client().emit('recording-live', session);
+    h.client().emit('local-recording-ready', take);
+    h.client().emit('processing-progress', { ...take, percent: 50 });
+    h.client().emit('recording-token-error', { recordingId: take.recordingId, retryable: true });
+    h.client().emit('processing-complete', { ...take, result: { videoId: 'video-live-1' } });
+    await flush();
+    await h.engine.whenIdle();
+
+    assert.deepEqual(events, []);
+    assert.deepEqual(h.engine.getState().recordings, []);
+  });
+}

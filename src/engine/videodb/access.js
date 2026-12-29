@@ -66,7 +66,7 @@ function createAccess(
 
   async function connected(identity) {
     ctx.switchScope(identity.scopeId);
-    recorder.restore?.(ctx.get().recordings);
+    recorder.restore?.(ctx.get().recordings, identity.scopeId);
     ctx.set({
       account: { status: 'signed-in', label: 'VideoDB account' },
       online: true,

@@ -40,14 +40,27 @@ function createLocalRecorder({
   askMicrophone = null, // Record.md's own process asks for the microphone, when it can
 }) {
   const events = new EventEmitter();
+  // All forward and reverse lookups belong to one full account scope. A direct
+  // sign-in can change it without shutting down the SDK client.
+  const scope = () =>
+    service.activeScope ? service.activeScope() : service.cachedIdentity?.()?.scopeId || null;
+  let lookupScope = null;
+  function selectScope(id = scope()) {
+    if (id !== lookupScope) clearLookups();
+    lookupScope = id;
+  }
+  const currentLookups = () => !!lookupScope && lookupScope === scope();
   const sessions = new Map(); // recordingId -> Record.md's session id, for this run
   const sessionRecordings = new Map(); // Record.md's session id -> recordingId
   // Practice takes record as live sessions (no owner): VideoDB's session id -> Record.md's.
   const practice = new Map();
   const sessionLive = new Map(); // Record.md's session id -> VideoDB's live session id
   // An event is this account's: a managed recording by its owner, a practice take by its session.
+  const myPractice = (id) => practice.has(id) && currentLookups();
   const mine = (payload) =>
-    payload?.owner ? payload.owner === owner() : practice.has(payload?.sessionId);
+    payload?.owner
+      ? currentLookups() && payload.owner === owner(lookupScope)
+      : myPractice(payload?.sessionId);
   const delivering = new Set(); // recordings the recorder is sending in this run
   const retrying = new Set(); // deliveries the recorder is waiting to try again
   const waiters = new Map(); // active wait counts keyed by 'r:<recordingId>' or 'l:<liveSession>'
@@ -128,6 +141,7 @@ function createLocalRecorder({
     }
   }
   function clearLookups() {
+    lookupScope = null;
     sessions.clear();
     sessionRecordings.clear();
     practice.clear();
@@ -158,8 +172,7 @@ function createLocalRecorder({
   let micAllowed = false; // the person said yes to Record.md's own microphone question
 
   // The recorder keeps each account's recordings apart by this key; it is not a credential.
-  const owner = () => {
-    const scopeId = service.cachedIdentity?.()?.scopeId;
+  const owner = (scopeId = scope()) => {
     // Named `bloom-` since before the rename to Record.md. The recorder keeps this owner on each
     // recording, and VideoDB sees it as the recorder's user ID, so it is not renamed lightly.
     return scopeId ? `bloom-${scopeId.slice(0, 24)}` : null;
@@ -187,13 +200,23 @@ function createLocalRecorder({
       // A fresh token every time it is asked for: the recorder asks when the last one failed.
       getRecorderToken: async (job) => {
         if (job.owner) return job.owner === owner() ? (await authorise(job.collectionId)).token : null;
-        // A practice take of this run: a token for the same end user as its session.
-        return practice.has(job.sessionId) && owner() ? service.clientToken(owner()) : null;
+        if (!myPractice(job.sessionId)) return null;
+        const id = lookupScope;
+        const current = () => id === lookupScope && myPractice(job.sessionId);
+        try {
+          const token = await service.clientToken(owner(id), current);
+          return current() ? token : null;
+        } catch (error) {
+          if (!current()) return null;
+          throw error;
+        }
       },
     });
     for (const name of NATIVE_EVENTS)
       instance.on(name, (payload) => {
-        if (client === instance) events.emit('event', name, payload);
+        if (client !== instance) return;
+        if (name === 'recording-live' && !myPractice(payload?.sessionId)) return;
+        events.emit('event', name, payload);
       });
     // How far delivery has got: sending and VideoDB's work as one share, below 1 until done.
     instance.on('processing-progress', (payload) => {
@@ -210,7 +233,7 @@ function createLocalRecorder({
       }, payload.sessionId);
     });
     instance.on('local-recording-ready', (payload) => {
-      if (client !== instance || !practice.has(payload?.sessionId) || !payload.recordingId) return;
+      if (client !== instance || !myPractice(payload?.sessionId) || !payload.recordingId) return;
       rememberRecording(payload.recordingId, practice.get(payload.sessionId));
       if (active?.live === payload.sessionId) active.recordingId = payload.recordingId;
     });
@@ -230,11 +253,13 @@ function createLocalRecorder({
     ])
       instance.on(name, (payload) => {
         const id = payload?.recordingId;
-        if (
-          client !== instance ||
-          !(sessions.has(id) || delivering.has(id) || practice.has(payload?.sessionId))
-        )
-          return;
+        if (client !== instance || !currentLookups()) return;
+        if (payload?.owner && payload.owner !== owner(lookupScope)) return;
+        // Some failures identify only the recording. A supplied live session
+        // must match even if the recording id is already known.
+        if (payload?.sessionId && !payload.owner) {
+          if (!practice.has(payload.sessionId)) return;
+        } else if (!sessions.has(id) && !delivering.has(id)) return;
         // Still retrying: the recorder carries on by itself, and its wait stays open.
         if (payload?.retrying === true) {
           if (id) retrying.add(id);
@@ -269,6 +294,7 @@ function createLocalRecorder({
   const sized = (resolution, capabilities) =>
     resolution === '1080p' && capabilities?.resolutions?.includes('1080p') ? { resolution } : {};
   async function list() {
+    selectScope();
     if (!owner()) return [];
     await managed();
     return request(() => ensure().listRecordings({ owner: owner() }));
@@ -383,11 +409,12 @@ function createLocalRecorder({
   }
 
   return {
-    ownerName: owner,
+    ownerName: () => owner(),
     // Restore unfinished practice session mappings for the active account before the
     // recorder client initializes so retained live uploads can still refresh tokens
     // and settle after sign-out or restart.
-    restore(records = []) {
+    restore(records = [], scopeId) {
+      selectScope(scopeId);
       for (const r of records) {
         if (!r?.captureSessionId || !r.sessionId || r.videoId || r.status === 'ready')
           continue;
@@ -497,6 +524,7 @@ function createLocalRecorder({
     // live: { captureSessionId, token } for a practice take, recorded as a live session.
     // resolution: '720p' or '1080p', the height to record at.
     async start({ sessionId, channels, title, live = null, resolution }, current = () => true) {
+      selectScope();
       if (live) return startLive({ sessionId, channels, live, resolution }, current);
       if (!owner())
         throw new ServiceError(
@@ -648,6 +676,7 @@ function createLocalRecorder({
     // Resolves when the recording is in VideoDB. One found after a restart is handed back
     // to the recorder first: listing it does not send it.
     async wait(target) {
+      selectScope();
       const recordingId =
         target.recordingId ||
         (target.sessionId && sessionRecordings.get(target.sessionId)) ||

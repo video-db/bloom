@@ -201,27 +201,42 @@ test("AI Assist's tip card keeps clear of what the bar has open", () => {
   assert.deepEqual(spot(bar), { x: 720 - 158, y: 570 });
 });
 
-async function picture() {
+const left = { id: 2, workArea: { x: -1200, y: 40, width: 1200, height: 800 }, scaleFactor: 1 };
+const right = { ...display(1), scaleFactor: 1.5 };
+const above = { id: 3, workArea: { x: -1200, y: -700, width: 1000, height: 700 } };
+
+async function picture(displays = [left], initial = '', placeable = true) {
   const { createCameraWindow } = require('../main/camera-window');
-  const display = { id: 2, workArea: { x: -1200, y: 40, width: 1200, height: 800 } };
   const saved = {};
   const bounds = { width: 200, height: 200 };
   const camera = createCameraWindow({
     screen: {
-      getPrimaryDisplay: () => display, getAllDisplays: () => [display],
-      getDisplayMatching: (at) => (assert.deepEqual(at, bounds), display),
+      getPrimaryDisplay: () => displays[0], getAllDisplays: () => displays,
+      getDisplayMatching(at) {
+        assert.deepEqual(at, bounds);
+        return displays.find(({ workArea: area }) =>
+          at.x + at.width / 2 >= area.x && at.x + at.width / 2 < area.x + area.width &&
+          at.y + at.height / 2 >= area.y && at.y + at.height / 2 < area.y + area.height
+        ) || displays[0];
+      },
     },
-    prefs: { all: () => saved, set: (key, value) => { saved[key] = value; } },
+    placeable,
+    prefs: { all: () => saved, set: (key, value) => { saved[key] = value; return true; } },
     surface: () => ({
       isDestroyed: () => false, destroy() {}, setAlwaysOnTop() {}, setVisibleOnAllWorkspaces() {}, showInactive() {},
+      webContents: { send() {} },
+      setBounds: (next) => Object.assign(bounds, next),
       getBounds: () => ({ ...bounds }), getPosition: () => [bounds.x, bounds.y],
       setPosition: (x, y) => Object.assign(bounds, { x, y }),
     }),
     isQuitting: () => false,
   });
-  camera.sync({ account: { status: 'signed-in' }, sources: { camera: true } });
+  const sync = (screen, window = '', phase = 'idle') => camera.sync({
+    account: { status: 'signed-in' }, sources: { camera: true, screen, window }, phase,
+  });
+  sync(initial);
   await new Promise(setImmediate);
-  return { camera, saved, bounds };
+  return { camera, saved, bounds, sync };
 }
 
 test('camera presets use the current work area and nudges clamp and save camAt', async () => {
@@ -270,3 +285,126 @@ for (const action of ['displaysChanged', 'dispose']) {
     assert.equal(camera.corner(), null);
   });
 }
+
+for (const [corner, x, y] of [
+  ['top-left', 24, 49], ['top-right', 1216, 49],
+  ['bottom-left', 24, 763], ['bottom-right', 1216, 763],
+]) {
+  test(`choosing the display to the right keeps the camera at ${corner}`, async () => {
+    const { camera, saved, bounds, sync } = await picture([left, right], 'display:2');
+    camera.set('camShape', 'wide');
+    camera.place({ corner });
+    sync('display:1');
+    assert.deepEqual(bounds, { x, y, width: 200, height: 113 });
+    assert.deepEqual(saved.camAt, { x, y });
+    assert.equal(camera.corner(), corner);
+    camera.place({ dx: 0, dy: 24 });
+    assert.equal(bounds.y, y + 24);
+  });
+}
+
+test('choosing the display above keeps a free position proportional and inside', async () => {
+  const { camera, saved, bounds, sync } = await picture([left, above], 'display:2');
+  camera.drag(226, -126); // a quarter across, three quarters down
+  camera.drop();
+  sync('display:3');
+  assert.deepEqual(bounds, { x: -1000, y: -325, width: 200, height: 200 });
+  assert.deepEqual(saved.camAt, { x: -1000, y: -325 });
+  assert.equal(camera.corner(), null);
+  camera.drag(-260, 0);
+  camera.drop();
+  sync('display:2');
+  assert.deepEqual(saved.camAt, { x: -1200, y: 490 });
+});
+
+test('Camera options reflects a free position that lands exactly in a corner', async () => {
+  const small = { id: 4, workArea: { x: 0, y: 0, width: 700, height: 500 } };
+  const { camera, saved, sync } = await picture([left, small], 'display:2');
+  camera.drag(24, -528);
+  camera.drop();
+  assert.equal(camera.corner(), null);
+  sync('display:4');
+  assert.deepEqual(saved.camAt, { x: 24, y: 24 });
+  assert.equal(camera.corner(), 'top-left');
+});
+
+test('a drag wins until the source changes from a window back to the display', async () => {
+  const { camera, bounds, sync } = await picture([left, right], 'display:2');
+  camera.drag(1440, 0);
+  camera.drop();
+  sync('display:2');
+  camera.set('camDevice', 'another');
+  camera.set('camSize', 's');
+  camera.set('camShape', 'tall');
+  sync('display:2');
+  assert.deepEqual(bounds, { x: 264, y: 676, width: 105, height: 140 });
+  sync('display:2', 'window:a');
+  assert.equal(bounds.x, 264);
+  sync('display:2');
+  assert.ok(bounds.x < 0);
+});
+
+test('a drag to another display lasts until a different display is chosen', async () => {
+  const { camera, saved, sync } = await picture([left, right], 'display:2');
+  camera.drag(1440, 0);
+  camera.drop();
+  const at = saved.camAt;
+  sync('display:1');
+  assert.equal(saved.camAt, at);
+  camera.drag(-1440, 0);
+  camera.drop();
+  sync('display:1');
+  assert.equal(saved.camAt.x, -1176);
+  sync('display:2');
+  sync('display:1');
+  assert.equal(saved.camAt.x, 24);
+});
+
+test('late display discovery moves the camera unless it was moved by hand', async () => {
+  const moved = await picture([left, right]);
+  moved.camera.drag(150, 0);
+  moved.camera.drop();
+  moved.sync('display:1');
+  moved.sync('display:1');
+  assert.equal(moved.bounds.x, -1026);
+  const untouched = await picture([left, right]);
+  untouched.sync('display:1');
+  assert.equal(untouched.bounds.x, 24);
+});
+
+test('a missing display at creation can become known later', async () => {
+  const displays = [left];
+  const { sync, bounds } = await picture(displays, 'display:1');
+  displays.push(right);
+  sync('display:1');
+  assert.equal(bounds.x, 24);
+});
+
+test('an unknown, ambiguous or disconnected display never pulls the camera to primary', async () => {
+  const displays = [left, right];
+  const { camera, bounds, sync } = await picture(displays, 'display:1');
+  const before = { ...bounds };
+  sync('display:77');
+  assert.deepEqual(bounds, before);
+  displays.push({ ...above, id: 2 });
+  sync('display:2');
+  assert.deepEqual(bounds, before);
+  displays.splice(2);
+  displays.shift();
+  sync('display:1');
+  camera.displaysChanged();
+  sync('display:2');
+  assert.deepEqual(bounds, before);
+  displays.push(left);
+  camera.displaysChanged();
+  sync('display:2');
+  assert.deepEqual(bounds, before);
+});
+
+test('display changes leave the picture alone during capture and on Wayland', async () => {
+  for (const phase of ['starting', 'recording', 'paused', 'stopping', 'stopped', 'idle']) {
+    const { bounds, sync } = await picture([left, right], 'display:2', phase !== 'idle');
+    sync('display:1', '', phase);
+    assert.equal(bounds.x, -1176, phase);
+  }
+});

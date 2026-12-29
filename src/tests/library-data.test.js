@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createFixture, flush } = require('./helpers/fixture');
+const { createFixture, deferred, flush } = require('./helpers/fixture');
 const { createRecordingCache } = require('../engine/videodb/cache');
 const { createLibraryCommands } = require('../engine/videodb/library-commands');
 const { ServiceError } = require('../engine/videodb/errors');
@@ -406,3 +406,49 @@ test('a recording started by the next account also writes the last account’s w
   assert.equal(store.saved()[OTHER].length, 1);
   assert.ok(!store.saved()[OTHER].some((r) => r.id === 'mine'));
 });
+
+for (const [number, name, args] of [
+  [2, 'renameRecording', { id: 'v1', text: 'New title' }],
+  [3, 'deleteRecording', { id: 'v1' }],
+  [4, 'refresh', {}],
+]) {
+  test(`changing account keeps your library as it was (${number})`, async (t) => {
+    const { f, store } = await signedIn(t);
+    f.engine.flush();
+    const saved = store.saved()[SCOPE];
+    const next = { ...held('v1'), sessionId: 'session', title: 'Second library' };
+    store.cache.save(OTHER, [next]);
+    const closed = deferred();
+    const calls = [];
+    const list = f.service.listRecordings;
+    f.service.signInWithToken = async () => ({ scopeId: OTHER });
+    f.recorder.shutdown = () => closed.promise;
+    f.recorder.windows = async () => calls.push('windows');
+    f.service.prepareDownload = async () => calls.push('download');
+    f.service.rename = async () => calls.push('rename');
+    f.service.deleteRecording = async () => calls.push('delete');
+    f.service.listRecordings = async () => {
+      calls.push('list');
+      return [video('v1', next.title)];
+    };
+    f.engine.command('signInWithBrowser');
+    await flush();
+    assert.equal(f.engine.getState().account.status, 'checking');
+    f.engine.command(name, args);
+    await flush();
+    assert.deepEqual(calls, []);
+    f.recorder.emit('recording-progress', { sessionId: next.sessionId, progress: 0.4 });
+    f.engine.command('refreshWindows');
+    await assert.rejects(f.engine.prepareDownload(next.id));
+    await flush();
+    assert.deepEqual(f.engine.getState().recordings, store.cache.load(OTHER));
+    assert.deepEqual(calls, []);
+    closed.resolve();
+    await f.engine.whenIdle();
+    assert.deepEqual(calls, ['list']);
+    f.service.listRecordings = list;
+    await f.command('signIn', { key: 'saved' });
+    f.engine.flush();
+    assert.deepEqual(store.saved()[SCOPE], saved);
+  });
+}

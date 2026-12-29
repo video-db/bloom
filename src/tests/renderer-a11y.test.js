@@ -2055,21 +2055,24 @@ async function dockPage(s) {
   const root = markupRoot();
   const render = () => {
     const mark = focusMark(document.activeElement);
+    const words = root.querySelector('.rb-note input')?.value;
     root.innerHTML = recorderBar(s, dock.options()) + '<main><button>Other</button></main>';
+    const field = root.querySelector('.rb-note input');
+    if (field) field.value = words ?? '';
     dock.drawn();
     document.body.focus();
     findAgain(root, mark)?.focus();
   };
   const dock = createBarController(root, { state: () => s, render, docked: true });
+  const query = root.querySelector;
+  root.querySelector = (selector) =>
+    selector === '.rb-note input' ? query('.rb-note')?.querySelector('input') : query(selector);
   render();
   return { root, render, dock };
 }
 
 test('Escape during composition keeps the note and its text until the next Escape', withDom(async () => {
   const { root, dock } = await dockPage(tray({ phase: 'recording' }));
-  const query = root.querySelector;
-  root.querySelector = (selector) =>
-    selector === '.rb-note input' ? query('.rb-note')?.querySelector('input') : query(selector);
   dock.message({ type: 'note', at: 5 });
   const input = root.querySelector('input[name="note"]');
   input.value = 'メモ';
@@ -2175,6 +2178,113 @@ for (const motion of ['reduced', 'normal']) {
     }
   }));
 }
+
+function dockPresses(run) {
+  return withDom(async () => {
+    const { counting, endCount } = await import('../ui/bar/countdown.js');
+    const { root, dock } = await dockPage(tray());
+    globalThis.cancelAnimationFrame = () => {};
+    document.querySelectorAll = () => [];
+    const commands = [];
+    window.bloom.command = (name) => commands.push(name);
+    root.querySelector('[data-bar="start"]').focus();
+    const click = (detail) => {
+      const target = document.activeElement;
+      assert.equal(target.dataset.bar, 'start');
+      assert.ok(!target.disabled);
+      root.send('click', { target, detail });
+    };
+    mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+    try {
+      run({ root, dock, click, counting, commands });
+    } finally {
+      endCount();
+      delete globalThis.cancelAnimationFrame;
+      mock.timers.reset();
+    }
+  });
+}
+
+function pastChime() {
+  for (let i = 0; i < 5; i++) mock.timers.tick(800);
+}
+
+function secondPress(first, second, ms, cancels) {
+  const name = (detail) => detail ? 'pointer click ' + detail : 'keyboard press';
+  const action = name(first) + ' then ' + name(second) + ' at ' + ms + ' ms';
+  const outcome = cancels ? 'cancels' : 'starts once';
+  test('Record: ' + action + ' ' + outcome, dockPresses(({ click, counting, commands }) => {
+    click(first);
+    assert.equal(counting(), 3);
+    mock.timers.tick(ms);
+    click(second);
+    assert.equal(counting(), cancels ? 0 : 3);
+    pastChime();
+    assert.deepEqual(commands, cancels ? [] : ['start']);
+  }));
+}
+
+for (const ms of [0, 240, 299, 300, 301]) secondPress(0, 0, ms, true);
+for (const detail of [1, 2])
+  for (const ms of [299, 300, 301]) secondPress(1, detail, ms, ms >= 300);
+secondPress(0, 1, 240, false);
+secondPress(1, 0, 240, true);
+
+for (const cancel of [false, true]) {
+  test('held Enter on ' + (cancel ? 'the count cancels once' : 'Record starts once'),
+    dockPresses(({ root, click, counting, commands }) => {
+      // Enter activates on each keydown unless its default action is prevented.
+      const enter = (repeat) => {
+        const event = key(document.activeElement, 'Enter', { repeat });
+        root.send('keydown', event);
+        if (!event.prevented) click(0);
+      };
+      if (cancel) {
+        click(0);
+        mock.timers.tick(400);
+      }
+      enter(false);
+      assert.equal(counting(), cancel ? 0 : 3);
+      for (let i = 0; i < 7; i++) {
+        mock.timers.tick(400);
+        enter(true);
+        assert.equal(counting() === 0, cancel);
+      }
+      mock.timers.tick(800);
+      assert.deepEqual(commands, cancel ? [] : ['start']);
+    }));
+}
+
+test('held Space on Record activates once on release', dockPresses(({ root, click, counting, commands }) => {
+  const target = document.activeElement;
+  for (const repeat of [false, true, true]) {
+    const event = key(target, ' ', { repeat });
+    root.send('keydown', event);
+    if (!repeat) assert.equal(event.prevented, false);
+    mock.timers.tick(400);
+    assert.equal(counting(), 0);
+  }
+  const release = key(target, ' ');
+  root.send('keyup', release);
+  if (!release.prevented) click(0);
+  pastChime();
+  assert.deepEqual(commands, ['start']);
+}));
+
+test('repeat Enter on the bar menu button is left alone', withDom(async () => {
+  const { root } = await dockPage(tray());
+  const event = key(root.querySelector('[data-chooser="menu"]'), 'Enter', { repeat: true });
+  root.send('keydown', event);
+  assert.equal(event.prevented, false);
+}));
+
+test('cancel-count stops Record immediately', dockPresses(({ dock, click, counting, commands }) => {
+  click(1);
+  dock.message({ type: 'cancel-count' });
+  assert.equal(counting(), 0);
+  pastChime();
+  assert.deepEqual(commands, []);
+}));
 
 for (const cancel of ['Escape', 'Space', 'Space during chime']) {
   test('docked count cancels with ' + cancel + ' and sends no start', withDom(async () => {
@@ -3046,3 +3156,283 @@ test('arrows nudge the camera, Shift moves further and focus survives a new posi
     render();
     assert.equal(document.activeElement.dataset.camCorner, 'bottom-left');
   }));
+
+function noteTest(name, run) {
+  test('recorder note: ' + name, withDom(async () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    const cancel = globalThis.cancelAnimationFrame;
+    document.querySelectorAll = () => [];
+    globalThis.cancelAnimationFrame = () => {};
+    try {
+      const s = tray({ phase: 'recording', sessionId: 'first', elapsed: 5 });
+      const { root, dock } = await dockPage(s);
+      const commands = [];
+      window.bloom.command = (name, args) => commands.push([name, args]);
+      dock.message({ type: 'note', at: 5 });
+      const field = root.querySelector('.rb-note input');
+      const save = root.querySelector('.rb-note-save');
+      const row = root.querySelector('.rb-note');
+      const stop = root.querySelector('[data-command="stop"]');
+      field.value = '  A thought  ';
+      s.elapsed = 9;
+      const tab = (target, relatedTarget, shiftKey = false) => {
+        root.send('keydown', key(target, 'Tab', { shiftKey }));
+        root.send('focusout', { target, relatedTarget });
+      };
+      const submit = () => root.send('submit', { target: row, preventDefault() {}, stopPropagation() {} });
+      function accepted(text = 'A thought') {
+        assert.equal(dock.options().said, '');
+        assert.equal(commands.length, 1);
+        const [[name, args]] = commands;
+        assert.equal(name, 'mark');
+        assert.ok(args.markId);
+        assert.deepEqual(args, { sessionId: 'first', at: 5, text, markId: args.markId });
+        s.lastMarkId = 'another';
+        dock.stateChanged();
+        assert.equal(dock.options().said, '');
+        s.lastMarkId = args.markId;
+        dock.stateChanged();
+        assert.equal(dock.options().said, text ? 'Note at 0:05 saved' : 'Moment at 0:05 kept');
+        mock.timers.tick(3300);
+        dock.stateChanged();
+        assert.equal(dock.options().said, '');
+      }
+      await run({ s, root, dock, field, save, stop, tab, submit, commands, accepted });
+      assert.equal(root.querySelector('.rb-note'), null);
+    } finally {
+      globalThis.cancelAnimationFrame = cancel;
+      mock.timers.reset();
+    }
+  }));
+}
+
+noteTest('Tab past Save', ({ tab, field, save, stop, commands, accepted }) => {
+  tab(field, save);
+  assert.deepEqual(commands, []);
+  tab(save, stop);
+  accepted();
+});
+noteTest('Shift+Tab', ({ tab, field, stop, accepted }) => {
+  tab(field, stop, true);
+  accepted();
+});
+noteTest('leaving an empty field', ({ tab, field, stop, commands }) => {
+  field.value = ' ';
+  tab(field, stop);
+  assert.deepEqual(commands, []);
+});
+for (const target of ['field', 'Save'])
+  noteTest('Escape from ' + target, ({ root, field, save, tab, commands }) => {
+    if (target === 'Save') tab(field, save);
+    root.send('keydown', key(target === 'Save' ? save : field, 'Escape'));
+    assert.deepEqual(commands, []);
+  });
+noteTest('Save by keyboard sends once', ({ root, tab, field, save, submit, accepted }) => {
+  tab(field, save);
+  root.send('keydown', key(save, 'Enter'));
+  const click = key(save, 'Enter');
+  root.send('click', click);
+  if (!click.prevented) submit();
+  root.send('focusout', { target: save });
+  accepted();
+});
+noteTest('Enter', ({ submit, accepted }) => {
+  submit();
+  accepted();
+});
+noteTest('Enter keeps a moment without words', ({ field, submit, accepted }) => {
+  field.value = '';
+  submit();
+  accepted('');
+});
+noteTest('the bar sends the words before Stop', async ({ root, s, stop, commands, accepted }) => {
+  const { bindActions } = await import('../ui/actions.js');
+  bindActions(root, { state: () => s, page: { zooms: [], hides: [] }, onRecording: () => false });
+  root.send('click', { target: stop });
+  assert.deepEqual(commands.pop(), ['stop', {}]);
+  accepted();
+});
+for (const phase of ['stopping', 'starting'])
+  noteTest('the original recording while ' + phase, ({ s, dock, accepted }) => {
+    s.phase = phase;
+    if (phase === 'starting') s.sessionId = 'second';
+    dock.stateChanged();
+    accepted();
+  });
+noteTest('hiding the bar keeps typed words', ({ dock, commands }) => {
+  dock.message({ type: 'hidden' });
+  assert.deepEqual(commands.map(([name, args]) => [name, args.text]), [['mark', 'A thought']]);
+});
+for (const text of ['', 'A thought'])
+  noteTest('Add a note again ' + (text ? 'with words' : 'while empty'), ({ dock, field, root, submit, commands }) => {
+    field.value = text;
+    dock.message({ type: 'note', at: 9 });
+    const at = text ? 5 : 9;
+    assert.equal(dock.options().note, at);
+    assert.equal(root.querySelector('.rb-note input').value, text);
+    submit();
+    assert.equal(commands.length, 1);
+    assert.equal(commands[0][1].at, at);
+  });
+
+// Deliver commands and states separately, as the two sides of the bridge do.
+function discardTest(name, run, { waitingForId = false } = {}) {
+  test('recorder discard: ' + name, withDom(async () => {
+    const { createFixture, flush } = require('./helpers/fixture');
+    const { createRecordingCache } = require('../engine/videodb/cache');
+    const { counting, endCount } = await import('../ui/bar/countdown.js');
+    const { chooser } = await import('../ui/panel/sources.js');
+    const cache = createRecordingCache();
+    const f = createFixture({ cache });
+    const cancel = globalThis.cancelAnimationFrame;
+    globalThis.cancelAnimationFrame = () => {};
+    globalThis.matchMedia = () => ({ matches: true });
+    document.querySelectorAll = () => [];
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      await f.command('signInWithBrowser');
+      if (waitingForId) {
+        f.recorder.start = async () => ({ recordingId: null });
+        f.recorder.stop = async () => {};
+      }
+      await f.command('start');
+      const s = tray({ ...f.engine.getState(), prefs: { startChime: false } });
+      assert.equal(s.phase, 'recording');
+      const { root, dock } = await dockPage(s);
+      const states = [], commands = [];
+      f.engine.onState((next) => states.push(next));
+      window.bloom.command = (name, args) => commands.push([name, args]);
+      const press = (action) => root.send('click', {
+        target: element({ tag: 'button', attrs: { 'data-confirm': action } }),
+      });
+      async function deliver() {
+        while (commands.length || states.length) {
+          for (const [name, args] of commands.splice(0)) f.engine.command(name, args);
+          await flush();
+          for (const next of states.splice(0)) {
+            Object.assign(s, next);
+            dock.stateChanged();
+          }
+        }
+        mock.timers.tick(0);
+      }
+      await run({ f, cache, s, dock, root, commands, press, deliver, counting });
+    } finally {
+      endCount();
+      chooser.close();
+      f.engine.dispose();
+      mock.timers.reset();
+      globalThis.cancelAnimationFrame = cancel;
+      delete globalThis.matchMedia;
+    }
+  }));
+}
+
+for (const action of ['discard', 'restart']) {
+  for (const writes of ['available', 'available on retry', 'unavailable']) {
+    discardTest(action + ' with library writes ' + writes, async ({ f, cache, s, dock, press, deliver, counting, commands }) => {
+      const save = cache.save.bind(cache);
+      cache.save = (...args) => {
+        if (writes === 'available') return save(...args);
+        if (writes === 'available on retry') cache.save = save;
+        throw new Error();
+      };
+      const gate = require('./helpers/fixture').deferred();
+      f.recorder.stop = () => gate.promise;
+      press(action);
+      await deliver();
+      assert.equal(s.phase, 'stopping');
+      assert.equal(dock.options().said, '');
+      assert.equal(counting(), 0);
+      gate.resolve();
+      await f.engine.whenIdle();
+      await deliver();
+      assert.equal(s.phase, 'idle');
+      assert.ok(Number.isFinite(s.recordings[0].discardedAt));
+      assert.equal(dock.options().said, action === 'discard' ? 'Recording discarded' : '');
+      assert.equal(counting(), action === 'restart' ? 3 : 0);
+      for (let i = 0; i < 3; i++) mock.timers.tick(800);
+      mock.timers.tick(0);
+      assert.deepEqual(commands.map(([name]) => name), action === 'restart' ? ['start'] : []);
+      const discardedAt = s.recordings[0].discardedAt;
+      await deliver();
+      if (action === 'restart') {
+        // Every fresh Start first saves its own place in the library.
+        assert.equal(s.phase, writes === 'unavailable' ? 'idle' : 'recording');
+        assert.equal(counting(), 0);
+      }
+      cache.save = save;
+      assert.equal(f.engine.flush(), true);
+      assert.ok(cache.load(f.scopeId).some((r) => r.discardedAt === discardedAt));
+    });
+  }
+
+  discardTest(action + ' leaves a shortcut Stop in charge', async ({ f, s, press, deliver, dock, counting }) => {
+    press(action);
+    await f.command('stop');
+    await deliver();
+    assert.equal(s.phase, 'saving');
+    assert.equal(s.recordings[0].discardedAt, undefined);
+    assert.equal(dock.options().said, '');
+    assert.equal(counting(), 0);
+  });
+
+  discardTest(action + ' keeps the attention message until manual Stop', async ({ f, s, press, deliver, dock, counting }) => {
+    const stop = f.recorder.stop;
+    f.recorder.stop = async () => { throw new Error(); };
+    press(action);
+    await deliver();
+    assert.equal(s.phase, 'stopped');
+    assert.ok(s.problem);
+    assert.equal(dock.options().said, '');
+    f.recorder.stop = stop;
+    await f.command('stop');
+    await deliver();
+    assert.equal(dock.options().said, '');
+    assert.equal(counting(), 0);
+  });
+}
+
+discardTest('Start over belongs to the recording that asked for it', async ({ f, s, press, deliver, counting }) => {
+  press('restart');
+  await f.command('stop');
+  await f.command('start');
+  await deliver();
+  assert.equal(s.phase, 'recording');
+  assert.equal(s.recordings[0].discardedAt, undefined);
+  await f.command('stop');
+  await deliver();
+  assert.equal(counting(), 0);
+});
+
+discardTest('Discard with an open note keeps the words and shows Recording discarded', async ({ s, root, dock, press, deliver }) => {
+  dock.message({ type: 'note', at: 0 });
+  root.querySelector('.rb-note input').value = 'Opening';
+  press('discard');
+  await deliver();
+  assert.deepEqual(s.recordings[0].marks, [{ at: 0, text: 'Opening' }]);
+  assert.equal(dock.options().said, 'Recording discarded');
+});
+
+discardTest('Start over respects a pause already in progress', async ({ f, s, press, deliver, counting }) => {
+  const pause = require('./helpers/fixture').deferred();
+  f.recorder.pause = () => pause.promise;
+  f.engine.command('pause');
+  press('restart');
+  await deliver();
+  pause.resolve();
+  await f.engine.whenIdle();
+  await deliver();
+  assert.equal(s.phase, 'paused');
+  assert.equal(s.recordings[0].discardedAt, undefined);
+  await f.command('stop');
+  await deliver();
+  assert.equal(counting(), 0);
+});
+
+discardTest('Discard is shown while the saved recording awaits its ID', async ({ s, press, dock, deliver }) => {
+  press('discard');
+  await deliver();
+  assert.equal(s.phase, 'saving');
+  assert.equal(dock.options().said, 'Recording discarded');
+}, { waitingForId: true });

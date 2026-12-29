@@ -23,7 +23,7 @@ The service always uses `https://api.videodb.io`; no other address can be chosen
 
 | Method | Contract |
 |---|---|
-| `signInWithToken({ token, userId, expiresAt })` / `restore()` | Sign in with VideoDB's console token, or restore the saved sign-in. Validate through collection discovery before saving local credentials or replacing the active scope. A failed connection preserves the previous scope. Return non-secret scope and collection identifiers; never return the token. `signIn(apiKey)` remains for a credential made with an API key; no window offers it |
+| `signInWithToken({ token, userId, expiresAt })` / `restore()` | Sign in with VideoDB's console token, or restore the saved sign-in. Validate through collection discovery before saving local credentials or replacing the active scope. A failed connection preserves the previous scope. If the saved sign-in runs out or Record.md opens offline, signing in again lets unfinished recordings and AI Assist takes resume. Return non-secret scope and collection identifiers; never return the token. `signIn(apiKey)` remains for a credential made with an API key; no window offers it |
 | `signOut()` | Remove the saved credential and invalidate delayed reads. Pending or uncertain mutations block sign-out/account switching |
 | `ensureCollection()` | Explicitly create a private Record.md Recordings collection only when missing. Sign-in and library browsing do not create one |
 | `listRecordings()` / `getPlayback(id, collectionId?)` | Use the bound Record.md collection, or for `getPlayback` another collection of the same account when one is named; return projected metadata and validated HTTPS playback/thumbnail URLs. Existing thumbnail metadata is displayed without generation; missing or failed images keep the placeholder. No indexing or generation is triggered. SDK 0.4.3's `getVideos()` sends one request with only `collection_id` and reads only `videos`, so there is no page to follow; the engine treats the answer as possibly incomplete (see [persistence](#persistence-and-errors)) |
@@ -143,13 +143,14 @@ The four subscriptions pass only the payload to the listener and return an unsub
 
 | Handler names | Checked fields |
 |---|---|
-| `signInWithBrowser`, `cancelSignIn`, `signOut`, `checkConnection`, `refresh`, `checkPermission`, `prepareRecorder`, `refreshSources`, `refreshWindows`, `start`, `stop`, `pause`, `resume`, `newRecording`, `discardRecording`, `showLastTip`, `seenCoach`, `closeCollection` | Empty object. |
+| `signInWithBrowser`, `cancelSignIn`, `signOut`, `checkConnection`, `refresh`, `checkPermission`, `prepareRecorder`, `refreshSources`, `refreshWindows`, `start`, `stop`, `pause`, `resume`, `newRecording`, `showLastTip`, `seenCoach`, `closeCollection` | Empty object. |
 | `signIn` | Nonblank key up to 4,096. |
 | `setCamera`, `setWindowHidden`, `muteCoach`, `setPractice` | Boolean value, or boolean on for setPractice. |
+| `discardRecording` | Empty object for the current recording, or IDs in sessionId and requestId. The bar uses discardResult to match the completed request to its recording. A discard is written immediately or kept for the next library write. |
 | `setMuted`, `setPermission`, `setSource` | Boolean value for mic or systemAudio (permission uses mic or screen). Source also accepts an ID value for screen or microphone. |
 | `chooseWindow`, `switchWindow` | ID in id. Only chooseWindow allows an empty string. |
 | `configure` | Required sources object with only boolean mic, systemAudio or camera entries. Optional boolean autoTranscribe, quality 720p or 1080p, practiceGoal up to 500, lastDisplay with string id and name up to 180 and 200. |
-| `setPurpose`, `setPracticeGoal`, `search`, `mark` | Text up to 180, 500, 300 or 500 respectively. For mark, text and finite nonnegative at are optional. |
+| `setPurpose`, `setPracticeGoal`, `search`, `mark` | Text up to 180, 500, 300 or 500 respectively. For mark, text, finite nonnegative at, sessionId and markId are optional. Without sessionId the mark is for the live recording. A note sent at Stop names its session and the engine echoes its markId in lastMarkId when accepted. |
 | `restoreDiscarded`, `recordAnotherTake`, `openRecording`, `openCollection`, `deleteCollection`, `reconcileCollectionAction`, `deleteRecording`, `reconcileRecording`, `requestTranscript`, `summarise`, `useOriginal`, `closeAgent`, `prepareScreen`, `retryTake`, `retryRecording` | ID in id. |
 | `renameCollection`, `renameRecording` | ID and nonblank text up to 120 or 180 respectively. |
 | `removeVersion`, `recordTake`, `turnInto` | ID plus a version ID, finite nonnegative from with optional boolean onTake, or kind guide, bug, pr, message or agent respectively. |

@@ -119,3 +119,52 @@ test('the reminder poll runs only while recording or paused, and reads no new co
   assert.equal(shown.length, before);
   counted.dispose();
 });
+
+for (const live of [false, true]) {
+  const kind = live ? 'AI Assist take' : 'recording';
+  test(`one ready notification per ${kind} after signing in again`, async (t) => {
+    const { createFixture, flush } = require('./helpers/fixture');
+    const { ServiceError } = require('../engine/videodb/errors');
+    const { manualTime, socket } = require('./helpers/practice');
+    const f = createFixture({ practiceOptions: manualTime() });
+    const { notifications } = setup(f.engine.getState());
+    f.engine.onState(notifications.observe);
+    t.after(() => {
+      notifications.dispose();
+      f.engine.dispose();
+    });
+    await f.command('signIn', { key: 'saved' });
+    if (live) {
+      f.service.practiceSession = async () => ({ captureSessionId: 'take', socket: socket() });
+      f.service.liveMic = async () => ({ id: 'mic' });
+      f.service.transcribe = async () => socket();
+      f.service.stopTranscript = async () => {};
+      f.service.closeSocket = (ws) => ws?.close();
+      await f.command('setPractice', { on: true });
+    }
+    await f.command('start');
+    await f.command('stop');
+    const [job] = f.recorder.jobs;
+    f.recorder.emit('recording-token-error', job);
+    f.service.signIn = async () => { throw new ServiceError('authentication', 'Try again.'); };
+    await f.command('signIn', { key: 'refused' });
+    assert.equal(f.engine.getState().account.status, 'invalid');
+    f.recorder.emit('recording-progress', { ...job, progress: 0.3 });
+    f.service.signInWithToken = async () => ({ scopeId: 'b'.repeat(64) });
+    f.recorder.jobs = [];
+    await f.command('signInWithBrowser');
+    assert.equal(f.engine.getState().account.status, 'signed-in');
+    assert.equal(f.engine.getState().sessionId, null);
+    f.recorder.emit('processing-complete', { ...job, result: { videoId: 'ready' } });
+    await flush();
+    assert.deepEqual(shown, []);
+    assert.equal(f.engine.getState().result, null);
+    if (live) await f.command('setPractice', { on: false });
+    await f.command('start');
+    await f.command('stop');
+    f.recorder.finish();
+    await flush();
+    assert.equal(shown.length, 1);
+    assert.equal(shown[0].options.title, 'Recording ready to play');
+  });
+}

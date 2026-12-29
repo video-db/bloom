@@ -90,18 +90,33 @@ function snapTo(area, box) {
   };
 }
 
+function clampCamera(area, box) {
+  const within = (value, from, room) => whole(Math.max(from, Math.min(value, from + room)));
+  return {
+    x: within(box.x, area.x, area.width - box.width),
+    y: within(box.y, area.y, area.height - box.height),
+  };
+}
+
+function cameraCorners(area, box) {
+  const left = area.x + MARGIN;
+  const right = area.x + area.width - box.width - MARGIN;
+  const top = area.y + MARGIN;
+  const bottom = area.y + area.height - box.height - MARGIN;
+  const at = (x, y) => clampCamera(area, { ...box, x, y });
+  return {
+    'top-left': at(left, top),
+    'top-right': at(right, top),
+    'bottom-left': at(left, bottom),
+    'bottom-right': at(right, bottom),
+  };
+}
+
 // The window after a change of size or shape: `box` is its new width and height, and the
 // picture's bottom-left corner stays where it was, as far as its display allows.
 function reboxed(area, was, box) {
-  const within = (value, from, room) =>
-    Math.max(from, Math.min(value, from + room));
-  return {
-    x: whole(within(was.x, area.x, area.width - box.width)),
-    y: whole(
-      within(was.y + was.height - box.height, area.y, area.height - box.height),
-    ),
-    ...box,
-  };
+  const at = clampCamera(area, { ...box, x: was.x, y: was.y + was.height - box.height });
+  return { ...box, ...at };
 }
 
 // The tip card's top-left corner beside the bar, clear of what the bar has open (bar.reach:
@@ -154,6 +169,8 @@ function coachSpot({ state, displays, primary, bar, barDisplay, system, size }) 
 
 module.exports = {
   cameraBox,
+  cameraCorners,
+  clampCamera,
   cameraDisplay,
   coachSpot,
   placeOn,

@@ -27,8 +27,8 @@ const STATUS = {
     '<div class="page-empty" data-alert><b>Search did not finish</b><p>Check your connection and try again.</p></div>',
   ready: ({ results }) =>
     results.length
-      ? `<span class="label">Moments · ${results.length}</span><div class="card hits" data-enter="${esc(results.map((r) => `${r.id}@${r.start}`).join(','))}">${results.map(hit).join('')}</div>`
-      : '<div class="page-empty"><b>No moments found</b><p>Only recordings with a transcript can be searched. Open a recording and add one under “What Record.md knows”.</p></div>',
+      ? `<span class="label" role="status">Moments · ${results.length}</span><div class="card hits" data-enter="${esc(results.map((r) => `${r.id}@${r.start}`).join(','))}">${results.map(hit).join('')}</div>`
+      : '<div class="page-empty"><b role="status">No moments found</b><p>Only recordings with a transcript can be searched. Open a recording and add one under “What Record.md knows”.</p></div>',
 };
 
 export function search(s) {

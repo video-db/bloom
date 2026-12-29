@@ -200,3 +200,62 @@ test("AI Assist's tip card keeps clear of what the bar has open", () => {
   assert.deepEqual(spot({ ...bar, reach: null }), { x: 720 - 158, y: 800 - 230 });
   assert.deepEqual(spot(bar), { x: 720 - 158, y: 570 });
 });
+
+async function picture() {
+  const { createCameraWindow } = require('../main/camera-window');
+  const display = { id: 2, workArea: { x: -1200, y: 40, width: 1200, height: 800 } };
+  const saved = {};
+  const bounds = { width: 200, height: 200 };
+  const camera = createCameraWindow({
+    screen: {
+      getPrimaryDisplay: () => display, getAllDisplays: () => [display],
+      getDisplayMatching: (at) => (assert.deepEqual(at, bounds), display),
+    },
+    prefs: { all: () => saved, set: (key, value) => { saved[key] = value; } },
+    surface: () => ({
+      isDestroyed: () => false, setAlwaysOnTop() {}, setVisibleOnAllWorkspaces() {}, showInactive() {},
+      getBounds: () => ({ ...bounds }), getPosition: () => [bounds.x, bounds.y],
+      setPosition: (x, y) => Object.assign(bounds, { x, y }),
+    }),
+    isQuitting: () => false,
+  });
+  camera.sync({ account: { status: 'signed-in' }, sources: { camera: true } });
+  await new Promise(setImmediate);
+  return { camera, saved, bounds };
+}
+
+test('camera presets use the current work area and nudges clamp and save camAt', async () => {
+  const { camera, saved, bounds } = await picture();
+  assert.equal(camera.corner(), 'bottom-left');
+  for (const [corner, x, y] of [
+    ['top-left', -1176, 64], ['bottom-right', -224, 616],
+    ['bottom-left', -1176, 616], ['top-right', -224, 64],
+  ]) {
+    camera.place({ corner });
+    assert.deepEqual(saved.camAt, { x, y });
+    assert.equal(camera.corner(), corner);
+  }
+  camera.place({ dx: 96, dy: 0 });
+  camera.place({ dx: 0, dy: -96 });
+  assert.deepEqual(saved.camAt, { x: -200, y: 40 });
+  assert.equal(camera.corner(), null);
+  camera.place({ dx: -24, dy: 0 });
+  camera.place({ dx: 0, dy: 24 });
+  assert.equal(camera.corner(), 'top-right');
+  camera.drag(-200, 100);
+  camera.drop();
+  assert.equal(camera.corner(), null);
+  assert.deepEqual(saved.camAt, { x: bounds.x, y: bounds.y });
+});
+
+test('camera placement rejects unknown, mixed, extra and invalid arguments', async () => {
+  const { camera, saved, bounds } = await picture();
+  const before = { ...bounds };
+  for (const args of [
+    {}, { corner: 'middle' }, { corner: ['top-left'] }, { corner: 'top-left', dx: 24, dy: 0 },
+    { dx: 24 }, { dx: 24, dy: 0, more: true }, { dx: 24, dy: -96 }, { dx: 0, dy: 0 },
+    { dx: '24', dy: 0 }, { dx: Infinity, dy: 0 }, { dx: 0, dy: 25 },
+  ]) camera.place(args);
+  assert.deepEqual(bounds, before);
+  assert.equal(saved.camAt, undefined);
+});

@@ -403,9 +403,10 @@ test(
       attrs: { 'data-span': 'zoom-1', 'aria-label': 'Zoom 1 · 2×, 0:02 to 0:05' },
     });
     const lanes = element({ attrs: { class: 'lanes', 'data-total': '20' } }).append(block);
+    const leftHandle = element({ tag: 'span', attrs: { 'data-trim': 'l' } });
     const handle = element({ tag: 'span', attrs: { 'data-trim': 'r' } });
     const outs = [0, 1].map(() => element({ tag: 'span', attrs: { class: 'tl-trim-out' } }));
-    const line = element({ attrs: { 'data-timeline': '' } }).append(...outs, handle);
+    const line = element({ attrs: { 'data-timeline': '' } }).append(...outs, leftHandle, handle);
     const root = rootWith(lanes, line);
     let trim = null;
     const removed = [];
@@ -447,6 +448,7 @@ test(
       assert.equal(outs[1].style.left, '90%');
       assert.equal(handle.attrs['aria-valuenow'], '18');
       assert.equal(handle.attrs['aria-valuetext'], '0:18', 'read as a time, not a number');
+      assert.equal(leftHandle.attrs['aria-valuemax'], '17', 'start trim stays 1s before end');
       assert.equal(renders, 1);
       mock.timers.tick(300);
       assert.equal(renders, 2);
@@ -1430,6 +1432,614 @@ test(
   }),
 );
 
+// Build elements with plain textContent from markup so watchStatus() sees what a real DOM sees.
+function drawnText(html) {
+  const decode = (s) =>
+    s.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&#39;/g, "'");
+  const root = rootWith();
+  const stack = [root];
+  const VOID = new Set(['img', 'input', 'br', 'hr', 'meta', 'link', 'source', 'path', 'circle', 'rect', 'line', 'polyline', 'polygon', 'use', 'stop']);
+  for (const m of html.matchAll(/<(\/?)([a-zA-Z][\w-]*)((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>|([^<]+)/g)) {
+    if (m[5]) {
+      stack.at(-1).textContent += decode(m[5]);
+      continue;
+    }
+    const [, close, name, rest, self] = m;
+    const tag = name.toLowerCase();
+    if (close) {
+      while (stack.length > 1 && stack.at(-1).tagName.toLowerCase() !== tag) stack.pop();
+      if (stack.length > 1) {
+        const done = stack.pop();
+        stack.at(-1).textContent += done.textContent;
+      }
+      continue;
+    }
+    const attrs = Object.fromEntries(
+      [...rest.matchAll(/([\w:-]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s>]+))?/g)].map(([, k, v]) => [k, v ? decode(v.replace(/^["']|["']$/g, '')) : '']),
+    );
+    const el = element({ tag, attrs });
+    stack.at(-1).append(el);
+    if (!self && !VOID.has(tag)) stack.push(el);
+  }
+  return root;
+}
+
+test(
+  'coach tip keeps a stable escaped data-say across pace changes and only announces a new tip',
+  withDom(async () => {
+    const { coachCard } = await import('../ui/control/coach.js');
+    const { watchStatus } = await import('../ui/shared/announce.js');
+    const tip1 = { id: 't1', at: 20, text: 'Slow down "a bit"', reason: 'Pace <180> words' };
+    const tip2 = { id: 't2', at: 35, text: 'Pause here', reason: 'Let the point land' };
+    const at = (tip, pace) =>
+      coachCard({
+        coach: {
+          status: 'live',
+          muted: false,
+          tip,
+          readings: { pace, range: [130, 170] },
+          checks: [],
+        },
+      });
+    const html = at(tip1, 140);
+    assert.match(html, /data-say="Slow down &quot;a bit&quot;\. Pace &lt;180&gt; words"/);
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      const say = watchStatus();
+      const polite = document.getElementById('announcer');
+      say(drawnText(coachCard({ coach: { status: 'connecting', message: 'Listening…' } })));
+      say(drawnText(html));
+      mock.timers.tick(100);
+      assert.equal(polite.textContent, 'Slow down "a bit". Pace <180> words');
+      polite.textContent = '';
+      for (const pace of [180, 195]) {
+        say(drawnText(at(tip1, pace)));
+        mock.timers.tick(100);
+        assert.equal(polite.textContent, '', `pace ${pace} must not re-announce the same tip`);
+      }
+      say(drawnText(at(tip2, 195)));
+      mock.timers.tick(100);
+      assert.equal(polite.textContent, 'Pause here. Let the point land');
+    } finally {
+      mock.timers.reset();
+    }
+  }),
+);
+
+test(
+  'search announces only the result count or empty heading, keeping hits outside status',
+  withDom(async () => {
+    const { search } = await import('../ui/workspace/search.js');
+    const { watchStatus } = await import('../ui/shared/announce.js');
+    const found = search({
+      search: {
+        status: 'ready',
+        query: 'coupon',
+        results: [
+          { id: 'r1', title: 'Checkout', start: 12, text: 'Applying SAVE10' },
+          { id: 'r2', title: 'Cart', start: 30, text: 'Coupon box' },
+        ],
+      },
+    });
+    const empty = search({ search: { status: 'ready', query: 'none', results: [] } });
+    const countEl = tagsOf(found).find((el) => el.attrs.class === 'label');
+    assert.equal(countEl.attrs.role, 'status');
+    const hitsEl = tagsOf(found).find((el) => (el.attrs.class || '').includes('hits'));
+    assert.equal(live(hitsEl), false);
+    assert.ok(!hitsEl.ancestors.some(live));
+    const emptyHeading = tagsOf(empty).find((el) => el.tag === 'b');
+    assert.equal(emptyHeading.attrs.role, 'status');
+    assert.equal(live(emptyHeading.ancestors.at(-1)), false);
+
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      const say = watchStatus();
+      const polite = document.getElementById('announcer');
+      say(drawnText(search({ search: { status: 'idle', query: '' } })));
+      say(drawnText(search({ search: { status: 'searching', query: 'coupon' } })));
+      mock.timers.tick(100);
+      assert.equal(polite.textContent, 'Searching');
+      polite.textContent = '';
+      say(drawnText(found));
+      mock.timers.tick(100);
+      assert.equal(polite.textContent, 'Moments · 2');
+      polite.textContent = '';
+      say(drawnText(empty));
+      mock.timers.tick(100);
+      assert.equal(polite.textContent, 'No moments found');
+    } finally {
+      mock.timers.reset();
+    }
+  }),
+);
+
+test(
+  'timeline keeps seek slider, marks and trim sliders as siblings with one-second trim bounds',
+  withDom(async () => {
+    const { timeline } = await import('../ui/workspace/timeline.js');
+    const { bindLaneDrag } = await import('../ui/workspace/lane-drag.js');
+    const html = timeline(
+      { id: 'r1', duration: 20, marks: [{ at: 4, text: 'Intro' }], summary: { chapters: [] } },
+      { cuts: [], trim: { from: 2, to: 8 } },
+    );
+    const tags = tagsOf(html);
+    const container = tags.find((el) => el.attrs['data-timeline'] !== undefined);
+    assert.equal(container.attrs.role, undefined, 'container is not a slider');
+    const seek = tags.find((el) => el.attrs['data-timeline-seek'] !== undefined);
+    const mark = tags.find((el) => el.attrs.class === 'tl-mark');
+    const startTrim = tags.find((el) => el.attrs['data-trim'] === 'l');
+    const endTrim = tags.find((el) => el.attrs['data-trim'] === 'r');
+    assert.equal(seek.attrs.role, 'slider');
+    for (const sibling of [mark, startTrim, endTrim])
+      assert.ok(!sibling.ancestors.some((a) => a.attrs.role === 'slider'), `${sibling.attrs.class} is not nested in a slider`);
+    assert.equal(startTrim.attrs['aria-valuemin'], '0');
+    assert.equal(startTrim.attrs['aria-valuemax'], '7');
+    assert.equal(endTrim.attrs['aria-valuemin'], '3');
+    assert.equal(endTrim.attrs['aria-valuemax'], '20');
+
+    const root = drawn(html);
+    const leftEl = root.querySelector('[data-trim="l"]');
+    const rightEl = root.querySelector('[data-trim="r"]');
+    const lanes = element({ attrs: { class: 'lanes', 'data-total': '20' } });
+    lanes.style.setProperty = (k, v) => (lanes.style[k] = v);
+    root.append(lanes);
+    let trim = { from: 2, to: 8 };
+    bindLaneDrag(root, {
+      find: () => null,
+      add() {},
+      pick() {},
+      remove() {},
+      trim: () => trim,
+      setTrim: (next) => {
+        trim = next;
+      },
+      render() {},
+    });
+    root.send('keydown', key(leftEl, 'ArrowRight'));
+    assert.deepEqual(trim, { from: 3, to: 8 });
+    assert.equal(rightEl.attrs['aria-valuemin'], '4');
+  }),
+);
+
+test('Make Edit and Agent tabs have ids, aria-controls and a labelled tabpanel outside the tablist', async () => {
+  const { makePanel } = await import('../ui/workspace/make.js');
+  const record = {
+    id: 'r1',
+    title: 'T',
+    status: 'ready',
+    videoId: 'v1',
+    duration: 10,
+    transcript: 'hello',
+    marks: [],
+    quiet: [],
+  };
+  const basePage = {
+    mode: 'make',
+    recipe: 'walkthrough',
+    choices: { silences: false, subtitles: false, title: false, end: false, chapters: false },
+    caption: { style: 'clean', size: 'M', position: 'bottom', colour: 'yellow' },
+    look: { frame: false, padding: 'M', background: 'graphite', crop: null },
+    zooms: [],
+    hides: [],
+    manual: [],
+  };
+  for (const [panel, activeId] of [
+    ['edit', 'make-tab-edit'],
+    ['agent', 'make-tab-agent'],
+  ]) {
+    const html = makePanel(record, { ...basePage, panel }, true);
+    const tags = tagsOf(html);
+    const tablist = tags.find((el) => el.attrs.role === 'tablist');
+    const tabs = tags.filter((el) => el.attrs.role === 'tab');
+    const tabpanel = tags.find((el) => el.attrs.role === 'tabpanel');
+    assert.ok(tablist && tabpanel, panel);
+    assert.equal(tabs.length, 2);
+    assert.equal(tabs[0].attrs.id, 'make-tab-edit');
+    assert.equal(tabs[1].attrs.id, 'make-tab-agent');
+    for (const t of tabs) assert.equal(t.attrs['aria-controls'], tabpanel.attrs.id);
+    assert.ok(tabpanel.attrs.id);
+    assert.equal(tabpanel.attrs['aria-labelledby'], activeId);
+    assert.ok(!tablist.ancestors.includes(tabpanel), 'tablist stays outside tabpanel');
+  }
+});
+
+test(
+  'playback speed includes the current rate in its accessible name and updates only when rate changes',
+  withDom(async () => {
+    const { recording } = await import('../ui/workspace/recording.js');
+    const { mountPlayer, releasePlayer } = await import('../ui/workspace/player.js');
+    const record = {
+      id: 'r1',
+      title: 'T',
+      status: 'ready',
+      videoId: 'v1',
+      duration: 10,
+      streamUrl: 'https://video.example/1.m3u8',
+      marks: [],
+    };
+    const html = recording(
+      { recordings: [record], account: { status: 'signed-in' }, prefs: {} },
+      'r1',
+      'summary',
+      { mode: 'watch', playing: 'original', choices: {}, caption: {}, look: {}, zooms: [], hides: [], manual: [] },
+    );
+    assert.match(html, /data-player-speed aria-label="Playback speed 1×">1×<\/button>/);
+
+    const listeners = (target) => {
+      const map = {};
+      target.addEventListener = (name, fn) => (map[name] ||= []).push(fn);
+      target.emit = (name, event = {}) => {
+        for (const fn of map[name] || []) fn(event);
+      };
+    };
+    const video = element({ tag: 'video', attrs: { 'data-player': '' } });
+    video.canPlayType = () => 'probably';
+    video.paused = true;
+    video.currentTime = 0;
+    video.duration = 10;
+    video.removeAttribute = (name) => delete video.attrs[name];
+    video.load = () => {};
+    listeners(video);
+    const speed = element({
+      tag: 'button',
+      attrs: { 'data-player-speed': '', 'aria-label': 'Playback speed 1×' },
+      text: '1×',
+    });
+    listeners(speed);
+    let labelWrites = 0;
+    const origSet = speed.setAttribute;
+    speed.setAttribute = (name, value) => {
+      if (name === 'aria-label') labelWrites++;
+      origSet(name, value);
+    };
+    const box = element({ attrs: { class: 'player' } }).append(video, speed);
+    const root = rootWith(box);
+    document.querySelector = (sel) => root.querySelector(sel);
+    globalThis.cancelAnimationFrame = () => {};
+    try {
+      mountPlayer(record);
+      assert.equal(labelWrites, 0, 'no redundant aria-label write on initial 1x paint');
+      video.emit('timeupdate');
+      video.emit('timeupdate');
+      assert.equal(labelWrites, 0, 'timeupdate does not rewrite speed aria-label');
+      speed.emit('click');
+      assert.equal(speed.textContent, '1.25×');
+      assert.equal(speed.getAttribute('aria-label'), 'Playback speed 1.25×');
+      assert.equal(labelWrites, 1);
+      video.emit('timeupdate');
+      assert.equal(labelWrites, 1, 'timeupdate after rate change does not rewrite');
+      speed.emit('click');
+      assert.equal(speed.getAttribute('aria-label'), 'Playback speed 1.5×');
+      speed.emit('click');
+      assert.equal(speed.getAttribute('aria-label'), 'Playback speed 2×');
+      speed.emit('click');
+      assert.equal(speed.getAttribute('aria-label'), 'Playback speed 1×');
+    } finally {
+      releasePlayer();
+      mountPlayer(null);
+      delete document.querySelector;
+      delete globalThis.cancelAnimationFrame;
+    }
+  }),
+);
+
+test('AI Assist switches link their hints, Make switches label only the option name, and the bar mic has a stable name', async () => {
+  const { panel } = await import('../ui/panel/panel.js');
+  const { recorderBar } = await import('../ui/bar/bar.js');
+  const { chooser } = await import('../ui/panel/sources.js');
+  const { toggle } = await import('../ui/workspace/make-controls.js');
+
+  const panelHtml = panel(tray());
+  const panelSwitch = tagsOf(panelHtml).find((el) => el.attrs['data-focus'] === 'practice');
+  assert.equal(panelSwitch.attrs['aria-describedby'], 'hint-practice');
+  assert.match(panelHtml, /<small id="hint-practice"\s*>Live tips, only you see them<\/small\s*>/);
+
+  chooser.toggle('assist');
+  try {
+    const barAssistHtml = recorderBar(tray());
+    const barSwitch = tagsOf(barAssistHtml).find((el) => el.attrs['data-focus'] === 'practice');
+    assert.equal(barSwitch.attrs['aria-describedby'], 'hint-bar-practice');
+    assert.match(barAssistHtml, /<small id="hint-bar-practice">Live tips, only you see them<\/small>/);
+  } finally {
+    chooser.close();
+  }
+
+  const makeSwitch = toggle({
+    key: 'silences',
+    on: true,
+    label: 'Remove 2 silences',
+    detail: 'Pauses with nothing said · saves 0:06',
+  });
+  const makeEl = tagsOf(makeSwitch).find((el) => el.attrs.role === 'switch');
+  assert.equal(makeEl.attrs['aria-label'], 'Remove 2 silences');
+  assert.equal(makeEl.attrs['aria-describedby'], 'hint-choice-silences');
+  assert.match(makeSwitch, /id="hint-choice-silences"/);
+
+  const micButton = (s) => tagsOf(recorderBar(s)).find((el) => el.attrs.class?.includes('mic'));
+  const idleOn = micButton(tray());
+  const idleOff = micButton(tray({ sources: { screen: 'display:1', window: '', mic: false, camera: false } }));
+  const liveUnmuted = micButton(tray({ phase: 'recording', sessionId: 's1', muted: {} }));
+  const liveMuted = micButton(tray({ phase: 'recording', sessionId: 's1', muted: { mic: true } }));
+  assert.equal(idleOn.attrs['aria-label'], 'Microphone');
+  assert.equal(idleOn.attrs['aria-pressed'], 'true');
+  assert.equal(idleOff.attrs['aria-label'], 'Microphone');
+  assert.equal(idleOff.attrs['aria-pressed'], 'false');
+  assert.equal(liveUnmuted.attrs['aria-label'], 'Microphone');
+  assert.equal(liveUnmuted.attrs['aria-pressed'], 'true');
+  assert.equal(liveUnmuted.attrs['data-tip'], 'Mute');
+  assert.equal(liveMuted.attrs['aria-label'], 'Microphone');
+  assert.equal(liveMuted.attrs['aria-pressed'], 'false');
+  assert.equal(liveMuted.attrs['data-tip'], 'Unmute');
+});
+
+test(
+  'Turn into copy announces “Copied” once on confirmed success, not when reset or failed',
+  withDom(async () => {
+    const { bindActions } = await import('../ui/actions.js');
+    let result = false;
+    window.bloom.ui = async () => result;
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      const label = element({ tag: 'span', text: 'Copy' });
+      label.isConnected = true;
+      const button = element({
+        tag: 'button',
+        attrs: { 'data-turn-copy': 'bug', 'data-id': 'r1' },
+      }).append(label);
+      const root = rootWith(button);
+      bindActions(root, {
+        state: () => null,
+        browse: {},
+        go() {},
+        setTab() {},
+        page: { tool: null, zooms: [], hides: [], manual: [], trim: null },
+        activeId: () => null,
+        onRecording: () => false,
+        render() {},
+      });
+      button.closest = (selector) => (selector === 'button' ? button : null);
+      const click = async () => {
+        root.send('click', { target: button, preventDefault() {}, stopPropagation() {} });
+        await new Promise((resolve) => setImmediate(resolve));
+        mock.timers.tick(100);
+      };
+
+      await click();
+      const announcer = document.getElementById('announcer');
+      assert.equal(announcer.textContent, '', 'failed copy announces nothing');
+      assert.equal(label.textContent, 'Copy');
+
+      result = true;
+      await click();
+      assert.equal(announcer.textContent, 'Copied');
+      assert.equal(label.textContent, 'Copied');
+
+      announcer.textContent = '';
+      mock.timers.tick(2100);
+      assert.equal(label.textContent, 'Copy');
+      assert.equal(announcer.textContent, '', 'reset timer is not announced');
+    } finally {
+      mock.timers.reset();
+    }
+  }),
+);
+
+test(
+  'trim drag previews the frame on a paused video, mark clicks seek only to their mark, and track clicks hand off to keyboard',
+  withDom(async () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const { timeline } = await import('../ui/workspace/timeline.js');
+    const { mountPlayer, releasePlayer } = await import('../ui/workspace/player.js');
+    const { bindLaneDrag } = await import('../ui/workspace/lane-drag.js');
+
+    const css = fs.readFileSync(path.join(__dirname, '../ui/workspace/recording.css'), 'utf8');
+    assert.match(css, /\.tl-track\s*\{[^}]*pointer-events:\s*none;/);
+
+    const listen = (target) => {
+      const map = {};
+      target.addEventListener = (name, fn) => (map[name] ||= []).push(fn);
+      target.removeEventListener = (name, fn) => {
+        if (map[name]) map[name] = map[name].filter((f) => f !== fn);
+      };
+      target.emit = (name, event = {}) => {
+        for (const fn of map[name] || []) fn(event);
+      };
+    };
+    listen(globalThis.window);
+    const html = timeline(
+      { id: 'r1', duration: 20, marks: [{ at: 6, text: 'Here' }], summary: { chapters: [] } },
+      { cuts: [], trim: true },
+    );
+    const root = drawn(html);
+    const line = root.querySelector('[data-timeline]');
+    const seekSlider = root.querySelector('[data-timeline-seek]');
+    const track = root.querySelector('.tl-track');
+    const mark = root.querySelector('.tl-mark');
+    const rightTrim = root.querySelector('[data-trim="r"]');
+    listen(line);
+    line.getBoundingClientRect = () => ({ left: 0, width: 200 });
+    line.setPointerCapture = () => {};
+    for (const el of [line, ...line.querySelectorAll('.tl-part')])
+      el.style.setProperty = (k, v) => (el.style[k] = v);
+
+    const video = element({ tag: 'video', attrs: { 'data-player': '' } });
+    video.canPlayType = () => 'probably';
+    video.paused = true;
+    video.currentTime = 2;
+    video.duration = 20;
+    video.removeAttribute = (name) => delete video.attrs[name];
+    video.load = () => {};
+    listen(video);
+    const box = element({ attrs: { class: 'player' } }).append(video);
+    const watchVideo = element({ attrs: { class: 'watch-video' } }).append(box, line);
+    listen(watchVideo);
+    const lanes = element({ attrs: { class: 'lanes', 'data-total': '20' } });
+    lanes.style.setProperty = (k, v) => (lanes.style[k] = v);
+    root.append(watchVideo, lanes);
+
+    let trim = null;
+    bindLaneDrag(root, {
+      find: () => null,
+      add() {},
+      pick() {},
+      remove() {},
+      trim: () => trim,
+      setTrim: (next) => {
+        trim = next;
+      },
+      render() {},
+    });
+
+    const prevQuery = document.querySelector;
+    const prevQueryAll = document.querySelectorAll;
+    document.querySelector = (sel) => root.querySelector(sel);
+    document.querySelectorAll = (sel) => root.querySelectorAll(sel);
+    globalThis.cancelAnimationFrame = () => {};
+    try {
+      mountPlayer({ id: 'r1', duration: 20, streamUrl: 'https://video.example/1.m3u8' });
+      video.emit('loadedmetadata');
+      video.currentTime = 2;
+
+      // 1. Drag end trim handle from 20 s to 12 s: video previews 12 s on paused video.
+      line.emit('pointerdown', { button: 0, pointerId: 1, clientX: 200, target: rightTrim, preventDefault() {} });
+      root.send('pointerdown', { button: 0, pointerId: 1, clientX: 200, target: rightTrim, preventDefault() {} });
+      line.emit('pointermove', { clientX: 120 });
+      globalThis.window.emit('pointermove', { clientX: 120 });
+      assert.equal(video.currentTime, 12, 'trim drag updates video.currentTime for live preview');
+      video.emit('seeked');
+      assert.equal(line.style['--at'], '60%');
+      line.emit('pointerup', {});
+      globalThis.window.emit('pointerup', {});
+      assert.deepEqual(trim, { from: 0, to: 12 });
+
+      // 2. Keyboard on trim handle nudges trim without triggering the 5 s seek shortcut.
+      const before = video.currentTime;
+      const trimKey = key(rightTrim, 'ArrowLeft');
+      line.emit('keydown', trimKey);
+      root.send('keydown', trimKey);
+      assert.deepEqual(trim, { from: 0, to: 11 });
+      assert.equal(video.currentTime, before);
+
+      // 3. Clicking a mark does not seek to pointer X; delegated click seeks only to the mark.
+      line.emit('pointerdown', { button: 0, pointerId: 2, clientX: 100, target: mark, preventDefault() {} });
+      assert.equal(video.currentTime, before, 'pointerdown on mark button does not seek to pointer X');
+      watchVideo.emit('click', { target: mark });
+      assert.equal(video.currentTime, 6, 'mark click seeks to its mark');
+
+      // 4. Clicking the track strip or seek padding focuses seekSlider so ArrowRight works immediately.
+      for (const hit of [track, seekSlider]) {
+        document.activeElement = document.body;
+        line.emit('pointerdown', { button: 0, pointerId: 3, clientX: 40, target: hit, preventDefault() {} });
+        line.emit('pointerup', {});
+        assert.equal(document.activeElement, seekSlider, `${hit.attrs.class} focuses seek slider`);
+        const seekKey = key(document.activeElement, 'ArrowRight');
+        line.emit('keydown', seekKey);
+        assert.ok(seekKey.prevented);
+        assert.equal(video.currentTime, 9);
+        video.currentTime = 4;
+      }
+    } finally {
+      releasePlayer();
+      mountPlayer(null);
+      document.querySelector = prevQuery;
+      document.querySelectorAll = prevQueryAll;
+      delete globalThis.cancelAnimationFrame;
+      delete globalThis.window.addEventListener;
+      delete globalThis.window.removeEventListener;
+      delete globalThis.window.emit;
+    }
+  }),
+);
+
+test('Agent tabpanel preserves 16 px margins on thread, composer and plan bar, and timeline trim uses lane duration', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const { makePanel } = await import('../ui/workspace/make.js');
+  const { timeline } = await import('../ui/workspace/timeline.js');
+
+  const css = fs.readFileSync(path.join(__dirname, '../ui/workspace/recording.css'), 'utf8');
+  assert.match(
+    css,
+    /\.make-tab-panel\s*>\s*:not\(\.make-choices\):not\(\.make-foot\)\s*\{[^}]*margin:\s*16px 16px 0;/,
+  );
+  const plan = {
+    cut: { silences: true, trim: null, stretches: [] },
+    captions: { on: false, style: 'clean', size: 'M', position: 'bottom', highlight: 'yellow' },
+    text: { title: null, titleStyle: 'over', endCard: null },
+    look: { frame: false, background: 'graphite' },
+    zooms: [],
+    hides: [],
+    notes: [],
+    summary: 'Shorten',
+  };
+  const html = makePanel(
+    {
+      id: 'r1',
+      title: 'T',
+      status: 'ready',
+      videoId: 'v1',
+      duration: 10,
+      transcript: 'hi',
+      marks: [],
+      quiet: [],
+      agent: { status: 'ready', request: 'shorten', plan, seconds: 1 },
+    },
+    {
+      mode: 'make',
+      panel: 'agent',
+      recipe: 'walkthrough',
+      choices: {},
+      caption: { style: 'clean', size: 'M', position: 'bottom', colour: 'yellow' },
+      look: { frame: false, padding: 'M', background: 'graphite', crop: null },
+      zooms: [],
+      hides: [],
+      manual: [],
+    },
+    true,
+  );
+  const tags = tagsOf(html);
+  const tabpanel = tags.find((el) => el.attrs.role === 'tabpanel');
+  for (const cls of ['agent-thread', 'plan-bar', 'agent-composer']) {
+    const el = tags.find((node) => (node.attrs.class || '').split(' ').includes(cls));
+    assert.equal(el.ancestors.at(-1), tabpanel, `${cls} is a direct child of .make-tab-panel`);
+  }
+
+  // Timeline extended to 21 by a chapter at 20, while lane duration is 20: trim bounds follow 20.
+  const tl = timeline(
+    {
+      id: 'r1',
+      duration: 20,
+      marks: [],
+      summary: { chapters: [{ title: 'Start', at: 0 }, { title: 'End', at: 20 }] },
+    },
+    { trim: true },
+  );
+  const tlTags = tagsOf(tl);
+  const seek = tlTags.find((el) => el.attrs['data-timeline-seek'] !== undefined);
+  const startTrim = tlTags.find((el) => el.attrs['data-trim'] === 'l');
+  const endTrim = tlTags.find((el) => el.attrs['data-trim'] === 'r');
+  assert.equal(seek.attrs['aria-valuemax'], '21');
+  assert.equal(startTrim.attrs['aria-valuemax'], '19');
+  assert.equal(endTrim.attrs['aria-valuemax'], '20');
+  assert.equal(endTrim.attrs['aria-valuenow'], '20');
+});
+
+test('a late mark keeps trim handles and shading on the recording duration', async () => {
+  const { timeline } = await import('../ui/workspace/timeline.js');
+  const recording = { duration: 60, marks: [{ at: 60.6 }] };
+  for (const [trim, start, end] of [[true, 0, 100], [{ from: 15, to: 45 }, 25, 75]]) {
+    const tags = tagsOf(timeline(recording, { trim }));
+    const handles = tags.filter((el) => el.attrs['data-trim']);
+    const shades = tags.filter((el) => el.attrs.class === 'tl-trim-out');
+    assert.equal(handles[1].attrs.style, `left:${end}%`);
+    assert.equal(handles[0].attrs.style, `left:${start}%`);
+    assert.equal(shades[0].attrs.style, `left:0;width:${start}%`);
+    assert.equal(shades[1].attrs.style, `left:${end}%;right:0`);
+    assert.equal(handles[1].attrs['aria-valuemax'], '60');
+  }
+});
+
 // Redraw the dock as the workspace does, replacing the focused button on every tick.
 async function dockPage(s) {
   const { createBarController } = await import('../ui/bar/controller.js');
@@ -2004,3 +2614,67 @@ test('Version announces the wait once, by focus description or by status', withD
     mock.timers.reset();
   }
 }));
+
+function cameraOptions(run) {
+  return withDom(async () => {
+    const { chooser } = await import('../ui/panel/sources.js');
+    const s = tray({ camCorner: 'bottom-left' });
+    s.sources.camera = true;
+    chooser.toggle('camera');
+    try {
+      const { root, render } = await dockPage(s);
+      const sent = [];
+      window.bloom.ui = (...args) => sent.push(args);
+      run({ root, render, s, sent });
+    } finally {
+      chooser.close();
+    }
+  });
+}
+
+test('Position names and describes the four corners and marks only the current preset',
+  cameraOptions(({ root, render, s }) => {
+    const group = root.querySelector('[role="group"][aria-label="Position"]');
+    assert.ok(group);
+    const buttons = group.querySelectorAll('button');
+    const labels = ['Top left', 'Top right', 'Bottom left', 'Bottom right'];
+    assert.deepEqual(buttons.map((b) => b.getAttribute('aria-label')), labels);
+    assert.deepEqual(buttons.map((b) => b.getAttribute('title')), labels);
+    assert.deepEqual(buttons.map((b) => b.getAttribute('aria-pressed')), ['false', 'false', 'true', 'false']);
+    for (const b of buttons) assert.equal(b.getAttribute('aria-describedby'), 'cam-pos-keys');
+    assert.ok(root.querySelector('[id="cam-pos-keys"]'));
+    assert.match(root.innerHTML, /id="cam-pos-keys">Arrows move · Shift moves further<\/p>/);
+    s.camCorner = null;
+    render();
+    assert.equal(root.querySelector('[data-cam-corner][aria-pressed="true"]'), null);
+  }));
+
+test('a corner click asks main to place the camera and keeps the list open',
+  cameraOptions(({ root, sent }) => {
+    const target = root.querySelector('[aria-label="Top right"]');
+    assert.ok(target);
+    root.send('click', { target });
+    assert.deepEqual(sent, [['camera-place', { corner: 'top-right' }]]);
+    assert.ok(root.contains(target));
+  }));
+
+test('arrows nudge the camera, Shift moves further and focus survives a new position',
+  cameraOptions(({ root, render, s, sent }) => {
+    const target = root.querySelector('[aria-label="Bottom left"]');
+    assert.ok(target);
+    target.focus();
+    for (const [name, x, y] of [['Left', -1, 0], ['Right', 1, 0], ['Up', 0, -1], ['Down', 0, 1]]) {
+      for (const step of [24, 96]) {
+        const event = key(target, 'Arrow' + name, { shiftKey: step === 96 });
+        root.send('keydown', event);
+        assert.ok(event.prevented);
+        assert.deepEqual(sent.shift(), ['camera-place', { dx: x * step, dy: y * step }]);
+        assert.equal(document.activeElement, target);
+      }
+    }
+    root.send('keydown', key(root.querySelector('[data-cam-set]'), 'ArrowRight'));
+    assert.deepEqual(sent, []);
+    s.camCorner = null;
+    render();
+    assert.equal(document.activeElement.dataset.camCorner, 'bottom-left');
+  }));

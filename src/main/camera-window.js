@@ -2,13 +2,16 @@
 // the camera is on. It never takes focus from the app being recorded and stays above other
 // windows. It is not hidden from capture: on a display recording the picture is meant to be
 // seen. Closing the window is what releases the camera.
+const { CAPTURING_PHASES } = require('../engine');
 const {
   cameraBox,
   cameraCorners,
-  clampCamera,
   cameraDisplay,
+  cameraOnDisplay,
+  clampCamera,
   placeOn,
   reboxed,
+  recordedWhole,
   snapTo,
   whole,
 } = require('./float-placement');
@@ -18,6 +21,7 @@ function createCameraWindow({
   surface,
   prefs,
   isQuitting,
+  placeable = true,
   still = false, // automated runs: draw the picture without opening the camera
   allowCamera = async () => true, // asks macOS for the camera; false when refused
   cameraRefused = () => {},
@@ -61,6 +65,11 @@ function createCameraWindow({
   }
   const wanted = (appState) =>
     !!appState?.sources.camera && appState.account?.status === 'signed-in';
+  // A window (null) and a display still being discovered ('') are different:
+  // returning from a window is a fresh choice, even for the same display.
+  const choice = ({ sources }) => sources.window ? null : sources.screen || '';
+  let selected;
+  let movedBeforeDiscovery;
   function show(appState) {
     create();
     const display = cameraDisplay(
@@ -68,6 +77,9 @@ function createCameraWindow({
       screen.getAllDisplays(),
       screen.getPrimaryDisplay(),
     );
+    selected = choice(appState);
+    if (selected && !recordedWhole(appState, display)) selected = '';
+    movedBeforeDiscovery = false;
     if (display) {
       const at = placeOn(display, box(), prefs.all().camAt);
       camera.setPosition(at.x, at.y);
@@ -91,6 +103,30 @@ function createCameraWindow({
     prefs.set('camAt', { x, y });
     updateCorner();
   };
+  function followChoice(appState) {
+    const next = choice(appState);
+    if (next === selected) return;
+    if (next === null) {
+      selected = null;
+      return;
+    }
+    // The primary display is a fallback only when first showing the picture.
+    if (!next || appState.reselect) return;
+    const matches = screen.getAllDisplays().filter((d) => recordedWhole(appState, d));
+    const target = matches.length === 1 ? matches[0] : null;
+    // Only initial discovery can complete a choice later, on another sync.
+    if (!target && selected === '') return;
+    const keep = selected === '' && movedBeforeDiscovery;
+    selected = next;
+    if (!target || keep || !placeable || CAPTURING_PHASES.includes(appState.phase)) return;
+    const was = camera.getBounds();
+    const current = screen.getDisplayMatching(was);
+    if (current.id === target.id) return;
+    const at = cameraOnDisplay(current.workArea, target.workArea, was, corner);
+    // Give Electron the whole rectangle in device-independent pixels across scale changes.
+    camera.setBounds({ ...at, ...box() });
+    remember();
+  }
   // A new size or shape keeps the picture's bottom-left corner where it is.
   function rebox() {
     const was = camera.getBounds();
@@ -118,7 +154,8 @@ function createCameraWindow({
         corner = null;
         return;
       }
-      if (alive() || asking) return;
+      if (alive()) return followChoice(appState);
+      if (asking) return;
       asking = true;
       Promise.resolve()
         .then(allowCamera)
@@ -170,12 +207,14 @@ function createCameraWindow({
         if (!(dx === 0 && step(dy)) && !(dy === 0 && step(dx))) return;
         at = clampCamera(area, { ...box, x: box.x + dx, y: box.y + dy });
       }
+      if (selected === '') movedBeforeDiscovery = true;
       camera.setPosition(at.x, at.y);
       remember();
     },
     // The picture follows the pointer while it is dragged.
     drag(dx, dy) {
       if (!alive() || !Number.isFinite(dx) || !Number.isFinite(dy)) return;
+      if (selected === '') movedBeforeDiscovery = true;
       const [x, y] = camera.getPosition();
       camera.setPosition(whole(x + dx), whole(y + dy));
     },

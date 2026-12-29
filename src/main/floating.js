@@ -96,6 +96,7 @@ function createFloating({
     surface,
     prefs,
     isQuitting,
+    placeable: system.placeable,
     ...forCamera,
   });
 

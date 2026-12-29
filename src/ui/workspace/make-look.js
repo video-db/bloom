@@ -69,6 +69,12 @@ export const freshLook = () => ({
 });
 const cropped = (crop) => !!crop && SIDES.some((side) => crop[side] > 0);
 
+// Reset in the open editor overrides any earlier crop.
+export function cropForMake(page) {
+  const crop = page.cropping ?? page.look?.crop;
+  return cropped(crop) ? crop : null;
+}
+
 // A line of what was said, in a style: the third word is the one being said.
 const sample = (style, words) => {
   const list = words.length ? words : ['What', 'was', 'said', 'shows', 'here'];

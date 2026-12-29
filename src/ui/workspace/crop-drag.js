@@ -3,6 +3,7 @@
 // with the Zoom or Hide tool. Frames move directly while dragging; the page is redrawn once
 // the pointer is let go.
 import { selected, addDrawn, setAmount, amountFor } from './make-focus.js';
+import { pendingEdits } from '../shared/keep-focus.js';
 import { holdRedraws, releaseRedraws } from '../shared/drag-hold.js';
 
 const MIN = 0.1; // the smallest crop keeps a tenth of the picture each way
@@ -72,13 +73,18 @@ export function adjustCrop(box, side, delta) {
   return keptBox(reshape(box, kind, dx, dy));
 }
 
-// Apply a typed percentage or step from it without replacing the focused field.
-export function editInset(root, page, field, step = 0) {
+export function withInset(box, field, step = 0) {
   const side = field.dataset.inset;
-  const start = page.cropping[side];
+  const start = box[side];
   const typed = Number(field.value);
   const value = field.value && Number.isFinite(typed) ? typed / 100 : start;
-  page.cropping = adjustCrop(page.cropping, side, value + step - start);
+  return adjustCrop(box, side, value + step - start);
+}
+
+// Apply a typed percentage or step from it without replacing the focused field.
+export function editInset(root, page, field, step = 0) {
+  pendingEdits.delete(field);
+  page.cropping = withInset(page.cropping, field, step);
   const frame = root.querySelector('.crop-box');
   if (frame) place(frame, page.cropping);
   syncCrop(root, page.cropping);
@@ -101,7 +107,7 @@ export function syncCrop(root, box) {
   if (!panel) return;
   for (const { side, value, max, limited } of insets) {
     const field = panel.querySelector(`[data-inset="${side}"]`);
-    field.value = String(value);
+    if (!pendingEdits.has(field)) field.value = String(value);
     field.max = String(max);
     panel.querySelector(`[data-crop-in="${side}"]`).setAttribute('aria-disabled', limited);
   }

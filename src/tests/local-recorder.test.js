@@ -965,6 +965,11 @@ for (const withRecordingId of [false, true]) {
     await h.command('signIn', { key: 'key-a' });
     assert.equal(h.engine.getState().account.status, 'signed-in');
 
+    await flush(); // account recovery runs in the background
+    const restored = h.engine.getState().recordings[0];
+    assert.equal(restored.status, 'processing');
+    assert.equal(restored.jobStage, 'waiting-connection');
+
     // SDK asks for a fresh client token for the retained practice take and then finishes it.
     assert.equal(
       await h.client().getRecorderToken({ sessionId: 'cap-1' }),
@@ -1056,3 +1061,40 @@ for (const { direct, withRecordingId } of [
     assert.deepEqual(h.engine.getState().recordings, []);
   });
 }
+
+for (const during of [false, true]) {
+  test(`managed token refresh stops when accounts change ${during ? 'during' : 'before'} authorisation`, async () => {
+    const f = fixture();
+    await f.recorder.start({ sessionId: 'rec-a', channels, title: 'Demo' });
+    const entered = Promise.withResolvers();
+    const reply = Promise.withResolvers();
+    let calls = 0;
+    f.service.recorderAuthorization = ({ current }) => {
+      calls++;
+      entered.resolve(current);
+      return reply.promise;
+    };
+    const pending = f.client().getRecorderToken({ owner: OWNER, collectionId: 'collection-then' });
+    const current = during && await entered.promise;
+    f.service.scopeId = 'b'.repeat(64);
+    reply.resolve({ token: 'late' });
+    const token = await pending;
+    assert.equal(calls, Number(during));
+    assert.equal(token, null);
+    if (during) assert.equal(current(), false);
+  });
+}
+
+test('manual retry of a restored live take uses a fresh session token without a managed owner', async () => {
+  const f = fixture();
+  const take = { sessionId: 'take', recordingId: 'rec', captureSessionId: 'live' };
+  f.recorder.restore([take]);
+  f.service.clientToken = async (owner, current) => {
+    assert.equal(owner, OWNER);
+    assert.equal(current(), true);
+    return 'fresh';
+  };
+  await f.recorder.relay(take.recordingId, take.sessionId);
+  assert.deepEqual(f.named('relay'), [['relay', { recordingId: 'rec', uploadToken: 'fresh' }]]);
+  assert.equal(f.named('list').length, 0);
+});

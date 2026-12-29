@@ -213,7 +213,7 @@ async function picture() {
     },
     prefs: { all: () => saved, set: (key, value) => { saved[key] = value; } },
     surface: () => ({
-      isDestroyed: () => false, setAlwaysOnTop() {}, setVisibleOnAllWorkspaces() {}, showInactive() {},
+      isDestroyed: () => false, destroy() {}, setAlwaysOnTop() {}, setVisibleOnAllWorkspaces() {}, showInactive() {},
       getBounds: () => ({ ...bounds }), getPosition: () => [bounds.x, bounds.y],
       setPosition: (x, y) => Object.assign(bounds, { x, y }),
     }),
@@ -259,3 +259,14 @@ test('camera placement rejects unknown, mixed, extra and invalid arguments', asy
   assert.deepEqual(bounds, before);
   assert.equal(saved.camAt, undefined);
 });
+
+for (const action of ['displaysChanged', 'dispose']) {
+  test(`the camera forgets its corner when ${action} removes the picture`, async () => {
+    const { camera, bounds } = await picture();
+    assert.equal(camera.corner(), 'bottom-left');
+    bounds.x = 2000;
+    camera[action]();
+    assert.equal(camera.bounds(), null);
+    assert.equal(camera.corner(), null);
+  });
+}

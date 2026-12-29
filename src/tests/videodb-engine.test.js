@@ -1675,3 +1675,36 @@ test('the legacy continueLater branch and field are gone while manual retry for 
   assert.equal(recovered.paused, false);
   assert.equal(recovered.status, 'ready');
 });
+
+for (const recordingId of ['rec', null]) {
+  test(`a silent restored take ${recordingId ? 'with' : 'without'} a recording id expires across sign-in and can be retried`, async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
+    const cache = createRecordingCache();
+    cache.save('a'.repeat(64), [{
+      id: 'take', sessionId: 'take-session', captureSessionId: 'live', recordingId,
+      title: 'Practice', status: 'processing', jobStage: 'waiting-connection',
+    }]);
+    const f = await setup(t, { cache });
+    const take = () => f.engine.getState().recordings[0];
+    const day = 24 * 60 * 60 * 1000;
+    await passes(t, day / 2);
+    await f.command('signOut');
+    await f.command('signIn', { key: 'synthetic-key' });
+    await passes(t, day / 2 - 1);
+    assert.equal(take().jobStage, 'waiting-connection');
+    await passes(t, 1);
+    assert.equal(take().status, 'error');
+    assert.equal(take().jobStage, 'failed');
+    f.recorder.emit('recording-token-error', { sessionId: 'take-session', retrying: true });
+    await passes(t, 1);
+    assert.equal(take().status, 'error', 'a late retry notice cannot start an unbounded wait');
+    await f.command('retryRecording', { id: 'take' });
+    assert.equal(take().status, 'processing');
+    if (recordingId) assert.ok(f.calls.some(([name, id]) => name === 'relay' && id === recordingId));
+    f.recorder.finish('take-session');
+    await passes(t, 1);
+    assert.equal(take().status, 'ready');
+    await passes(t, day);
+    assert.equal(take().status, 'ready', 'a stale deadline cannot undo completion');
+  });
+}

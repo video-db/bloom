@@ -498,3 +498,62 @@ test('on Windows and Linux, an install that cannot update says to reinstall, not
     assert.doesNotMatch(page, /Couldn’t check/, platform);
   }
 });
+
+for (const route of ['quit', 'sign out']) {
+  test(`recovery polling resumes after a failed recorder shutdown on ${route}`, async (t) => {
+    const f = await recording(t);
+    let shutdown = false;
+    f.recorder.shutdown = async () => {
+      shutdown = true;
+      throw new Error('still running');
+    };
+    if (route === 'quit') {
+      await assert.rejects(f.engine.shutdown({ suspend: true }), /still running/);
+    } else {
+      await f.command('stop');
+      f.recorder.emit('recording-token-error', { ...f.recorder.jobs[0], retrying: true });
+      await flush();
+      await f.command('signOut');
+    }
+    assert.ok(shutdown);
+    assert.equal(f.engine.getState().account.status, 'signed-in');
+    f.recorder.jobs[0].progress = 0.42;
+    t.mock.timers.tick(3000);
+    await flush();
+    assert.equal(f.engine.getState().recordings[0].progress, 0.42);
+  });
+}
+
+test('recovery reports one error per failure streak and keeps polling', async (t) => {
+  const f = await recording(t);
+  await f.command('stop');
+  const { ServiceError } = require('../engine/videodb/errors');
+  let calls = 0;
+  f.recorder.recover = async () => {
+    if (++calls === 3) return f.recorder.jobs;
+    throw new ServiceError('unavailable', `Poll ${calls}`);
+  };
+  for (const seconds of [3, 6, 12, 3]) {
+    t.mock.timers.tick(seconds * 1000);
+    await flush();
+    if (calls === 2) assert.equal(f.engine.getState().problem.message, 'Poll 1');
+  }
+  assert.equal(calls, 4);
+  assert.equal(f.engine.getState().problem.message, 'Poll 4');
+});
+
+test('after restart a retained AI Assist take waits for completion outside the managed list', async (t) => {
+  const cache = createRecordingCache();
+  cache.save(SCOPE, [{
+    id: 'take', sessionId: 'take-session', captureSessionId: 'live', recordingId: 'rec',
+    title: 'Practice', status: 'processing', jobStage: 'sending', progress: 0.5,
+  }]);
+  const f = createFixture({ cache });
+  t.after(() => f.engine.dispose());
+  await f.command('signIn', { key: 'synthetic-key' });
+  await flush();
+  const [take] = f.engine.getState().recordings;
+  assert.equal(take.status, 'processing');
+  assert.equal(take.jobStage, 'waiting-connection');
+  assert.equal(take.progress, null);
+});

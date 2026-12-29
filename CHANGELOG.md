@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- When a library save fails, Restart to update keeps the save notice and retries without repeatedly unpacking the update or saying other work is in progress.
+- Restart to update is available again as soon as a quit is called off.
+- AI Assist can prepare feedback after ten seconds of waiting for the transcript to stop. Updates still wait for every transcript to close.
+- Recording progress resumes if the recorder fails to shut down during quit or sign-out.
+- A run of failed recording checks shows the error once, until a check succeeds.
+- The camera position selection clears when its display disappears or the picture closes.
+- After restart or sign-in, an unfinished AI Assist take waits up to 24 hours for the recorder before showing “Can’t be processed”.
 - The Ask AI arrow looks faded again while the recording is processing. Its keyboard focus ring stays clear.
 - In the title bar, one press of Escape cancels the countdown and closes any open menu or dialog.
 - Escape closes Start over or Discard and returns focus to its button even if the confirmation lost focus.

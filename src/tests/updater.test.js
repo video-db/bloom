@@ -1093,6 +1093,7 @@ for (const manual of [false, true]) {
     else await updater.whenIdle();
     assert.deepEqual(writes, ['Saved title']);
     assert.equal(f.engine.getState().notice, SAVE_FAILED);
+    assert.equal(updater.shown().waiting, undefined, 'a save failure is not busy work');
     await updater.whenIdle();
     assert.deepEqual(writes, ['Saved title', 'Saved title']);
     writable = true;
@@ -1194,3 +1195,61 @@ test('a newly discovered remote video keeps a requested restart, a short local c
   await updater.whenIdle();
   assert.equal(quits, 0);
 });
+
+test('a requested restart retries the save without repeating verification or claiming work is busy', async (t) => {
+  const s = await linuxSetup(t);
+  let busy = true, writable = false, checks = 0, quits = 0;
+  const updater = s.updater({
+    inUse: () => busy,
+    systemIdleSeconds: () => 0,
+    flushLibraries: () => writable,
+    quit: () => quits++,
+    debFields: async () => {
+      checks++;
+      return 'record-md\n2.4.1\namd64';
+    },
+    spawnImpl: () => ({ on() {}, unref() {} }),
+  });
+  await updater.check();
+  updater.installNow();
+  assert.equal(updater.shown().waiting, true);
+  busy = false;
+  await updater.whenIdle();
+  await updater.whenIdle();
+  await updater.whenIdle();
+  assert.equal(checks, 2, 'stage and one idle verification');
+  assert.equal(quits, 0);
+  assert.deepEqual(updater.shown(), { state: 'ready', version: '2.4.1' });
+  writable = true;
+  await updater.whenIdle();
+  assert.equal(quits, 1);
+  assert.equal(await updater.applyOnQuit(), true);
+  assert.equal(checks, 3, 'install verifies afresh');
+});
+
+for (const confirm of [false, true]) {
+  test(`Restart is available immediately after ${confirm ? 'shutdown fails' : 'Keep Open'}`, async (t) => {
+    const { createLifecycle } = require('../main/lifecycle');
+    const s = await linuxSetup(t);
+    let quits = 0;
+    const updater = s.updater({
+      quit: () => {
+        quits++;
+        lifecycle.beforeQuit({ preventDefault() {} });
+      },
+    });
+    const lifecycle = createLifecycle({
+      getUpdater: () => updater,
+      getEngine: () => ({
+        getState: () => ({ phase: 'recording', recordings: [] }),
+        async shutdown() { throw new Error('busy'); },
+      }),
+      dialog: { showMessageBoxSync: () => Number(confirm), showMessageBox() {} },
+    });
+    await updater.check();
+    assert.equal(updater.installNow(), true);
+    await new Promise(setImmediate);
+    assert.equal(updater.installNow(), true);
+    assert.equal(quits, 2);
+  });
+}

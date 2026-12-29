@@ -2058,6 +2058,58 @@ async function dockPage(s) {
   return { root, render };
 }
 
+for (const layer of ['menu', 'dialog']) {
+  test('Escape dismisses the ' + layer + ' before cancelling a docked count', withDom(async () => {
+    const { bindActions } = await import('../ui/actions.js');
+    const { counting, countIn, endCount } = await import('../ui/bar/countdown.js');
+    const { root, render } = await dockPage(tray());
+    bindActions(root, { page: {}, render });
+    const summary = element({ tag: 'summary' });
+    const menu = element({ tag: 'details', attrs: { class: 'record-menu' } }).append(summary);
+    const dialog = element({ tag: 'dialog' });
+    if (layer === 'menu') root.append(menu);
+    else document.body.append(dialog);
+    const escape = () => key(document.body, 'Escape', { stopImmediatePropagation() {} });
+    globalThis.cancelAnimationFrame = () => {};
+    document.querySelectorAll = () => [];
+    countIn(() => {}, {});
+    try {
+      const first = escape();
+      document.send('keydown', first);
+      assert.equal(counting(), 3);
+      assert.equal(first.prevented, false);
+      if (layer === 'menu') {
+        assert.equal(menu.open, false);
+        assert.equal(document.activeElement, summary);
+      } else dialog.open = false; // Native Escape default.
+      document.send('keydown', escape());
+      assert.equal(counting(), 0);
+    } finally {
+      endCount();
+      delete globalThis.cancelAnimationFrame;
+    }
+  }));
+}
+
+test('Escape from the body dismisses a docked confirmation and returns focus', withDom(async () => {
+  const { chooser } = await import('../ui/panel/sources.js');
+  const { root } = await dockPage(tray({ phase: 'recording' }));
+  globalThis.matchMedia = () => ({ matches: true });
+  try {
+    for (const name of ['discard', 'restart']) {
+      const selector = `[data-chooser="${name}"]`;
+      root.send('click', { target: root.querySelector(selector), stopPropagation() {} });
+      document.body.focus();
+      document.send('keydown', key(document.body, 'Escape', { stopImmediatePropagation() {} }));
+      assert.equal(chooser.isOpen(), false);
+      assert.equal(document.activeElement, root.querySelector(selector));
+    }
+  } finally {
+    chooser.close();
+    delete globalThis.matchMedia;
+  }
+}));
+
 for (const cancel of ['Escape', 'Space', 'Space during chime']) {
   test('docked count cancels with ' + cancel + ' and sends no start', withDom(async () => {
     const { counting, endCount } = await import('../ui/bar/countdown.js');

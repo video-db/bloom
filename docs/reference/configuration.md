@@ -49,10 +49,11 @@ The build and release scripts read these environment variables; an installed Rec
 | `RECORD_MD_ATTEMPT` | Positive integer shared by all builds and release preparation for one attempt. Choose a new number for every rebuild |
 | `RECORD_MD_APPROVED_SHA` | Full fetched release branch SHA from the approval record for `verify-live.js` |
 | `RECORD_MD_APPROVED_MANIFEST` | SHA-256 of the approved attempt record, taken from the same approval |
-| `RECORD_MD_SIGNING_SHA1` | Selects an approved Mac fingerprint from `build/release-identity.json` for the release line. Defaults to its first entry |
+| `RECORD_MD_SIGNING_SHA1` | Selects an approved Mac fingerprint from `build/release-identity.json` for the release line. A release defaults to its first entry; a test build has no default |
 | `RECORD_MD_TEST_BUILD=1` | Explicit test builds only. Outputs go in `dist-test/builds/v<version>/<platform>/`. Release builds and preparation reject all `RECORD_MD_TEST_*` variables, walkthrough overrides, `RECORD_MD_UPDATE_FEED` and `RECORD_MD_UPDATE_BASE` even when empty |
-| `RECORD_MD_TEST_VERSION=x.y.z` | Optional Windows or Linux test version. With test mode enabled, `node build/test-feed.js linux` or `node build/test-feed.js win32` on the Mac prepares a single signed test feed under `dist-test/test-feed/`. Never publish this folder |
-| `RECORD_MD_UPDATE_KEY` | The private key file that signs the update feeds, for `build/update-key.js` (which creates it) and `build/publish-update.js`. Default: `update-signing-key.pem` in the release signing folder under `~/Library/Application Support/` |
+| `RECORD_MD_NOTARY_PROFILE` | Mac builds: the name of the `notarytool` profile for Apple's notary service. Required for a release. In a test build, set it together with `RECORD_MD_SIGNING_SHA1` to sign, notarise and staple; with only one of them the build stops, with neither it is signed ad hoc |
+| `RECORD_MD_TEST_VERSION=x.y.z` | Optional test version. With test mode enabled, `node build/test-feed.js mac`, `linux` or `win32` on the Mac prepares a single signed test feed under `dist-test/test-feed/`. Never publish this folder |
+| `RECORD_MD_UPDATE_KEY` | The private key file that signs the update feeds, for `build/update-key.js` (which creates it) and `build/publish-update.js`. Required: there is no default, and without it both stop before anything is signed or an attempt number is used |
 | `RECORD_MD_UPDATE_BASE` | Required for test feeds. Use HTTP on `127.0.0.1` or `localhost` with an optional port and path |
 | `RECORD_MD_ANALYTICS_KEY` | Release builds only: the Amplitude project (ingestion) key for usage data. Set it with `RECORD_MD_ANALYTICS_URL`, both or neither; without them the build sends no usage data. Test builds ignore both |
 | `RECORD_MD_ANALYTICS_URL` | The https address of VideoDB's proxy that takes the events |

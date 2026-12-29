@@ -1,9 +1,7 @@
 const fs = require('fs');
 const path = require('path');
-const { execFileSync } = require('child_process');
-const { signAsync } = require('@electron/osx-sign');
-const { verifyMacSignature } = require('./verify-mac-signature');
-const { signingIdentity, withSigningKeychain } = require('./signing-identity');
+const { finishApp } = require('./mac-signing');
+const { configuredSigner } = require('./verify-mac-signature');
 const { Arch } = require('electron-builder');
 const { applyFuses } = require('./fuses');
 const { placeAnalytics } = require('./analytics-config');
@@ -27,7 +25,6 @@ module.exports = async function afterPack(context) {
   const appOutDir = context.appOutDir;
   const platform = context.packager.platform.name;
 
-  console.log('afterPack:', appOutDir);
   console.log('Platform:', platform);
 
   const appName = context.packager.appInfo.productFilename;
@@ -88,10 +85,6 @@ module.exports = async function afterPack(context) {
     throw new Error('Capture binary missing from packaged Record.md app.');
   }
 
-  // --- Log binary info ---
-  const fileOutput = execFileSync('file', [capturePath]).toString();
-  console.log('Capture binary type:', fileOutput.trim());
-
   // --- Set permissions ---
   fs.chmodSync(capturePath, 0o755);
   console.log('Set capture binary permissions to 755');
@@ -125,37 +118,13 @@ module.exports = async function afterPack(context) {
     throw new Error('Capture Info.plist missing from packaged Record.md app.');
   }
 
-  // Signed with Record.md's own certificate when this Mac has it (build/signing-identity.js),
-  // so every release shares one designated requirement and macOS keeps its permissions
-  // across updates. Without it (a contributor's build) the bundle is sealed ad hoc.
   const appPath = path.join(appOutDir, `${appName}.app`);
-  // Before signing: writing the fuses changes Electron's framework binary.
+  // Writing the fuses changes Electron's framework binary.
   await fuses(appPath);
-  const expected = process.env.RECORD_MD_SIGNING_SHA1?.toUpperCase();
-  const identity = signingIdentity(expected);
-  if (expected && !identity) throw new Error('Missing release signing identity.');
-  console.log(
-    identity
-      ? `Signing with Bloom Release Signing (${identity.hash.slice(0, 8)})`
-      : 'No Record.md signing certificate on this Mac: signing ad hoc',
-  );
-  const sign = () =>
-    signAsync({
-      app: appPath,
-      platform: 'darwin',
-      identity: identity ? identity.hash : '-',
-      ...(identity ? { keychain: identity.keychain } : {}),
-      identityValidation: false,
-      preAutoEntitlements: false,
-      optionsForFile: () => ({
-        entitlements: path.join(__dirname, 'entitlements.mac.plist'),
-        hardenedRuntime: false,
-        // A secure timestamp is for Apple-issued certificates; with Record.md's own one it
-        // only adds a network round trip for each of the hundreds of files.
-        timestamp: 'none',
-      }),
-    });
-  await (identity ? withSigningKeychain(sign) : sign());
-  verifyMacSignature(appPath, { expectedId: context.packager.appInfo.id, signer: identity?.hash ?? null });
+  const env = process.env;
+  // dist always passes the approved fingerprint for a release. Local packs default to ad hoc.
+  const signer = env.RECORD_MD_TEST_BUILD === '1' || env.RECORD_MD_SIGNING_SHA1 !== undefined
+    ? configuredSigner(env) : null;
+  await finishApp(appPath, { signer, profile: env.RECORD_MD_NOTARY_PROFILE });
   console.log('Verified complete Record.md bundle signature.');
 };

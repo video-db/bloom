@@ -30,10 +30,9 @@ test('Record.md and its recorder are signed with only the entitlements they use'
   const { mac } = JSON.parse(read('package.json')).build;
   assert.equal(mac.entitlements, 'build/entitlements.mac.plist');
   assert.equal(mac.entitlementsInherit, 'build/entitlements.mac.plist');
-  const afterPack = read('build/afterPack.js');
-  assert.match(afterPack, /entitlements: path\.join\(__dirname, 'entitlements\.mac\.plist'\)/);
-  // The release certificate signs without the hardened runtime; library validation is never turned off.
-  assert.match(afterPack, /hardenedRuntime: false/);
+  const signing = read('build/mac-signing.js');
+  assert.match(signing, /entitlements: path\.join\(__dirname, 'entitlements\.mac\.plist'\)/);
+  assert.match(signing, /hardenedRuntime: Boolean\(signer\)/);
   if (process.platform === 'darwin')
     execFileSync('/usr/bin/plutil', ['-lint', path.join(ROOT, 'build/entitlements.mac.plist')]);
 });

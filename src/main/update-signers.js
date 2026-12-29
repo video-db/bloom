@@ -1,7 +1,5 @@
-// Who may sign a Mac update, shared by the updater and its tests. Record.md 3.0 and 3.1 are
-// signed with Record.md's own self-signed certificate (build/signing-identity.js, its SHA-1 also
-// in build/release-identity.json). A later release moves to VideoDB's Apple Developer ID, so
-// this release accepts both, a release early, or copies on it would refuse every update after.
+// Who may sign a Mac update. Record.md 3.1 uses VideoDB's Developer ID. This updater
+// accepts Developer ID, and Record.md's own certificate only while the installed copy has it.
 module.exports = Object.freeze({
   bundleId: 'com.videodb.record-md',
   // SHA-1 of the "Bloom Release Signing" certificate, as `certificate root = H"…"` names it.

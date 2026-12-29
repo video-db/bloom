@@ -19,6 +19,18 @@ function expectedSigner(version, selection) {
   return hash;
 }
 
+// Test versions may be arbitrary. Approve the signer against the checkout's release line.
+function macSigner(version, env) {
+  const selection = env.RECORD_MD_SIGNING_SHA1;
+  const profile = env.RECORD_MD_NOTARY_PROFILE;
+  if (env.RECORD_MD_TEST_BUILD === '1') {
+    if (selection === undefined && profile === undefined) return null;
+    if (!selection || !profile?.trim())
+      throw new Error('Set both RECORD_MD_SIGNING_SHA1 and RECORD_MD_NOTARY_PROFILE for a Developer ID test build.');
+  }
+  return expectedSigner(version, selection);
+}
+
 function checkSource(root, version, git = (...args) =>
   execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()) {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json')));
@@ -68,7 +80,12 @@ function checkKey(publicKey, privateFile, version) {
       throw new Error('Bundled update key does not match the approved release line.');
   }
   if (privateFile === undefined) return;
-  const key = crypto.createPrivateKey(fs.readFileSync(privateFile));
+  let key;
+  try {
+    key = crypto.createPrivateKey(fs.readFileSync(privateFile));
+  } catch {
+    throw new Error('Cannot read the private key from RECORD_MD_UPDATE_KEY.');
+  }
   const exported = crypto.createPublicKey(key).export({ type: 'spki', format: 'pem' });
   if (exported !== publicKey)
     throw new Error('Update key does not match the bundled public key.');
@@ -92,7 +109,7 @@ function reserve(dist, { version, attempt, sha }, target) {
 
 function preflight(target, {
   root = ROOT, env = process.env, platform = process.platform, identity = signingIdentity,
-  git,
+  git, history = require('./mac-signing').checkNotary,
 } = {}) {
   const publish = target === 'publish';
   const test = env.RECORD_MD_TEST_BUILD === '1';
@@ -110,24 +127,27 @@ function preflight(target, {
   }
   const version = checkInputs(root);
   const { PUBLIC_KEY } = require(path.join(root, 'src/main/update-key.js'));
-  if (test) {
-    checkKey(PUBLIC_KEY, undefined, version);
-    console.warn('TEST BUILD — never publish this output.');
-    return { version, test };
-  }
-  const { branch, sha } = checkSource(root, version, git);
+  const source = test ? {} : checkSource(root, version, git);
   if ((publish || target === 'mac') && platform !== 'darwin')
     throw new Error('Mac release packaging requires macOS.');
-  const signer = platform === 'darwin' ? expectedSigner(version, env.RECORD_MD_SIGNING_SHA1) : null;
-  if (signer && identity(signer)?.hash !== signer) throw new Error('Missing release signing identity.');
-  const privateFile = publish ? env.RECORD_MD_UPDATE_KEY || require('./update-key').KEY_FILE : undefined;
+  const privateFile = publish ? require('./update-key').updateKeyFile(env) : undefined;
   const key = checkKey(PUBLIC_KEY, privateFile, version);
   const attempt = Number(env.RECORD_MD_ATTEMPT);
-  if (!Number.isSafeInteger(attempt) || attempt < 1 || String(attempt) !== env.RECORD_MD_ATTEMPT)
+  if (!test && (!Number.isSafeInteger(attempt) || attempt < 1 || String(attempt) !== env.RECORD_MD_ATTEMPT))
     throw new Error('Set RECORD_MD_ATTEMPT to a fresh positive integer.');
-  const stamp = { version, branch, sha, attempt, test };
+  const signer = publish || target === 'mac' ? macSigner(version, env) : null;
+  if (target === 'mac' && signer) {
+    if (!env.RECORD_MD_NOTARY_PROFILE?.trim()) throw new Error('Set RECORD_MD_NOTARY_PROFILE.');
+    if (identity(signer)?.hash !== signer) throw new Error('Missing Developer ID signing identity.');
+    history(env.RECORD_MD_NOTARY_PROFILE);
+  }
+  if (test) {
+    console.warn('TEST BUILD — never publish this output.');
+    return { version, test, signer };
+  }
+  const stamp = { version, ...source, attempt, test };
   const dir = reserve(path.join(root, 'dist'), stamp, target);
   return { ...stamp, signer, key, dir };
 }
 
-module.exports = { preflight, checkAttemptSource, expectedSigner, checkKey, reserve, HOST };
+module.exports = { preflight, macSigner, checkAttemptSource, expectedSigner, checkKey, reserve, HOST };

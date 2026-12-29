@@ -1253,3 +1253,33 @@ for (const confirm of [false, true]) {
     assert.equal(quits, 2);
   });
 }
+
+test('Restart to update waits for a finished version to be saved, then goes ahead', async (t) => {
+  const { createFixture } = require('./helpers/fixture');
+  const { createRecordingCache } = require('../engine/videodb/cache');
+  const cache = createRecordingCache();
+  const video = { id: 'original', title: 'Demo', duration: 5, streamUrl: 'https://stream.example/demo.m3u8' };
+  const f = createFixture({ cache, records: [video], saveDelayMs: 60000 });
+  t.after(() => f.engine.dispose());
+  await f.command('signInWithBrowser');
+  const s = await linuxSetup(t);
+  let quits = 0;
+  const updater = s.updater({
+    getState: () => f.engine.getState(),
+    flushLibraries: () => f.engine.flush({ notify: true }),
+    quit: () => quits++,
+  });
+  await updater.check();
+  const save = cache.save;
+  cache.save = () => { throw new Error(); };
+  const { id } = f.engine.getState().recordings[0];
+  await f.command('makeVersion', { id, silences: false, subtitles: false, title: true, chapters: false });
+  assert.equal(updater.installNow(), false);
+  await updater.whenIdle();
+  assert.equal(quits, 0);
+  cache.save = save;
+  await updater.whenIdle();
+  assert.equal(quits, 1);
+  assert.equal(cache.load(f.scopeId)[0].versions.length, 1);
+  assert.equal(f.calls.filter(([name]) => name === 'makeVersion').length, 1);
+});

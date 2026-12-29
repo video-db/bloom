@@ -27,17 +27,32 @@ function createAccess(
   // VideoDB app holds the recorder, it is tried again every so often, so Record.md is ready by
   // itself once that app closes.
   let busyTimer = null;
+  let reconnect = 0;
   async function prepareRecorder() {
     const ready = await discovery.refresh({ preparing: true });
     if (!ready && ctx.get().recorder.busy) whenFree();
     return ready;
   }
-  function whenFree() {
+  async function resumeRecorder(current) {
+    try {
+      const ready = await discovery.refresh({
+        preparing: true, fresh: true, currentStart: current, keepProblem: true,
+      });
+      if (!current()) return;
+      if (ready) await recover();
+      else if (ctx.get().recorder.busy) whenFree(current);
+    } catch {
+      // Keep the sign-out refusal visible if listing the recordings also fails.
+      if (current()) console.warn('[record] could not check saved recordings after sign-out was refused');
+    }
+  }
+  function whenFree(resuming) {
     if (busyTimer) return;
     busyTimer = setTimeout(() => {
       busyTimer = null;
       const state = ctx.get();
       if (state.account.status !== 'signed-in' || !state.recorder.busy) return;
+      if (resuming) return resumeRecorder(resuming);
       // A timer has no caller to hear a failure: it is shown as any command's would be.
       ctx.run(async () => {
         if (await prepareRecorder()) await recover();
@@ -45,7 +60,8 @@ function createAccess(
     }, busyRetryMs);
     busyTimer.unref?.();
   }
-  function stopWaiting() {
+  function cancelReconnect() {
+    reconnect++;
     clearTimeout(busyTimer);
     busyTimer = null;
   }
@@ -145,6 +161,7 @@ function createAccess(
         'busy',
         'Changing accounts is available once the recording has been processed.',
       );
+    cancelReconnect();
     checking = true;
     ctx.set({ account: { status: 'checking', label: '' }, problem: null });
     try {
@@ -200,16 +217,21 @@ function createAccess(
           'Sign out is available once the recording has been processed.',
         );
       // The recorder's waits end with it; nothing has failed.
+      cancelReconnect();
+      const attempt = reconnect;
       leave();
       try {
         await recorder.shutdown();
+        await service.signOut();
       } catch (error) {
+        if (attempt !== reconnect) return;
         stay({ resume: true });
         recorder.restore?.(ctx.get().recordings, ctx.scope());
+        // The recorder can ask for a take as soon as it starts.
+        void resumeRecorder(() => attempt === reconnect);
         throw error;
       }
       stay();
-      service.signOut();
       ctx.switchScope(null);
       ctx.set({
         account: { status: 'signed-out', label: '' },
@@ -240,7 +262,7 @@ function createAccess(
     },
   };
   return {
-    commands, bootstrap, dispose: stopWaiting,
+    commands, bootstrap, cancelReconnect, dispose: cancelReconnect,
     displayRemoved: discovery.displayRemoved,
     checkDisplay: (currentStart) => discovery.refresh({ fresh: true, currentStart }),
   };

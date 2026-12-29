@@ -31,7 +31,7 @@ const signAsIs = (payload, key = privateKey) => {
   return { payload: text, signature: crypto.sign(null, Buffer.from(text), key).toString('base64') };
 };
 // Every feed names its platform; the Mac's unless the payload says otherwise.
-const sign = (payload, key) => signAsIs({ platform: 'darwin', ...payload }, key);
+const sign = (payload, key) => signAsIs({ platform: 'darwin-2', ...payload }, key);
 const sha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 const file = (extra) => ({ url: 'https://artifacts.example/r.zip', sha256: 'a'.repeat(64), size: 10, ...extra });
 const both = (extra) => ({ arm64: file(extra), x64: file(extra) });
@@ -278,7 +278,7 @@ test('Mac: the signer is checked again at install, and a change in between leave
 });
 
 test('steps in a signed Mac feed are believed only when well formed', () => {
-  const good = { version: '3.1.0', platform: 'darwin', files: both(), steps: [{ below: '3.0.3', version: '3.0.3', files: both() }] };
+  const good = { version: '3.1.0', platform: 'darwin-2', files: both(), steps: [{ below: '3.0.3', version: '3.0.3', files: both() }] };
   assert.deepEqual(verifiedPayload(sign(good), publicKey), good);
   // Changed after signing: the signature covers the steps.
   const tampered = sign(good);
@@ -314,9 +314,9 @@ test('a copy below a step takes the lowest step newer than itself, and otherwise
     { below: '3.0.6', version: '3.0.6', files: { arm64: file({ size: 6 }), x64: file() } },
     { below: '3.0.3', version: '3.0.3', files: { arm64: file({ size: 3 }), x64: file() } },
   ];
-  const feed = { version: '3.1.0', platform: 'darwin', files: both(), steps };
+  const feed = { version: '3.1.0', platform: 'darwin-2', files: both(), steps };
   const pick = (installed) => target(feed, installed);
-  assert.deepEqual(pick('3.0.1').payload, { version: '3.0.3', platform: 'darwin', files: steps[1].files });
+  assert.deepEqual(pick('3.0.1').payload, { version: '3.0.3', platform: 'darwin-2', files: steps[1].files });
   assert.equal(pick('3.0.1').step, true);
   assert.equal(pick('3.0.3').payload.version, '3.0.6', 'equal to below: not below it');
   assert.equal(pick('3.0.5').payload.version, '3.0.6');
@@ -406,11 +406,23 @@ async function feedsRead(t, routes, { platform = 'darwin', ...extra } = {}) {
     fetchImpl,
     log: (line) => logs.push(line),
     feedUrl: extra.feedUrl,
+    codesign: fakeCodesign({ installed: `designated => ${RELEASE_DR()}` }),
     ...placeableRoot(t, platform),
   });
   await updater.checkNow();
   return { asked: fetchImpl.asked, state: updater.shown().state, logs };
 }
+
+test('Mac downloads only from a feed marked darwin-2', async t => {
+  const update = { version: '3.1.1', files: both() };
+  for (const platform of ['darwin', undefined, 'win32', 'linux', 'other']) {
+    const read = await feedsRead(t, { [FEED_URL]: signAsIs({ ...update, platform }) });
+    assert.deepEqual(read.asked, [FEED_URL], String(platform));
+    assert.equal(read.state, 'failed');
+  }
+  const read = await feedsRead(t, { [FEED_URL]: sign({ ...update, platform: 'darwin-2' }) });
+  assert.deepEqual(read.asked, [FEED_URL, update.files.x64.url]);
+});
 
 test('each system reads its one feed, and an unpublished or bad feed fails the check without reading another', async (t) => {
   assert.equal(FEED_URL, 'https://artifacts.videodb.io/record.md/latest-mac.json');

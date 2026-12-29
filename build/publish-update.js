@@ -7,7 +7,7 @@ const { execFileSync } = require('node:child_process');
 const { verifiedPayload } = require('../src/main/updater');
 const { verifyDelivery } = require('./verify-mac-signature');
 const { outputRoot, buildFolder, unfit, digest } = require('./source-stamp.cjs');
-const { inventory, feeds, feedFiles, recordAttempt, refuseTestFolder, testMarker } = require('./release-files');
+const { inventory, systems, feeds, feedFiles, checkMacFeed, recordAttempt, refuseTestFolder, testMarker } = require('./release-files');
 const { readFuses, checkFuseStates } = require('./fuses');
 
 const ROOT = path.join(__dirname, '..');
@@ -55,8 +55,8 @@ function writeFeed(folder, os, files, { version, key, test, publicKey }, steps =
   });
   const signature = crypto.sign(null, Buffer.from(payload), key).toString('base64');
   const feed = { payload, signature };
-  if (!verifiedPayload(feed, test ? publicKey : undefined, platform) ||
-      (test && verifiedPayload(feed, undefined, platform)))
+  if (!verifiedPayload(feed, test ? publicKey : undefined, systems[os]) ||
+      (test && verifiedPayload(feed, undefined, systems[os])))
     throw new Error('Feed failed verification for the intended client.');
   for (const name of feedFiles[os])
     fs.writeFileSync(path.join(folder, name), JSON.stringify(feed, null, 2) + '\n');
@@ -90,7 +90,7 @@ function checkOutput(folder, verifyFeed) {
   // A rehearsal copied without its marker still cannot be a release.
   for (const [os, names] of Object.entries(feedFiles)) for (const name of names) {
     const file = path.join(folder, name);
-    if (fs.existsSync(file) && !verifyFeed(JSON.parse(fs.readFileSync(file)), undefined, feeds[os]))
+    if (fs.existsSync(file) && !verifyFeed(JSON.parse(fs.readFileSync(file)), undefined, systems[os]))
       throw new Error('Invalid signed feed: ' + name);
   }
 }
@@ -150,6 +150,8 @@ function prepare(release, {
     // The branch may have advanced during the delivery checks.
     if (!test) checkAttemptSource(root, release, git);
     for (const [os, files] of Object.entries(updates)) sign(folder, os, files, release, os === 'mac' ? steps : []);
+    if (!test) for (const name of feedFiles.mac)
+      checkMacFeed(JSON.parse(fs.readFileSync(path.join(folder, name))), name);
     fs.writeFileSync(path.join(folder, 'latest-version.txt'), version + '\n');
     if (!test) recordAttempt(folder, release);
     fs.rmSync(output, { recursive: true, force: true });

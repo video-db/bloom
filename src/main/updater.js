@@ -19,6 +19,7 @@ const { PUBLIC_KEY } = require('./update-key');
 const SIGNERS = require('./update-signers');
 const { canSignOut, CAPTURING_PHASES } = require('../engine');
 
+const MAC_FEED_PLATFORM = 'darwin-2';
 const FEED_BASE = 'https://artifacts.videodb.io/record.md';
 const FEED_URL = `${FEED_BASE}/latest-mac.json`;
 const LINUX_FEED_URL = `${FEED_BASE}/latest-linux.json`;
@@ -208,7 +209,7 @@ function verifiedPayload(feed, publicKey = PUBLIC_KEY, platform = 'darwin') {
     const files = payload?.files;
     if (!VERSION.test(payload?.version) || !files || typeof files !== 'object')
       return null;
-    if (payload.platform !== platform)
+    if (payload.platform !== (platform === 'darwin' ? MAC_FEED_PLATFORM : platform))
       return null;
     for (const file of Object.values(files))
       if (!goodFile(file, platform)) return null;
@@ -1051,6 +1052,7 @@ module.exports = {
   LINUX_INSTALL_SCRIPT,
   WIN_INSTALL_SCRIPT,
   WIN_REOPEN_SECONDS,
+  MAC_FEED_PLATFORM,
   FEED_URL,
   LINUX_FEED_URL,
   WIN_FEED_URL,

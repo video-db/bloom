@@ -28,7 +28,7 @@ const signAsIs = (payload, key = privateKey) => {
   };
 };
 // Every feed names its platform; one that does not says so itself.
-const sign = (payload, key) => signAsIs({ platform: 'darwin', ...payload }, key);
+const sign = (payload, key) => signAsIs({ platform: 'darwin-2', ...payload }, key);
 const file = (extra) => ({
   url: 'https://artifacts.example/bloom.zip',
   sha256: 'a'.repeat(64),
@@ -44,7 +44,7 @@ test('versions are compared as numbers', () => {
 });
 
 test('only a feed signed with Record.md’s key, saying what an update must, is believed', () => {
-  const good = { version: '2.3.10', platform: 'darwin', files: { arm64: file() } };
+  const good = { version: '2.3.10', platform: 'darwin-2', files: { arm64: file() } };
   assert.deepEqual(verifiedPayload(sign(good), publicKey), good);
   // Changed after signing, or signed with another key: nothing.
   const tampered = sign(good);
@@ -959,11 +959,15 @@ test('Linux: no update without a safe helper, and never a package that is not th
 test('a feed names its platform: a Mac feed without one is refused too', () => {
   const payload = { version: '2.4.1', files: { arm64: file() } };
   assert.equal(verifiedPayload(signAsIs(payload), publicKey), null);
-  assert.ok(verifiedPayload(sign({ ...payload, platform: 'darwin' }), publicKey));
+  assert.ok(verifiedPayload(sign({ ...payload, platform: 'darwin-2' }), publicKey));
+  assert.equal(verifiedPayload(sign({ ...payload, platform: 'darwin' }), publicKey), null);
   assert.equal(verifiedPayload(sign({ ...payload, platform: 'linux' }), publicKey), null);
   assert.equal(verifiedPayload(sign({ ...payload, platform: 'linux' }), publicKey, 'linux'), null, 'Linux needs the package hash');
   const linux = { version: '2.4.1', platform: 'linux', files: { x64: { ...file(), packageSha256: 'a'.repeat(64) } } };
   assert.ok(verifiedPayload(sign(linux), publicKey, 'linux'));
+  const mac = sign({ ...linux, platform: 'darwin-2' });
+  for (const system of ['win32', 'linux'])
+    assert.equal(verifiedPayload(mac, publicKey, system), null);
   assert.equal(verifiedPayload(signAsIs(payload), publicKey, 'linux'), null);
   assert.equal(verifiedPayload(sign(payload), publicKey, 'linux'), null);
 });
